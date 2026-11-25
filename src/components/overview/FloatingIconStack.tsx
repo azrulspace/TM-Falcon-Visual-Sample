@@ -5,6 +5,7 @@ import { useUiMode } from '@/hooks/useUiMode';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { NeedsAttentionPanel } from '@/components/overview/panels/NeedsAttentionPanel';
 import { AssetsAndDevicesPanel } from '@/components/overview/panels/AssetsAndDevicesPanel';
+import { OVERVIEW_Z_INDEX } from '@/components/overview/overviewLayers';
 import {
   Sheet,
   SheetContent,
@@ -24,11 +25,10 @@ export const FloatingIconStack: React.FC<FloatingIconStackProps> = ({
   const {
     activePanel,
     setActivePanel,
-    togglePanel,
-    attentionDevices,
+    bellBadgeCount,
     totalFeaturesCount,
     activePopup,
-    summaryFilter,
+    closePopup,
     setSummaryFilter,
   } = useOverview();
 
@@ -50,11 +50,11 @@ export const FloatingIconStack: React.FC<FloatingIconStackProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activePopup, activePanel, setActivePanel, setSummaryFilter]);
 
-  const attentionCount = attentionDevices; // 3
-  const assetsCount = totalFeaturesCount; // 238 = 120 poles + 114 cable spans + 4 devices
+  const attentionCount = bellBadgeCount; // 33 (30 events + 3 cases + 0 devices)
+  const assetsCount = totalFeaturesCount; // 60 (8 RT + 50 FDC + 2 devices)
   const buttonSizeClass = isTablet ? 'size-12' : 'size-10';
 
-  const isAttentionActive = activePanel === 'attention' || summaryFilter === 'attention' || summaryFilter === 'events';
+  const isAttentionActive = activePanel === 'attention';
   const isAssetsActive = activePanel === 'assets';
 
   const handleCloseAttention = () => {
@@ -69,12 +69,13 @@ export const FloatingIconStack: React.FC<FloatingIconStackProps> = ({
   return (
     <>
       <div
-        className={`pointer-events-none flex flex-col items-end gap-3 z-30 ${className}`}
+        style={{ zIndex: OVERVIEW_Z_INDEX.rightPanelsAndFloatingIcons }}
+        className={`pointer-events-none flex flex-col items-end gap-2.5 h-full min-h-0 ${className}`}
         data-testid="floating-icon-stack"
       >
         {/* ================= SLOT 1: Needs Attention ================= */}
         {activePanel === 'attention' && !isTabletPortrait ? (
-          <div className="pointer-events-auto w-[320px] max-w-[calc(100vw-32px)] flex flex-col animate-in fade-in-50 zoom-in-95 duration-180 motion-reduce:duration-0 shadow-2xl rounded-xl overflow-hidden border border-border bg-popover">
+          <div className="pointer-events-auto w-[320px] max-w-[calc(100vw-32px)] min-h-0 max-h-[calc(100%-52px)] flex flex-col animate-in fade-in-50 zoom-in-95 duration-180 motion-reduce:duration-0 shadow-2xl rounded-xl overflow-hidden border border-border bg-popover">
             {renderAttentionPanel ? (
               renderAttentionPanel()
             ) : (
@@ -93,14 +94,15 @@ export const FloatingIconStack: React.FC<FloatingIconStackProps> = ({
                       setActivePanel(null);
                       setSummaryFilter(null);
                     } else {
+                      closePopup();
                       setActivePanel('attention');
-                      setSummaryFilter('attention');
+                      setSummaryFilter(null); // Unfiltered mode from Bell icon
                     }
                   }}
                   aria-expanded={isAttentionActive}
                   aria-controls="needs-attention-panel"
                   aria-label={`Needs attention (${attentionCount})`}
-                  className={`pointer-events-auto relative ${buttonSizeClass} rounded-xl border border-border bg-popover shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-180 cursor-pointer ${
+                  className={`pointer-events-auto relative shrink-0 ${buttonSizeClass} rounded-xl border border-border bg-popover shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-180 cursor-pointer ${
                     isAttentionActive
                       ? 'ring-2 ring-amber-500/80 border-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
                       : 'text-muted-foreground hover:text-foreground'
@@ -129,7 +131,7 @@ export const FloatingIconStack: React.FC<FloatingIconStackProps> = ({
 
         {/* ================= SLOT 2: Assets and Devices ================= */}
         {activePanel === 'assets' && !isTabletPortrait ? (
-          <div className="pointer-events-auto w-[320px] max-w-[calc(100vw-32px)] flex flex-col animate-in fade-in-50 zoom-in-95 duration-180 motion-reduce:duration-0 shadow-2xl rounded-xl overflow-hidden border border-border bg-popover">
+          <div className="pointer-events-auto w-[320px] max-w-[calc(100vw-32px)] min-h-0 max-h-[calc(100%-52px)] flex flex-col animate-in fade-in-50 zoom-in-95 duration-180 motion-reduce:duration-0 shadow-2xl rounded-xl overflow-hidden border border-border bg-popover">
             {renderAssetsPanel ? (
               renderAssetsPanel()
             ) : (
@@ -143,11 +145,19 @@ export const FloatingIconStack: React.FC<FloatingIconStackProps> = ({
               render={
                 <button
                   type="button"
-                  onClick={() => togglePanel('assets')}
+                  onClick={() => {
+                    if (activePanel === 'assets') {
+                      setActivePanel(null);
+                    } else {
+                      closePopup();
+                      setSummaryFilter(null);
+                      setActivePanel('assets');
+                    }
+                  }}
                   aria-expanded={isAssetsActive}
                   aria-controls="assets-and-devices-panel"
                   aria-label={`Assets and devices (${assetsCount})`}
-                  className={`pointer-events-auto relative ${buttonSizeClass} rounded-xl border border-border bg-popover shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-180 cursor-pointer ${
+                  className={`pointer-events-auto relative shrink-0 ${buttonSizeClass} rounded-xl border border-border bg-popover shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-180 cursor-pointer ${
                     isAssetsActive
                       ? 'ring-2 ring-primary/80 border-primary/50 shadow-[0_0_15px_rgba(59,130,246,0.25)]'
                       : 'text-muted-foreground hover:text-foreground'

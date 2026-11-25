@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useOverview } from '@/contexts/OverviewContext';
 import { useUiMode } from '@/hooks/useUiMode';
+import { OVERVIEW_Z_INDEX } from './overviewLayers';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Network } from 'lucide-react';
 import {
@@ -60,7 +61,8 @@ export const NetworkSummaryRow: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className={`w-full h-11 shrink-0 bg-card border-b border-border px-6 flex items-center justify-between z-20 select-none overflow-x-auto no-scrollbar transition-colors ${
+      style={{ zIndex: OVERVIEW_Z_INDEX.headerAndBars }}
+      className={`w-full h-11 shrink-0 bg-card border-b border-border px-6 flex items-center justify-between relative select-none overflow-x-auto no-scrollbar transition-colors ${
         isShimmering ? 'opacity-80 animate-pulse' : ''
       }`}
       data-node-id="138:13178"
@@ -261,7 +263,7 @@ export const NetworkSummaryRow: React.FC = () => {
         </div>
       ) : (
         <div className="flex items-center gap-7 shrink-0 text-xs">
-          {/* 120 Poles */}
+          {/* 58 Assets */}
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
               <button
@@ -277,16 +279,16 @@ export const NetworkSummaryRow: React.FC = () => {
                   {polesCount}
                 </span>
                 <span className="text-[13px] text-muted-foreground font-normal">
-                  Poles
+                  Assets
                 </span>
               </button>
             </Tooltip.Trigger>
             <Tooltip.Content side="bottom" className="text-xs bg-popover text-popover-foreground border border-border p-1.5 rounded shadow-md z-50">
-              Telecom utility poles across network (click to inspect)
+              Distribution assets across network (click to inspect)
             </Tooltip.Content>
           </Tooltip.Root>
 
-          {/* 114 Cable spans */}
+          {/* 0 Cables */}
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
               <button
@@ -302,7 +304,7 @@ export const NetworkSummaryRow: React.FC = () => {
                   {cableSpansCount}
                 </span>
                 <span className="text-[13px] text-muted-foreground font-normal">
-                  Cable spans
+                  Cables
                 </span>
               </button>
             </Tooltip.Trigger>
@@ -311,7 +313,7 @@ export const NetworkSummaryRow: React.FC = () => {
             </Tooltip.Content>
           </Tooltip.Root>
 
-          {/* 4 Devices */}
+          {/* 2 Devices */}
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
               <button

@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import type { EventDetailViewModel } from '@/types/eventDetail';
 import { adaptEventDetailDtoToViewModel } from '@/adapters/eventDetailAdapter';
 import { EVT_0258_FIXTURE } from '@/data/fixtures/evt_0258.fixture';
+import { allOverviewEvents } from '@/data/overviewStagingFixtures';
 import { getServerNow } from '@/lib/dateTime';
 
 export interface UseEventDetailOptions {
@@ -61,7 +62,32 @@ export function useEventDetail({ eventId, listContextIds }: UseEventDetailOption
           : {}),
       };
     }
-    if (!found) return null;
+    if (!found) {
+      // Fallback to Overview staging fixtures (EVT-0394..EVT-0365, EVT-0248, EVT-0247, EVT-0265)
+      const stagingEvt = allOverviewEvents.find((e) => e.id.toLowerCase() === cleanId);
+      if (!stagingEvt) return null;
+      return {
+        id: stagingEvt.id,
+        type: stagingEvt.title,
+        priority: stagingEvt.priority,
+        state: 'New',
+        status: 'New',
+        source: 'Edge-service',
+        device: stagingEvt.deviceId,
+        asset: 'TGP_P010',
+        captured: stagingEvt.capturedAt,
+        capturedAt: stagingEvt.capturedAt,
+        receivedAt: stagingEvt.capturedAt,
+        detection: stagingEvt.detection,
+        detectionRule: stagingEvt.detection,
+        location: stagingEvt.location,
+        snapshots: stagingEvt.snapshotUrl ? [stagingEvt.snapshotUrl] : ['/monkey-fiber.jpg'],
+        snapshotUrl: stagingEvt.snapshotUrl || '/monkey-fiber.jpg',
+        vendorData: {
+          channel: `${stagingEvt.deviceAlias || 'KT-001'} · camera`,
+        },
+      };
+    }
 
     return {
       ...found,

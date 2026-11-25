@@ -308,6 +308,159 @@
   animation: dataFlow 1.8s linear infinite;
 }
 
+/* ==========================================================================
+   OVERVIEW GIS MAP: ANTI-FLICKER MARKERS (SECTION 5) & MAP CONTROLS (SECTION 7)
+   ========================================================================== */
+.falcon-marker-hit {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  user-select: none;
+  /* Never scale or transform the pointer hit box */
+}
+
+.falcon-marker-visual {
+  pointer-events: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 140ms ease-out, box-shadow 140ms ease-out;
+  will-change: transform;
+}
+
+.falcon-marker-hit:hover .falcon-marker-visual {
+  transform: scale(1.08);
+}
+
+.falcon-marker-hit[data-selected="true"] .falcon-marker-visual {
+  transform: scale(1.1);
+}
+
+@keyframes falconMarkerPulseRing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+.falcon-marker-pulse {
+  pointer-events: none;
+  position: absolute;
+  inset: 4px;
+  border-radius: 9999px;
+  animation: falconMarkerPulseRing 2.4s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+.falcon-marker-label {
+  pointer-events: none;
+  position: absolute;
+  left: calc(100% - 4px);
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.75);
+}
+
+/* Mapbox / MapLibre native controls themed with existing tokens */
+.falcon-gis-container .maplibregl-ctrl-top-right,
+.falcon-gis-container .mapboxgl-ctrl-top-right {
+  top: 12px;
+  right: 12px;
+  z-index: 35;
+}
+
+.falcon-gis-container .maplibregl-ctrl-group,
+.falcon-gis-container .mapboxgl-ctrl-group {
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--overlay-shadow);
+  overflow: hidden;
+}
+
+.falcon-gis-container .maplibregl-ctrl-group button,
+.falcon-gis-container .mapboxgl-ctrl-group button {
+  background-color: transparent;
+  width: 30px;
+  height: 30px;
+}
+
+.falcon-gis-container .maplibregl-ctrl-group button + button,
+.falcon-gis-container .mapboxgl-ctrl-group button + button {
+  border-top: 1px solid var(--border);
+}
+
+.dark .falcon-gis-container .maplibregl-ctrl-icon,
+.dark .falcon-gis-container .mapboxgl-ctrl-icon {
+  filter: invert(0.92);
+}
+
+/* Offset bottom-left logo above bottom-left toolbar so toolbar never covers it */
+.falcon-gis-container .maplibregl-ctrl-bottom-left,
+.falcon-gis-container .mapboxgl-ctrl-bottom-left {
+  left: 12px;
+  bottom: 62px;
+  z-index: 18;
+  pointer-events: auto;
+}
+
+/* Keep scale & attribution cleanly visible at bottom-right */
+.falcon-gis-container .maplibregl-ctrl-bottom-right,
+.falcon-gis-container .mapboxgl-ctrl-bottom-right {
+  right: 12px;
+  bottom: 8px;
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.falcon-gis-container .maplibregl-ctrl-scale,
+.falcon-gis-container .mapboxgl-ctrl-scale {
+  background: rgba(15, 16, 17, 0.78);
+  color: #e5e5e6;
+  border-color: #d0d6e0;
+  border-width: 0 1.5px 1.5px 1.5px;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  padding: 1px 6px;
+  margin: 0;
+}
+
+.falcon-gis-container .maplibregl-ctrl-attrib,
+.falcon-gis-container .mapboxgl-ctrl-attrib {
+  background: rgba(15, 16, 17, 0.72);
+  color: #d0d6e0;
+  font-size: 10px;
+  border-radius: 4px;
+  padding: 1px 6px;
+  margin: 0;
+}
+
+.falcon-gis-container .maplibregl-ctrl-attrib a,
+.falcon-gis-container .mapboxgl-ctrl-attrib a {
+  color: #d0d6e0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

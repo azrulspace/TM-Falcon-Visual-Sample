@@ -16,12 +16,14 @@ import {
   ZoomIn,
   ZoomOut,
   ExternalLink,
+  ImageOff,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { useAppContext } from '@/contexts/AppContext';
 import { useToast } from '@/contexts/ToastContext';
-import { useClipLifecycle } from '@/hooks/useClipLifecycle';
+import { useEventEvidence } from '@/hooks/useEventEvidence';
 import { getRelativeTimeCalculation } from '@/lib/dateTime';
 import {
   getFailureDetails,
@@ -49,6 +51,7 @@ export interface EvidenceViewerProps {
   initialMode?: 'snapshot' | 'clip';
   cameraTimestampFootnote?: string;
   onOpenLightbox?: (frameIndex: number) => void;
+  onOpenDetail?: () => void;
   onWatchLive?: () => void;
 }
 
@@ -72,12 +75,15 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
   initialMode,
   cameraTimestampFootnote,
   onOpenLightbox,
+  onOpenDetail,
   onWatchLive,
 }) => {
   const { previewClipStatus } = useAppContext();
   const { addToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<'snapshot' | 'clip'>(initialMode || initialTab);
+  const [snapshotLoaded, setSnapshotLoaded] = useState(false);
+  const [snapshotError, setSnapshotError] = useState(false);
   const activeFrameIndex = 0;
 
   const isPreviewAsset = Boolean(
@@ -89,9 +95,8 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
   const [zoomLevel, setZoomLevel] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
 
-  // Clip state machine & lifecycle hook
-  const { clipState, requestClip, retryRequest, applyNewVersion } = useClipLifecycle({
-    eventId,
+  // Shared per-eventId evidence store & hook (Section 3)
+  const { clipState, requestClip, retryRequest, applyNewVersion } = useEventEvidence(eventId, {
     initialState: {
       status: initialClipStatus,
       videoUrl: initialVideoUrl,
@@ -116,7 +121,13 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
   const [isMuted, setIsMuted] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
 
-  const snapshotUrl = snapshots[activeFrameIndex] || snapshots[0] || '/monkey-fiber.jpg';
+  const hasSnapshots = Array.isArray(snapshots) && snapshots.length > 0 && Boolean(snapshots[0]);
+  const snapshotUrl = hasSnapshots ? snapshots[activeFrameIndex] || snapshots[0] : '';
+
+  useEffect(() => {
+    setSnapshotLoaded(false);
+    setSnapshotError(false);
+  }, [snapshotUrl, eventId]);
 
   // Toggle video playback
   const handlePlayToggle = () => {
@@ -257,12 +268,47 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
           {/* SNAPSHOT VIEW */}
           {activeTab === 'snapshot' && (
             <div className="relative w-full h-full flex items-center justify-center group">
-              <img
-                src={snapshotUrl}
-                alt={`Event ${eventId} snapshot`}
-                className="w-full h-full object-cover cursor-pointer"
-                onClick={() => onOpenLightbox && onOpenLightbox(activeFrameIndex)}
-              />
+              {!hasSnapshots ? (
+                <div className="flex flex-col items-center justify-center gap-1.5 p-4 text-center text-muted-foreground">
+                  <ImageOff className="size-5 opacity-60" />
+                  <p className="text-xs font-medium text-foreground">No snapshot available</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    This event did not include a captured frame.
+                  </p>
+                </div>
+              ) : snapshotError ? (
+                <div className="flex flex-col items-center justify-center gap-1.5 p-4 text-center text-muted-foreground">
+                  <AlertTriangle className="size-5 text-amber-500" />
+                  <p className="text-xs font-medium text-foreground">Could not load snapshot</p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setSnapshotError(false);
+                      setSnapshotLoaded(false);
+                    }}
+                    className="h-6 px-2.5 text-xs mt-0.5 cursor-pointer"
+                  >
+                    Try again
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  {!snapshotLoaded && (
+                    <Skeleton className="absolute inset-0 w-full h-full rounded-none" />
+                  )}
+                  <img
+                    src={snapshotUrl}
+                    alt={`Event ${eventId} snapshot`}
+                    onLoad={() => setSnapshotLoaded(true)}
+                    onError={() => setSnapshotError(true)}
+                    className={`w-full h-full object-cover cursor-pointer transition-opacity duration-150 ${
+                      snapshotLoaded ? 'opacity-100' : 'opacity-0'
+                    }`}
+                    onClick={() => onOpenLightbox && onOpenLightbox(activeFrameIndex)}
+                  />
+                </>
+              )}
             </div>
           )}
 
@@ -429,6 +475,28 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
                   </p>
                 </div>
               )}
+
+              {/* NOT SUPPORTED / UNAVAILABLE */}
+              {clipState.status === 'not_supported' && (
+                <div className="flex flex-col items-center gap-1.5 max-w-[240px]">
+                  <VideoOff className="size-5 text-muted-foreground" />
+                  <p className="text-xs font-semibold text-foreground">Video clips not supported</p>
+                  <p className="text-xs text-muted-foreground">
+                    This device only captures still snapshots.
+                  </p>
+                </div>
+              )}
+
+              {/* NO PERMISSION */}
+              {clipState.status === 'no_permission' && (
+                <div className="flex flex-col items-center gap-1.5 max-w-[240px]">
+                  <AlertTriangle className="size-5 text-amber-500" />
+                  <p className="text-xs font-semibold text-foreground">Permission required</p>
+                  <p className="text-xs text-muted-foreground">
+                    Your role does not have permission to request video clips.
+                  </p>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -467,24 +535,28 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
             </button>
           </div>
 
-          {/* Optional Watch Live icon button in compact */}
-          {onWatchLive && (
+          {/* External-open button next to segmented control (opens Event detail per Section 3.4) */}
+          {(onOpenDetail || onWatchLive) && (
             <Tooltip>
               <TooltipTrigger
                 render={
                   <button
                     type="button"
-                    onClick={onWatchLive}
-                    disabled={!deviceIsOnline}
+                    onClick={onOpenDetail || onWatchLive}
+                    disabled={!onOpenDetail && !deviceIsOnline}
                     className="p-1 rounded text-muted-foreground hover:text-foreground disabled:opacity-40 cursor-pointer"
-                    aria-label="Watch live camera"
+                    aria-label={onOpenDetail ? 'Open event detail' : 'Watch live camera'}
                   >
                     <ExternalLink className="size-3.5" />
                   </button>
                 }
               />
               <TooltipContent side="top" className="text-xs">
-                {deviceIsOnline ? 'Watch live stream' : 'The device is offline'}
+                {onOpenDetail
+                  ? 'Open event detail'
+                  : deviceIsOnline
+                  ? 'Watch live stream'
+                  : 'The device is offline'}
               </TooltipContent>
             </Tooltip>
           )}

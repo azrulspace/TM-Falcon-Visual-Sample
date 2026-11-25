@@ -23,7 +23,8 @@ import {
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { useOverview } from '@/contexts/OverviewContext';
 import { useUiMode } from '@/hooks/useUiMode';
-import { initialCases } from '@/data/cases';
+import { OVERVIEW_Z_INDEX } from './overviewLayers';
+import { stagingCases } from '@/data/overviewStagingFixtures';
 import type { FalconCase, CaseStatus } from '@/types/cases';
 import {
   formatStagingLiveClock,
@@ -51,7 +52,7 @@ export const TimeBar: React.FC<TimeBarProps> = ({
   onScrubTime,
   className = '',
 }) => {
-  const { selectEntity, liveState, setLiveState, lastUpdatedTime, refreshNow } = useOverview();
+  const { selectEntity, selectedEntity, liveState, setLiveState, lastUpdatedTime, refreshNow } = useOverview();
   const { resolvedMode, orientation } = useUiMode();
   const isTablet = resolvedMode === 'tablet';
   const isTabletPortrait = isTablet && orientation === 'portrait';
@@ -70,39 +71,26 @@ export const TimeBar: React.FC<TimeBarProps> = ({
     return () => clearInterval(timer);
   }, []);
 
-  // Filter cases according to active mode
+  // Filter cases according to active mode (Single source of truth: stagingCases)
   const activeCases = useMemo(() => {
-    return initialCases.filter((c) => {
-      if (!c.createdAt) return false;
-      const parsed = parseDate(c.createdAt);
-      if (!parsed) return false;
-      if (timeMode === 'Active now') {
-        return c.status !== 'Closed';
-      }
-      return true; // History mode considers all cases
-    });
-  }, [timeMode]);
+    return stagingCases.map((sc) => ({
+      id: sc.id,
+      title: sc.title,
+      status: sc.status,
+      createdAt: sc.createdAt,
+      sourceEventId: sc.sourceEventId,
+    } as unknown as FalconCase));
+  }, []);
 
-  // Window calculation matching staging
-  // 1 hour in ms: 3,600,000
+  // Window calculation matching staging (starts at 23 Nov 5:00 pm)
   const ONE_HOUR_MS = 3600000;
   const nowMs = now.getTime();
+  const STAGING_TIMELINE_START_ISO = '2026-11-23T17:00:00+08:00';
 
-  // In Active now mode:
-  // Window start is at least 1 hour ago or earliest active case within reasonable live scope (e.g. up to 24h)
-  const caseTimestamps = useMemo(() => {
-    return activeCases.map((c) => parseDate(c.createdAt)?.getTime() || nowMs);
-  }, [activeCases, nowMs]);
-
-  // Reasonable live window: default 2 hours before now or up to earliest case within 12 hours
   const liveWindowStart = useMemo(() => {
-    const twelveHoursAgo = nowMs - 12 * ONE_HOUR_MS;
-    const recentCaseTimestamps = caseTimestamps.filter((t) => t >= twelveHoursAgo);
-    if (recentCaseTimestamps.length > 0) {
-      return Math.min(nowMs - ONE_HOUR_MS, ...recentCaseTimestamps);
-    }
-    return nowMs - ONE_HOUR_MS;
-  }, [nowMs, caseTimestamps, ONE_HOUR_MS]);
+    const parsed = parseDate(STAGING_TIMELINE_START_ISO);
+    return parsed ? parsed.getTime() : nowMs - 48 * ONE_HOUR_MS;
+  }, [nowMs]);
 
   const windowStart = timeMode === 'History' ? nowMs - 24 * ONE_HOUR_MS : liveWindowStart;
   const windowEnd = nowMs;
@@ -198,15 +186,10 @@ export const TimeBar: React.FC<TimeBarProps> = ({
   // Center caption text matching staging
   const captionText = useMemo(() => {
     if (timeMode === 'History') {
-      const count = activeCases.length;
-      return `Cases opened in this period. ${count === 0 ? 'No cases opened in this period.' : `${count} case${count === 1 ? '' : 's'} opened.`}`;
+      return 'Cases opened in this period';
     }
-    const count = activeCases.length;
-    if (count === 0) {
-      return 'Active cases by opening time. No active cases.';
-    }
-    return `Active cases by opening time. ${count} active case${count === 1 ? '' : 's'}.`;
-  }, [timeMode, activeCases.length]);
+    return 'Active cases by opening time';
+  }, [timeMode]);
 
   const clockDisplay = isTabletLandscape || isTabletPortrait
     ? formatStagingShortMYT(now)
@@ -217,9 +200,10 @@ export const TimeBar: React.FC<TimeBarProps> = ({
 
   return (
     <footer
+      style={{ zIndex: OVERVIEW_Z_INDEX.headerAndBars }}
       className={`w-full ${
         isTabletPortrait ? 'min-h-[96px] py-2.5 flex-col justify-between gap-2.5' : 'h-[56px] items-center justify-between'
-      } shrink-0 px-4 md:px-6 flex gap-3 select-none bg-card border-t border-border z-30 transition-colors ${className}`}
+      } shrink-0 px-4 md:px-6 flex gap-3 select-none bg-card border-t border-border relative transition-colors ${className}`}
       data-testid="docked-time-bar"
       role="region"
       aria-label="Time navigation and live clock"
@@ -443,6 +427,8 @@ export const TimeBar: React.FC<TimeBarProps> = ({
           {/* Case Dots on Timeline */}
           {visibleCases.map(({ caseItem, posPercent }) => {
             const statusClass = getStatusColor(caseItem.status);
+            const isSelected = selectedEntity && selectedEntity.id === caseItem.id;
+
             return (
               <Tooltip key={caseItem.id}>
                 <TooltipTrigger
@@ -454,7 +440,13 @@ export const TimeBar: React.FC<TimeBarProps> = ({
                       aria-label={`${caseItem.id}, ${caseItem.status}, opened ${formatCaseOpenedDate(caseItem.createdAt)}`}
                       className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 size-11 flex items-center justify-center outline-none cursor-pointer z-10 group"
                     >
-                      <span className={`size-2.5 rounded-full ring-2 ring-background transition-transform group-hover:scale-150 group-focus-visible:scale-150 shadow-xs ${statusClass}`} />
+                      <span
+                        className={`rounded-full transition-transform shadow-xs ${statusClass} ${
+                          isSelected
+                            ? 'size-3.5 ring-2 ring-primary ring-offset-2 ring-offset-background scale-125'
+                            : 'size-2.5 ring-2 ring-background group-hover:scale-150 group-focus-visible:scale-150'
+                        }`}
+                      />
                     </button>
                   }
                 />

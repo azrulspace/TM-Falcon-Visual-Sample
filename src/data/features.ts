@@ -1,89 +1,87 @@
-import { mapPoles, mapMarkers } from './map.ts';
-import { devices } from './devices.ts';
+import { stagingDevices, stagingAssets } from './overviewStagingFixtures.ts';
 import { formatId } from '../lib/utils.ts';
 
 export interface FeatureItem {
-  id: string; // Formatted ID e.g. AST-001, CBL-001, DEV-001
+  id: string; // e.g. TPG_F001, TPG_C001, DEV-001, GS6306423
   rawId: string;
-  type: 'pole' | 'span' | 'device';
+  type: 'rt' | 'fdc' | 'device' | 'pole' | 'span';
   name: string;
+  alias?: string;
+  serial?: string;
   status?: 'active' | 'offline' | 'stale' | 'online' | 'maintenance' | 'planned';
   site: string;
   hasLocation: boolean;
-  coordinates?: { x: number; y: number } | null;
+  coordinates?: { x?: number; y?: number; lat: number; lng: number } | null;
   detail?: string;
+  category?: string;
+  featureState?: string;
+  sampleFiller?: boolean;
 }
 
-// 1. Poles (120 total)
-const poles: FeatureItem[] = Array.from({ length: 120 }, (_, i) => {
-  const num = i + 1;
-  const id = `AST-${String(num).padStart(3, '0')}`;
-  const rawId = `AST_${String(num).padStart(3, '0')}`;
-  const poleCoord = i < mapPoles.length ? mapPoles[i] : null;
-  // A few poles beyond mapped range lack coordinates (showing "No map location")
-  const hasLoc = Boolean(poleCoord);
+// 1. RT Features (8 records: TPG_F001..TPG_F007, TPG_F999-0033)
+const rtFeatures: FeatureItem[] = stagingAssets
+  .filter((a) => a.type === 'rt')
+  .map((a) => ({
+    id: a.code,
+    rawId: a.code,
+    type: 'rt',
+    name: a.name,
+    site: a.site,
+    hasLocation: a.hasLocation,
+    coordinates: a.hasLocation ? { lat: a.coordinates.lat, lng: a.coordinates.lng } : null,
+    detail: a.category,
+    category: a.category,
+    featureState: a.featureState,
+    sampleFiller: a.sampleFiller,
+  }));
 
-  return {
-    id,
-    rawId,
-    type: 'pole',
-    name: `Distribution Pole ${id}`,
-    status: 'active',
-    site: i < 60 ? 'Teluk Panglima Garang' : 'Kuching Sector',
-    hasLocation: hasLoc,
-    coordinates: poleCoord ? { x: poleCoord[0], y: poleCoord[1] } : null,
-    detail: poleCoord ? `Coordinates: ${poleCoord[0]}, ${poleCoord[1]}` : 'No coordinates surveyed',
-  };
-});
+// 2. FDC Features (50 records: TPG_C001..TPG_C050)
+const fdcFeatures: FeatureItem[] = stagingAssets
+  .filter((a) => a.type === 'fdc')
+  .map((a) => ({
+    id: a.code,
+    rawId: a.code,
+    type: 'fdc',
+    name: a.name,
+    site: a.site,
+    hasLocation: a.hasLocation,
+    coordinates: a.hasLocation ? { lat: a.coordinates.lat, lng: a.coordinates.lng } : null,
+    detail: a.category,
+    category: a.category,
+    featureState: a.featureState,
+    sampleFiller: a.sampleFiller,
+  }));
 
-// 2. Cable Spans (114 total)
-const cableSpans: FeatureItem[] = Array.from({ length: 114 }, (_, i) => {
-  const num = i + 1;
-  const id = `CBL-${String(num).padStart(3, '0')}`;
-  const rawId = `CBL_${String(num).padStart(3, '0')}`;
-  // Spans without coordinate endpoints appear with "No map location"
-  const hasLoc = num <= 85;
+// 3. Devices (2 records in active Teluk Panglima Garang site: DEV-001, GS6306423)
+const deviceFeatures: FeatureItem[] = stagingDevices.map((d) => ({
+  id: formatId(d.id),
+  rawId: d.rawId,
+  type: 'device',
+  name: d.name,
+  alias: d.alias,
+  serial: d.serial,
+  status: d.status,
+  site: d.site,
+  hasLocation: d.hasLocation,
+  coordinates: { x: d.coordinates.x, y: d.coordinates.y, lat: d.coordinates.lat, lng: d.coordinates.lng },
+  detail: d.type ? `${d.type} • ${d.connectivity}` : d.connectivity,
+  sampleFiller: false,
+}));
 
-  return {
-    id,
-    rawId,
-    type: 'span',
-    name: `Fibre Route Span ${id}`,
-    status: num % 12 === 0 ? 'maintenance' : 'active',
-    site: num <= 57 ? 'Teluk Panglima Garang Trunk' : 'Kuching Feeder Branch',
-    hasLocation: hasLoc,
-    coordinates: hasLoc ? { x: 340 + ((i * 17) % 360), y: 380 + ((i * 13) % 240) } : null,
-    detail: `Single-Mode Fibre • ${(0.8 + (num % 5) * 0.4).toFixed(1)} km`,
-  };
-});
-
-// 3. Devices (4 primary devices in the active staging area)
-const initialDevs: FeatureItem[] = devices.slice(0, 4).map((d) => {
-  const m = mapMarkers.find((mk) => mk.id === d.id);
-  return {
-    id: formatId(d.id),
-    rawId: d.id,
-    type: 'device',
-    name: d.name || d.id,
-    status: d.status as any,
-    site: d.site,
-    hasLocation: Boolean(m),
-    coordinates: m ? { x: m.x, y: m.y } : null,
-    detail: `${d.type} • ${d.status.toUpperCase()}`,
-  };
-});
-
-// Total: 120 poles + 114 cable spans + 4 devices = 238 total features
+// Total Features: 8 RT + 50 FDC + 2 Devices = 60 total features
 export const allFeatures: FeatureItem[] = [
-  ...initialDevs,
-  ...poles,
-  ...cableSpans,
+  ...rtFeatures,
+  ...fdcFeatures,
+  ...deviceFeatures,
 ];
 
 export const featureCounts = {
-  total: allFeatures.length, // 238
-  poles: poles.length, // 120
-  spans: cableSpans.length, // 114
-  devices: initialDevs.length, // 4
-  attentionDevices: devices.filter((d) => d.status === 'offline' || d.status === 'stale').length, // 4
+  total: allFeatures.length, // 60
+  rt: rtFeatures.length, // 8
+  fdc: fdcFeatures.length, // 50
+  devices: deviceFeatures.length, // 2
+  onlineDevices: deviceFeatures.filter((d) => d.status === 'online').length, // 2
+  poles: 0,
+  spans: 0,
+  attentionDevices: 0,
 };

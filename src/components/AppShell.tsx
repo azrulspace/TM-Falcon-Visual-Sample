@@ -34,10 +34,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { GlobalSearchCommand } from './GlobalSearchCommand';
 import { navigationConfig, type NavItem } from '@/config/navigation';
+import { OVERVIEW_Z_INDEX } from './overview/overviewLayers';
 
 export const AppShell = ({ children }: { children: React.ReactNode }) => {
   const {
@@ -104,13 +104,23 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
   );
   const [searchOpen, setSearchOpen] = useState(false);
   const overview = useOverview();
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [unreadNotifications, setUnreadNotifications] = useState(3);
-  const notificationsList = useMemo(() => [
-    { id: '1', title: 'Critical Encroachment', desc: 'Monkey detected near 24-core fiber on DEV-002', time: '10m ago', deviceId: 'DEV_002' },
-    { id: '2', title: 'Device Telemetry Stale', desc: 'DEV-003 heartbeat delayed by 25 minutes', time: '25m ago', deviceId: 'DEV_003' },
-    { id: '3', title: 'High Risk Cable Segment', desc: 'SEG-02 flagged for inspection under Rule v1', time: '40m ago', deviceId: 'SEG_02' },
-  ], []);
+
+  const handleHeaderBellClick = useCallback(() => {
+    if (location.pathname !== '/overview') {
+      overview.setSummaryFilter(null);
+      overview.setActivePanel('attention');
+      navigate('/overview');
+      return;
+    }
+    if (overview.activePanel === 'attention') {
+      overview.setActivePanel(null);
+      overview.setSummaryFilter(null);
+    } else {
+      overview.closePopup();
+      overview.setSummaryFilter(null);
+      overview.setActivePanel('attention');
+    }
+  }, [location.pathname, navigate, overview]);
 
   const [currentTime, setCurrentTime] = useState(() => formatStagingLiveClock(new Date()));
 
@@ -283,7 +293,10 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
     <Tooltip.Provider delayDuration={150}>
       <div className="flex flex-col h-[100dvh] w-full min-h-[100dvh] max-h-[100dvh] overflow-hidden bg-background text-foreground">
         {/* Header adhering strictly to Section 5.1 (Single toggle, brand, search, notifications, live data, MYT clock, location, avatar) */}
-        <header className="h-[60px] border-b border-border bg-card flex items-center justify-between px-4 sm:px-6 z-30 shrink-0 select-none gap-4 transition-colors">
+        <header
+          style={{ zIndex: OVERVIEW_Z_INDEX.headerAndBars }}
+          className="h-[60px] border-b border-border bg-card flex items-center justify-between px-4 sm:px-6 shrink-0 select-none gap-4 transition-colors"
+        >
           {/* Left: TM Logo & Single Sidebar Toggle */}
           <div className="flex items-center gap-3 shrink-0">
             <Link to="/overview" className="flex items-center gap-2.5" aria-label="Falcon Overview">
@@ -355,62 +368,37 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               </button>
             )}
 
-            {/* Notifications Popover */}
-            <Popover open={notificationsOpen} onOpenChange={setNotificationsOpen}>
-              <PopoverTrigger render={
+            {/* Needs Attention Bell (Synced with Floating Bell & OverviewContext) */}
+            <Tooltip.Root>
+              <Tooltip.Trigger asChild>
                 <button
                   type="button"
-                  className="relative size-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-                  aria-label="Notifications"
+                  onClick={handleHeaderBellClick}
+                  aria-expanded={isOverview && overview.activePanel === 'attention'}
+                  aria-controls="needs-attention-panel"
+                  aria-label={`Needs attention (${overview.bellBadgeCount})`}
+                  className={`relative size-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                    isOverview && overview.activePanel === 'attention'
+                      ? 'bg-primary/15 text-primary ring-1 ring-primary/40'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                  }`}
                 >
                   <Bell className="size-4" />
-                  {unreadNotifications > 0 && (
-                    <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-destructive ring-2 ring-card" />
+                  {overview.bellBadgeCount > 0 && (
+                    <span className="absolute top-1 right-1 size-2 rounded-full bg-destructive ring-2 ring-card" />
                   )}
                 </button>
-              } />
-              <PopoverContent align="end" side="bottom" sideOffset={8} className="w-80 p-0 bg-popover border border-border shadow-xl rounded-xl z-50 text-xs overflow-hidden">
-                <div className="flex items-center justify-between p-3 border-b border-border bg-muted/40">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-foreground">Notifications</span>
-                    {unreadNotifications > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-destructive text-white font-bold">
-                        {unreadNotifications} new
-                      </span>
-                    )}
-                  </div>
-                  {unreadNotifications > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setUnreadNotifications(0)}
-                      className="text-[11px] text-primary hover:underline cursor-pointer"
-                    >
-                      Mark all read
-                    </button>
-                  )}
-                </div>
-
-                <div className="max-h-72 overflow-y-auto divide-y divide-border/60">
-                  {notificationsList.map((notif) => (
-                    <div
-                      key={notif.id}
-                      onClick={() => {
-                        overview.setSelectedId(notif.deviceId);
-                        if (location.pathname !== '/overview') navigate('/overview');
-                        setNotificationsOpen(false);
-                      }}
-                      className="p-2.5 hover:bg-muted/50 cursor-pointer transition-colors flex flex-col gap-1"
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-semibold text-foreground truncate">{notif.title}</span>
-                        <span className="text-[10px] text-muted-foreground whitespace-nowrap font-mono">{notif.time}</span>
-                      </div>
-                      <span className="text-[11px] text-muted-foreground line-clamp-2">{notif.desc}</span>
-                    </div>
-                  ))}
-                </div>
-              </PopoverContent>
-            </Popover>
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Content
+                  side="bottom"
+                  sideOffset={6}
+                  className="bg-popover text-popover-foreground border border-border shadow-md px-2 py-1 rounded text-xs z-50"
+                >
+                  Needs attention ({overview.bellBadgeCount})
+                </Tooltip.Content>
+              </Tooltip.Portal>
+            </Tooltip.Root>
 
             {/* Live Data status dropdown */}
             <DropdownMenu>
@@ -710,7 +698,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
         <GlobalSearchCommand open={searchOpen} onOpenChange={setSearchOpen} />
 
         {/* Main Body with Sidebar + Viewport */}
-        <div className="flex flex-1 overflow-hidden relative">
+        <div className="flex flex-1 min-h-0 overflow-hidden relative">
           {/* Left Sidebar: 80px fixed labeled rail in tablet landscape, hidden in portrait, 72/264px desktop */}
           {!isTabletPortrait && (
             <aside
@@ -1143,7 +1131,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
           </Sheet>
 
           {/* Main Workspace: Full Bleed for Overview (p-0) */}
-          <main className={`flex-1 flex flex-col min-w-0 h-full max-h-full ${isOverview ? 'overflow-hidden p-0 relative' : 'overflow-y-auto p-4 lg:p-6'}`}>
+          <main className={`flex-1 flex flex-col min-w-0 min-h-0 h-full max-h-full ${isOverview ? 'overflow-hidden p-0 relative' : 'overflow-y-auto p-4 lg:p-6'}`}>
             {!isOverview &&
               !location.pathname.startsWith('/events') &&
               !location.pathname.startsWith('/assets/poles') &&

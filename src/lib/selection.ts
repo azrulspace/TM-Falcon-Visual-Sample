@@ -5,8 +5,14 @@ import { mapMarkers, mapPoles } from '../data/map.ts';
 import { segments } from '../data/segments.ts';
 import { cases } from '../data/cases.ts';
 import type { FalconCase } from '../types/cases.ts';
+import {
+  allOverviewEvents,
+  stagingDevices,
+  stagingCases,
+  stagingAssets,
+} from '../data/overviewStagingFixtures.ts';
 
-export type EntityType = 'event' | 'device' | 'pole' | 'span' | 'case';
+export type EntityType = 'event' | 'device' | 'pole' | 'asset' | 'span' | 'case';
 
 export interface SelectedEntity {
   type: EntityType;
@@ -51,6 +57,7 @@ export function parseSelectionFromUrl(search: string): { type: EntityType; id: s
       const lower = typeParam.toLowerCase();
       if (lower.startsWith('event')) type = 'event';
       else if (lower.startsWith('device')) type = 'device';
+      else if (lower.startsWith('asset')) type = 'asset';
       else if (lower.startsWith('pole')) type = 'pole';
       else if (lower.startsWith('span') || lower.startsWith('cable')) type = 'span';
       else if (lower.startsWith('case')) type = 'case';
@@ -58,7 +65,8 @@ export function parseSelectionFromUrl(search: string): { type: EntityType; id: s
       // Inferred from ID prefix
       const idUpper = idParam.toUpperCase();
       if (idUpper.startsWith('EVT')) type = 'event';
-      else if (idUpper.startsWith('DEV')) type = 'device';
+      else if (idUpper.startsWith('DEV') || idUpper.startsWith('GS') || idUpper.startsWith('KT')) type = 'device';
+      else if (idUpper.startsWith('TPG_')) type = 'asset';
       else if (idUpper.startsWith('AST') || idUpper.startsWith('POL')) type = 'pole';
       else if (idUpper.startsWith('CBL')) type = 'span';
       else if (idUpper.startsWith('CAS')) type = 'case';
@@ -83,13 +91,15 @@ export function buildSelectionQueryString(type: EntityType | null, id: string | 
  */
 export function resolveEntityData(type: EntityType, id: string): ResolvedEntityData {
   const normId = formatId(id);
-  const rawId = id.replace(/-/g, '_');
+  const rawId = /^(TPG|TGP)_/i.test(id) ? id : id.replace(/-/g, '_');
 
   let coordinates: { x: number; y: number; lat?: number; lng?: number } | null = null;
   let hasLocation = true;
   let title = normId;
   let subtitle: string | undefined;
   let relatedSpanId: string | null = null;
+  let extraData: Record<string, any> | undefined;
+  let entitySite: string | undefined;
 
   let eventMatch: FalconEvent | null = null;
   let devMatch: (typeof devices)[0] | null = null;
@@ -101,6 +111,33 @@ export function resolveEntityData(type: EntityType, id: string): ResolvedEntityD
 
   switch (type) {
     case 'event': {
+      const stagingEvt = allOverviewEvents.find((e) => formatId(e.id) === normId || e.rawId === rawId);
+      if (stagingEvt) {
+        title = stagingEvt.title;
+        subtitle = `Captured ${stagingEvt.capturedDisplayMYT}`;
+        relatedSpanId = null;
+        deviceStatus = 'online';
+        deviceSerial = 'SN_DEV_001';
+        coordinates = {
+          x: 260,
+          y: 310,
+          lat: stagingEvt.location.lat,
+          lng: stagingEvt.location.lng,
+        };
+        hasLocation = true;
+        eventMatch = {
+          id: stagingEvt.id,
+          type: stagingEvt.title,
+          device: stagingEvt.deviceId,
+          captured: stagingEvt.capturedDisplayMYT,
+          priority: stagingEvt.priority.toLowerCase() as any,
+          location: stagingEvt.location,
+          detection: stagingEvt.detection,
+          snapshots: stagingEvt.snapshotUrl ? [stagingEvt.snapshotUrl] : ['/monkey-fiber.jpg'],
+        } as any;
+        break;
+      }
+
       eventMatch = events.find((e) => formatId(e.id) === normId) || null;
       if (eventMatch) {
         title = eventMatch.type;
@@ -145,6 +182,36 @@ export function resolveEntityData(type: EntityType, id: string): ResolvedEntityD
     }
 
     case 'device': {
+      const stagingDev = stagingDevices.find(
+        (d) => formatId(d.id) === normId || d.rawId === rawId || d.name === id || d.alias === id || d.serial === id
+      );
+      if (stagingDev) {
+        title = stagingDev.name;
+        subtitle = stagingDev.type ? `${stagingDev.type} • ${stagingDev.site}` : stagingDev.site;
+        deviceStatus = stagingDev.status;
+        deviceSerial = stagingDev.serial;
+        coordinates = {
+          x: stagingDev.coordinates.x,
+          y: stagingDev.coordinates.y,
+          lat: stagingDev.coordinates.lat,
+          lng: stagingDev.coordinates.lng,
+        };
+        hasLocation = true;
+        devMatch = {
+          id: stagingDev.rawId,
+          name: stagingDev.name,
+          type: stagingDev.type || 'Camera',
+          lifecycle: 'Active',
+          site: stagingDev.site,
+          status: stagingDev.status,
+          lastContact: `${stagingDev.lastContactMinutesAgo} min ago`,
+          serial: stagingDev.serial,
+          battery: stagingDev.batteryPercent,
+          location: `${stagingDev.coordinates.lat}, ${stagingDev.coordinates.lng}`,
+        } as any;
+        break;
+      }
+
       devMatch = devices.find((d) => formatId(d.id) === normId || d.id === rawId) || null;
       if (devMatch) {
         title = normId;
@@ -165,7 +232,32 @@ export function resolveEntityData(type: EntityType, id: string): ResolvedEntityD
       break;
     }
 
+    case 'asset':
     case 'pole': {
+      const stagingA = stagingAssets.find(
+        (a) => a.code === id || a.id === id || formatId(a.id) === normId
+      );
+      if (stagingA) {
+        title = stagingA.name;
+        subtitle = `${stagingA.category} • ${stagingA.site}`;
+        entitySite = stagingA.site;
+        hasLocation = stagingA.hasLocation;
+        coordinates = stagingA.hasLocation
+          ? { x: 0, y: 0, lat: stagingA.coordinates.lat, lng: stagingA.coordinates.lng }
+          : null;
+        extraData = {
+          code: stagingA.code,
+          name: stagingA.name,
+          group: stagingA.group,
+          assetType: stagingA.type,
+          category: stagingA.category,
+          featureState: stagingA.featureState,
+          site: stagingA.site,
+          sampleFiller: stagingA.sampleFiller,
+        };
+        break;
+      }
+
       title = normId;
       subtitle = 'Utility Distribution Pole';
       const numMatch = id.match(/\d+/);
@@ -198,6 +290,23 @@ export function resolveEntityData(type: EntityType, id: string): ResolvedEntityD
     }
 
     case 'case': {
+      const stagingC = stagingCases.find((c) => formatId(c.id) === normId);
+      if (stagingC) {
+        title = stagingC.title;
+        subtitle = `Case ${stagingC.id} • ${stagingC.status}`;
+        coordinates = { x: 260, y: 310, lat: stagingC.location.lat, lng: stagingC.location.lng };
+        hasLocation = true;
+        caseMatch = {
+          id: stagingC.id,
+          title: stagingC.title,
+          status: stagingC.status,
+          assignee: stagingC.assignee,
+          sourceEventId: stagingC.sourceEventId,
+          createdAt: stagingC.createdAt,
+        } as any;
+        break;
+      }
+
       caseMatch = cases.find((c) => formatId(c.id) === normId || c.id === rawId) || null;
       if (caseMatch) {
         title = caseMatch.title;
@@ -232,5 +341,7 @@ export function resolveEntityData(type: EntityType, id: string): ResolvedEntityD
     relatedSpanId,
     deviceStatus,
     deviceSerial,
+    site: entitySite,
+    data: extraData,
   };
 }

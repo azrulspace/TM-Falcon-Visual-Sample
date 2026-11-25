@@ -1,26 +1,20 @@
 import React from 'react';
 import {
   Camera,
-  RadioTower,
-  Cpu,
-  Radar,
-  MapPin,
   Battery,
   Clock,
-  Shield,
-  AlertTriangle,
   ExternalLink,
-  Navigation,
-  Video,
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { formatId } from '@/lib/utils';
 import { useOverview } from '@/contexts/OverviewContext';
-import { useAssets } from '@/contexts/AssetsContext';
 import type { ResolvedEntity } from '@/lib/selection';
-import { devices } from '@/data/devices';
-import { formatAbsoluteMYT } from '@/lib/dateTime';
+import {
+  stagingDevices,
+  stagingAttentionEvents,
+  HEARTBEAT_THRESHOLD_MINUTES,
+} from '@/data/overviewStagingFixtures';
 
 export interface DevicePopupContentProps {
   entity: ResolvedEntity;
@@ -30,191 +24,172 @@ export interface DevicePopupContentProps {
 export const DevicePopupContent: React.FC<DevicePopupContentProps> = ({ entity, onClose }) => {
   const navigate = useNavigate();
   const { selectEntity } = useOverview();
-  const { getDeviceById } = useAssets();
 
-  const richDev = getDeviceById(entity.rawId) || getDeviceById(entity.id);
+  // Find staging device record
+  const stagingDev = stagingDevices.find(
+    (d) => formatId(d.id) === entity.id || d.rawId === entity.rawId || d.name === entity.name
+  );
 
-  // Find underlying device record (prefer live AssetsContext registry)
-  const dev =
-    devices.find((d) => d.id === entity.rawId || formatId(d.id) === entity.id) ||
-    entity.device ||
-    null;
+  const displayId = stagingDev?.id || entity.id;
+  const displayName = stagingDev?.name || entity.name || displayId;
+  const alias = stagingDev?.alias;
+  const deviceType = stagingDev?.type || 'Camera';
+  const serialNumber = stagingDev?.serial || 'SN_DEV_001';
+  const model = stagingDev?.model;
+  const manufacturer = stagingDev?.manufacturer;
 
-  const displayId = richDev?.identifier || entity.id;
-  const deviceType = richDev?.type || dev?.type || 'Camera';
-  const poleId = richDev?.installedPoleId || (dev?.asset ? formatId(dev.asset) : 'AST-006');
-  const serialNumber = richDev?.serial || dev?.serial || entity.deviceSerial || 'SN_DEV_004';
-  const siteName = richDev?.siteName || dev?.site || entity.data?.site || 'Teluk Panglima Garang';
-  const model = richDev?.model || dev?.model || 'Pilot sensor';
-  const manufacturer = richDev?.manufacturer || dev?.manufacturer || 'Sample vendor';
+  // Heartbeat threshold check (CONFIRM WITH DEVELOPER)
+  const lastContactMinutes = stagingDev?.lastContactMinutesAgo ?? 13;
+  const isHeartbeatDegraded = lastContactMinutes > HEARTBEAT_THRESHOLD_MINUTES;
+  const connectivityStatus = isHeartbeatDegraded ? 'Offline' : (stagingDev?.connectivity || 'Online');
 
-  const lastContactDisplay = richDev?.lastContactAt
-    ? formatAbsoluteMYT(richDev.lastContactAt, { showSeconds: false })
-    : dev?.lastContact
-    ? dev.lastContact
-    : 'No contact recorded';
-  const batteryDisplay =
-    richDev?.batteryPercent !== undefined && richDev?.batteryPercent !== null
-      ? `${richDev.batteryPercent}%`
-      : (dev as any)?.battery
-      ? `${(dev as any).battery}%`
-      : 'Not reported';
-  const protectionDisplay = (dev as any)?.protection || 'No protection recorded';
+  const registryStatus = stagingDev?.registryStatus || 'Registered'; // Neutral tag, CONFIRM WITH DEVELOPER
+  const batteryDisplay = stagingDev?.batteryPercent !== null && stagingDev?.batteryPercent !== undefined
+    ? `${stagingDev.batteryPercent}%`
+    : '—';
 
-  const eventCount =
-    richDev !== undefined
-      ? richDev.allEventsCount
-      : entity.id === 'DEV-004'
-      ? 117
-      : entity.id === 'DEV-001'
-      ? 11
-      : 0;
-
-  const renderSemanticIcon = () => {
-    const t = deviceType.toLowerCase();
-    if (t.includes('lidar')) return <Radar className="size-4 text-primary shrink-0" />;
-    if (t.includes('tower')) return <RadioTower className="size-4 text-primary shrink-0" />;
-    if (t.includes('gateway')) return <Cpu className="size-4 text-primary shrink-0" />;
-    return <Camera className="size-4 text-primary shrink-0" />;
-  };
+  const totalEventCount = stagingDev?.eventCount ?? 149;
+  const latestEvents = stagingAttentionEvents.slice(0, 4);
+  const olderCount = Math.max(0, totalEventCount - 4);
 
   return (
-    <div className="space-y-3.5" data-testid="device-popup-content">
-      {/* 1. Device Type & Identification */}
-      <div className="space-y-1">
+    <div className="space-y-3" data-testid="device-popup-content">
+      {/* 1. Device Identification & Model */}
+      <div className="space-y-0.5">
         <div className="flex items-center gap-2">
-          {renderSemanticIcon()}
+          <Camera className="size-4 text-primary shrink-0" />
           <h3 className="text-sm font-bold text-foreground leading-snug">
-            {entity.name || entity.id}
+            {displayName} {alias && <span className="font-normal text-muted-foreground">({alias})</span>}
           </h3>
         </div>
         <p className="text-[11px] text-muted-foreground">
-          {manufacturer} • {model}
+          {manufacturer && model ? `${manufacturer} • ${model}` : 'Serial ' + serialNumber}
         </p>
       </div>
 
-      {/* 2. Hardware Identifiers & Telemetry Grid */}
+      {/* 2. Device Specifications & Registry Status */}
       <div className="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-muted/40 border border-border text-xs">
         <div>
-          <span className="text-[10px] text-muted-foreground block">Device ID</span>
-          <span className="font-mono font-medium text-primary">{entity.id}</span>
-        </div>
-        <div>
-          <span className="text-[10px] text-muted-foreground block">Serial number</span>
-          <span className="font-mono text-muted-foreground">{serialNumber}</span>
-        </div>
-        <div>
-          <span className="text-[10px] text-muted-foreground block flex items-center gap-1">
-            <Clock className="size-3 text-muted-foreground/70" />
-            Last contact
+          <span className="text-[10px] text-muted-foreground block">Type</span>
+          <span className="font-medium text-foreground text-[11px]">
+            {deviceType || '—'}
           </span>
-          <span className="font-mono text-foreground text-[11px]">{lastContactDisplay}</span>
         </div>
         <div>
-          <span className="text-[10px] text-muted-foreground block flex items-center gap-1">
-            <Battery className="size-3 text-muted-foreground/70" />
-            Battery
+          <span className="text-[10px] text-muted-foreground block">Registry status</span>
+          {/* Neutral tag per rule 10 */}
+          <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-medium bg-muted text-muted-foreground border border-border">
+            {registryStatus}
           </span>
-          <span className="text-muted-foreground text-[11px] italic">{batteryDisplay}</span>
         </div>
       </div>
 
-      {/* 3. Asset & Site Installation Location */}
-      <div className="p-2.5 rounded-lg bg-muted/30 border border-border/60 space-y-2 text-xs">
-        {/* Installed on Pole */}
+      {/* 3. Current Health (Single Connectivity status, Last contact, Battery) */}
+      <div className="space-y-1.5 p-2.5 rounded-lg bg-muted/30 border border-border/60 text-xs">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block">
+          Current health
+        </span>
+        <div className="grid grid-cols-3 gap-2 pt-0.5">
+          <div>
+            <span className="text-[10px] text-muted-foreground block">Connectivity</span>
+            <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-medium uppercase font-sans bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              {connectivityStatus}
+            </span>
+          </div>
+          <div>
+            <span className="text-[10px] text-muted-foreground block flex items-center gap-1">
+              <Clock className="size-3 text-muted-foreground/70" />
+              Last contact
+            </span>
+            <span className="font-mono text-foreground text-[11px]">
+              {lastContactMinutes} min ago
+            </span>
+          </div>
+          <div>
+            <span className="text-[10px] text-muted-foreground block flex items-center gap-1">
+              <Battery className="size-3 text-muted-foreground/70" />
+              Battery
+            </span>
+            <span className="font-mono text-foreground text-[11px]">
+              {batteryDisplay}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Events Captured (4 latest + "and 145 older") */}
+      <div className="space-y-1.5 p-2.5 rounded-lg bg-muted/30 border border-border/60 text-xs">
         <div className="flex items-center justify-between">
-          <span className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
-            <MapPin className="size-3.5 text-muted-foreground/80" />
-            Mounted on pole
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Events captured ({totalEventCount})
           </span>
           <button
             type="button"
-            onClick={() => selectEntity('pole', poleId, { fly: true })}
-            className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer flex items-center gap-1"
-            title={`Select pole ${poleId}`}
+            onClick={() => {
+              onClose();
+              navigate(`/events?device=${displayId}`);
+            }}
+            className="text-[10px] font-medium text-primary hover:underline cursor-pointer"
           >
-            <span>{poleId}</span>
-            <Navigation className="size-2.5" />
+            View all
           </button>
         </div>
 
-        {/* Site Location */}
-        <div className="flex items-center justify-between border-t border-border/40 pt-1.5">
-          <span className="text-muted-foreground text-[11px]">Site name</span>
-          <span className="text-foreground text-[11px] truncate max-w-[180px]">{siteName}</span>
-        </div>
-
-        {/* Surge / Physical Protection */}
-        <div className="flex items-center justify-between border-t border-border/40 pt-1.5">
-          <span className="text-muted-foreground flex items-center gap-1 text-[11px]">
-            <Shield className="size-3 text-muted-foreground/70" />
-            Protection
-          </span>
-          <span className="text-muted-foreground text-[11px] italic">{protectionDisplay}</span>
-        </div>
-      </div>
-
-      {/* 4. Events Captured Summary */}
-      <div className="flex items-center justify-between p-2 rounded-lg bg-muted/30 text-xs">
-        <span className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
-          <AlertTriangle className="size-3.5 text-amber-500/80" />
-          Recorded events
-        </span>
-        {eventCount > 0 ? (
-          <Link
-            to={`/events?device=${entity.id}`}
-            onClick={onClose}
-            className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-          >
-            <span>{eventCount} captured</span>
-            <ExternalLink className="size-3" />
-          </Link>
+        {totalEventCount === 0 ? (
+          <div className="text-[11px] text-muted-foreground pt-1">
+            No events captured yet.
+          </div>
         ) : (
-          <span className="text-muted-foreground text-[11px] italic">No events captured</span>
+          <div className="space-y-1 font-mono text-[11px] pt-1">
+            {latestEvents.map((evt) => (
+              <div
+                key={evt.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => selectEntity('event', evt.id, { fly: true })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') selectEntity('event', evt.id, { fly: true });
+                }}
+                className="flex items-center justify-between text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+              >
+                <span className="font-semibold text-primary">{evt.id}</span>
+                <span className="font-sans text-[10.5px] truncate max-w-[170px] text-foreground/90">
+                  {evt.title}
+                </span>
+              </div>
+            ))}
+            {olderCount > 0 && (
+              <div className="text-[10.5px] text-muted-foreground italic pt-0.5">
+                and {olderCount} older
+              </div>
+            )}
+          </div>
         )}
       </div>
+    </div>
+  );
+};
 
-      {/* 5. Footer Actions */}
-      <div className="pt-2 border-t border-border flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            onClick={() => {
-              onClose();
-              navigate(`/assets/inventory/devices/${encodeURIComponent(displayId)}`);
-            }}
-            className="h-8 px-3 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs cursor-pointer flex items-center gap-1.5"
-          >
-            <span>View device</span>
-            <ExternalLink className="size-3" />
-          </Button>
+export const DevicePopupFooter: React.FC<DevicePopupContentProps> = ({ entity, onClose }) => {
+  const navigate = useNavigate();
+  const stagingDev = stagingDevices.find(
+    (d) => formatId(d.id) === entity.id || d.rawId === entity.rawId || d.name === entity.name
+  );
+  const displayId = stagingDev?.id || entity.id;
 
-          {deviceType.toLowerCase().includes('camera') && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                onClose();
-                navigate(`/live/${encodeURIComponent(displayId)}?autostart=1`);
-              }}
-              className="h-8 px-2.5 text-xs font-medium border-border hover:bg-muted text-primary cursor-pointer flex items-center gap-1.5"
-            >
-              <Video className="size-3 text-primary" />
-              <span>Watch live</span>
-            </Button>
-          )}
-        </div>
-
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => selectEntity('pole', poleId, { fly: true })}
-          className="h-8 px-2.5 text-xs font-medium bg-card dark:bg-popover border border-border hover:border-border-strong text-secondary-foreground hover:text-foreground cursor-pointer flex items-center gap-1.5"
-        >
-          <Navigation className="size-3 text-secondary-foreground" />
-          <span>Open pole on map</span>
-        </Button>
-      </div>
+  return (
+    <div className="w-full flex items-center justify-between gap-2" data-testid="device-popup-footer">
+      <Button
+        size="sm"
+        onClick={() => {
+          onClose();
+          navigate(`/assets/inventory/devices/${encodeURIComponent(displayId)}`);
+        }}
+        className="h-8 px-3 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs cursor-pointer flex items-center gap-1.5"
+      >
+        <span>View device</span>
+        <ExternalLink className="size-3" />
+      </Button>
     </div>
   );
 };

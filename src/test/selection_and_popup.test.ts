@@ -108,23 +108,21 @@ test('Entity Resolution: resolves pole AST-002 and span SEG_02', () => {
   assert.ok(span.relatedSpanId);
 });
 
-test('Feature Data: exact 238 total features breakdown (120 poles + 114 cable spans + 4 devices)', async () => {
+test('Feature Data: exact 60 staging features breakdown (8 RT + 50 FDC + 2 devices)', async () => {
   const { allFeatures, featureCounts } = await import('../data/features.ts');
-  assert.equal(allFeatures.length, 238);
-  assert.equal(featureCounts.total, 238);
-  assert.equal(featureCounts.poles, 120);
-  assert.equal(featureCounts.spans, 114);
-  assert.equal(featureCounts.devices, 4);
-  assert.equal(featureCounts.attentionDevices, 4);
+  assert.equal(allFeatures.length, 60);
+  assert.equal(featureCounts.total, 60);
+  assert.equal(featureCounts.rt, 8);
+  assert.equal(featureCounts.fdc, 50);
+  assert.equal(featureCounts.devices, 2);
+  assert.equal(featureCounts.onlineDevices, 2);
 
-  // Unlocated features check (beyond GIS survey range)
-  const unlocatedPoles = allFeatures.filter((f) => f.type === 'pole' && !f.hasLocation);
-  assert.ok(unlocatedPoles.length > 0);
-  assert.equal(unlocatedPoles[0].id, 'AST-043');
-
-  // Located features check (matches mapPoles surveyed points)
-  const locatedPoles = allFeatures.filter((f) => f.type === 'pole' && f.hasLocation);
-  assert.equal(locatedPoles.length, 42);
+  // All 58 assets + 2 devices have coordinates in Teluk Panglima Garang
+  const locatedFeatures = allFeatures.filter((f) => f.hasLocation);
+  assert.equal(locatedFeatures.length, 60);
+  assert.equal(locatedFeatures[0].id, 'TPG_F001');
+  assert.ok(locatedFeatures.some((f) => f.id === 'DEV-001'));
+  assert.ok(locatedFeatures.some((f) => f.id === 'GS6306423'));
 });
 
 test('Phase 4: Accurate wording contracts (no None, no duplicate Offline, separate serial from ID)', () => {

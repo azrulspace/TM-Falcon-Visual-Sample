@@ -966,6 +966,111 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
               );
             }
 
+            // Staging Teluk Panglima Garang parity: DEV_001 at Jalan Manggis has attention events & co-located cases
+            if (m.id === 'DEV_001') {
+              const isDev001Selected =
+                isSelected ||
+                (selectedEntity &&
+                  (selectedEntity.id.startsWith('EVT') ||
+                    selectedEntity.id.startsWith('CAS') ||
+                    selectedEntity.id === 'DEV-001'));
+
+              return (
+                <g
+                  key={m.id}
+                  transform={`translate(${m.x}, ${m.y})`}
+                  className="cursor-pointer transition-all duration-150 hover:scale-115"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onMarkerClick('EVT-0394');
+                    selectEntity('event', 'EVT-0394', { fly: true, source: 'map' });
+                  }}
+                  onMouseEnter={(e) => {
+                    const rect = containerRef.current?.getBoundingClientRect();
+                    if (rect) {
+                      setHoveredMarker(m);
+                      setHoverPos({
+                        x: e.clientX - rect.left,
+                        y: e.clientY - rect.top,
+                      });
+                    }
+                  }}
+                  onMouseLeave={() => setHoveredMarker(null)}
+                >
+                  {/* Selection range circle & glowing cyan pulse ring */}
+                  {isDev001Selected && (
+                    <>
+                      <circle
+                        r="48"
+                        fill="rgba(0, 210, 255, 0.08)"
+                        stroke="rgba(0, 210, 255, 0.35)"
+                        strokeDasharray="4 4"
+                      />
+                      <circle
+                        r="20"
+                        fill="none"
+                        stroke="#00d2ff"
+                        strokeWidth="2.5"
+                        className="animate-pulse"
+                      />
+                    </>
+                  )}
+
+                  {/* Outer blue circular marker with exclamation mark */}
+                  <circle
+                    r="13"
+                    fill="#2563eb"
+                    stroke="#FFFFFF"
+                    strokeWidth="2"
+                    filter="drop-shadow(0px 3px 6px rgba(0,0,0,0.6))"
+                  />
+                  <text
+                    y="4.5"
+                    textAnchor="middle"
+                    fill="#FFFFFF"
+                    fontSize="13"
+                    fontWeight="bold"
+                    fontFamily="sans-serif"
+                  >
+                    !
+                  </text>
+
+                  {/* Badge 'C' on top-right for co-located cases */}
+                  <g transform="translate(10, -9)">
+                    <circle
+                      r="6"
+                      fill="#9333ea"
+                      stroke="#FFFFFF"
+                      strokeWidth="1.2"
+                    />
+                    <text
+                      y="2.5"
+                      textAnchor="middle"
+                      fill="#FFFFFF"
+                      fontSize="7.5"
+                      fontWeight="bold"
+                      fontFamily="sans-serif"
+                    >
+                      C
+                    </text>
+                  </g>
+
+                  {/* Marker label: Jalan Manggis */}
+                  <text
+                    x="18"
+                    y="4"
+                    fill="#FFFFFF"
+                    fontSize="11"
+                    fontWeight="600"
+                    fontFamily="sans-serif"
+                    filter="drop-shadow(0px 1px 3px rgba(0,0,0,0.9))"
+                  >
+                    Jalan Manggis
+                  </text>
+                </g>
+              );
+            }
+
             // Online devices: 22x22 halo with green body and white ring (Section 4.10)
             const isOnlineDimmed = summaryFilter === 'attention' || summaryFilter === 'events';
             return (
@@ -1119,7 +1224,13 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
           }}
           badge={
             activePopup.type === 'event' && activePopup.data.event?.priority ? (
-              <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+              <span
+                className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                  activePopup.data.event.priority.toLowerCase() === 'low'
+                    ? 'bg-sky-500/10 text-sky-400 border border-sky-500/20'
+                    : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                }`}
+              >
                 {activePopup.data.event.priority} priority
               </span>
             ) : activePopup.type === 'device' ? (
@@ -1143,8 +1254,14 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
                 Active
               </span>
             ) : activePopup.type === 'case' ? (
-              <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">
-                {activePopup.data.status || 'Open'}
+              <span
+                className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                  (activePopup.data.caseItem?.status || activePopup.data.status) === 'In progress'
+                    ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30'
+                    : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                }`}
+              >
+                {activePopup.data.caseItem?.status || activePopup.data.status || 'Open'}
               </span>
             ) : null
           }

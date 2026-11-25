@@ -282,6 +282,7 @@ export function formatStagingLiveClock(dateInput?: string | number | Date | null
   return `${formatted} MYT`;
 }
 
+
 /**
  * Timeline window start label format matching staging:
  * e.g. "27 Oct, 1:49 pm"
@@ -342,5 +343,63 @@ export function formatStagingShortMYT(dateInput: string | number | Date | null |
 
   return `${formatted} MYT`;
 }
+
+/**
+ * Formats absolute date and time for overview popups in Asia/Kuala_Lumpur (MYT).
+ * e.g. "Nov 25, 2026, 2:49 PM MYT"
+ */
+export function formatOverviewPopupMYT(dateInput: string | number | Date | null | undefined): string {
+  if (!dateInput) return '—';
+  const date = parseDate(dateInput);
+  if (!date) return '—';
+
+  const formatted = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'Asia/Kuala_Lumpur',
+  }).format(date);
+
+  return `${formatted} MYT`;
+}
+
+/**
+ * Formats relative time for Overview per spec:
+ * - Below 60 minutes: "N min ago"
+ * - Below 24 hours: "N h ago"
+ * - Older: "23 Nov" (day + month)
+ */
+export function formatOverviewRelativeMYT(
+  dateInput: string | number | Date | null | undefined,
+  nowInput?: string | number | Date | null
+): string {
+  if (!dateInput) return '—';
+  const date = parseDate(dateInput);
+  if (!date) return '—';
+
+  const now = nowInput ? (parseDate(nowInput) ?? getServerNow()) : getServerNow();
+  const diffMs = now.getTime() - date.getTime();
+  const diffSeconds = Math.max(0, Math.floor(diffMs / 1000));
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  const diffHours = Math.floor(diffMinutes / 60);
+
+  if (diffMinutes < 60) {
+    return `${Math.max(1, diffMinutes)} min ago`;
+  }
+
+  if (diffHours < 24) {
+    return `${diffHours} h ago`;
+  }
+
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'Asia/Kuala_Lumpur',
+  }).format(date);
+}
+
 
 

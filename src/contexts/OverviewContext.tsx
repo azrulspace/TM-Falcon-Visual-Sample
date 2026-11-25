@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
-import { devices as initialDevices } from '@/data/devices';
 import { formatId } from '@/lib/utils';
 import {
   type EntityType,
@@ -9,8 +8,29 @@ import {
   parseSelectionFromUrl,
 } from '@/lib/selection';
 import type { LayerVisibility } from '@/components/overview/LayerRail';
+import { getOverviewMetrics, CHIP_COUNT_MODE } from '@/data/overviewStagingFixtures';
 
 export type KpiFilter = 'all' | 'online' | 'offline' | 'stale' | 'attention';
+
+export interface StagingMapLayers {
+  assets: boolean;
+  devices: boolean;
+  signal: boolean;
+  cameraActivity: boolean;
+  cases: boolean;
+  risk: boolean;
+  // Asset sub-layers (Map controls)
+  rt: boolean;
+  fdc: boolean;
+  fdp: boolean;
+  // Cable sub-layers (Map controls, 0 cables at site)
+  fcbl: boolean;
+  fdcbl: boolean;
+  jnt: boolean;
+  trunk: boolean;
+}
+
+export type MapStyleMode = 'satellite' | 'street';
 
 export interface OverviewContextType {
   // Device & KPI filters
@@ -45,11 +65,20 @@ export interface OverviewContextType {
   setActivePanel: React.Dispatch<React.SetStateAction<'attention' | 'assets' | null>>;
   togglePanel: (panel: 'attention' | 'assets') => void;
 
-  // Map layers
+  // Map layers (Legacy + Staging GIS Map Layers)
   activeLayers: LayerVisibility;
   setActiveLayers: React.Dispatch<React.SetStateAction<LayerVisibility>>;
   toggleLayer: (key: keyof LayerVisibility) => void;
   resetLayers: () => void;
+
+  stagingMapLayers: StagingMapLayers;
+  toggleStagingLayer: (key: keyof StagingMapLayers) => void;
+  setAssetSubLayer: (key: 'rt' | 'fdc' | 'fdp', checked: boolean) => void;
+  setCableSubLayer: (key: 'fcbl' | 'fdcbl' | 'jnt' | 'trunk', checked: boolean) => void;
+  mapStyle: MapStyleMode;
+  setMapStyle: (style: MapStyleMode) => void;
+  is3dEnabled: boolean;
+  setIs3dEnabled: (enabled: boolean) => void;
 
   // Notifications/Toasts (e.g. "Devices layer turned on to show DEV-001")
   toastNotification: string | null;
@@ -59,7 +88,7 @@ export interface OverviewContextType {
   flyToSignal: {
     id: string;
     type: EntityType;
-    coordinates: { x: number; y: number } | null;
+    coordinates: { x: number; y: number; lat?: number; lng?: number } | null;
     timestamp: number;
   } | null;
 
@@ -73,6 +102,8 @@ export interface OverviewContextType {
   toggleSummaryFilter: (filter: 'events' | 'cases' | 'attention') => void;
   assetTypeFilter: 'all' | 'pole' | 'span' | 'device';
   setAssetTypeFilter: React.Dispatch<React.SetStateAction<'all' | 'pole' | 'span' | 'device'>>;
+  chipCountMode: 'list' | 'map';
+  setChipCountMode: (mode: 'list' | 'map') => void;
   eventsCount: number;
   openCasesCount: number;
   needingAttentionCount: number;
@@ -80,6 +111,7 @@ export interface OverviewContextType {
   devicesCount: number;
 
   // Calculated single source of truth counts
+  bellBadgeCount: number;
   totalDevices: number;
   onlineDevices: number;
   offlineDevices: number;
@@ -91,7 +123,10 @@ export interface OverviewContextType {
   cablesLengthKm: number;
   camerasCount: number;
   sitesCount: number;
-  totalFeaturesCount: number; // 238 = 120 poles + 114 cables + 4 devices
+  totalFeaturesCount: number; // 60 = 8 RT + 50 FDC + 2 devices
+  rtCount: number;
+  fdcCount: number;
+  unlocatedAssetsCount: number;
 
   // Time & Live simulation state
   timeMode: 'Active now' | 'History';
@@ -153,14 +188,33 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     []
   );
 
+  const closePopup = useCallback(() => {
+    setActivePopup(null);
+    setSelectedIdState(null);
+    setSelectedEntity(null);
+    setResolvedEntity(null);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('type');
+      url.searchParams.delete('id');
+      window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+    }
+  }, []);
+
   const togglePanel = useCallback(
     (panel: 'attention' | 'assets') => {
-      setActivePanel((current) => (current === panel ? null : panel));
+      setActivePanel((current) => {
+        const next = current === panel ? null : panel;
+        if (next && next !== current) {
+          closePopup();
+        }
+        return next;
+      });
     },
-    [setActivePanel]
+    [setActivePanel, closePopup]
   );
 
-  // Active layers
+  // Active layers (legacy compat)
   const [activeLayers, setActiveLayers] = useState<LayerVisibility>({
     events: true,
     devices: true,
@@ -169,6 +223,73 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     cctv: true,
     sites: true,
   });
+
+  // Staging GIS Map Layers (Section 6 defaults: Devices, Signal, Cases ON; Assets, Camera activity, Risk OFF)
+  const [stagingMapLayers, setStagingMapLayers] = useState<StagingMapLayers>({
+    assets: false,
+    devices: true,
+    signal: true,
+    cameraActivity: false,
+    cases: true,
+    risk: false,
+    // Map controls defaults: RT and FDC checked, FDP unchecked
+    rt: true,
+    fdc: true,
+    fdp: false,
+    // Cable layers: all unchecked (0 cables at site)
+    fcbl: false,
+    fdcbl: false,
+    jnt: false,
+    trunk: false,
+  });
+
+  const [mapStyle, setMapStyleState] = useState<MapStyleMode>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('falcon_overview_map_style');
+      if (saved === 'street' || saved === 'satellite') return saved;
+    }
+    return 'satellite';
+  });
+
+  const setMapStyle = useCallback((style: MapStyleMode) => {
+    setMapStyleState(style);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('falcon_overview_map_style', style);
+    }
+  }, []);
+
+  const [is3dEnabled, setIs3dEnabled] = useState<boolean>(false);
+
+  const toggleStagingLayer = useCallback((key: keyof StagingMapLayers) => {
+    setStagingMapLayers((prev) => {
+      if (key === 'assets') {
+        const nextAssets = !prev.assets;
+        // If turning Assets ON when both RT and FDC were unchecked, turn both back ON
+        if (nextAssets && !prev.rt && !prev.fdc) {
+          return { ...prev, assets: true, rt: true, fdc: true };
+        }
+        return { ...prev, assets: nextAssets };
+      }
+      return { ...prev, [key]: !prev[key] };
+    });
+  }, []);
+
+  const setAssetSubLayer = useCallback((key: 'rt' | 'fdc' | 'fdp', checked: boolean) => {
+    setStagingMapLayers((prev) => {
+      const next = { ...prev, [key]: checked };
+      // If both RT and FDC are unchecked, Assets toolbar toggle becomes inactive
+      if (!next.rt && !next.fdc) {
+        next.assets = false;
+      } else if (checked && (key === 'rt' || key === 'fdc')) {
+        next.assets = true;
+      }
+      return next;
+    });
+  }, []);
+
+  const setCableSubLayer = useCallback((key: 'fcbl' | 'fdcbl' | 'jnt' | 'trunk', checked: boolean) => {
+    setStagingMapLayers((prev) => ({ ...prev, [key]: checked }));
+  }, []);
 
   const toggleLayer = useCallback((key: keyof LayerVisibility) => {
     setActiveLayers((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -189,7 +310,7 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [flyToSignal, setFlyToSignal] = useState<{
     id: string;
     type: EntityType;
-    coordinates: { x: number; y: number } | null;
+    coordinates: { x: number; y: number; lat?: number; lng?: number } | null;
     timestamp: number;
   } | null>(null);
 
@@ -224,13 +345,10 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           return null;
         }
         // Activate
+        setActivePanelState('attention');
         if (filter === 'attention') {
-          setActivePanelState('attention');
           setKpiFilterState('attention');
-        } else if (filter === 'events') {
-          setActivePanelState('attention');
-          setKpiFilterState('all');
-        } else if (filter === 'cases') {
+        } else {
           setKpiFilterState('all');
         }
         return filter;
@@ -239,26 +357,33 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     []
   );
 
-  // Single source of truth counts
-  const totalDevices = initialDevices.length; // 15
-  const onlineDevices = useMemo(() => initialDevices.filter((d) => d.status.toLowerCase() === 'online').length, []); // 11
-  const offlineDevices = useMemo(() => initialDevices.filter((d) => d.status.toLowerCase() === 'offline').length, []); // 2
-  const staleDevices = useMemo(() => initialDevices.filter((d) => d.status.toLowerCase() === 'stale').length, []); // 2
-  const needingAttentionCount = 3; // Staging target: "3 Devices needing attention"
-  const attentionDevices = needingAttentionCount; // 3
+  const [chipCountMode, setChipCountMode] = useState<'list' | 'map'>(CHIP_COUNT_MODE);
+  const metrics = useMemo(() => getOverviewMetrics(chipCountMode), [chipCountMode]);
+
+  // Single source of truth counts derived from staging fixtures
+  const totalDevices = metrics.devicesCount; // 2
+  const onlineDevices = metrics.onlineDevicesCount; // 2
+  const offlineDevices = 0;
+  const staleDevices = 0;
+  const needingAttentionCount = metrics.attentionDevicesCount; // 0 Devices needing attention
+  const bellBadgeCount = metrics.bellBadgeCount; // 33
+  const attentionDevices = metrics.bellBadgeCount; // 33 for bell button badge
 
   // Events & Cases counts matching staging target
-  const eventsCount = 1; // 1 Events (Latest per device)
-  const openCasesCount = 0; // 0 Open cases (Not yet closed)
+  const eventsCount = metrics.eventsChipCount; // 30 in list mode, 1 in map mode
+  const openCasesCount = metrics.openCasesCount; // 3
 
   // Asset counts matching staging
-  const polesCount = 120; // 120 Poles
-  const cableSpansCount = 114; // 114 Cable spans
-  const cablesLengthKm = 114; // Backward compatibility
-  const devicesCount = 4; // 4 Devices
-  const camerasCount = 6;
-  const sitesCount = 4;
-  const totalFeaturesCount = 238; // 120 poles + 114 cables + 4 devices = 238 Assets & devices
+  const polesCount = metrics.unlocatedAssetsCount; // 58 Assets
+  const cableSpansCount = metrics.cablesCount; // 0 Cables
+  const cablesLengthKm = 0;
+  const devicesCount = metrics.devicesCount; // 2 Devices
+  const camerasCount = 2;
+  const sitesCount = 1;
+  const totalFeaturesCount = metrics.totalAssetsBadgeCount; // 60 = 58 unlocated + 0 cables + 2 devices
+  const rtCount = metrics.rtCount; // 8
+  const fdcCount = metrics.fdcCount; // 50
+  const unlocatedAssetsCount = metrics.unlocatedAssetsCount; // 58
 
   const setKpiFilter = useCallback((filter: KpiFilter) => {
     setKpiFilterState((prev) => (prev === filter ? 'all' : filter));
@@ -290,26 +415,34 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
 
       const formattedId = formatId(id);
-      const rawId = id.replace(/-/g, '_');
+      const rawId = /^(TPG|TGP)_/i.test(id) ? id : id.replace(/-/g, '_');
       const resolved = resolveEntityData(type, id);
 
       setSelectedIdState(rawId);
       setSelectedEntity({ type, id: formattedId, rawId });
       setResolvedEntity(resolved);
 
-      // Check layer visibility: if layer is turned off, turn it on for the session and toast
-      if (type === 'device' && !activeLayers.devices) {
-        setActiveLayers((prev) => ({ ...prev, devices: true }));
-        setToastNotification(`Devices layer turned on to show ${formattedId}`);
-      } else if (type === 'event' && !activeLayers.events) {
-        setActiveLayers((prev) => ({ ...prev, events: true }));
-        setToastNotification(`Events layer turned on to show ${formattedId}`);
-      } else if (type === 'pole' && !activeLayers.poles) {
-        setActiveLayers((prev) => ({ ...prev, poles: true }));
-        setToastNotification(`Poles layer turned on to show ${formattedId}`);
-      } else if (type === 'span' && !activeLayers.cableRoutes) {
-        setActiveLayers((prev) => ({ ...prev, cableRoutes: true }));
-        setToastNotification(`Cables layer turned on to show ${formattedId}`);
+      // Ensure relevant GIS layer is visible when selecting an entity
+      if (type === 'device') {
+        if (!stagingMapLayers.devices) {
+          setStagingMapLayers((prev) => ({ ...prev, devices: true }));
+          setToastNotification(`Devices layer turned on to show ${formattedId}`);
+        }
+      } else if (type === 'asset' || type === 'pole') {
+        const assetGroup = resolved.data?.assetType as 'rt' | 'fdc' | undefined;
+        if (!stagingMapLayers.assets || (assetGroup && !stagingMapLayers[assetGroup])) {
+          setStagingMapLayers((prev) => ({
+            ...prev,
+            assets: true,
+            ...(assetGroup ? { [assetGroup]: true } : {}),
+          }));
+          setToastNotification(`Assets layer turned on to show ${formattedId}`);
+        }
+      } else if (type === 'case') {
+        if (!stagingMapLayers.cases) {
+          setStagingMapLayers((prev) => ({ ...prev, cases: true }));
+          setToastNotification(`Cases layer turned on to show ${formattedId}`);
+        }
       }
 
       // Update URL deep link
@@ -325,7 +458,12 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setFlyToSignal({
           id: formattedId,
           type,
-          coordinates: { x: resolved.coordinates.x, y: resolved.coordinates.y },
+          coordinates: {
+            x: resolved.coordinates.x,
+            y: resolved.coordinates.y,
+            lat: resolved.coordinates.lat,
+            lng: resolved.coordinates.lng,
+          },
           timestamp: Date.now(),
         });
       }
@@ -338,7 +476,7 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         data: resolved,
       });
     },
-    [activeLayers]
+    [stagingMapLayers]
   );
 
   const setSelectedId = useCallback(
@@ -350,6 +488,7 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       let type: EntityType = 'device';
       const upper = id.toUpperCase();
       if (upper.startsWith('EVT')) type = 'event';
+      else if (upper.startsWith('TPG_')) type = 'asset';
       else if (upper.startsWith('AST') || upper.startsWith('POL')) type = 'pole';
       else if (upper.startsWith('CBL')) type = 'span';
       else if (upper.startsWith('CAS')) type = 'case';
@@ -357,19 +496,6 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     },
     [selectEntity]
   );
-
-  const closePopup = useCallback(() => {
-    setActivePopup(null);
-    setSelectedIdState(null);
-    setSelectedEntity(null);
-    setResolvedEntity(null);
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('type');
-      url.searchParams.delete('id');
-      window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
-    }
-  }, []);
 
   const clearSelection = useCallback(() => {
     closePopup();
@@ -404,11 +530,17 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     toggleSummaryFilter,
     assetTypeFilter,
     setAssetTypeFilter,
+    chipCountMode,
+    setChipCountMode,
     eventsCount,
     openCasesCount,
     needingAttentionCount,
     cableSpansCount,
     devicesCount,
+    bellBadgeCount,
+    rtCount,
+    fdcCount,
+    unlocatedAssetsCount,
     kpiFilter,
     setKpiFilter,
     clearKpiFilters,
@@ -428,6 +560,14 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setActiveLayers,
     toggleLayer,
     resetLayers,
+    stagingMapLayers,
+    toggleStagingLayer,
+    setAssetSubLayer,
+    setCableSubLayer,
+    mapStyle,
+    setMapStyle,
+    is3dEnabled,
+    setIs3dEnabled,
     toastNotification,
     setToastNotification,
     flyToSignal,
