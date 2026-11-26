@@ -4,6 +4,7 @@ import {
   ClipboardList,
   ShieldAlert,
   MapPinned,
+  Map as MapIcon,
   BarChart3,
   Settings,
   HardDrive,
@@ -143,7 +144,7 @@ export const navigationConfig: NavSection[] = [
     items: [
       {
         id: 'assets-devices',
-        label: 'Assets & devices',
+        label: 'Assets and devices',
         icon: MapPinned,
         route: '/assets/poles',
         description: 'Poles, fibre cables, spans, and telemetry IoT devices',
@@ -155,16 +156,23 @@ export const navigationConfig: NavSection[] = [
             route: '/assets/poles',
           },
           {
-            id: 'assets-cable-spans',
-            label: 'Cable spans',
-            icon: Layers,
-            route: '/assets/cable-spans',
-          },
-          {
             id: 'inventory-register',
             label: 'Devices',
             icon: HardDrive,
             route: '/assets/inventory',
+          },
+          {
+            id: 'assets-maps',
+            label: 'Asset Maps',
+            icon: MapIcon,
+            route: '/assets/maps',
+            description: 'Inventory map of assets, cables, rollers and installed devices',
+          },
+          {
+            id: 'assets-cable-spans',
+            label: 'Cable spans',
+            icon: Layers,
+            route: '/assets/cable-spans',
           },
           {
             id: 'devices-fleet',

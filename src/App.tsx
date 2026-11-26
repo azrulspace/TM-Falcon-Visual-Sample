@@ -16,6 +16,7 @@ import EventDetail from './pages/EventDetail';
 import Risk from './pages/Risk';
 import Poles from './pages/Poles';
 import PoleDetail from './pages/PoleDetail';
+import AssetMaps from './pages/AssetMaps';
 import CableSpans from './pages/CableSpans';
 import Inventory from './pages/Inventory';
 import VendorDiscovery from './pages/VendorDiscovery';
@@ -68,6 +69,7 @@ export default function App() {
                       <Route path="/assets" element={<Navigate to="/assets/poles" replace />} />
                       <Route path="/assets/poles" element={<ProtectedRoute><Poles /></ProtectedRoute>} />
                       <Route path="/assets/poles/:id" element={<ProtectedRoute><PoleDetail /></ProtectedRoute>} />
+                      <Route path="/assets/maps" element={<ProtectedRoute><AssetMaps /></ProtectedRoute>} />
                       <Route path="/assets/cable-spans" element={<ProtectedRoute><CableSpans /></ProtectedRoute>} />
                       <Route path="/assets/inventory" element={<ProtectedRoute><Inventory /></ProtectedRoute>} />
                       <Route path="/assets/devices" element={<ProtectedRoute><Inventory /></ProtectedRoute>} />

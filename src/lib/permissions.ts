@@ -93,6 +93,36 @@ export function getRoleFromAccountLabel(accountLabel: string | null | undefined)
   return 'Admin';
 }
 
+export interface AssetMapPermissions {
+  role: UserRole;
+  canViewAssetMaps: boolean;
+  viewDisabledReason?: string;
+}
+
+/**
+ * Computes RBAC permissions for Asset Maps (same view access as Assets).
+ */
+export function getAssetMapPermissions(
+  role: UserRole,
+  overrideDenied = false
+): AssetMapPermissions {
+  if (overrideDenied) {
+    return {
+      role,
+      canViewAssetMaps: false,
+      viewDisabledReason: 'You do not have permission to view Asset Maps. Contact an administrator for Assets read access.',
+    };
+  }
+  const canView = role === 'Admin' || role === 'System' || role === 'Operator' || role === 'Field';
+  return {
+    role,
+    canViewAssetMaps: canView,
+    viewDisabledReason: canView
+      ? undefined
+      : 'Permission required: Assets read access is required to view Asset Maps.',
+  };
+}
+
 /**
  * Computes RBAC + backend capability permissions for Poles actions.
  */

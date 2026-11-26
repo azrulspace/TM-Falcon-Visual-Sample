@@ -123,13 +123,15 @@ export const GlobalSearchCommand: React.FC<GlobalSearchCommandProps> = ({
             return (
               <CommandItem
                 key={item.id + item.route}
-                value={`${item.fullPath.join(' ')} ${item.label}`}
+                value={`Go to ${item.label} ${item.fullPath.join(' ')}`}
                 onSelect={() => handleNavSelect(item.route)}
                 className="flex items-center gap-2 cursor-pointer"
               >
                 <Icon className="size-4 text-primary shrink-0" />
                 <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-foreground">{item.label}</span>
+                  <span className="text-xs font-semibold text-foreground">
+                    {item.id === 'assets-maps' ? 'Go to Asset Maps' : item.label}
+                  </span>
                   <span className="text-[11px] text-muted-foreground">
                     {item.fullPath.join(' › ')}
                   </span>

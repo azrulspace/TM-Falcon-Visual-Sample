@@ -68,6 +68,8 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
   );
 
   const isOverview = location.pathname === '/overview';
+  const isAssetMaps = location.pathname === '/assets/maps';
+  const isFullBleedMap = isOverview || isAssetMaps;
 
   // Mobile navigation drawer (< 1024px)
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -186,6 +188,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
     if (path === '/overview') return ['Overview'];
     if (path.startsWith('/events')) return ['Events', 'Event inbox'];
     if (path.startsWith('/risk')) return ['Risk & preventive', 'Risk overview'];
+    if (path === '/assets/maps') return ['Assets and devices', 'Asset Maps'];
     if (path === '/assets/poles') return ['Assets and devices', 'Poles'];
     if (path.startsWith('/assets/poles/')) {
       const poleId = decodeURIComponent(path.split('/')[3] || '');
@@ -1130,9 +1133,9 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
             </SheetContent>
           </Sheet>
 
-          {/* Main Workspace: Full Bleed for Overview (p-0) */}
-          <main className={`flex-1 flex flex-col min-w-0 min-h-0 h-full max-h-full ${isOverview ? 'overflow-hidden p-0 relative' : 'overflow-y-auto p-4 lg:p-6'}`}>
-            {!isOverview &&
+          {/* Main Workspace: Full Bleed for Map-First Pages (Overview & Asset Maps) */}
+          <main className={`flex-1 flex flex-col min-w-0 min-h-0 h-full max-h-full ${isFullBleedMap ? 'overflow-hidden p-0 relative' : 'overflow-y-auto p-4 lg:p-6'}`}>
+            {!isFullBleedMap &&
               !location.pathname.startsWith('/events') &&
               !location.pathname.startsWith('/assets/poles') &&
               !location.pathname.startsWith('/assets/cable-spans') &&
