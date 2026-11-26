@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, Loader2, ShieldCheck } from 'lucide-react';
+import { ChevronDown, ChevronRight, Loader2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -54,11 +54,11 @@ export const RiskConfirmDialog: React.FC<RiskConfirmDialogProps> = ({
         {/* Risk Level Row */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">Risk level</span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {diff.levelChanged && diff.fromLevel ? (
               <>
                 <PriorityBadge priority={diff.fromLevel} size="sm" />
-                <span className="text-xs text-muted-foreground">to</span>
+                <ChevronRight className="size-3.5 text-muted-foreground stroke-[1.5]" />
                 <PriorityBadge priority={diff.toLevel} size="sm" />
               </>
             ) : (
@@ -73,28 +73,25 @@ export const RiskConfirmDialog: React.FC<RiskConfirmDialogProps> = ({
         {/* Note Row */}
         <div className="flex flex-col gap-2 pt-2.5 border-t border-border">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">Note</span>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-foreground">
-                {diff.noteChanged ? 'Changed' : 'Unchanged'}
-              </span>
-              {diff.noteChanged && (
-                <button
-                  type="button"
-                  onClick={() => setShowNoteDiff((v) => !v)}
-                  data-testid="risk-confirm-show-changes-btn"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
-                >
-                  <span>{showNoteDiff ? 'Hide changes' : 'Show changes'}</span>
-                  <ChevronDown
-                    className={cn(
-                      'size-3.5 transition-transform stroke-[1.5]',
-                      showNoteDiff && 'rotate-180'
-                    )}
-                  />
-                </button>
-              )}
-            </div>
+            <span className="text-xs text-muted-foreground">
+              {diff.noteChanged ? 'Note: changed' : 'Note: unchanged'}
+            </span>
+            {diff.noteChanged && (
+              <button
+                type="button"
+                onClick={() => setShowNoteDiff((v) => !v)}
+                data-testid="risk-confirm-show-changes-btn"
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+              >
+                <span>{showNoteDiff ? 'Hide changes' : 'Show changes'}</span>
+                <ChevronDown
+                  className={cn(
+                    'size-3.5 transition-transform stroke-[1.5]',
+                    showNoteDiff && 'rotate-180'
+                  )}
+                />
+              </button>
+            )}
           </div>
 
           {diff.noteChanged && showNoteDiff && (
@@ -104,12 +101,12 @@ export const RiskConfirmDialog: React.FC<RiskConfirmDialogProps> = ({
             >
               {diff.fromNote && (
                 <div className="flex flex-col gap-0.5">
-                  <span className="text-xs text-muted-foreground">Previous</span>
-                  <p className="text-xs text-muted-foreground line-through">{diff.fromNote}</p>
+                  <span className="text-xs font-medium text-muted-foreground">Before</span>
+                  <p className="text-xs text-muted-foreground">{diff.fromNote}</p>
                 </div>
               )}
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">Updated</span>
+              <div className="flex flex-col gap-0.5 pt-1.5 border-t border-border">
+                <span className="text-xs font-medium text-muted-foreground">After</span>
                 <p className="text-xs text-foreground">{diff.toNote}</p>
               </div>
             </div>
@@ -125,20 +122,24 @@ export const RiskConfirmDialog: React.FC<RiskConfirmDialogProps> = ({
         )}
       </div>
 
-      {/* True Consequences */}
+      {/* True Consequences (exact Section 4.3 wording) */}
       <div className="flex flex-col gap-1.5 text-xs text-muted-foreground leading-5">
         <span className="font-semibold text-foreground">What happens next</span>
         <ul className="list-disc pl-4 space-y-1">
-          <li>This adjustment is recorded in the audit log with your name, timestamp (MYT), and reason.</li>
-          <li>The original AI assessment is kept and can be viewed or restored at any time.</li>
-          {diff.levelChanged && (
-            <li>The event priority badge updates to {diff.toLevel} to reflect your field assessment.</li>
+          <li>Recorded in the audit log with your name and the time.</li>
+          <li>The AI assessment is kept.</li>
+          {diff.levelChanged && diff.fromLevel && (
+            <li>
+              Event priority changes from {diff.fromLevel} to {diff.toLevel}.
+            </li>
           )}
           {caseId && (
-            <li>Linked case {formatId(caseId)} is not automatically changed.</li>
+            <li data-testid="risk-confirm-linked-case-consequence">
+              Case {formatId(caseId)} is not changed. Its activity log will record this adjustment.
+            </li>
           )}
           {isPreviewMode && (
-            <li>Preview mode: this change is saved in local browser storage only.</li>
+            <li>Preview mode: stored in session storage only, not saved to the server.</li>
           )}
         </ul>
       </div>

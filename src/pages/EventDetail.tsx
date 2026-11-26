@@ -166,6 +166,7 @@ export default function EventDetail() {
   const [isSavingRisk, setIsSavingRisk] = useState(false);
   const [isRestoringRisk, setIsRestoringRisk] = useState(false);
   const [riskSaveError, setRiskSaveError] = useState<string | null>(null);
+  const [riskSaveErrorIsPermission, setRiskSaveErrorIsPermission] = useState(false);
   const [riskConflict, setRiskConflict] = useState<RiskConflictDetails | null>(null);
   const [riskLiveAnnouncement, setRiskLiveAnnouncement] = useState('');
 
@@ -355,6 +356,7 @@ export default function EventDetail() {
     if (!event || isSavingRisk) return;
     setIsSavingRisk(true);
     setRiskSaveError(null);
+    setRiskSaveErrorIsPermission(false);
     setRiskConflict(null);
     try {
       const params = new URLSearchParams(location.search);
@@ -394,6 +396,7 @@ export default function EventDetail() {
         if (result.code === 'CONFLICT' && result.conflict) {
           setRiskConflict(result.conflict);
         } else {
+          setRiskSaveErrorIsPermission(result.code === 'FORBIDDEN');
           setRiskSaveError(result.message);
         }
         return;
@@ -821,6 +824,7 @@ export default function EventDetail() {
                   onCancel={handleRequestCancelRisk}
                   onReviewAndSave={() => setConfirmRiskOpen(true)}
                   saveError={riskSaveError}
+                  saveErrorIsPermission={riskSaveErrorIsPermission}
                   onRetrySave={handleConfirmSaveRisk}
                   conflict={riskConflict}
                   onReloadConflict={() => {

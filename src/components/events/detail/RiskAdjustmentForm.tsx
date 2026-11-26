@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { AlertTriangle, ChevronDown, Info, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Info, Lock, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
@@ -38,6 +38,7 @@ export interface RiskAdjustmentFormProps {
   onCancel: () => void;
   onReviewAndSave: () => void;
   saveError?: string | null;
+  saveErrorIsPermission?: boolean;
   onRetrySave?: () => void;
   conflict?: RiskConflictDetails | null;
   onReloadConflict?: () => void;
@@ -57,6 +58,7 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
   onCancel,
   onReviewAndSave,
   saveError = null,
+  saveErrorIsPermission = false,
   onRetrySave,
   conflict = null,
   onReloadConflict,
@@ -127,23 +129,29 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
       data-testid="risk-adjustment-form"
       className="flex flex-col gap-5 text-xs font-sans"
     >
-      {/* Inline Save Error Banner (keeps form open & preserves input) */}
+      {/* Inline Save Error or Lost-Permission Banner (keeps form open & preserves input) */}
       {saveError && (
         <div
           role="alert"
-          data-testid="risk-save-error"
+          data-testid={saveErrorIsPermission ? 'risk-permission-error' : 'risk-save-error'}
           className="p-3.5 rounded-lg bg-red-500/10 border border-red-500/30 flex flex-wrap items-start justify-between gap-3"
         >
           <div className="flex items-start gap-2.5 min-w-0 flex-1">
-            <AlertTriangle className="size-4 text-red-500 shrink-0 mt-0.5 stroke-[1.5]" />
+            {saveErrorIsPermission ? (
+              <Lock className="size-4 text-red-500 shrink-0 mt-0.5 stroke-[1.5]" />
+            ) : (
+              <AlertTriangle className="size-4 text-red-500 shrink-0 mt-0.5 stroke-[1.5]" />
+            )}
             <div className="flex flex-col gap-0.5">
               <span className="font-semibold text-foreground text-xs">
-                Could not save risk assessment
+                {saveErrorIsPermission
+                  ? 'Permission required'
+                  : 'Could not save risk assessment'}
               </span>
               <span className="text-xs text-muted-foreground">{saveError}</span>
             </div>
           </div>
-          {onRetrySave && (
+          {!saveErrorIsPermission && onRetrySave && (
             <Button
               type="button"
               variant="outline"
