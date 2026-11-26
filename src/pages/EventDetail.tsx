@@ -128,13 +128,18 @@ export default function EventDetail() {
   const [riskConflict, setRiskConflict] = useState<RiskConflictDetails | null>(null);
   const [riskLiveAnnouncement, setRiskLiveAnnouncement] = useState('');
 
+  // Stable primitive signature to prevent effect re-firing on unrelated EventsContext updates
+  const aiRiskRef = useRef(viewModel?.aiRisk ?? null);
+  aiRiskRef.current = viewModel?.aiRisk ?? null;
+  const capturedRef = useRef(viewModel?.captured ?? null);
+  capturedRef.current = viewModel?.captured ?? null;
+  const aiRiskSignature = `${viewModel?.aiRisk?.status ?? 'none'}:${viewModel?.aiRisk?.riskLevel ?? ''}:${viewModel?.aiRisk?.summary ?? ''}`;
+
   // Hydrate persisted adjustment & history from RiskAssessmentAdapter
   useEffect(() => {
     if (!event?.id) return;
     let cancelled = false;
-    const aiRisk = viewModel?.aiRisk ?? null;
-    const captured = viewModel?.captured ?? null;
-    void riskAdapter.getState(event.id, aiRisk, captured).then((state) => {
+    void riskAdapter.getState(event.id, aiRiskRef.current, capturedRef.current).then((state) => {
       if (cancelled) return;
       setRiskAdjustment(state.adjustment);
       setRiskHistory(state.history);
@@ -145,7 +150,7 @@ export default function EventDetail() {
     return () => {
       cancelled = true;
     };
-  }, [event?.id, viewModel?.aiRisk, viewModel?.captured, riskAdapter, updateEventRiskOverride]);
+  }, [event?.id, aiRiskSignature, riskAdapter, updateEventRiskOverride]);
 
   const baselineRiskLevel: RiskLevel | null =
     riskAdjustment?.riskLevel ?? viewModel?.aiRisk?.riskLevel ?? null;

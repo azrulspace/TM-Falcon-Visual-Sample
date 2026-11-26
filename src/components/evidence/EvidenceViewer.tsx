@@ -574,7 +574,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
       data-testid="evidence-viewer-full"
     >
       {/* 1. Header with Channel, Rule Chips and Toolbar (V8, V14, V15) */}
-      <div className="h-12 px-4 flex items-center justify-between border-b border-border bg-muted/20 select-none">
+      <div className="h-12 px-4 flex items-center justify-between border-b border-border bg-card select-none">
         <div className="flex items-center gap-2.5">
           <Camera className="size-4 text-primary shrink-0 stroke-[1.5]" />
           <h2 className="text-sm font-semibold text-foreground">Evidence</h2>
@@ -686,8 +686,8 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
         </div>
       </div>
 
-      {/* 2. Main Stage (V2: canvas token background, centered contain, min-h 320px, max-h min(560px, 60vh), 1px border) */}
-      <div className="relative w-full min-h-[320px] max-h-[min(560px,60vh)] h-[440px] bg-background flex items-center justify-center overflow-hidden border-y border-border select-none">
+      {/* 2. Main Stage (Always dark media stage in both dark & light themes, 1px border) */}
+      <div className="relative w-full min-h-[320px] max-h-[min(560px,60vh)] h-[440px] bg-black flex items-center justify-center overflow-hidden border-y border-border select-none">
         {/* ================= SNAPSHOT TAB ================= */}
         {activeTab === 'snapshot' && (
           <div className="relative w-full h-full flex items-center justify-center overflow-hidden">

@@ -441,20 +441,25 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     addToast('success', `${id} marked as reviewed.`);
   }, [addToast, pushUndo]);
 
-  // Propagate risk assessment adjustment or restore to shared inbox state
+  // Propagate risk assessment adjustment or restore to shared inbox state (idempotent)
   const updateEventRiskOverride = useCallback(
     (id: string, riskLevel: 'Low' | 'Medium' | 'High', isAdjusted: boolean) => {
-      setRiskAdjustedEventIds((prev) => ({ ...prev, [id.toUpperCase()]: isAdjusted }));
-      setEvents((prev) =>
-        prev.map((e) =>
+      const upper = id.toUpperCase();
+      setRiskAdjustedEventIds((prev) =>
+        prev[upper] === isAdjusted ? prev : { ...prev, [upper]: isAdjusted }
+      );
+      setEvents((prev) => {
+        const target = prev.find((e) => e.id.toLowerCase() === id.toLowerCase());
+        if (!target || target.priority === riskLevel) return prev;
+        return prev.map((e) =>
           e.id.toLowerCase() === id.toLowerCase()
             ? {
                 ...e,
                 priority: riskLevel,
               }
             : e
-        )
-      );
+        );
+      });
     },
     []
   );

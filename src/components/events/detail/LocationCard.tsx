@@ -327,7 +327,7 @@ export const LocationCard: React.FC<LocationCardProps> = ({
             </span>
           </div>
 
-          {/* Map Zoom & Reset Controls (solid popover token, zero blur/shadow-md) */}
+          {/* Map Zoom & Reset Controls (solid popover token) */}
           <div className="absolute top-2.5 right-2.5 z-10 flex flex-col gap-1">
             <button
               type="button"
