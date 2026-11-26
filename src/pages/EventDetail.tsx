@@ -5,6 +5,7 @@ import { EvidenceViewer } from '@/components/evidence/EvidenceViewer';
 import { LocationCard } from '@/components/events/detail/LocationCard';
 import { KeyFactsCard } from '@/components/events/detail/KeyFactsCard';
 import { DetectionSpecificationCard } from '@/components/events/detail/DetectionSpecificationCard';
+import { RiskAssessmentCard } from '@/components/events/detail/RiskAssessmentCard';
 import { VendorDataCard } from '@/components/events/detail/VendorDataCard';
 import { AlertHistoryCard } from '@/components/events/detail/AlertHistoryCard';
 import { LightboxModal } from '@/components/events/dialogs/LightboxModal';
@@ -15,8 +16,10 @@ import { ResolveEventDialog } from '@/components/events/dialogs/ResolveEventDial
 import { VendorDataDialog } from '@/components/events/dialogs/VendorDataDialog';
 import { KeyboardShortcutsDialog } from '@/components/events/dialogs/KeyboardShortcutsDialog';
 import { useEvents } from '@/contexts/EventsContext';
+import { useAppContext } from '@/contexts/AppContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useEventDetail } from '@/hooks/useEventDetail';
+import { getEventRiskPermissions, getRoleFromAccountLabel } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import { Briefcase, ArrowLeft, Video, AlertTriangle } from 'lucide-react';
 import { formatEventDate } from '@/lib/dateTime';
@@ -29,9 +32,28 @@ export default function EventDetail() {
   const navigate = useNavigate();
   const location = useLocation();
   const { events, acknowledgeEvent } = useEvents();
+  const { accountLabel, previewDataMode } = useAppContext();
   const { addToast } = useToast();
   const { isTablet, orientation } = useUiMode();
   const isPortrait = isTablet && orientation === 'portrait';
+
+  const isPreviewMode = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return previewDataMode || params.get('preview') === '1';
+  }, [previewDataMode, location.search]);
+
+  const roleOverride = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get('role') || accountLabel;
+  }, [location.search, accountLabel]);
+
+  const riskPermissions = useMemo(
+    () =>
+      getEventRiskPermissions(getRoleFromAccountLabel(roleOverride), {
+        hasAdjustEndpoint: isPreviewMode,
+      }),
+    [roleOverride, isPreviewMode]
+  );
 
   // Load canonical ViewModel & neighbors via useEventDetail
   const {
@@ -358,6 +380,12 @@ export default function EventDetail() {
                 setLightboxOpen(true);
               }}
               onWatchLive={handleWatchLive}
+            />
+
+            <RiskAssessmentCard
+              aiRisk={vm?.aiRisk ?? null}
+              permissions={riskPermissions}
+              isPreviewMode={isPreviewMode}
             />
 
             {/* Single-column mobile/tablet inline operational context (<1280px) */}
