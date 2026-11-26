@@ -37,7 +37,10 @@ import {
   computeRiskAdjustmentDiff,
   validateRiskAdjustment,
 } from '@/lib/riskAssessment';
-import { createRiskAssessmentAdapter } from '@/adapters/riskAssessmentAdapter';
+import {
+  createRiskAssessmentAdapter,
+  getCurrentHistoryEntryId,
+} from '@/adapters/riskAssessmentAdapter';
 import {
   EVENT_RISK_PREVIEW_CHANGED_EVENT,
   getEventRiskPreviewSession,
@@ -162,7 +165,10 @@ export default function EventDetail() {
   const [confirmRiskOpen, setConfirmRiskOpen] = useState(false);
   const [unsavedRiskOpen, setUnsavedRiskOpen] = useState(false);
   const [restoreRiskOpen, setRestoreRiskOpen] = useState(false);
-  const [historySheetOpen, setHistorySheetOpen] = useState(false);
+  const [historySheetOpen, setHistorySheetOpen] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('openHistory') === '1';
+  });
   const [pendingNavAction, setPendingNavAction] = useState<(() => void) | null>(null);
   const [isSavingRisk, setIsSavingRisk] = useState(false);
   const [isRestoringRisk, setIsRestoringRisk] = useState(false);
@@ -1002,7 +1008,18 @@ export default function EventDetail() {
         onOpenChange={setHistorySheetOpen}
         eventId={formatId(event.id)}
         history={riskHistory}
+        currentEntryId={getCurrentHistoryEntryId(riskAdjustment, riskHistory)}
+        isCurrentlyAdjusted={Boolean(riskAdjustment)}
+        canRestore={riskPermissions.canRestoreAiRisk}
+        onRequestRestore={() => setRestoreRiskOpen(true)}
         isPreviewMode={isPreviewMode}
+        status={isPreviewMode ? previewSession.historyBehavior : 'normal'}
+        onRetryLoad={() => {
+          if (isPreviewMode) {
+            setPreviewSession((prev) => ({ ...prev, historyBehavior: 'normal' }));
+          }
+        }}
+        returnFocusRef={riskHistoryTriggerRef}
       />
 
       {/* Preview Lab (strictly excluded from default production builds) */}
