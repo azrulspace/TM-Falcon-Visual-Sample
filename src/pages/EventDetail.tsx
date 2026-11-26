@@ -150,6 +150,7 @@ export default function EventDetail() {
 
   // Risk adjustment & audit history state (Phase 5 adapter-backed persistence)
   const riskTitleRef = useRef<HTMLHeadingElement>(null);
+  const riskHistoryTriggerRef = useRef<HTMLButtonElement>(null);
   const [riskAdjustment, setRiskAdjustment] = useState<UserRiskAdjustment | null>(null);
   const [riskHistory, setRiskHistory] = useState<RiskHistoryEntry[]>([]);
   const [newerAiUnapplied, setNewerAiUnapplied] = useState<NewerAiAssessmentNotice | null>(null);
@@ -437,17 +438,21 @@ export default function EventDetail() {
     addToast,
   ]);
 
-  const handleConfirmRestoreRisk = useCallback(async () => {
+  const handleConfirmRestoreRisk = useCallback(async (restoreNote?: string) => {
     if (!event || isRestoringRisk) return;
     setIsRestoringRisk(true);
     try {
-      const actorName = (accountLabel || 'Ahmad Syukri').replace(/\s*\(sample\)\s*/i, '').trim();
+      const actorName = (accountLabel || 'Session reviewer')
+        .replace(/\s*\(sample\)\s*/i, '')
+        .trim();
       const result = await riskAdapter.restoreAiRisk({
         eventId: event.id,
-        aiRisk: viewModel?.aiRisk ?? null,
+        aiRisk: effectiveAiRisk,
         capturedAt: viewModel?.captured ?? null,
-        actor: actorName || 'Ahmad Syukri',
+        actor: actorName || 'Session reviewer',
         actorRole: getRoleFromAccountLabel(roleOverride),
+        restoreNote,
+        delayMsOverride: isPreviewMode && previewSession.slowNetwork ? 1400 : undefined,
       });
 
       if (!result.ok) {
@@ -801,6 +806,8 @@ export default function EventDetail() {
             <RiskAssessmentCard
               aiRisk={effectiveAiRisk}
               adjustment={riskAdjustment}
+              newerAiUnapplied={newerAiUnapplied}
+              linkedCase={effectiveLinkedCase}
               permissions={riskPermissions}
               isPreviewMode={isPreviewMode}
               isEditing={isEditingRisk}
@@ -809,6 +816,7 @@ export default function EventDetail() {
               onRequestRestore={() => setRestoreRiskOpen(true)}
               onResetPreview={isPreviewMode ? handleResetPreview : undefined}
               titleRef={riskTitleRef}
+              historyTriggerRef={riskHistoryTriggerRef}
               liveAnnouncement={riskLiveAnnouncement}
               editorSlot={
                 <RiskAdjustmentForm
@@ -1006,7 +1014,6 @@ export default function EventDetail() {
           />
         </Suspense>
       )}
-      {newerAiUnapplied && <span className="sr-only" data-has-newer-ai="true" />}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Sparkles,
   Pencil,
@@ -24,14 +25,21 @@ import { InlineNote } from '@/components/common/InlineNote';
 import { RiskProbabilityBar } from '@/components/events/detail/RiskProbabilityBar';
 import { formatEventDate } from '@/lib/dateTime';
 import { formatConfidencePct } from '@/lib/riskAssessment';
-import { cn } from '@/lib/utils';
+import { cn, formatId } from '@/lib/utils';
 import { useUiMode } from '@/hooks/useUiMode';
 import type { EventRiskPermissions } from '@/lib/permissions';
-import type { AiRiskAssessment, UserRiskAdjustment } from '@/types/eventDetail';
+import type {
+  AiRiskAssessment,
+  LinkedCaseReference,
+  NewerAiAssessmentNotice,
+  UserRiskAdjustment,
+} from '@/types/eventDetail';
 
 export interface RiskAssessmentCardProps {
   aiRisk: AiRiskAssessment | null;
   adjustment?: UserRiskAdjustment | null;
+  newerAiUnapplied?: NewerAiAssessmentNotice | null;
+  linkedCase?: LinkedCaseReference | null;
   permissions: EventRiskPermissions;
   isPreviewMode?: boolean;
   isEditing?: boolean;
@@ -39,10 +47,12 @@ export interface RiskAssessmentCardProps {
   onOpenHistory?: () => void;
   onRequestRestore?: () => void;
   onResetPreview?: () => void;
-  /** Optional inline editor rendered in Phase 4 when isEditing === true */
+  /** Optional inline editor rendered when isEditing === true */
   editorSlot?: React.ReactNode;
   /** Optional ref for focusing the card title after save/restore */
   titleRef?: React.RefObject<HTMLHeadingElement | null>;
+  /** Optional ref for returning focus when History Sheet closes */
+  historyTriggerRef?: React.RefObject<HTMLButtonElement | null>;
   /** Polite live region announcement text */
   liveAnnouncement?: string;
 }
@@ -50,6 +60,8 @@ export interface RiskAssessmentCardProps {
 export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
   aiRisk,
   adjustment = null,
+  newerAiUnapplied = null,
+  linkedCase = null,
   permissions,
   isPreviewMode = false,
   isEditing = false,
@@ -59,6 +71,7 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
   onResetPreview,
   editorSlot,
   titleRef,
+  historyTriggerRef,
   liveAnnouncement = '',
 }) => {
   const { isTablet } = useUiMode();
@@ -220,6 +233,7 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
               <DropdownMenuTrigger
                 render={
                   <button
+                    ref={historyTriggerRef}
                     type="button"
                     data-testid="risk-overflow-btn"
                     className={cn(
@@ -387,6 +401,48 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
               </div>
             )}
 
+            {/* Newer AI Assessment Not Applied Info Row (Section 4.5 & 5) */}
+            {newerAiUnapplied && (
+              <InlineNote variant="info" compact data-testid="risk-newer-ai-notice">
+                <span>
+                  A newer AI assessment is available: {newerAiUnapplied.riskLevel}
+                  {formatConfidencePct(newerAiUnapplied.confidence)
+                    ? ` ${formatConfidencePct(newerAiUnapplied.confidence)}`
+                    : ''}
+                  . It was not applied because this assessment was adjusted.{' '}
+                </span>
+                {onOpenHistory && (
+                  <button
+                    type="button"
+                    onClick={onOpenHistory}
+                    data-testid="risk-newer-ai-view-history-btn"
+                    className="font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    View history
+                  </button>
+                )}
+              </InlineNote>
+            )}
+
+            {/* Linked Case Info Row (Section 4.5 & 5) */}
+            {linkedCase && (
+              <InlineNote variant="neutral" compact data-testid="risk-linked-case-notice">
+                <span>
+                  Linked case{' '}
+                  <Link
+                    to={`/cases/${encodeURIComponent(linkedCase.id)}`}
+                    className="font-mono font-semibold text-primary hover:underline"
+                  >
+                    {formatId(linkedCase.id)}
+                  </Link>
+                  {' '}({linkedCase.status}).{' '}
+                  {linkedCase.status === 'Closed'
+                    ? 'The closed case is not edited; its activity log records adjustments.'
+                    : 'Case records are not changed automatically.'}
+                </span>
+              </InlineNote>
+            )}
+
             {/* Model details disclosure */}
             {aiRisk && aiRisk.status === 'done' && (
               <ModelDetailsDisclosure
@@ -443,6 +499,25 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
               probabilities={aiRisk.probabilities}
               chosenLevel={aiRisk.riskLevel}
             />
+
+            {/* Linked Case Info Row when viewing AI assessment on an event with a case */}
+            {linkedCase && (
+              <InlineNote variant="neutral" compact data-testid="risk-linked-case-notice">
+                <span>
+                  Linked case{' '}
+                  <Link
+                    to={`/cases/${encodeURIComponent(linkedCase.id)}`}
+                    className="font-mono font-semibold text-primary hover:underline"
+                  >
+                    {formatId(linkedCase.id)}
+                  </Link>
+                  {' '}({linkedCase.status}).{' '}
+                  {linkedCase.status === 'Closed'
+                    ? 'The closed case is not edited; its activity log records adjustments.'
+                    : 'Case records are not changed automatically.'}
+                </span>
+              </InlineNote>
+            )}
 
             {/* Collapsed Model details (R5: collapsed by default) */}
             <ModelDetailsDisclosure
