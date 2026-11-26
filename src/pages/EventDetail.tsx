@@ -734,6 +734,14 @@ export default function EventDetail() {
           onOpenResolve={() => setResolveOpen(true)}
           onOpenVendorData={() => setVendorDataOpen(true)}
           onWatchLive={handleWatchLive}
+          onGuardNavigate={(proceed) => {
+            if (isEditingRisk && draftValidation.isDirty) {
+              setPendingNavAction(() => proceed);
+              setUnsavedRiskOpen(true);
+              return;
+            }
+            proceed();
+          }}
           updatedNotice={updatedNotice}
         />
 

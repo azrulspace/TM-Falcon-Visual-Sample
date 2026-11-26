@@ -50,6 +50,8 @@ export interface EventDetailHeaderProps {
   onOpenResolve?: () => void;
   onOpenVendorData?: () => void;
   onWatchLive?: () => void;
+  /** Optional navigation interceptor (e.g. unsaved changes guard on Back button) */
+  onGuardNavigate?: (proceed: () => void) => void;
   updatedNotice?: { time: string; changes: string[] } | null;
 }
 
@@ -64,6 +66,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
   onOpenCreateCase,
   onOpenVendorData,
   onWatchLive,
+  onGuardNavigate,
   updatedNotice,
 }) => {
   const { isTablet } = useUiMode();
@@ -78,19 +81,26 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
     sessionStorage.getItem('falcon_last_source') === 'overview';
 
   const handleBack = () => {
-    if (isFromOverview) {
-      sessionStorage.setItem(
-        'falcon_return_to_map',
-        JSON.stringify({ entityId: event.id, entityType: 'event' })
-      );
-      navigate(`/overview?selected=${event.id}`);
-    } else {
-      const stored = sessionStorage.getItem('last_inbox_url');
-      if (stored && stored.startsWith('/events')) {
-        navigate(stored);
+    const proceed = () => {
+      if (isFromOverview) {
+        sessionStorage.setItem(
+          'falcon_return_to_map',
+          JSON.stringify({ entityId: event.id, entityType: 'event' })
+        );
+        navigate(`/overview?selected=${event.id}`);
       } else {
-        navigate('/events');
+        const stored = sessionStorage.getItem('last_inbox_url');
+        if (stored && stored.startsWith('/events')) {
+          navigate(stored);
+        } else {
+          navigate('/events');
+        }
       }
+    };
+    if (onGuardNavigate) {
+      onGuardNavigate(proceed);
+    } else {
+      proceed();
     }
   };
 

@@ -1,12 +1,14 @@
 import React, { useRef, useState } from 'react';
-import { AlertTriangle, ChevronDown, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Info, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
 import { RiskProbabilityBar } from '@/components/events/detail/RiskProbabilityBar';
 import { formatEventDate } from '@/lib/dateTime';
 import {
   RISK_ADJUSTMENT_CONFIG,
   RISK_LEVEL_ORDER,
+  RISK_SEVERITY_TOKENS,
   formatConfidencePct,
   validateRiskAdjustment,
 } from '@/lib/riskAssessment';
@@ -108,10 +110,15 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
     }
   };
 
-  const showNoteError = hasSubmitted && Boolean(validation.errors.note);
+  const showNoteError =
+    (hasSubmitted || note.length > RISK_ADJUSTMENT_CONFIG.maxNoteLength) &&
+    Boolean(validation.errors.note);
   const showReasonError =
-    (hasSubmitted || (validation.levelChanged && reason.length > 0)) &&
+    (hasSubmitted ||
+      reason.length > RISK_ADJUSTMENT_CONFIG.maxReasonLength ||
+      (validation.levelChanged && reason.length > 0)) &&
     Boolean(validation.errors.reason);
+  const differsFromAi = Boolean(aiRisk?.riskLevel && selectedLevel !== aiRisk.riskLevel);
 
   return (
     <form
@@ -227,10 +234,10 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
         </div>
       )}
 
-      {/* Main Editor Grid: Form left, Read-only AI reference right on wider screens */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-8 flex flex-col gap-4">
-          {/* 1. Risk Level Segmented Radio Group */}
+      {/* Main Editor Grid: 60/40 split on desktop (>=1280px), stacked below 1280px */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div className="xl:col-span-7 flex flex-col gap-4">
+          {/* 1. Risk Level Segmented Radio Group with severity dots, AI tag & primary ring */}
           <div className="flex flex-col gap-2">
             <span id="risk-level-group-label" className="text-xs font-semibold text-foreground">
               Risk level
@@ -243,6 +250,7 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
               {RISK_LEVEL_ORDER.map((level, idx) => {
                 const isSelected = selectedLevel === level;
                 const isAiChoice = aiRisk?.riskLevel === level;
+                const token = RISK_SEVERITY_TOKENS[level];
                 return (
                   <button
                     key={level}
@@ -257,10 +265,14 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
                       isTablet ? 'h-11' : 'h-9',
                       'px-3 rounded-lg border text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                       isSelected
-                        ? 'border-primary bg-primary/10 text-foreground font-semibold'
+                        ? 'border-primary ring-1 ring-primary bg-primary/10 text-foreground font-semibold'
                         : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
                     )}
                   >
+                    <span
+                      aria-hidden="true"
+                      className={cn('size-2 rounded-full shrink-0', token.dotClass)}
+                    />
                     <span>{level}</span>
                     {isAiChoice && (
                       <span className="h-5 px-1.5 rounded bg-muted border border-border text-[11px] font-medium text-muted-foreground inline-flex items-center">
@@ -271,6 +283,15 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
                 );
               })}
             </div>
+            {differsFromAi && aiRisk?.riskLevel && (
+              <div
+                data-testid="risk-differs-from-ai-hint"
+                className="flex items-center gap-1.5 text-xs text-muted-foreground pt-0.5"
+              >
+                <Info className="size-3.5 text-primary shrink-0 stroke-[1.5]" />
+                <span>Different from the AI assessment ({aiRisk.riskLevel})</span>
+              </div>
+            )}
           </div>
 
           {/* 2. "What did you find on site?" Textarea */}
@@ -294,7 +315,7 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              Describe the actual situation observed. The original AI summary is preserved separately.
+              This note is shown as the current summary. The AI summary is kept.
             </p>
             <textarea
               ref={noteRef}
@@ -381,15 +402,13 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
           </div>
         </div>
 
-        {/* Read-only AI Reference Context beside the form */}
+        {/* Read-only AI Reference Context beside the form (40% desktop, stacked <1280px) */}
         {aiRisk && aiRisk.status === 'done' && (
           <div
             data-testid="risk-editor-ai-reference"
-            className="lg:col-span-4 p-4 rounded-lg bg-muted border border-border flex flex-col gap-3"
+            className="xl:col-span-5 p-4 rounded-lg bg-muted border border-border flex flex-col gap-3"
           >
-            <span className="text-xs font-semibold text-foreground">
-              AI reference (read-only)
-            </span>
+            <span className="text-xs font-semibold text-foreground">AI assessment</span>
 
             <div className="flex flex-wrap items-center gap-2">
               {aiRisk.riskLevel && <PriorityBadge priority={aiRisk.riskLevel} size="sm" />}
@@ -431,18 +450,32 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
           Cancel
         </Button>
 
-        <Button
-          type="submit"
-          size="sm"
-          disabled={!validation.isDirty || isSubmitting}
-          data-testid="risk-review-save-btn"
-          className={cn(
-            isTablet ? 'h-11 px-4 text-sm' : 'h-9 px-4 text-xs',
-            'bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-lg cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed'
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <span className="inline-flex">
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={!validation.isDirty || isSubmitting}
+                  data-testid="risk-review-save-btn"
+                  aria-description={!validation.isDirty ? validation.disabledReason : undefined}
+                  className={cn(
+                    isTablet ? 'h-11 px-4 text-sm' : 'h-9 px-4 text-xs',
+                    'bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-lg cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed'
+                  )}
+                >
+                  Review and save
+                </Button>
+              </span>
+            }
+          />
+          {!validation.isDirty && (
+            <TooltipContent side="top" className="text-xs font-sans">
+              {validation.disabledReason || 'Change the level or the note first.'}
+            </TooltipContent>
           )}
-        >
-          Review and save
-        </Button>
+        </Tooltip>
       </div>
     </form>
   );
