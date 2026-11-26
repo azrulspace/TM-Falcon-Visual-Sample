@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { events as initialEventsData, type FalconEvent, type EventTimelineEntry } from '@/data/events';
+import { STAGING_EVT_0440_FALCON_EVENT } from '@/data/fixtures/evt_0440.fixture';
 import { useToast } from './ToastContext';
 import { useOverview } from './OverviewContext';
 
@@ -43,6 +44,12 @@ export interface EventsContextType {
   assignEvent: (id: string, assignee: string) => void;
   bulkAssign: (ids: string[], assignee: string) => void;
   addTimelineNote: (id: string, note: string, author?: string) => void;
+  /** Marks an event as reviewed (staging Review button) */
+  reviewEvent: (id: string) => void;
+  /** Reflects a saved user risk adjustment or restore in shared Events state */
+  updateEventRiskOverride: (id: string, riskLevel: 'Low' | 'Medium' | 'High', isAdjusted: boolean) => void;
+  /** Map of eventId -> adjusted risk badge indicator for inbox rows */
+  riskAdjustedEventIds: Record<string, boolean>;
   // Saved Views
   savedViews: SavedView[];
   saveView: (name: string, filters: SavedView['filters']) => void;
@@ -64,7 +71,11 @@ const EventsContext = createContext<EventsContextType | undefined>(undefined);
 const LOCAL_STORAGE_SAVED_VIEWS = 'falcon_events_saved_views';
 
 export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [events, setEvents] = useState<FalconEvent[]>(initialEventsData);
+  const [events, setEvents] = useState<FalconEvent[]>(() => [
+    STAGING_EVT_0440_FALCON_EVENT,
+    ...initialEventsData,
+  ]);
+  const [riskAdjustedEventIds, setRiskAdjustedEventIds] = useState<Record<string, boolean>>({});
   const [activeEventId, setActiveEventId] = useState<string | null>(null);
   const [undoStack, setUndoStack] = useState<UndoSnapshot[]>([]);
   const [incomingNewEventsCount, setIncomingNewEventsCount] = useState<number>(0);
@@ -403,6 +414,51 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     addToast('success', 'Note added to incident dossier.');
   }, [addToast]);
 
+  // Review event (staging Review action)
+  const reviewEvent = useCallback((id: string) => {
+    setEvents((prev) => {
+      pushUndo(`Review ${id}`, prev);
+      return prev.map((e) => {
+        if (e.id.toLowerCase() === id.toLowerCase()) {
+          const newEntry: EventTimelineEntry = {
+            id: `t-rev-${Date.now()}`,
+            icon: 'acknowledged',
+            text: 'Marked as reviewed',
+            actor: 'Ahmad Syukri',
+            time: 'Just now',
+          };
+          return {
+            ...e,
+            state: 'Acknowledged',
+            status: 'Acknowledged',
+            overSla: false,
+            timeline: [newEntry, ...(e.timeline || [])],
+          };
+        }
+        return e;
+      });
+    });
+    addToast('success', `${id} marked as reviewed.`);
+  }, [addToast, pushUndo]);
+
+  // Propagate risk assessment adjustment or restore to shared inbox state
+  const updateEventRiskOverride = useCallback(
+    (id: string, riskLevel: 'Low' | 'Medium' | 'High', isAdjusted: boolean) => {
+      setRiskAdjustedEventIds((prev) => ({ ...prev, [id.toUpperCase()]: isAdjusted }));
+      setEvents((prev) =>
+        prev.map((e) =>
+          e.id.toLowerCase() === id.toLowerCase()
+            ? {
+                ...e,
+                priority: riskLevel,
+              }
+            : e
+        )
+      );
+    },
+    []
+  );
+
   // Merge simulated incoming new events
   const mergeNewEvents = useCallback(() => {
     setIncomingNewEventsCount(0);
@@ -443,6 +499,9 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         assignEvent,
         bulkAssign,
         addTimelineNote,
+        reviewEvent,
+        updateEventRiskOverride,
+        riskAdjustedEventIds,
         savedViews,
         saveView,
         renameSavedView,

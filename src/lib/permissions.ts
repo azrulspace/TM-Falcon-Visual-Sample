@@ -87,6 +87,7 @@ export const PREVIEW_BACKEND_CAPABILITIES: BackendCapabilities = {
  */
 export function getRoleFromAccountLabel(accountLabel: string | null | undefined): UserRole {
   const norm = (accountLabel || '').toLowerCase();
+  if (norm.includes('viewer') || norm.includes('read-only') || norm.includes('readonly')) return 'Viewer';
   if (norm.includes('system')) return 'System';
   if (norm.includes('operator')) return 'Operator';
   if (norm.includes('field')) return 'Field';
@@ -336,6 +337,46 @@ export function getLivePermissions(
       : 'Permission denied: snapshot capture requires live viewing authorization.',
   };
 }
+
+export interface EventRiskPermissions {
+  role: UserRole;
+  /** Whether the user role is allowed to adjust or restore AI risk assessments */
+  canAdjustRisk: boolean;
+  /** Whether the backend endpoint (or explicit Preview adapter) is connected */
+  isAdjustConnected: boolean;
+  /** Reason shown when disabled (e.g. "Not available yet" when backend endpoint is not wired) */
+  adjustDisabledReason?: string;
+  canRestoreAiRisk: boolean;
+  canViewRiskHistory: boolean;
+}
+
+/**
+ * Computes RBAC + backend capability permissions for Event Detail AI Risk adjustments.
+ * - Viewer / Field roles cannot adjust (Adjust control hidden).
+ * - Admin / System / Operator can adjust when the endpoint (or Preview adapter) is available;
+ *   otherwise the Adjust control is shown disabled with "Not available yet".
+ */
+export function getEventRiskPermissions(
+  role: UserRole,
+  options?: { hasAdjustEndpoint?: boolean }
+): EventRiskPermissions {
+  const canAdjustRole = role === 'Admin' || role === 'System' || role === 'Operator';
+  const isAdjustConnected = Boolean(options?.hasAdjustEndpoint);
+
+  return {
+    role,
+    canAdjustRisk: canAdjustRole,
+    isAdjustConnected,
+    adjustDisabledReason: !canAdjustRole
+      ? 'Your role does not have permission to adjust risk assessments.'
+      : !isAdjustConnected
+      ? 'Not available yet'
+      : undefined,
+    canRestoreAiRisk: canAdjustRole && isAdjustConnected,
+    canViewRiskHistory: true,
+  };
+}
+
 
 
 
