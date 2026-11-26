@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { DeviceChip } from '@/components/common/DeviceChip';
 import { AssetChip } from '@/components/common/AssetChip';
-import { formatAbsoluteMYT, formatRelativeTime } from '@/lib/dateTime';
+import { formatEventDate, formatRelativeTime } from '@/lib/dateTime';
 import {
   Popover,
   PopoverContent,
@@ -37,20 +38,24 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const deviceId = (event as any).device || (event as any).sourceDevice?.id || 'DEV-001';
-  const assetId = (event as any).asset || (event as any).affectedAsset?.id || 'CBL-001';
+  const vm = event as EventDetailViewModel;
+  const deviceId = vm.sourceDevice?.id || (event as FalconEvent).device || null;
+  const deviceStatus = vm.sourceDevice?.status || (event as FalconEvent).deviceStatus;
+  // Truthful: ONLY show Affected asset when actually present in data (NEVER fallback to CBL-001)
+  const assetId = vm.affectedAsset?.id || ((event as FalconEvent).asset?.trim() || null);
 
-  const capturedRaw = (event as any).captured || (event as any).capturedAt;
-  const capturedAbsolute = formatAbsoluteMYT(capturedRaw);
-  const capturedRelative = (event as any).capturedRelative || formatRelativeTime(capturedRaw);
+  const capturedRaw = vm.capturedAt || vm.captured || (event as FalconEvent).captured;
+  const capturedFormatted = capturedRaw ? `${formatEventDate(capturedRaw)} MYT` : '—';
+  const capturedRelative = vm.capturedRelative || (capturedRaw ? formatRelativeTime(capturedRaw) : '');
 
-  const receivedRaw = (event as any).receivedAt || (event as any).ingestedAt || (event as any).captured;
-  const receivedAbsolute = receivedRaw ? formatAbsoluteMYT(receivedRaw) : null;
-  const receivedRelative = receivedRaw ? ((event as any).receivedRelative || formatRelativeTime(receivedRaw)) : null;
+  const ingestedRaw = vm.ingestedAt || vm.receivedAt || (event as FalconEvent).receivedAt || null;
+  const ingestedFormatted = ingestedRaw ? `${formatEventDate(ingestedRaw)} MYT` : null;
+  const ingestedRelative =
+    vm.ingestedRelative || (ingestedRaw ? formatRelativeTime(ingestedRaw) : null);
 
-  // Staging capability: only show assignee if explicitly present on event record
-  const hasAssigneeCapability = Boolean((event as any).assignee || (event as any).hasAssignee);
+  // Show assignee row ONLY when explicitly present on event record
   const currentAssignee = event.assignee || null;
+  const hasAssigneeCapability = Boolean(currentAssignee);
 
   const filteredAnalysts = ANALYSTS.filter(
     (a) =>
@@ -73,40 +78,54 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
   };
 
   return (
-    <div className="flex flex-col rounded-xl border border-border bg-card shadow-xs overflow-hidden select-none">
-      {/* 1. Header: Unified 48px anatomy (V8) */}
-      <div className="h-12 px-4 flex items-center justify-between border-b border-border bg-muted/20">
+    <section
+      aria-labelledby="key-facts-heading"
+      data-testid="key-facts-card"
+      className="flex flex-col rounded-xl border border-border bg-card overflow-hidden select-none"
+    >
+      {/* 1. Header: Unified 48px anatomy */}
+      <div className="h-12 px-4 flex items-center justify-between border-b border-border bg-card">
         <div className="flex items-center gap-2">
           <Info className="size-4 text-primary shrink-0 stroke-[1.5]" />
-          <h3 className="text-sm font-semibold text-foreground">Key operational facts</h3>
+          <h2 id="key-facts-heading" className="text-sm font-semibold text-foreground">
+            Key operational facts
+          </h2>
         </div>
       </div>
 
-      {/* 2. Facts Rows (V18: 44px height, 1px divider, label left tertiary, value right primary, sans timestamps) */}
-      <div className="p-5 flex flex-col text-xs font-sans">
+      {/* 2. Facts Rows (44px min-height, 1px divider) */}
+      <div className="px-5 py-2 flex flex-col text-xs font-sans">
         {/* Source Device */}
-        <div className="flex items-center justify-between min-h-[44px] py-2 border-b border-border">
-          <span className="text-xs text-muted-foreground font-normal">Source device</span>
-          <DeviceChip deviceId={deviceId} />
+        <div className="flex items-center justify-between gap-3 min-h-[44px] py-2 border-b border-border">
+          <span className="text-xs text-muted-foreground font-normal shrink-0">Source device</span>
+          <DeviceChip deviceId={deviceId} status={deviceStatus} />
         </div>
 
-        {/* Affected Asset */}
-        <div className="flex items-center justify-between min-h-[44px] py-2 border-b border-border">
-          <span className="text-xs text-muted-foreground font-normal">Affected asset</span>
-          <AssetChip assetId={assetId} />
-        </div>
+        {/* Affected Asset — ONLY rendered if data supplies it */}
+        {assetId && (
+          <div
+            data-testid="key-fact-affected-asset"
+            className="flex items-center justify-between gap-3 min-h-[44px] py-2 border-b border-border"
+          >
+            <span className="text-xs text-muted-foreground font-normal shrink-0">Affected asset</span>
+            <AssetChip assetId={assetId} />
+          </div>
+        )}
 
-        {/* Operational Case (V6: Header is sole primary button; row shows text link) */}
-        <div className="flex items-center justify-between min-h-[44px] py-2 border-b border-border">
-          <span className="text-xs text-muted-foreground font-normal">Case</span>
+        {/* Case (plain text + link, NEVER a primary button) */}
+        <div className="flex items-center justify-between gap-3 min-h-[44px] py-2 border-b border-border">
+          <span className="text-xs text-muted-foreground font-normal shrink-0">Case</span>
           {event.caseId ? (
-            <span className="font-mono text-xs font-semibold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
-              {event.caseId}
-            </span>
+            <Link
+              to={`/cases/${encodeURIComponent(event.caseId)}`}
+              className="font-mono text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded-xs"
+            >
+              {formatId(event.caseId)}
+            </Link>
           ) : (
             <div className="flex items-center gap-1.5 text-xs">
               <span className="text-muted-foreground">No case</span>
-              <span className="text-muted-foreground/60">·</span>
+              <span className="text-muted-foreground">·</span>
               <button
                 type="button"
                 onClick={onOpenCreateCase}
@@ -118,34 +137,40 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
           )}
         </div>
 
-        {/* Captured Timestamp (V3: sans with tabular figures; V4: Fog neutral labels) */}
-        <div className="flex items-center justify-between min-h-[44px] py-2 border-b border-border">
-          <span className="text-xs text-muted-foreground font-normal">Captured</span>
-          <div className="flex items-center gap-1.5 text-right font-sans">
-            <span className="text-xs font-medium text-foreground tabular-nums" title={capturedAbsolute}>
-              {capturedAbsolute}
+        {/* Captured Timestamp */}
+        <div className="flex items-center justify-between gap-3 min-h-[44px] py-2 border-b border-border last:border-b-0">
+          <span className="text-xs text-muted-foreground font-normal shrink-0">Captured</span>
+          <div className="flex flex-wrap items-center justify-end gap-1.5 text-right font-sans">
+            <span className="text-xs font-medium text-foreground tabular-nums">
+              {capturedFormatted}
             </span>
-            <span className="text-xs text-muted-foreground">({capturedRelative})</span>
+            {capturedRelative && capturedRelative !== '—' && (
+              <span className="text-xs text-muted-foreground">({capturedRelative})</span>
+            )}
           </div>
         </div>
 
         {/* Ingested Timestamp */}
-        {receivedAbsolute && (
-          <div className="flex items-center justify-between min-h-[44px] py-2 border-b border-border last:border-b-0">
-            <span className="text-xs text-muted-foreground font-normal">Ingested</span>
-            <div className="flex items-center gap-1.5 text-right font-sans">
-              <span className="text-xs font-medium text-foreground tabular-nums" title={receivedAbsolute}>
-                {receivedAbsolute}
+        {ingestedFormatted && (
+          <div className="flex items-center justify-between gap-3 min-h-[44px] py-2 border-b border-border last:border-b-0">
+            <span className="text-xs text-muted-foreground font-normal shrink-0">Ingested</span>
+            <div className="flex flex-wrap items-center justify-end gap-1.5 text-right font-sans">
+              <span className="text-xs font-medium text-foreground tabular-nums">
+                {ingestedFormatted}
               </span>
-              <span className="text-xs text-muted-foreground">({receivedRelative})</span>
+              {ingestedRelative && ingestedRelative !== '—' && (
+                <span className="text-xs text-muted-foreground">({ingestedRelative})</span>
+              )}
             </div>
           </div>
         )}
 
-        {/* Assignee (Shown only when capability/field exists) */}
+        {/* Assignee (Shown only when field exists) */}
         {hasAssigneeCapability && (
-          <div className="flex items-center justify-between min-h-[44px] py-2 last:border-b-0">
-            <span className="text-xs text-muted-foreground font-normal">Assigned analyst</span>
+          <div className="flex items-center justify-between gap-3 min-h-[44px] py-2 last:border-b-0">
+            <span className="text-xs text-muted-foreground font-normal shrink-0">
+              Assigned analyst
+            </span>
             <div className="flex items-center gap-1.5">
               <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
                 <PopoverTrigger
@@ -155,20 +180,16 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
                       className="flex items-center gap-1.5 px-2.5 py-1 rounded-md hover:bg-muted text-foreground transition-colors cursor-pointer text-xs border border-border"
                       title="Assign analyst"
                     >
-                      {currentAssignee ? (
-                        <div className="flex items-center gap-1.5 font-medium">
-                          <span className="size-2 rounded-full bg-emerald-500" />
-                          <span>{currentAssignee}</span>
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground">Unassigned</span>
-                      )}
+                      <div className="flex items-center gap-1.5 font-medium">
+                        <span className="size-2 rounded-full bg-emerald-500" />
+                        <span>{currentAssignee}</span>
+                      </div>
                     </button>
                   }
                 />
-                <PopoverContent align="end" className="w-64 p-2 bg-card border-border shadow-md">
+                <PopoverContent align="end" className="w-64 p-2 bg-popover border-border">
                   <div className="flex flex-col gap-2">
-                    <div className="flex items-center gap-2 px-2 py-1 bg-muted/40 rounded border border-border">
+                    <div className="flex items-center gap-2 px-2 py-1 bg-muted rounded border border-border">
                       <Search className="size-3.5 text-muted-foreground stroke-[1.5]" />
                       <input
                         type="text"
@@ -200,7 +221,7 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
                       <button
                         type="button"
                         onClick={handleUnassign}
-                        className="flex items-center gap-1.5 p-1.5 text-xs text-rose-400 hover:bg-rose-500/10 rounded transition-colors cursor-pointer mt-1 border-t border-border"
+                        className="flex items-center gap-1.5 p-1.5 text-xs text-rose-500 hover:bg-rose-500/10 rounded transition-colors cursor-pointer mt-1 border-t border-border"
                       >
                         <UserX className="size-3.5 stroke-[1.5]" />
                         <span>Unassign</span>
@@ -213,6 +234,6 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 };

@@ -19,10 +19,10 @@ import { useToast } from '@/contexts/ToastContext';
 import { useEventDetail } from '@/hooks/useEventDetail';
 import { Button } from '@/components/ui/button';
 import { Briefcase, ArrowLeft, Video, AlertTriangle } from 'lucide-react';
-import { devices } from '@/data/devices';
-import { formatAbsoluteMYT } from '@/lib/dateTime';
+import { formatEventDate } from '@/lib/dateTime';
 import { formatId } from '@/lib/utils';
 import { useUiMode } from '@/hooks/useUiMode';
+import type { EventDetailViewModel } from '@/types/eventDetail';
 
 export default function EventDetail() {
   const { id } = useParams<{ id: string }>();
@@ -38,9 +38,10 @@ export default function EventDetail() {
     viewModel,
     neighbors,
     handleAcknowledge: hookAcknowledge,
+    handleReview: hookReview,
   } = useEventDetail({
     eventId: id,
-    listContextIds: (location.state as any)?.eventIds,
+    listContextIds: (location.state as { eventIds?: string[] } | null)?.eventIds,
   });
 
   // Fallback to active store event if viewModel is not ready
@@ -61,29 +62,37 @@ export default function EventDetail() {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxFrame, setLightboxFrame] = useState(0);
   const [isAcknowledging, setIsAcknowledging] = useState(false);
+  const [isReviewing, setIsReviewing] = useState(false);
 
-  // Live update and conflict handling (Section 6.5)
+  // Live update and conflict handling
   const [updatedNotice, setUpdatedNotice] = useState<{ time: string; changes: string[] } | null>(null);
   const [conflictNotice, setConflictNotice] = useState<string | null>(null);
-  const prevEventRef = useRef<any>(null);
+  const prevEventRef = useRef<{
+    id: string;
+    priority: string;
+    caseId: string | null;
+    status: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!event) return;
+    const currStatus = (event as EventDetailViewModel).status || 'New';
     if (prevEventRef.current && prevEventRef.current.id === event.id) {
       const changes: string[] = [];
       const prev = prevEventRef.current;
       if (prev.priority !== event.priority) changes.push(`Priority changed to ${event.priority}`);
-      if (prev.caseId !== (event as any).caseId) {
-        changes.push((event as any).caseId ? `Case ${(event as any).caseId} attached` : 'Case detached');
+      if (prev.caseId !== event.caseId) {
+        changes.push(event.caseId ? `Case ${event.caseId} attached` : 'Case detached');
       }
-      if (prev.status !== (event as any).status && prev.state !== (event as any).state) {
+      if (prev.status !== currStatus) {
         changes.push('Status updated');
       }
-      if ((event as any).evidence?.version && prev.evidence?.version !== (event as any).evidence?.version) {
-        changes.push('Clip updated');
-      }
       if (changes.length > 0) {
-        const nowStr = new Date().toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const nowStr = new Date().toLocaleTimeString('en-MY', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        });
         setUpdatedNotice({ time: nowStr, changes });
         const timer = setTimeout(() => {
           setUpdatedNotice(null);
@@ -94,10 +103,8 @@ export default function EventDetail() {
     prevEventRef.current = {
       id: event.id,
       priority: event.priority,
-      caseId: (event as any).caseId,
-      status: (event as any).status,
-      state: (event as any).state,
-      evidence: (event as any).evidence,
+      caseId: event.caseId,
+      status: currStatus,
     };
   }, [event]);
 
@@ -114,6 +121,20 @@ export default function EventDetail() {
     }
   }, [neighbors.hasNext, neighbors.nextId, navigate, location.state]);
 
+  // Review action (staging header)
+  const handleReview = useCallback(async () => {
+    if (!event || isReviewing) return;
+    setIsReviewing(true);
+    try {
+      await hookReview();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : `Failed to review ${event.id}`;
+      addToast('error', msg);
+    } finally {
+      setIsReviewing(false);
+    }
+  }, [event, isReviewing, hookReview, addToast]);
+
   // Optimistic Acknowledge Action
   const handleAcknowledge = useCallback(async () => {
     if (!event || isAcknowledging) return;
@@ -125,14 +146,15 @@ export default function EventDetail() {
         acknowledgeEvent(event.id);
       }
       addToast('success', `Event ${event.id} acknowledged`);
-    } catch (err: any) {
-      addToast('error', err?.message || `Failed to acknowledge event ${event.id}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : `Failed to acknowledge event ${event.id}`;
+      addToast('error', msg);
     } finally {
       setIsAcknowledging(false);
     }
   }, [event, isAcknowledging, hookAcknowledge, acknowledgeEvent, addToast]);
 
-  // Keyboard navigation: J/K, Enter, Esc, E, C, ?
+  // Keyboard navigation: J/K, E, C, ?
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const activeEl = document.activeElement;
@@ -144,25 +166,22 @@ export default function EventDetail() {
 
       const isDialogOpen = Boolean(
         createCaseOpen ||
-        dismissOpen ||
-        assignOpen ||
-        shortcutsOpen ||
-        lightboxOpen ||
-        document.querySelector('[role="dialog"]') ||
-        activeEl?.closest('[role="dialog"]')
+          dismissOpen ||
+          assignOpen ||
+          shortcutsOpen ||
+          lightboxOpen ||
+          document.querySelector('[role="dialog"]') ||
+          activeEl?.closest('[role="dialog"]')
       );
 
-      // '?' opens shortcuts dialog
       if (e.key === '?' && !isInput && !isDialogOpen) {
         e.preventDefault();
         setShortcutsOpen((o) => !o);
         return;
       }
 
-      // Guard: strictly ignore shortcuts when user is in input or dialog
       if (isInput || isDialogOpen) return;
 
-      // J / ArrowRight: Next event in list context
       if (e.key === 'j' || e.key === 'ArrowRight') {
         if (neighbors.hasNext) {
           e.preventDefault();
@@ -171,7 +190,6 @@ export default function EventDetail() {
         return;
       }
 
-      // K / ArrowLeft: Previous event in list context
       if (e.key === 'k' || e.key === 'ArrowLeft') {
         if (neighbors.hasPrev) {
           e.preventDefault();
@@ -180,17 +198,15 @@ export default function EventDetail() {
         return;
       }
 
-      // E: Acknowledge event
       if (e.key === 'e' || e.key === 'E') {
-        const currentStatus = (event as any)?.status || (event as any)?.state;
+        const currentStatus = (event as EventDetailViewModel | null)?.status;
         if (currentStatus === 'New') {
           e.preventDefault();
-          handleAcknowledge();
+          handleReview();
         }
         return;
       }
 
-      // C: Create operational case
       if (e.key === 'c' || e.key === 'C') {
         e.preventDefault();
         setCreateCaseOpen(true);
@@ -211,7 +227,7 @@ export default function EventDetail() {
     lightboxOpen,
     handleNext,
     handlePrev,
-    handleAcknowledge,
+    handleReview,
   ]);
 
   if (!event) {
@@ -221,7 +237,9 @@ export default function EventDetail() {
           <AlertTriangle className="size-8 text-amber-500 stroke-[1.5]" />
         </div>
         <div className="flex flex-col gap-1">
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">This event is no longer available</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
+            This event is no longer available
+          </h2>
           <p className="text-xs text-muted-foreground max-w-sm">
             The event may have been deleted, archived, or is no longer accessible with your current permissions.
           </p>
@@ -239,19 +257,26 @@ export default function EventDetail() {
     );
   }
 
-  // Derived properties for EvidenceViewer and Device status
-  const rawDeviceId = (event as any).device || (event as any).sourceDevice?.id || 'DEV-001';
-  const devRecord = devices.find(
-    (d) => d.id === rawDeviceId || formatId(d.id) === formatId(rawDeviceId)
-  );
-  const isDeviceOnline = devRecord ? devRecord.status === 'online' : true;
-  const capturedAbsolute = formatAbsoluteMYT((event as any).captured || (event as any).capturedAt);
-  const channelLabel = (event as any).vendorData?.channel || 'CCTV-01';
-  const ruleLabel = (event as any).detectionRule || (event as any).detection || 'CCTV-01-Motion Detection';
-  const frames = (event as any).evidence?.frames || [(event as any).snapshotUrl || '/monkey-fiber.jpg'];
-
+  // Truthful derived properties from ViewModel (zero hardcoded fallbacks)
+  const vm = viewModel;
+  const rawDeviceId = vm?.sourceDevice?.id || rawEvent?.device || null;
+  const isDeviceOnline = vm?.sourceDevice
+    ? vm.sourceDevice.status === 'online'
+    : rawEvent?.deviceStatus === 'online';
+  const capturedMYT = vm?.capturedAt
+    ? `${formatEventDate(vm.capturedAt)} MYT`
+    : rawEvent?.captured
+    ? `${formatEventDate(rawEvent.captured)} MYT`
+    : '—';
+  const channelLabel = vm?.evidence.cameraChannel || rawDeviceId || '—';
+  const ruleLabel = vm?.detectionRule || rawEvent?.detection || '—';
+  const frames =
+    vm?.evidence.snapshots && vm.evidence.snapshots.length > 0
+      ? vm.evidence.snapshots
+      : rawEvent?.snapshots || [];
 
   const handleWatchLive = () => {
+    if (!rawDeviceId || !isDeviceOnline) return;
     navigate(`/live/${encodeURIComponent(formatId(rawDeviceId))}?autostart=1`);
   };
 
@@ -264,12 +289,18 @@ export default function EventDetail() {
   };
 
   return (
-    <div className={`flex flex-col min-h-screen bg-background text-foreground antialiased ${isPortrait ? 'pb-24' : 'pb-20 sm:pb-8'}`}>
+    <div
+      className={`flex flex-col min-h-screen bg-background text-foreground antialiased ${
+        isPortrait ? 'pb-24' : 'pb-20 sm:pb-8'
+      }`}
+    >
       <main className="flex-1 flex flex-col px-6 2xl:px-8 py-6 gap-6 max-w-[1920px] w-full mx-auto">
-        {/* 1. Header (Breadcrumb, Title, Chips, Create case, Watch live, Overflow menu) */}
+        {/* 1. Header */}
         <EventDetailHeader
-          event={event as any}
+          event={event}
+          isReviewing={isReviewing}
           isAcknowledging={isAcknowledging}
+          onReview={handleReview}
           onAcknowledge={handleAcknowledge}
           onOpenCreateCase={handleOpenCreateCase}
           onOpenAssign={() => setAssignOpen(true)}
@@ -279,11 +310,11 @@ export default function EventDetail() {
           updatedNotice={updatedNotice}
         />
 
-        {/* Optimistic Concurrency Conflict Banner (Section 6.5) */}
+        {/* Optimistic Concurrency Conflict Banner */}
         {conflictNotice && (
-          <div className="flex items-center justify-between p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs animate-in fade-in">
+          <div className="flex items-center justify-between p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="size-4 shrink-0 text-amber-500" />
+              <AlertTriangle className="size-4 shrink-0 text-amber-500 stroke-[1.5]" />
               <span className="font-medium text-foreground">{conflictNotice} Review the changes.</span>
             </div>
             <div className="flex items-center gap-2">
@@ -309,14 +340,14 @@ export default function EventDetail() {
           </div>
         )}
 
-        {/* 2. Responsive Layout */}
-        {isPortrait ? (
-          /* Portrait Tablet Order: Evidence, Key Facts, Location (collapsible), Detection Spec, Alert History, Vendor Data (Section 7) */
-          <div className="flex flex-col gap-4">
+        {/* 2. Responsive Layout (<1280px single-column order; >=1280px 2-column with sticky rail) */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          {/* Primary Column (8 cols on >=1280px) */}
+          <div className="xl:col-span-8 flex flex-col gap-4 min-w-0">
             <EvidenceViewer
               eventId={event.id}
               snapshots={frames}
-              capturedTimeMYT={capturedAbsolute}
+              capturedTimeMYT={capturedMYT}
               channelName={channelLabel}
               detectionRule={ruleLabel}
               deviceIsOnline={isDeviceOnline}
@@ -329,77 +360,64 @@ export default function EventDetail() {
               onWatchLive={handleWatchLive}
             />
 
-            <KeyFactsCard
-              event={event as any}
-              onOpenCreateCase={() => setCreateCaseOpen(true)}
-              onOpenAssign={() => setAssignOpen(true)}
-            />
-
-            <LocationCard event={event as any} defaultCollapsed={true} />
-
-            <DetectionSpecificationCard event={event as any} />
-
-            <AlertHistoryCard event={event as any} />
-
-            <VendorDataCard event={event as any} />
-          </div>
-        ) : (
-          /* Landscape & Desktop: 2-Column Grid (~66% and ~33%) with sticky right column (V9, V10) */
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-            {/* Main Column (66% on desktop, 58% on tablet) with 16px stacked card gap (V9) */}
-            <div className="md:col-span-7 xl:col-span-8 flex flex-col gap-4">
-              <EvidenceViewer
-                eventId={event.id}
-                snapshots={frames}
-                capturedTimeMYT={capturedAbsolute}
-                channelName={channelLabel}
-                detectionRule={ruleLabel}
-                deviceIsOnline={isDeviceOnline}
-                deviceSupportsVideo={true}
-                hasPermission={true}
-                onOpenLightbox={(frameIndex) => {
-                  setLightboxFrame(frameIndex);
-                  setLightboxOpen(true);
-                }}
-                onWatchLive={handleWatchLive}
-              />
-              <DetectionSpecificationCard event={event as any} />
-              <VendorDataCard event={event as any} />
-            </div>
-
-            {/* Side Column with Sticky Behavior under header (V10) and 16px stacked card gap (V9) */}
-            <div className="md:col-span-5 xl:col-span-4 flex flex-col gap-4 sticky top-6 self-start max-h-[calc(100vh-3rem)] overflow-y-auto">
-              <LocationCard event={event as any} defaultCollapsed={false} />
+            {/* Single-column mobile/tablet inline operational context (<1280px) */}
+            <div className="flex flex-col gap-4 xl:hidden">
               <KeyFactsCard
-                event={event as any}
+                event={event}
                 onOpenCreateCase={() => setCreateCaseOpen(true)}
                 onOpenAssign={() => setAssignOpen(true)}
               />
-              <AlertHistoryCard event={event as any} />
+              <LocationCard event={event} defaultCollapsed={isPortrait} />
             </div>
+
+            <DetectionSpecificationCard event={event} />
+
+            {/* Single-column conditional Alert history (<1280px) */}
+            <div className="xl:hidden">
+              <AlertHistoryCard event={event} />
+            </div>
+
+            <VendorDataCard event={event} />
           </div>
-        )}
+
+          {/* Sticky Right Rail (>=1280px) */}
+          <div className="hidden xl:flex xl:col-span-4 flex-col gap-4 sticky top-6 self-start max-h-[calc(100vh-3rem)] overflow-y-auto">
+            <LocationCard event={event} defaultCollapsed={false} />
+            <KeyFactsCard
+              event={event}
+              onOpenCreateCase={() => setCreateCaseOpen(true)}
+              onOpenAssign={() => setAssignOpen(true)}
+            />
+            <AlertHistoryCard event={event} />
+          </div>
+        </div>
       </main>
 
       {/* Sticky Bottom Action Bar (<768px mobile or Portrait Tablet) */}
-      <div className={`fixed bottom-0 inset-x-0 z-30 ${isPortrait ? 'flex' : 'flex md:hidden'} p-3 bg-card border-t border-border items-center justify-between gap-3 shadow-lg`}>
-        {/* Primary Action: Create Case */}
+      <div
+        className={`fixed bottom-0 inset-x-0 z-30 ${
+          isPortrait ? 'flex' : 'flex md:hidden'
+        } p-3 bg-card border-t border-border items-center justify-between gap-3`}
+      >
         <Button
           size="sm"
           onClick={() => setCreateCaseOpen(true)}
-          className={`flex-1 ${isTablet ? 'h-[44px] text-sm' : 'h-9 text-xs'} bg-primary hover:bg-primary/90 text-primary-foreground font-semibold gap-2 shadow-xs cursor-pointer`}
+          className={`flex-1 ${
+            isTablet ? 'h-[44px] text-sm' : 'h-9 text-xs'
+          } bg-primary hover:bg-primary/90 text-primary-foreground font-semibold gap-2 cursor-pointer`}
         >
           <Briefcase className="size-4 stroke-[1.5]" />
           <span>Create case</span>
         </Button>
 
-        {/* Secondary Action: Watch live */}
         <Button
           variant="outline"
           size="sm"
           disabled={!isDeviceOnline}
           onClick={handleWatchLive}
-          className={`flex-1 ${isTablet ? 'h-[44px] text-sm' : 'h-9 text-xs'} border-border hover:bg-muted font-medium text-foreground gap-2 cursor-pointer disabled:opacity-40`}
+          className={`flex-1 ${
+            isTablet ? 'h-[44px] text-sm' : 'h-9 text-xs'
+          } border-border hover:bg-muted font-medium text-foreground gap-2 cursor-pointer disabled:opacity-40`}
         >
           <Video className="size-4 stroke-[1.5]" />
           <span>Watch live</span>
@@ -410,31 +428,31 @@ export default function EventDetail() {
       <CreateCaseDialog
         open={createCaseOpen}
         onOpenChange={setCreateCaseOpen}
-        event={event as any}
+        event={event as unknown as Parameters<typeof CreateCaseDialog>[0]['event']}
       />
 
       <DismissEventDialog
         open={dismissOpen}
         onOpenChange={setDismissOpen}
-        event={event as any}
+        event={event as unknown as Parameters<typeof DismissEventDialog>[0]['event']}
       />
 
       <AssignEventDialog
         open={assignOpen}
         onOpenChange={setAssignOpen}
-        event={event as any}
+        event={event as unknown as Parameters<typeof AssignEventDialog>[0]['event']}
       />
 
       <ResolveEventDialog
         open={resolveOpen}
         onOpenChange={setResolveOpen}
-        event={event as any}
+        event={event as unknown as Parameters<typeof ResolveEventDialog>[0]['event']}
       />
 
       <VendorDataDialog
         open={vendorDataOpen}
         onOpenChange={setVendorDataOpen}
-        event={event as any}
+        event={event as unknown as Parameters<typeof VendorDataDialog>[0]['event']}
       />
 
       <KeyboardShortcutsDialog
@@ -445,7 +463,7 @@ export default function EventDetail() {
       <LightboxModal
         open={lightboxOpen}
         onOpenChange={setLightboxOpen}
-        event={event as any}
+        event={event as unknown as Parameters<typeof LightboxModal>[0]['event']}
         initialFrameIndex={lightboxFrame}
       />
     </div>
