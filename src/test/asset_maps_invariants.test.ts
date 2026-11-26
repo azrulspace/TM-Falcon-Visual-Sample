@@ -21,6 +21,8 @@ import {
   ASSET_MAP_SEARCH_DEBOUNCE_MS,
   CABLE_TYPE_META,
   POINT_ASSET_META,
+  computeCameraOverlayPadding,
+  shouldAutoCollapseFeatures,
 } from '../components/map/mapConfig.ts';
 import { formatId } from '../lib/utils.ts';
 
@@ -229,6 +231,12 @@ test('Asset Maps: Collision-free symbology (F9), config constants, and ID preser
     assert.strictEqual(ASSET_MAP_CLUSTER_CONFIG.clusterMaxZoom, 15);
     assert.strictEqual(ASSET_MAP_CLUSTER_CONFIG.clusterRadius, 48);
     assert.strictEqual(ASSET_MAP_SEARCH_DEBOUNCE_MS, 200);
+    // W5 auto-collapse rule: 1384px map (at 1440px viewport) > 45% covered -> auto-collapse true; 1864px (at 1920px) -> false
+    assert.strictEqual(shouldAutoCollapseFeatures(1384), true);
+    assert.strictEqual(shouldAutoCollapseFeatures(1864), false);
+    const padBoth = computeCameraOverlayPadding({ leftPanelOpen: true, rightInspectorOpen: true });
+    assert.strictEqual(padBoth.left, 392);
+    assert.strictEqual(padBoth.right, 392);
   });
 
   await t.test('asset & cable symbols avoid status green and severity orange/amber', () => {

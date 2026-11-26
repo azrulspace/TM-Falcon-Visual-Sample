@@ -233,7 +233,13 @@ async function run() {
       const hasTpg = rendered.some((f) => f.properties?.code === 'TPG_F001');
       const dLat = Math.abs(center.lat - 2.91955);
       const dLng = Math.abs(center.lng - 101.4567);
-      const inspectorOpen = Boolean(document.querySelector('[data-testid="asset-map-inspector"]'));
+      const inspectorEl = document.querySelector('[data-testid="asset-map-inspector"]');
+      const inspectorRect = inspectorEl ? inspectorEl.getBoundingClientRect() : null;
+      const featuresOpen = Boolean(document.querySelector('aside[aria-label="Features"]'));
+      const mapWidth = document.querySelector('[data-testid="asset-map-canvas"]')?.getBoundingClientRect().width || 1384;
+      const freeWidthRatio = inspectorRect
+        ? (mapWidth - inspectorRect.width - 32 - (featuresOpen ? 376 : 0)) / mapWidth
+        : 1;
       return {
         center: { lng: center.lng, lat: center.lat },
         zoom,
@@ -241,12 +247,28 @@ async function run() {
         dLng,
         renderedCount: rendered.length,
         hasTpg,
-        inspectorOpen,
+        inspectorOpen: Boolean(inspectorEl),
+        inspectorHeight: inspectorRect ? Math.round(inspectorRect.height) : 0,
+        featuresOpen,
+        freeWidthRatio: Number(freeWidthRatio.toFixed(3)),
       };
     })()`);
 
     console.log('4. After selecting TPG_F001:', JSON.stringify(afterSelect));
     assert.strictEqual(afterSelect.inspectorOpen, true, 'Inspector did not open on TPG_F001 click');
+    assert.strictEqual(
+      afterSelect.featuresOpen,
+      false,
+      'Expected Features panel to auto-collapse at 1440px when Inspector opens (W5)'
+    );
+    assert.ok(
+      afterSelect.freeWidthRatio >= 0.55,
+      `Expected >= 55% free map width at 1440px (W5), got ${(afterSelect.freeWidthRatio * 100).toFixed(1)}%`
+    );
+    assert.ok(
+      afterSelect.inspectorHeight > 0 && afterSelect.inspectorHeight < 480,
+      `Expected compact content-sized Inspector (< 480px tall for point asset, W11), got ${afterSelect.inspectorHeight}px`
+    );
     assert.ok(
       afterSelect.renderedCount > 0,
       `Expected rendered features > 0 after selection, got ${afterSelect.renderedCount}`

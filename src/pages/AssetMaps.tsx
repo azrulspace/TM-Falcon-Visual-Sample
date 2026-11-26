@@ -19,7 +19,12 @@ import {
 import { useAppContext } from '@/contexts/AppContext';
 import { useUiMode } from '@/hooks/useUiMode';
 import { getRoleFromAccountLabel, getAssetMapPermissions } from '@/lib/permissions';
-import { MAP_Z_INDEX, type BasemapMode } from '@/components/map/mapConfig';
+import {
+  ASSET_MAP_OVERLAY_CONFIG,
+  MAP_Z_INDEX,
+  shouldAutoCollapseFeatures,
+  type BasemapMode,
+} from '@/components/map/mapConfig';
 import {
   getStagingAssetMapFeatures,
   getPreviewBenchmarkAssetMapFeatures,
@@ -34,7 +39,6 @@ import {
 import { AssetMapCanvas } from '@/components/asset-maps/AssetMapCanvas';
 import { AssetMapToolbar } from '@/components/asset-maps/AssetMapToolbar';
 import { AssetMapFeaturesPanel } from '@/components/asset-maps/AssetMapFeaturesPanel';
-import { AssetMapPreviewCard } from '@/components/asset-maps/AssetMapPreviewCard';
 import { AssetMapInspector } from '@/components/asset-maps/AssetMapInspector';
 
 function getRequiredLayerPatch(feature: AssetMapFeature): Partial<AssetMapLayerState> {
@@ -185,11 +189,21 @@ export default function AssetMaps() {
     return window.innerWidth >= 1280;
   });
 
-  const [anchorPos, setAnchorPos] = useState<{ x: number; y: number } | null>(null);
+  const [, setAnchorPos] = useState<{ x: number; y: number } | null>(null);
   const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
     width: 1280,
     height: 760,
   });
+
+  const maybeAutoCollapseFeatures = useCallback(() => {
+    if (isTablet) {
+      setLeftPanelOpen(false);
+      return;
+    }
+    if (shouldAutoCollapseFeatures(containerSize.width)) {
+      setLeftPanelOpen(false);
+    }
+  }, [isTablet, containerSize.width]);
 
   // Document title
   useEffect(() => {
@@ -298,32 +312,31 @@ export default function AssetMaps() {
     []
   );
 
-  // Selection from map canvas -> fly camera to feature & open inspector directly
+  // Selection from map canvas -> fly camera to feature & open compact inspector directly (Section 4.2)
   const handleSelectFromMap = useCallback(
     (featureId: string) => {
       const target = allFeatures.find((f) => f.id === featureId || f.code === featureId);
       setSelectedFeatureId(featureId);
       setInspectorOpen(true);
+      maybeAutoCollapseFeatures();
       if (target && target.hasLocation) {
         setFlyToTarget({ feature: target, timestamp: Date.now() });
       }
     },
-    [allFeatures]
+    [allFeatures, maybeAutoCollapseFeatures]
   );
 
-  // Selection from Features panel -> fly to & open inspector (closes tablet Sheet cleanly)
+  // Selection from Features panel -> fly to & open compact inspector (auto-collapses Features when coverage > 45%)
   const handleSelectFromList = useCallback(
     (feature: AssetMapFeature) => {
       setSelectedFeatureId(feature.id);
       setInspectorOpen(true);
-      if (isTablet) {
-        setLeftPanelOpen(false);
-      }
+      maybeAutoCollapseFeatures();
       if (feature.hasLocation) {
         setFlyToTarget({ feature, timestamp: Date.now() });
       }
     },
-    [isTablet]
+    [maybeAutoCollapseFeatures]
   );
 
   // Selection of related feature from inspector -> auto-enable layer if needed, fly & inspect
@@ -337,11 +350,12 @@ export default function AssetMaps() {
       }
       setSelectedFeatureId(target.id);
       setInspectorOpen(true);
+      maybeAutoCollapseFeatures();
       if (target.hasLocation) {
         setFlyToTarget({ feature: target, timestamp: Date.now() });
       }
     },
-    [allFeatures, siteScope]
+    [allFeatures, siteScope, maybeAutoCollapseFeatures]
   );
 
   const handleClearSelection = useCallback(() => {
@@ -350,8 +364,9 @@ export default function AssetMaps() {
   }, []);
 
   const handleEmptyMapClick = useCallback(() => {
-    if (!inspectorOpen && selectedFeatureId) {
+    if (selectedFeatureId || inspectorOpen) {
       setSelectedFeatureId(null);
+      setInspectorOpen(false);
     }
   }, [inspectorOpen, selectedFeatureId]);
 
@@ -408,7 +423,10 @@ export default function AssetMaps() {
 
   const desktopLeftOpen = !isTablet && leftPanelOpen;
   const desktopInspectorOpen = !isTablet && inspectorOpen && Boolean(selectedFeature);
-  const toolbarLeftOffset = desktopLeftOpen ? 384 : 12;
+  const marginPx = ASSET_MAP_OVERLAY_CONFIG.marginPx;
+  const toolbarLeftOffset = desktopLeftOpen
+    ? ASSET_MAP_OVERLAY_CONFIG.featuresPanelWidth + marginPx * 2
+    : marginPx;
   const showEmptyScopeNotice = !isLoadingState && !isErrorState && counts.totalInScope === 0;
 
   return (
@@ -524,12 +542,12 @@ export default function AssetMaps() {
         </div>
       )}
 
-      {/* Left 360px Collapsible Features Panel (Desktop) OR Trigger + Sheet (Tablet) */}
+      {/* Left 360px Collapsible Features Panel (Desktop, 16px margin token) OR Trigger + Sheet (Tablet) */}
       {!isErrorState && desktopLeftOpen && (
         <aside
           aria-label="Features"
           style={{ zIndex: MAP_Z_INDEX.rightPanelsAndFloatingIcons }}
-          className="pointer-events-auto absolute top-3 left-3 bottom-3 w-[360px] rounded-xl border border-border bg-popover overflow-hidden flex flex-col"
+          className="pointer-events-auto absolute top-4 left-4 bottom-4 w-[360px] rounded-xl border border-border bg-popover overflow-hidden flex flex-col"
         >
           <AssetMapFeaturesPanel
             visibleInventory={visibleInventory}
@@ -556,7 +574,7 @@ export default function AssetMaps() {
       {!isErrorState && !desktopLeftOpen && (
         <div
           style={{ zIndex: MAP_Z_INDEX.toolbarAndLegend }}
-          className="pointer-events-auto absolute top-3 left-3"
+          className="pointer-events-auto absolute top-4 left-4"
         >
           <Button
             type="button"
@@ -628,7 +646,7 @@ export default function AssetMaps() {
           zIndex: MAP_Z_INDEX.toolbarAndLegend,
           left: `${toolbarLeftOffset}px`,
         }}
-        className="pointer-events-none absolute bottom-3 flex flex-col gap-2 transition-[left] duration-200"
+        className="pointer-events-none absolute bottom-4 flex flex-col gap-2 transition-[left] duration-200"
       >
         {isLoadingState && (
           <div
@@ -657,19 +675,7 @@ export default function AssetMaps() {
         />
       </div>
 
-      {/* Compact Anchored Preview Card (when marker clicked and inspector not open) */}
-      {!isErrorState && selectedFeature && !inspectorOpen && (
-        <AssetMapPreviewCard
-          feature={selectedFeature}
-          anchorPos={anchorPos}
-          containerSize={containerSize}
-          leftPanelOpen={desktopLeftOpen}
-          onOpenDetails={() => setInspectorOpen(true)}
-          onClose={handleClearSelection}
-        />
-      )}
-
-      {/* Docked Right 400px Inspector (or Right Sheet on Tablet) */}
+      {/* Compact Floating 360px Inspector (Desktop) or Right Sheet (Tablet) */}
       {!isErrorState && selectedFeature && inspectorOpen && (
         <AssetMapInspector
           feature={selectedFeature}

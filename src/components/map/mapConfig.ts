@@ -65,6 +65,18 @@ export function computeCameraOverlayPadding(opts: {
   };
 }
 
+/**
+ * Returns true when having both the left Features panel and right compact Inspector open
+ * would cover more than 45% of the map viewport width (Section 4.2 / W5).
+ */
+export function shouldAutoCollapseFeatures(mapWidth: number): boolean {
+  if (mapWidth <= 0) return false;
+  const { featuresPanelWidth, inspectorWidth, marginPx, maxOverlayCoverageRatio } =
+    ASSET_MAP_OVERLAY_CONFIG;
+  const coveredWidth = featuresPanelWidth + inspectorWidth + marginPx * 3;
+  return coveredWidth / mapWidth > maxOverlayCoverageRatio;
+}
+
 export const MAPBOX_TOKEN =
   (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_MAPBOX_TOKEN?.trim()) || '';
 
