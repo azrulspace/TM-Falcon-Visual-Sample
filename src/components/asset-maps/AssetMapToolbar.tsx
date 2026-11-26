@@ -29,6 +29,11 @@ type ActivePopoverKey = 'layers' | 'basemap' | 'legend' | 'about' | null;
 export interface AssetMapToolbarProps {
   layers: AssetMapLayerState;
   layerCounts: FeatureCountsSummary['layerCounts'];
+  hiddenLayerKeys?: Array<keyof AssetMapLayerState>;
+  openLayersSignal?: {
+    layerKey?: keyof AssetMapLayerState | null;
+    timestamp: number;
+  } | null;
   basemap: BasemapMode;
   maxPopoverHeight?: number;
   onToggleLayer: (key: keyof AssetMapLayerState) => void;
@@ -44,6 +49,8 @@ export interface AssetMapToolbarProps {
 export const AssetMapToolbar: React.FC<AssetMapToolbarProps> = ({
   layers,
   layerCounts,
+  hiddenLayerKeys = [],
+  openLayersSignal = null,
   basemap,
   maxPopoverHeight,
   onToggleLayer,
@@ -55,8 +62,16 @@ export const AssetMapToolbar: React.FC<AssetMapToolbarProps> = ({
   const isTabletPortrait = isTablet && orientation === 'portrait';
 
   const [openKey, setOpenKey] = useState<ActivePopoverKey>(null);
+  const [highlightedLayerKey, setHighlightedLayerKey] = useState<keyof AssetMapLayerState | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  // Actionable "Show" link from Features panel opens Layers popover focused on the hiding layer (W10)
+  useEffect(() => {
+    if (!openLayersSignal) return;
+    setOpenKey('layers');
+    setHighlightedLayerKey(openLayersSignal.layerKey ?? null);
+  }, [openLayersSignal]);
 
   const closeAndReturnFocus = useCallback((keyToFocus?: ActivePopoverKey) => {
     const returnKey = keyToFocus ?? openKey;
@@ -152,6 +167,8 @@ export const AssetMapToolbar: React.FC<AssetMapToolbarProps> = ({
           <AssetMapLayersContent
             layers={layers}
             layerCounts={layerCounts}
+            highlightedLayerKey={highlightedLayerKey}
+            hiddenLayerKeys={hiddenLayerKeys}
             onToggleLayer={onToggleLayer}
             onSetGroupLayers={onSetGroupLayers}
             onClose={() => closeAndReturnFocus('layers')}
@@ -231,6 +248,8 @@ export const AssetMapToolbar: React.FC<AssetMapToolbarProps> = ({
               <AssetMapLayersContent
                 layers={layers}
                 layerCounts={layerCounts}
+                highlightedLayerKey={highlightedLayerKey}
+                hiddenLayerKeys={hiddenLayerKeys}
                 onToggleLayer={onToggleLayer}
                 onSetGroupLayers={onSetGroupLayers}
                 showHeader={false}

@@ -87,8 +87,35 @@ export interface FeatureCountsSummary {
   groupCounts: Record<FeatureGroupKey, number>;
   /** True when visibleTotal !== totalInScope */
   isFilteredSubset: boolean;
+  /** Exact count of scoped features currently hidden because their layer is OFF (W10) */
+  hiddenByLayersCount: number;
+  /** Layer keys with count > 0 in current scope that are currently disabled (W10) */
+  hiddenLayerKeys: Array<keyof AssetMapLayerState>;
   /** Human-readable reason explaining why visibleTotal < totalInScope */
   subsetReason: string | null;
+}
+
+/**
+ * Computes which group header index should be pinned as a sticky overlay above a
+ * virtualized list. Strictly requires `scrollTop > headerStartOffset + 2` so the
+ * first visible header at scrollTop = 0 is NEVER duplicated (fixes W4).
+ */
+export function computePinnedStickyHeaderIndex(
+  scrollTop: number,
+  stickyHeaderIndices: number[],
+  headerStartOffsets: Map<number, number>
+): number | null {
+  if (scrollTop <= 2 || stickyHeaderIndices.length === 0) return null;
+  let activeIdx: number | null = null;
+  for (const hIdx of stickyHeaderIndices) {
+    const startPx = headerStartOffsets.get(hIdx);
+    if (typeof startPx === 'number' && scrollTop > startPx + 2) {
+      activeIdx = hIdx;
+    } else if (typeof startPx === 'number' && startPx > scrollTop) {
+      break;
+    }
+  }
+  return activeIdx;
 }
 
 /**
@@ -239,9 +266,35 @@ export function selectAssetMapData(
   const visibleLocatedCount = visibleInventory.filter((f) => f.hasLocation).length;
   const visibleUnlocatedCount = visibleInventory.filter((f) => !f.hasLocation).length;
 
-  // Determine exact subset explanation when visibleTotal < totalInScope (Section 9.4)
+  // Determine exact hidden-by-layers count & which specific layers hide features (W10)
+  const hiddenByLayersCount = Math.max(0, scopedInventory.length - layerFilteredInventory.length);
+  const hiddenLayerKeys: Array<keyof AssetMapLayerState> = [];
+  if (hiddenByLayersCount > 0) {
+    if (!filter.layers.passiveProtection && layerCounts.passiveProtection > 0) {
+      hiddenLayerKeys.push('passiveProtection');
+    } else {
+      const subKeys: Array<'RT' | 'FDC' | 'FDP' | 'ROL' | 'FCBL' | 'FDCBL' | 'JNT' | 'TRUNK'> = [
+        'RT',
+        'FDC',
+        'FDP',
+        'ROL',
+        'FCBL',
+        'FDCBL',
+        'JNT',
+        'TRUNK',
+      ];
+      for (const k of subKeys) {
+        if (!filter.layers[k] && layerCounts[k] > 0) hiddenLayerKeys.push(k);
+      }
+    }
+    if (!filter.layers.devices && layerCounts.devices > 0) {
+      hiddenLayerKeys.push('devices');
+    }
+  }
+
+  // Determine exact subset explanation when visibleTotal < totalInScope
   const reasons: string[] = [];
-  if (layerFilteredInventory.length < scopedInventory.length) {
+  if (hiddenByLayersCount > 0) {
     reasons.push('hidden by layers');
   }
   if (filter.withoutLocationOnly) {
@@ -260,6 +313,8 @@ export function selectAssetMapData(
     layerCounts,
     groupCounts,
     isFilteredSubset: visibleInventory.length !== scopedInventory.length,
+    hiddenByLayersCount,
+    hiddenLayerKeys,
     subsetReason: reasons.length > 0 ? reasons.join(', ') : null,
   };
 

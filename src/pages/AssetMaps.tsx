@@ -27,7 +27,6 @@ import {
 } from '@/data/assetMapData';
 import {
   buildAssetMapUrlParams,
-  getAvailableAssetMapSites,
   parseAssetMapUrlParams,
   selectAssetMapData,
   type AssetMapLayerState,
@@ -104,8 +103,6 @@ export default function AssetMaps() {
     return isPreviewMode ? getPreviewBenchmarkAssetMapFeatures() : getStagingAssetMapFeatures();
   }, [isPreviewMode, isForcedEmpty, isErrorState, retryNonce]);
 
-  const availableSites = useMemo(() => getAvailableAssetMapSites(allFeatures), [allFeatures]);
-
   // Initial URL state parsed once on mount
   const initialUrlRef = useRef(parseAssetMapUrlParams(searchParams.toString()));
 
@@ -128,22 +125,34 @@ export default function AssetMaps() {
     () => initialUrlRef.current.unlocated
   );
 
-  // Site scope: default to URL ?site=, else 'All sites' so multi-site Bukit Raja + TPG records
-  // are never silently hidden on entry; switching the shell site selector updates scope live.
+  // Scope strictly follows the shell site selector (W8), unless an explicit ?site= or deep-linked ?feature= specifies another site
   const [siteScope, setSiteScope] = useState<string>(() => {
     if (initialUrlRef.current.site) return initialUrlRef.current.site;
-    return 'All sites';
+    const featureCode = initialUrlRef.current.feature;
+    if (featureCode) {
+      const match = allFeatures.find(
+        (f) =>
+          f.id === featureCode ||
+          f.code === featureCode ||
+          f.code.toLowerCase() === featureCode.toLowerCase()
+      );
+      if (match?.site) return match.site;
+    }
+    return selectedSite || 'Teluk Panglima Garang';
   });
 
   const prevShellSiteRef = useRef(selectedSite);
   useEffect(() => {
     if (prevShellSiteRef.current !== selectedSite) {
       prevShellSiteRef.current = selectedSite;
-      if (selectedSite === 'All sites' || availableSites.includes(selectedSite)) {
-        setSiteScope(selectedSite);
-      }
+      setSiteScope(selectedSite || 'Teluk Panglima Garang');
     }
-  }, [selectedSite, availableSites]);
+  }, [selectedSite]);
+
+  const [openLayersSignal, setOpenLayersSignal] = useState<{
+    layerKey?: keyof AssetMapLayerState | null;
+    timestamp: number;
+  } | null>(null);
 
   // Selection & inspector state
   const [selectedFeatureId, setSelectedFeatureId] = useState<string | null>(() => {
@@ -222,7 +231,7 @@ export default function AssetMaps() {
       layers,
       basemap,
       feature: selectedFeature ? selectedFeature.code : null,
-      site: siteScope === 'All sites' ? null : siteScope,
+      site: siteScope === selectedSite ? null : siteScope,
       unlocated: withoutLocationOnly,
       q: searchQuery,
     });
@@ -245,6 +254,7 @@ export default function AssetMaps() {
     siteScope,
     withoutLocationOnly,
     searchQuery,
+    selectedSite,
     searchParams,
     setSearchParams,
   ]);
@@ -352,6 +362,10 @@ export default function AssetMaps() {
 
   const handleFitToFeatures = useCallback(() => {
     setFitBoundsSignal((n) => n + 1);
+  }, []);
+
+  const handleOpenLayersForHidden = useCallback((layerKey?: keyof AssetMapLayerState | null) => {
+    setOpenLayersSignal({ layerKey: layerKey ?? null, timestamp: Date.now() });
   }, []);
 
   const handleRetryLoad = useCallback(() => {
@@ -525,9 +539,8 @@ export default function AssetMaps() {
             onSearchChange={setSearchQuery}
             withoutLocationOnly={withoutLocationOnly}
             onToggleWithoutLocation={() => setWithoutLocationOnly((v) => !v)}
-            availableSites={availableSites}
             activeSiteScope={siteScope}
-            onSiteScopeChange={setSiteScope}
+            onOpenLayersForHidden={handleOpenLayersForHidden}
             selectedFeatureId={selectedFeatureId}
             hoveredFeatureId={hoveredFeatureId}
             onSelectFeature={handleSelectFromList}
@@ -593,9 +606,8 @@ export default function AssetMaps() {
                 onSearchChange={setSearchQuery}
                 withoutLocationOnly={withoutLocationOnly}
                 onToggleWithoutLocation={() => setWithoutLocationOnly((v) => !v)}
-                availableSites={availableSites}
                 activeSiteScope={siteScope}
-                onSiteScopeChange={setSiteScope}
+                onOpenLayersForHidden={handleOpenLayersForHidden}
                 selectedFeatureId={selectedFeatureId}
                 hoveredFeatureId={hoveredFeatureId}
                 onSelectFeature={handleSelectFromList}
@@ -635,6 +647,8 @@ export default function AssetMaps() {
         <AssetMapToolbar
           layers={layers}
           layerCounts={counts.layerCounts}
+          hiddenLayerKeys={counts.hiddenLayerKeys}
+          openLayersSignal={openLayersSignal}
           basemap={basemap}
           maxPopoverHeight={Math.max(240, containerSize.height - 96)}
           onToggleLayer={handleToggleLayer}

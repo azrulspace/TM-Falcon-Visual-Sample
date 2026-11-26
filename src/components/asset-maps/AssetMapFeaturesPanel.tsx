@@ -7,19 +7,13 @@ import {
   ChevronRight,
   PanelLeftClose,
   MapPinOff,
-  MapPin,
   Cpu,
   Cable,
   SearchX,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import {
   ASSET_MAP_SEARCH_DEBOUNCE_MS,
   CABLE_TYPE_META,
@@ -32,9 +26,11 @@ import type {
   DeviceMapFeature,
   PointAssetMapFeature,
 } from '@/data/assetMapData';
-import type {
-  FeatureCountsSummary,
-  FeatureGroupKey,
+import {
+  computePinnedStickyHeaderIndex,
+  type AssetMapLayerState,
+  type FeatureCountsSummary,
+  type FeatureGroupKey,
 } from '@/data/assetMapSelectors';
 import { formatConnectivityStateLabel } from '@/data/deviceSelectors';
 
@@ -53,9 +49,8 @@ export interface AssetMapFeaturesPanelProps {
   onSearchChange: (q: string) => void;
   withoutLocationOnly: boolean;
   onToggleWithoutLocation: () => void;
-  availableSites: string[];
   activeSiteScope: string;
-  onSiteScopeChange: (site: string) => void;
+  onOpenLayersForHidden?: (layerKey?: keyof AssetMapLayerState | null) => void;
   selectedFeatureId: string | null;
   hoveredFeatureId: string | null;
   onSelectFeature: (feature: AssetMapFeature) => void;
@@ -105,9 +100,8 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
   onSearchChange,
   withoutLocationOnly,
   onToggleWithoutLocation,
-  availableSites,
   activeSiteScope,
-  onSiteScopeChange,
+  onOpenLayersForHidden,
   selectedFeatureId,
   hoveredFeatureId,
   onSelectFeature,
@@ -120,6 +114,7 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
 }) => {
   const [rawInput, setRawInput] = useState(searchQuery);
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
+  const [scrollTop, setScrollTop] = useState<number>(0);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -207,36 +202,42 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
     return rows;
   }, [isSearching, visibleInventory, groups, collapsedGroups]);
 
-  // Identify sticky header indices for smooth sticky group headers during virtual scrolling
-  const stickyHeaderIndices = useMemo(() => {
+  const HEADER_HEIGHT = 40;
+  const ITEM_HEIGHT = 44;
+
+  // Precompute deterministic start offsets for every sticky header so scrollTop comparison is exact (W4)
+  const { stickyHeaderIndices, headerStartOffsets } = useMemo(() => {
     const indices: number[] = [];
+    const offsets = new Map<number, number>();
+    let y = 0;
     virtualRows.forEach((row, idx) => {
-      if (row.rowKind === 'header') indices.push(idx);
+      if (row.rowKind === 'header') {
+        indices.push(idx);
+        offsets.set(idx, y);
+        y += HEADER_HEIGHT;
+      } else {
+        y += ITEM_HEIGHT;
+      }
     });
-    return indices;
+    return { stickyHeaderIndices: indices, headerStartOffsets: offsets };
   }, [virtualRows]);
 
   const rowVirtualizer = useVirtualizer({
     count: virtualRows.length,
     getScrollElement: () => scrollContainerRef.current,
-    estimateSize: (index) => (virtualRows[index]?.rowKind === 'header' ? 36 : 44),
+    estimateSize: (index) => (virtualRows[index]?.rowKind === 'header' ? HEADER_HEIGHT : ITEM_HEIGHT),
     overscan: 10,
   });
 
-  // Track which group header is currently pinned at top of scroll viewport
+  // Track which group header has ACTUALLY scrolled off the top edge (strictly eliminates W4 duplicate header)
   const virtualItems = rowVirtualizer.getVirtualItems();
   const activeStickyHeaderRow = useMemo(() => {
-    if (isSearching || stickyHeaderIndices.length === 0 || virtualItems.length === 0) return null;
-    const firstVisibleIndex = virtualItems[0].index;
-    let activeIdx = -1;
-    for (const hIdx of stickyHeaderIndices) {
-      if (hIdx <= firstVisibleIndex) activeIdx = hIdx;
-      else break;
-    }
-    if (activeIdx === -1) return null;
-    const row = virtualRows[activeIdx];
+    if (isSearching) return null;
+    const pinnedIdx = computePinnedStickyHeaderIndex(scrollTop, stickyHeaderIndices, headerStartOffsets);
+    if (pinnedIdx === null) return null;
+    const row = virtualRows[pinnedIdx];
     return row?.rowKind === 'header' ? row : null;
-  }, [isSearching, stickyHeaderIndices, virtualItems, virtualRows]);
+  }, [isSearching, scrollTop, stickyHeaderIndices, headerStartOffsets, virtualRows]);
 
   // Auto-scroll selected feature row into view
   useEffect(() => {
@@ -374,41 +375,49 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
       className="flex flex-col w-full h-full max-h-full min-h-0 bg-popover text-foreground select-none overflow-hidden"
       data-testid="asset-map-features-panel"
     >
-      {/* 1. Fixed Header */}
+      {/* 1. Fixed Header with quiet Scope line matching shell selector (W8) */}
       {showHeader && (
-        <div className="flex items-center justify-between h-11 px-3.5 border-b border-border bg-card shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-sm font-semibold text-foreground tracking-tight">Features</span>
-            <span
-              className="px-2 py-0.5 rounded-full font-mono text-xs font-semibold bg-muted text-foreground border border-border tabular-nums"
-              data-testid="features-total-chip"
-            >
-              {counts.visibleTotal}
-            </span>
-            {isPreviewDataMode && (
-              <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-amber-500/15 text-amber-500 border border-amber-500/30">
-                Preview data
+        <div className="px-3.5 py-2.5 border-b border-border bg-card shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-sm font-semibold text-foreground tracking-tight">Features</span>
+              <span
+                className="px-2 py-0.5 rounded-full font-mono text-xs font-semibold bg-muted text-foreground border border-border tabular-nums"
+                data-testid="features-total-chip"
+              >
+                {counts.visibleTotal}
               </span>
+              {isPreviewDataMode && (
+                <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                  Preview data
+                </span>
+              )}
+            </div>
+
+            {onCollapse && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={onCollapse}
+                className="size-7 text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
+                aria-label="Collapse features panel"
+              >
+                <PanelLeftClose className="size-4" />
+              </Button>
             )}
           </div>
-
-          {onCollapse && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={onCollapse}
-              className="size-7 text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
-              aria-label="Collapse features panel"
-            >
-              <PanelLeftClose className="size-4" />
-            </Button>
-          )}
+          <p
+            className="text-xs text-muted-foreground leading-4 mt-0.5 truncate"
+            data-testid="features-scope-line"
+          >
+            Scope: {activeSiteScope}
+          </p>
         </div>
       )}
 
-      {/* 2. Fixed Search & Filter Chips Row */}
-      <div className="p-3 border-b border-border bg-card shrink-0 space-y-2.5">
+      {/* 2. Fixed Search & Filter Chip Row ("Without location" only; Site follows shell per W8) */}
+      <div className="p-3 border-b border-border bg-card shrink-0 space-y-2">
         <div className="relative flex items-center">
           <Search className="absolute left-2.5 size-3.5 text-muted-foreground pointer-events-none" />
           <input
@@ -436,78 +445,76 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
           )}
         </div>
 
-        {/* Filter Chips Row: Without location (n) + conditional Site chip */}
+        {/* Without location chip: disabled with tooltip when count is 0 (W9) */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onToggleWithoutLocation}
-            aria-pressed={withoutLocationOnly}
-            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
-              withoutLocationOnly
-                ? 'bg-primary text-primary-foreground border-primary'
-                : 'bg-popover text-muted-foreground border-border hover:text-foreground hover:bg-muted'
-            }`}
-            data-testid="filter-without-location-chip"
-          >
-            <MapPinOff className="size-3 shrink-0" />
-            <span>Without location ({counts.unlocatedInScopeCount})</span>
-          </button>
-
-          {availableSites.length > 1 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
+          {counts.unlocatedInScopeCount === 0 && !withoutLocationOnly ? (
+            <Tooltip>
+              <TooltipTrigger
                 render={
-                  <button
-                    type="button"
-                    className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
-                      activeSiteScope !== 'All sites'
-                        ? 'bg-muted text-foreground border-border-strong'
-                        : 'bg-popover text-muted-foreground border-border hover:text-foreground hover:bg-muted'
-                    }`}
-                    data-testid="filter-site-chip"
-                  >
-                    <MapPin className="size-3 shrink-0" />
-                    <span className="truncate max-w-[140px]">
-                      Site: {activeSiteScope}
-                    </span>
-                    <ChevronDown className="size-3 shrink-0" />
-                  </button>
+                  <span className="inline-flex">
+                    <button
+                      type="button"
+                      disabled
+                      aria-disabled="true"
+                      className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-border bg-popover text-muted-foreground text-xs font-medium opacity-50 cursor-not-allowed"
+                      data-testid="filter-without-location-chip"
+                    >
+                      <MapPinOff className="size-3 shrink-0" />
+                      <span>Without location (0)</span>
+                    </button>
+                  </span>
                 }
               />
-              <DropdownMenuContent align="start" className="w-56 bg-popover border border-border text-xs z-50">
-                <DropdownMenuItem
-                  onClick={() => onSiteScopeChange('All sites')}
-                  className="cursor-pointer flex items-center justify-between text-xs"
-                >
-                  <span>All sites ({availableSites.length})</span>
-                  {activeSiteScope === 'All sites' && <span className="text-primary font-semibold">✓</span>}
-                </DropdownMenuItem>
-                {availableSites.map((site) => (
-                  <DropdownMenuItem
-                    key={site}
-                    onClick={() => onSiteScopeChange(site)}
-                    className="cursor-pointer flex items-center justify-between text-xs"
-                  >
-                    <span>{site}</span>
-                    {activeSiteScope === site && <span className="text-primary font-semibold">✓</span>}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+              <TooltipContent side="bottom" className="text-xs bg-popover text-popover-foreground border border-border">
+                No records without location
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            <button
+              type="button"
+              onClick={onToggleWithoutLocation}
+              aria-pressed={withoutLocationOnly}
+              className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
+                withoutLocationOnly
+                  ? 'bg-primary text-primary-foreground border-primary'
+                  : 'bg-popover text-muted-foreground border-border hover:text-foreground hover:bg-muted'
+              }`}
+              data-testid="filter-without-location-chip"
+            >
+              <MapPinOff className="size-3 shrink-0" />
+              <span>Without location ({counts.unlocatedInScopeCount})</span>
+            </button>
           )}
         </div>
 
-        {/* Count Reconciliation Bar when visibleTotal !== totalInScope (Section 9.4) */}
+        {/* Count Reconciliation Bar with actionable "Show" link for hidden layers (W10) */}
         {counts.isFilteredSubset && (
           <div
-            className="text-xs text-muted-foreground flex items-center justify-between gap-2 pt-0.5"
+            className="text-xs text-muted-foreground flex items-center justify-between gap-2 pt-0.5 flex-wrap"
             data-testid="features-subset-summary"
           >
             <span>
               Showing <span className="font-mono font-semibold text-foreground">{counts.visibleTotal}</span> of{' '}
               <span className="font-mono text-foreground">{counts.totalInScope}</span>
-              {counts.subsetReason ? ` (${counts.subsetReason})` : ''}
+              {counts.hiddenByLayersCount > 0 ? (
+                <>
+                  {' · '}
+                  <span>{counts.hiddenByLayersCount} hidden by layers</span>
+                </>
+              ) : counts.subsetReason ? (
+                ` (${counts.subsetReason})`
+              ) : null}
             </span>
+            {counts.hiddenByLayersCount > 0 && onOpenLayersForHidden && (
+              <button
+                type="button"
+                onClick={() => onOpenLayersForHidden(counts.hiddenLayerKeys[0] ?? null)}
+                className="text-xs font-medium text-primary hover:underline cursor-pointer shrink-0"
+                data-testid="show-hidden-layers-btn"
+              >
+                Show
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -588,11 +595,12 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
             {/* Virtualized Scroll Viewport */}
             <div
               ref={scrollContainerRef}
+              onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
               tabIndex={0}
               onKeyDown={handleListKeyDown}
               role="listbox"
               aria-label="Features list"
-              className="flex-1 min-h-0 overflow-y-auto focus:outline-none pb-3"
+              className="flex-1 min-h-0 overflow-y-auto focus:outline-none"
             >
               <div
                 style={{
@@ -697,16 +705,11 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
                               <span>No location</span>
                             </span>
                           )}
-                          {feature.kind === 'asset' && feature.hasLocation && (
-                            <span className="font-mono text-xs text-muted-foreground">
-                              {feature.assetType}
-                            </span>
-                          )}
-                          {feature.kind === 'cable' && (
-                            <span className="font-mono text-xs text-muted-foreground">
-                              {feature.cableType}
-                            </span>
-                          )}
+                          <ChevronRight
+                            className={`size-4 text-muted-foreground shrink-0 transition-opacity ${
+                              isSelected || isHovered || isKbFocused ? 'opacity-100' : 'opacity-0'
+                            }`}
+                          />
                         </span>
                       </button>
                     </div>

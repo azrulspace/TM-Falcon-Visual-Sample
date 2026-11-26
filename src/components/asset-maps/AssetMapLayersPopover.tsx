@@ -26,6 +26,8 @@ import type {
 export interface AssetMapLayersContentProps {
   layers: AssetMapLayerState;
   layerCounts: FeatureCountsSummary['layerCounts'];
+  highlightedLayerKey?: keyof AssetMapLayerState | null;
+  hiddenLayerKeys?: Array<keyof AssetMapLayerState>;
   onToggleLayer: (key: keyof AssetMapLayerState) => void;
   onSetGroupLayers: (group: 'data' | 'assets' | 'cables', visible: boolean) => void;
   onClose?: () => void;
@@ -52,11 +54,14 @@ export function renderPointAssetGlyph(code: PointAssetCode, sizeClass = 'size-3'
 export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
   layers,
   layerCounts,
+  highlightedLayerKey = null,
+  hiddenLayerKeys = [],
   onToggleLayer,
   onSetGroupLayers,
   onClose,
   showHeader = true,
 }) => {
+  const hiddenSet = new Set(hiddenLayerKeys);
   const dataRows: Array<{
     key: 'passiveProtection' | 'devices' | 'events';
     label: string;
@@ -140,9 +145,13 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
           <div className="space-y-2">
             {dataRows.map((row) => {
               const isEmpty = row.count === 0;
+              const isHighlighted = highlightedLayerKey === row.key;
+              const isHidingFeatures = hiddenSet.has(row.key);
               const content = (
                 <label
-                  className={`flex items-start justify-between gap-2 rounded-md px-1 py-0.5 transition-colors ${
+                  className={`flex items-start justify-between gap-2 rounded-md px-1.5 py-1 transition-colors ${
+                    isHighlighted ? 'ring-1 ring-primary bg-muted' : ''
+                  } ${
                     isEmpty
                       ? 'opacity-50 cursor-not-allowed'
                       : 'cursor-pointer hover:bg-muted'
@@ -168,8 +177,15 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
                       )}
                     </span>
                   </span>
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums shrink-0 mt-0.5">
-                    {row.count}
+                  <span className="flex items-center gap-1.5 shrink-0 mt-0.5">
+                    {isHidingFeatures && (
+                      <span className="px-1.5 py-0.5 rounded bg-muted border border-border text-xs text-muted-foreground">
+                        Hidden
+                      </span>
+                    )}
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                      {row.count}
+                    </span>
                   </span>
                 </label>
               );
@@ -218,13 +234,17 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
               const count = layerCounts[code];
               const isEmpty = count === 0;
               const isChecked = layers.passiveProtection && layers[code];
+              const isHighlighted = highlightedLayerKey === code;
+              const isHidingFeatures = hiddenSet.has(code);
 
               return (
                 <Tooltip key={code}>
                   <TooltipTrigger
                     render={
                       <label
-                        className={`flex items-center justify-between gap-2 rounded-md px-1 py-1 transition-colors ${
+                        className={`flex items-center justify-between gap-2 rounded-md px-1.5 py-1 transition-colors ${
+                          isHighlighted ? 'ring-1 ring-primary bg-muted' : ''
+                        } ${
                           isEmpty
                             ? 'opacity-50 cursor-not-allowed'
                             : 'cursor-pointer hover:bg-muted'
@@ -246,8 +266,15 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
                             {code}
                           </span>
                         </span>
-                        <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                          {count}
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          {isHidingFeatures && (
+                            <span className="px-1.5 py-0.5 rounded bg-muted border border-border text-xs text-muted-foreground">
+                              Hidden
+                            </span>
+                          )}
+                          <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                            {count}
+                          </span>
                         </span>
                       </label>
                     }
@@ -293,13 +320,17 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
               const count = layerCounts[code];
               const isEmpty = count === 0;
               const isChecked = layers.passiveProtection && layers[code];
+              const isHighlighted = highlightedLayerKey === code;
+              const isHidingFeatures = hiddenSet.has(code);
 
               return (
                 <Tooltip key={code}>
                   <TooltipTrigger
                     render={
                       <label
-                        className={`flex items-center justify-between gap-2 rounded-md px-1 py-1 transition-colors ${
+                        className={`flex items-center justify-between gap-2 rounded-md px-1.5 py-1 transition-colors ${
+                          isHighlighted ? 'ring-1 ring-primary bg-muted' : ''
+                        } ${
                           isEmpty
                             ? 'opacity-50 cursor-not-allowed'
                             : 'cursor-pointer hover:bg-muted'
@@ -327,8 +358,15 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
                             {code}
                           </span>
                         </span>
-                        <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                          {count}
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          {isHidingFeatures && (
+                            <span className="px-1.5 py-0.5 rounded bg-muted border border-border text-xs text-muted-foreground">
+                              Hidden
+                            </span>
+                          )}
+                          <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                            {count}
+                          </span>
                         </span>
                       </label>
                     }

@@ -9,6 +9,7 @@ import {
 import {
   DEFAULT_ASSET_MAP_LAYERS,
   buildAssetMapUrlParams,
+  computePinnedStickyHeaderIndex,
   getAvailableAssetMapSites,
   isFeatureEnabledByLayers,
   matchesFeatureSearch,
@@ -129,6 +130,34 @@ test('Asset Maps: Count reconciliation (F5 fix) & 321-feature Preview benchmark'
   await t.test('multi-site availability includes Bukit Raja and Teluk Panglima Garang', () => {
     const sites = getAvailableAssetMapSites(getStagingAssetMapFeatures());
     assert.deepStrictEqual(sites, ['Bukit Raja', 'Teluk Panglima Garang']);
+  });
+
+  await t.test('W4 sticky header helper returns null at scrollTop=0 and avoids duplicate headers', () => {
+    const headerIndices = [0, 9, 60];
+    const offsets = new Map<number, number>([
+      [0, 0],
+      [9, 392],
+      [60, 2632],
+    ]);
+    assert.strictEqual(computePinnedStickyHeaderIndex(0, headerIndices, offsets), null);
+    assert.strictEqual(computePinnedStickyHeaderIndex(2, headerIndices, offsets), null);
+    assert.strictEqual(computePinnedStickyHeaderIndex(10, headerIndices, offsets), 0);
+    assert.strictEqual(computePinnedStickyHeaderIndex(393, headerIndices, offsets), 0);
+    assert.strictEqual(computePinnedStickyHeaderIndex(400, headerIndices, offsets), 9);
+    assert.strictEqual(computePinnedStickyHeaderIndex(2700, headerIndices, offsets), 60);
+  });
+
+  await t.test('W10 hiddenByLayersCount & hiddenLayerKeys identify hidden cable layers accurately', () => {
+    const features = getStagingAssetMapFeatures();
+    const res = selectAssetMapData(features, {
+      siteScope: 'All sites',
+      layers: DEFAULT_ASSET_MAP_LAYERS,
+      search: '',
+      withoutLocationOnly: false,
+    });
+    assert.strictEqual(res.counts.hiddenByLayersCount, 1);
+    assert.deepStrictEqual(res.counts.hiddenLayerKeys, ['FDCBL']);
+    assert.strictEqual(res.counts.visibleTotal + res.counts.hiddenByLayersCount, res.counts.totalInScope);
   });
 });
 

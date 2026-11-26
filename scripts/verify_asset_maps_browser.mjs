@@ -125,19 +125,40 @@ async function run() {
       const rendered = layers.length ? map.queryRenderedFeatures(undefined, { layers }) : [];
       const tileAlert = Boolean(document.querySelector('[data-testid="tile-failure-alert"]'));
       const center = map.getCenter();
+      const rtHeaders = Array.from(
+        document.querySelectorAll('[data-testid="asset-map-features-panel"] button')
+      ).filter((b) => /^RT\\s*\\d+$/.test((b.innerText || b.textContent || '').replace(/\\s+/g, ' ').trim())).length;
+      const scopeLine = document.querySelector('[data-testid="features-scope-line"]')?.textContent?.trim() || '';
+      const withoutLocDisabled = Boolean(
+        document.querySelector('[data-testid="filter-without-location-chip"]')?.hasAttribute('disabled')
+      );
       return {
         ok: true,
         layers,
         renderedCount: rendered.length,
         tileAlert,
+        rtHeaders,
+        scopeLine,
+        withoutLocDisabled,
         center: { lng: center.lng, lat: center.lat },
         zoom: map.getZoom(),
       };
     })()`);
 
     console.log('1. Initial load:', JSON.stringify(initial));
+    if (!initial.ok) {
+      console.error('Console errors:', consoleErrors);
+      console.error('Page exceptions:', pageExceptions);
+    }
     assert.strictEqual(initial.ok, true, 'Map instance did not initialize');
     assert.strictEqual(initial.tileAlert, false, 'False tile failure alert appeared on load (W3)');
+    assert.strictEqual(initial.rtHeaders, 1, `Expected strictly 1 RT group header (W4), got ${initial.rtHeaders}`);
+    assert.strictEqual(
+      initial.scopeLine,
+      'Scope: Teluk Panglima Garang',
+      `Expected Scope line to match shell (W8), got "${initial.scopeLine}"`
+    );
+    assert.strictEqual(initial.withoutLocDisabled, true, 'Expected Without location (0) chip disabled (W9)');
     assert.ok(
       initial.renderedCount > 0,
       `Expected rendered asset features > 0 after load (W1), got ${initial.renderedCount}`
