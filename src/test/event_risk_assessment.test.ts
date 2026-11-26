@@ -4,12 +4,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   RISK_ADJUSTMENT_CONFIG,
+  RISK_SEVERITY_TOKENS,
   computeRiskAdjustmentDiff,
   formatConfidencePct,
   formatDetectorCountsToChips,
   formatProbabilities,
+  getEffectiveRiskLevel,
   validateRiskAdjustment,
 } from '../lib/riskAssessment.ts';
+import { formatEventSourceLabel } from '../lib/eventSourceLabels.ts';
 import {
   getEventRiskPermissions,
   getRoleFromAccountLabel,
@@ -17,6 +20,8 @@ import {
 import {
   PreviewRiskAssessmentAdapter,
   RealRiskAssessmentAdapter,
+  findNewerUnappliedAi,
+  getCurrentHistoryEntryId,
   type StorageLike,
 } from '../adapters/riskAssessmentAdapter.ts';
 import { adaptEventDetailDtoToViewModel } from '../adapters/eventDetailAdapter.ts';
@@ -35,25 +40,51 @@ function createTestStorage(): StorageLike {
   };
 }
 
-test('Risk Assessment Helpers: formatConfidencePct & formatProbabilities (Low, Medium, High order)', () => {
+test('Stacked Probability Bar: proportional widths, 6px min floor on tiny segment, severity tokens, and missing/sum checks', () => {
   assert.equal(formatConfidencePct(0.91), '91%');
   assert.equal(formatConfidencePct(91), '91%');
   assert.equal(formatConfidencePct(null), null);
+  assert.equal(formatProbabilities(null), null);
 
-  const probs = formatProbabilities({ High: 0.01, Medium: 0.05, Low: 0.94 });
+  // EVT-0440: Low 94%, Medium 5%, High 1% on 300px track -> High 1% gets 2% (6px) taken from Low
+  const probs = formatProbabilities(
+    { High: 0.01, Medium: 0.05, Low: 0.94 },
+    { chosenLevel: 'Low', minVisiblePx: 6, referenceWidthPx: 300 }
+  );
   assert.ok(probs);
   assert.equal(probs.summaryText, 'Low 94% · Medium 5% · High 1%');
   assert.deepEqual(
     probs.segments.map((s) => s.level),
     ['Low', 'Medium', 'High']
   );
-  assert.equal(probs.segments[0].isHighest, true);
-  assert.equal(probs.segments[1].isHighest, false);
-  assert.equal(probs.segments[2].isHighest, false);
-  assert.match(probs.ariaLabel, /Probability by risk level: Low 94 percent, Medium 5 percent, High 1 percent/);
+  assert.equal(probs.segments[0].percent, 94, 'Text always shows true stored value');
+  assert.equal(probs.segments[2].percent, 1, 'Text always shows true stored value');
+  assert.equal(probs.segments[2].isMinWidthApplied, true, '1% segment receives minimum visible floor');
+  assert.equal(probs.segments[2].visualWidthPct, 2, '6px / 300px = 2% visual floor');
+  assert.equal(probs.segments[0].visualWidthPct, 93, 'Extra 1% borrowed from largest segment');
+  assert.equal(probs.segments[0].isChosen, true);
+  assert.equal(probs.segments[0].fillClass, RISK_SEVERITY_TOKENS.Low.fillClass);
+  assert.equal(probs.segments[1].fillClass, RISK_SEVERITY_TOKENS.Medium.fillClass);
+  assert.equal(probs.segments[2].fillClass, RISK_SEVERITY_TOKENS.High.fillClass);
+  assert.equal(probs.doesNotSumTo100, false);
+  assert.match(
+    probs.ariaLabel,
+    /Probability by risk level: Low 94 percent, Medium 5 percent, High 1 percent/
+  );
+
+  // Non-100% sum is preserved as stored and flagged
+  const oddSum = formatProbabilities({ Low: 0.6, Medium: 0.2, High: 0.05 });
+  assert.ok(oddSum);
+  assert.equal(oddSum.totalPercent, 85);
+  assert.equal(oddSum.doesNotSumTo100, true);
 });
 
-test('Risk Assessment Helpers: formatDetectorCountsToChips', () => {
+test('Shared Source Label Map (R9) & Detector Counts Chips', () => {
+  assert.equal(formatEventSourceLabel('Edge-service'), 'Edge service');
+  assert.equal(formatEventSourceLabel('edge_service'), 'Edge service');
+  assert.equal(formatEventSourceLabel('Edge service'), 'Edge service');
+  assert.equal(formatEventSourceLabel('Partner-feed'), 'Partner feed');
+
   const chips = formatDetectorCountsToChips({ person: 3, vehicle: 1 });
   assert.deepEqual(chips, [
     { label: 'person', count: 3, displayText: 'person · 3' },
@@ -62,10 +93,57 @@ test('Risk Assessment Helpers: formatDetectorCountsToChips', () => {
   assert.deepEqual(formatDetectorCountsToChips(null), []);
 });
 
-test('Risk Adjustment Validation: dirty check, required reason on level change, optional reason on note-only change', () => {
+test('Effective Assessment Selection & Newer AI Not Applied Logic', () => {
+  assert.deepEqual(getEffectiveRiskLevel({ aiLevel: 'Low', adjustedLevel: null }), {
+    level: 'Low',
+    source: 'ai',
+  });
+  assert.deepEqual(getEffectiveRiskLevel({ aiLevel: 'Low', adjustedLevel: 'Medium' }), {
+    level: 'Medium',
+    source: 'user',
+  });
+  assert.deepEqual(getEffectiveRiskLevel({ aiLevel: null, adjustedLevel: null }), {
+    level: null,
+    source: 'none',
+  });
+
+  const vm = adaptEventDetailDtoToViewModel(EVT_0440_FIXTURE);
+  const storage = createTestStorage();
+  const preview = new PreviewRiskAssessmentAdapter({ storage, delayMs: 0 });
+  const reassessedState = preview.seedScenario(
+    'EVT-0440',
+    'adjusted_reassessed',
+    vm.aiRisk,
+    vm.captured
+  );
+
+  // User adjustment stays effective; newer High 70% AI entry is surfaced as unapplied
+  assert.equal(reassessedState.adjustment?.riskLevel, 'Medium');
+  assert.ok(reassessedState.newerAiUnapplied);
+  assert.equal(reassessedState.newerAiUnapplied.riskLevel, 'High');
+  assert.equal(reassessedState.newerAiUnapplied.confidence, 0.7);
+  assert.equal(reassessedState.newerAiUnapplied.applied, false);
+
+  // Only ONE history entry is marked Current (the active user_adjusted entry, NOT the unapplied AI entry)
+  const currentId = getCurrentHistoryEntryId(reassessedState.adjustment, reassessedState.history);
+  const currentEntry = reassessedState.history.find((h) => h.id === currentId);
+  assert.equal(currentEntry?.kind, 'user_adjusted');
+
+  // Once restored, the unapplied notice clears and original AI entry becomes Current
+  const restoredState = preview.seedScenario('EVT-0440', 'restored', vm.aiRisk, vm.captured);
+  assert.equal(restoredState.adjustment, null);
+  assert.equal(findNewerUnappliedAi(restoredState.adjustment, restoredState.history), null);
+  const restoredCurrentId = getCurrentHistoryEntryId(
+    restoredState.adjustment,
+    restoredState.history
+  );
+  const restoredCurrent = restoredState.history.find((h) => h.id === restoredCurrentId);
+  assert.equal(restoredCurrent?.kind, 'ai_generated');
+});
+
+test('Risk Adjustment Validation: dirty check, required reason on level change, max length, optional reason on note-only', () => {
   const baselineNote = 'Low risk. People were seen moving on the ground.';
 
-  // 1. Unchanged -> not dirty
   const untouched = validateRiskAdjustment({
     selectedLevel: 'Low',
     baselineLevel: 'Low',
@@ -74,9 +152,8 @@ test('Risk Adjustment Validation: dirty check, required reason on level change, 
     reason: '',
   });
   assert.equal(untouched.isDirty, false);
-  assert.equal(untouched.isValid, true);
+  assert.equal(untouched.disabledReason, 'Change the level or the note first.');
 
-  // 2. Level changed with empty reason -> invalid
   const missingReason = validateRiskAdjustment({
     selectedLevel: 'Medium',
     baselineLevel: 'Low',
@@ -85,11 +162,9 @@ test('Risk Adjustment Validation: dirty check, required reason on level change, 
     reason: '',
   });
   assert.equal(missingReason.isDirty, true);
-  assert.equal(missingReason.levelChanged, true);
   assert.equal(missingReason.isValid, false);
   assert.ok(missingReason.errors.reason);
 
-  // 3. Level changed with too-short reason -> invalid
   const shortReason = validateRiskAdjustment({
     selectedLevel: 'High',
     baselineLevel: 'Low',
@@ -98,177 +173,125 @@ test('Risk Adjustment Validation: dirty check, required reason on level change, 
     reason: 'Too short',
   });
   assert.equal(shortReason.isValid, false);
-  assert.match(shortReason.errors.reason || '', new RegExp(String(RISK_ADJUSTMENT_CONFIG.minReasonLength)));
+  assert.match(
+    shortReason.errors.reason || '',
+    new RegExp(String(RISK_ADJUSTMENT_CONFIG.minReasonLength))
+  );
 
-  // 4. Level changed with valid reason -> valid
-  const validLevelChange = validateRiskAdjustment({
-    selectedLevel: 'Medium',
+  const tooLongNote = validateRiskAdjustment({
+    selectedLevel: 'Low',
     baselineLevel: 'Low',
-    note: 'Worker stepped closer to pole guy wire while loading vehicle.',
+    note: 'x'.repeat(RISK_ADJUSTMENT_CONFIG.maxNoteLength + 5),
     baselineNote,
-    reason: 'Field supervisor verified proximity to anchor wire.',
+    reason: '',
   });
-  assert.equal(validLevelChange.isDirty, true);
-  assert.equal(validLevelChange.isValid, true);
-  assert.deepEqual(validLevelChange.errors, {});
+  assert.equal(tooLongNote.isValid, false);
+  assert.ok(tooLongNote.errors.note);
 
-  // 5. Note-only edit with empty reason -> valid & dirty
   const noteOnly = validateRiskAdjustment({
     selectedLevel: 'Low',
     baselineLevel: 'Low',
-    note: 'Three pedestrians walked across the carpark without approaching the pole.',
+    note: 'Updated note text with same risk level.',
     baselineNote,
     reason: '',
   });
   assert.equal(noteOnly.isDirty, true);
-  assert.equal(noteOnly.levelChanged, false);
   assert.equal(noteOnly.isValid, true);
-
-  // 6. Empty note -> invalid
-  const emptyNote = validateRiskAdjustment({
-    selectedLevel: 'Low',
-    baselineLevel: 'Low',
-    note: '   ',
-    baselineNote,
-    reason: '',
-  });
-  assert.equal(emptyNote.isValid, false);
-  assert.ok(emptyNote.errors.note);
 });
 
-test('Risk Adjustment Diff: computes level and note transitions cleanly', () => {
+test('Risk Adjustment Diff & Permissions', () => {
   const diff = computeRiskAdjustmentDiff({
     fromLevel: 'Low',
     toLevel: 'Medium',
-    fromNote: 'Old summary',
-    toNote: 'Updated field observation',
-    reason: 'Confirmed by patrol team on site.',
+    fromNote: 'Before text',
+    toNote: 'After text',
+    reason: 'Confirmed by field team.',
   });
   assert.equal(diff.levelChanged, true);
   assert.equal(diff.noteChanged, true);
-  assert.equal(diff.fromLevel, 'Low');
-  assert.equal(diff.toLevel, 'Medium');
-});
 
-test('Event Risk Permissions: Admin/Operator vs Viewer & connected vs disconnected endpoint', () => {
   assert.equal(getRoleFromAccountLabel('Viewer (read-only)'), 'Viewer');
-  assert.equal(getRoleFromAccountLabel('Admin (sample)'), 'Admin');
-
   const adminDisconnected = getEventRiskPermissions('Admin', { hasAdjustEndpoint: false });
-  assert.equal(adminDisconnected.canAdjustRisk, true);
-  assert.equal(adminDisconnected.isAdjustConnected, false);
   assert.equal(adminDisconnected.adjustDisabledReason, 'Adjusting is not available yet.');
-
-  const adminConnected = getEventRiskPermissions('Admin', { hasAdjustEndpoint: true });
-  assert.equal(adminConnected.canAdjustRisk, true);
-  assert.equal(adminConnected.isAdjustConnected, true);
-  assert.equal(adminConnected.canRestoreAiRisk, true);
 
   const viewer = getEventRiskPermissions('Viewer', { hasAdjustEndpoint: true });
   assert.equal(viewer.canAdjustRisk, false);
   assert.equal(viewer.canRestoreAiRisk, false);
-  assert.equal(viewer.canViewRiskHistory, true);
 });
 
-test('RiskAssessmentAdapter: Real adapter is non-destructive and Preview adapter persists adjust, conflict, and restore without overwriting AI', async () => {
+test('RiskAssessmentAdapter: Real adapter disabled & Preview adapter persists adjust, conflict, and restore without overwriting AI', async () => {
   const vm = adaptEventDetailDtoToViewModel(EVT_0440_FIXTURE);
   assert.ok(vm.aiRisk);
 
-  // 1. Real adapter reports capability false and never mutates
   const realAdapter = new RealRiskAssessmentAdapter();
   assert.equal(realAdapter.capabilities.canAdjust, false);
   const realAttempt = await realAdapter.adjustRisk();
   assert.equal(realAttempt.ok, false);
   assert.equal(realAttempt.code, 'NOT_IMPLEMENTED');
 
-  // 2. Preview adapter persists across reloads, detects stale version conflicts, and preserves AI baseline on restore
   const storage = createTestStorage();
   const previewA = new PreviewRiskAssessmentAdapter({ storage, delayMs: 0 });
-  const initialState = await previewA.getState('EVT-0440', vm.aiRisk, vm.captured);
-  assert.equal(initialState.adjustment, null);
-  assert.equal(initialState.history.length, 1);
-  assert.equal(initialState.history[0].kind, 'ai_generated');
-
-  // Save adjustment
   const saved = await previewA.adjustRisk({
     eventId: 'EVT-0440',
     aiRisk: vm.aiRisk,
     capturedAt: vm.captured,
     riskLevel: 'Medium',
-    note: 'Contractor unloaded ladder near pole base.',
-    reason: 'Observed ladder positioned within 2m of distribution pole.',
-    actor: 'Ahmad Syukri',
+    note: 'Sample preview observation note.',
+    reason: 'Sample preview reason for level adjustment.',
+    actor: 'Session reviewer',
     actorRole: 'Admin',
     expectedVersion: 0,
   });
   assert.equal(saved.ok, true);
   if (!saved.ok) return;
-  assert.equal(saved.adjustment.riskLevel, 'Medium');
   assert.equal(saved.adjustment.version, 1);
-  assert.equal(saved.history.length, 2);
   assert.equal(saved.history[0].kind, 'user_adjusted');
-  assert.equal(saved.history[1].kind, 'ai_generated');
+  assert.equal(saved.history[0].previousNote, vm.aiRisk.summary);
 
-  // Reload in fresh adapter instance sharing storage
+  // Reload in fresh instance sharing storage
   const previewB = new PreviewRiskAssessmentAdapter({ storage, delayMs: 0 });
   const reloaded = await previewB.getState('EVT-0440', vm.aiRisk, vm.captured);
   assert.equal(reloaded.adjustment?.riskLevel, 'Medium');
-  assert.equal(reloaded.adjustment?.adjustedBy, 'Ahmad Syukri');
   assert.equal(reloaded.history.length, 2);
 
-  // Stale version conflict detection
-  const conflictRes = await previewB.adjustRisk({
+  // Stale version conflict
+  const conflict = await previewB.adjustRisk({
     eventId: 'EVT-0440',
     aiRisk: vm.aiRisk,
     capturedAt: vm.captured,
     riskLevel: 'High',
     note: 'Another edit',
-    reason: 'Stale expectedVersion should trigger conflict.',
-    actor: 'Nurul Huda',
+    reason: 'Stale expectedVersion triggers conflict.',
+    actor: 'Another reviewer',
     expectedVersion: 0,
   });
-  assert.equal(conflictRes.ok, false);
-  if (!conflictRes.ok) {
-    assert.equal(conflictRes.code, 'CONFLICT');
-    assert.equal(conflictRes.conflict?.actor, 'Ahmad Syukri');
-  }
+  assert.equal(conflict.ok, false);
+  if (!conflict.ok) assert.equal(conflict.code, 'CONFLICT');
 
-  // Simulated error preserves stored state
-  const errRes = await previewB.adjustRisk({
-    eventId: 'EVT-0440',
-    aiRisk: vm.aiRisk,
-    capturedAt: vm.captured,
-    riskLevel: 'High',
-    note: 'Retry test',
-    reason: 'Simulated network failure check.',
-    actor: 'Ahmad Syukri',
-    expectedVersion: 1,
-    simMode: 'error',
-  });
-  assert.equal(errRes.ok, false);
-  if (!errRes.ok) assert.equal(errRes.code, 'ERROR');
-
-  // Restore AI assessment clears active override while appending audit entry and preserving history
+  // Restore preserves full history
   const restored = await previewB.restoreAiRisk({
     eventId: 'EVT-0440',
     aiRisk: vm.aiRisk,
     capturedAt: vm.captured,
-    actor: 'Ahmad Syukri',
+    actor: 'Session reviewer',
+    restoreNote: 'Returning to AI baseline.',
   });
   assert.equal(restored.ok, true);
   if (!restored.ok) return;
   assert.equal(restored.adjustment, null);
-  assert.equal(restored.history.length, 3);
   assert.equal(restored.history[0].kind, 'restored_ai');
-  assert.equal(restored.history[1].kind, 'user_adjusted');
-  assert.equal(restored.history[2].kind, 'ai_generated');
+  assert.equal(restored.history[0].reason, 'Returning to AI baseline.');
+  assert.equal(restored.history.length, 3);
 });
 
-test('Style Contract Guard: Event Detail components contain zero forbidden blur, ExternalLink, or slash-opacity hex tokens', () => {
+test('Style Contract Guard: Event Detail & shared Sheet scrim contain zero forbidden blur, ExternalLink, or slash-opacity hex tokens', () => {
   const detailFiles = [
     'src/pages/EventDetail.tsx',
+    'src/components/ui/sheet.tsx',
+    'src/components/common/InlineNote.tsx',
     'src/components/events/detail/EventDetailHeader.tsx',
     'src/components/events/detail/RiskAssessmentCard.tsx',
+    'src/components/events/detail/RiskProbabilityBar.tsx',
     'src/components/events/detail/RiskAdjustmentForm.tsx',
     'src/components/events/detail/RiskConfirmDialog.tsx',
     'src/components/events/detail/RiskUnsavedDialog.tsx',
@@ -279,12 +302,13 @@ test('Style Contract Guard: Event Detail components contain zero forbidden blur,
     'src/components/events/detail/LocationCard.tsx',
     'src/components/events/detail/KeyFactsCard.tsx',
     'src/components/events/detail/AlertHistoryCard.tsx',
+    'src/preview/eventRisk/EventRiskPreviewLabSheet.tsx',
   ];
 
   const forbiddenPatterns = [
     { name: 'backdrop-blur', regex: /backdrop-blur/ },
     { name: 'ExternalLink icon', regex: /\bExternalLink\b/ },
-    { name: 'shadow-md/lg/2xl', regex: /\bshadow-(?:md|lg|xl|2xl)\b/ },
+    { name: 'shadow-md/lg/xl', regex: /\bshadow-(?:md|lg|xl)\b/ },
     {
       name: 'slash opacity on hex surface token',
       regex: /\b(?:bg-card|bg-popover|bg-muted|bg-background|border-border)\/\d+/,

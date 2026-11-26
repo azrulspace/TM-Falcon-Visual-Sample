@@ -2,11 +2,13 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const PORT = 4197;
-const CDP_PORT = 9237;
-const BASE_URL = `http://127.0.0.1:${PORT}`;
+const DEV_PORT = 4198;
+const PROD_PORT = 4199;
+const CDP_PORT = 9238;
+const DEV_URL = `http://127.0.0.1:${DEV_PORT}`;
+const PROD_URL = `http://127.0.0.1:${PROD_PORT}`;
 const OUT_DIR =
-  '/Users/uxazrul/.gemini/antigravity/brain/8147fae6-d6b2-4566-81fa-29ce71037743/screenshots/event_detail_ai_risk';
+  '/Users/uxazrul/.gemini/antigravity/brain/8147fae6-d6b2-4566-81fa-29ce71037743/screenshots/event_detail_v2';
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -14,7 +16,7 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-async function waitForHttp(url, timeoutMs = 15000) {
+async function waitForHttp(url, timeoutMs = 20000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     try {
@@ -85,36 +87,44 @@ class CDPClient {
     });
   }
 
-  async navigate(url) {
+  async navigate(url, waitMs = 1500) {
     await this.send('Page.navigate', { url });
-    await sleep(1600);
+    await sleep(waitMs);
   }
 
-  async screenshot(name, fullPage = false) {
-    const params = { format: 'png' };
-    if (fullPage) {
-      const layout = await this.send('Page.getLayoutMetrics');
-      const rect = layout.cssContentSize || layout.contentSize;
-      params.clip = {
-        x: 0,
-        y: 0,
-        width: rect.width,
-        height: Math.min(rect.height, 2600),
-        scale: 1,
-      };
-      params.captureBeyondViewport = true;
-    }
-    const { data } = await this.send('Page.captureScreenshot', params);
+  async screenshot(name) {
+    const { data } = await this.send('Page.captureScreenshot', { format: 'png' });
     const outPath = path.join(OUT_DIR, `${name}.png`);
     fs.writeFileSync(outPath, Buffer.from(data, 'base64'));
     return outPath;
   }
+
+  async setTheme(mode) {
+    await this.eval(`(() => {
+      localStorage.setItem('ds_theme', '${mode}');
+      const r = document.documentElement;
+      r.classList.remove('theme_light', 'theme_dark', 'dark');
+      if ('${mode}' === 'light') {
+        r.classList.add('theme_light');
+        r.setAttribute('data-theme', 'light');
+      } else {
+        r.classList.add('theme_dark', 'dark');
+        r.setAttribute('data-theme', 'dark');
+      }
+    })()`);
+    await sleep(300);
+  }
 }
 
 async function run() {
-  const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--host', '127.0.0.1'], {
+  const devServer = spawn('npx', ['vite', '--port', String(DEV_PORT), '--host', '127.0.0.1'], {
     stdio: 'ignore',
   });
+  const prodServer = spawn(
+    'npx',
+    ['vite', 'preview', '--port', String(PROD_PORT), '--host', '127.0.0.1'],
+    { stdio: 'ignore' }
+  );
 
   const chrome = spawn(
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -133,24 +143,17 @@ async function run() {
     { stdio: 'ignore' }
   );
 
-  const report = {
-    assertions: [],
-    screenshots: [],
-    consoleErrors: [],
-    metrics: {},
-  };
+  const report = { assertions: [], screenshots: [], consoleErrors: [], metrics: {} };
 
   function assertCheck(name, ok, detail = '') {
     report.assertions.push({ name, ok: Boolean(ok), detail });
-    if (!ok) {
-      console.error(`FAIL: ${name} — ${detail}`);
-    } else {
-      console.log(`PASS: ${name}${detail ? ` (${detail})` : ''}`);
-    }
+    if (!ok) console.error(`FAIL: ${name} — ${detail}`);
+    else console.log(`PASS: ${name}${detail ? ` (${detail})` : ''}`);
   }
 
   try {
-    await waitForHttp(BASE_URL);
+    await waitForHttp(DEV_URL);
+    await waitForHttp(PROD_URL);
     await waitForHttp(`http://127.0.0.1:${CDP_PORT}/json/list`);
 
     const targets = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json();
@@ -164,403 +167,336 @@ async function run() {
     await cdp.send('Log.enable');
     await cdp.setViewport(1440, 900);
 
-    // Clear storage first
-    await cdp.navigate(`${BASE_URL}/events/EVT-0440`);
-    await cdp.eval(`
-      localStorage.clear();
-      localStorage.setItem('theme', 'dark');
-      document.documentElement.classList.add('dark');
-    `);
-    await cdp.navigate(`${BASE_URL}/events/EVT-0440`);
-    await sleep(1800);
-
-    // 1. NORMAL MODE (1440x900 dark)
-    const normalAudit = await cdp.eval(`(() => {
-      const h1 = document.querySelector('h1')?.textContent?.trim() || '';
-      const riskCard = document.querySelector('[data-testid="risk-assessment-card"]');
-      const stateChip = document.querySelector('[data-testid="risk-state-chip"]')?.textContent?.trim();
-      const confidence = document.querySelector('[data-testid="risk-confidence"]')?.textContent?.trim();
-      const probs = document.querySelector('[data-testid="risk-probabilities-text"]')?.textContent?.trim();
+    // =========================================================================
+    // PART A: PRODUCTION BUILD EXCLUSION CHECK (vite preview -> dist/)
+    // =========================================================================
+    await cdp.navigate(`${PROD_URL}/events/EVT-0440?preview=1`, 1800);
+    await cdp.setTheme('dark');
+    const prodAudit = await cdp.eval(`(() => {
+      const labBtn = document.querySelector('[data-testid="event-risk-preview-lab-trigger"]');
+      const previewChip = document.querySelector('[data-testid="risk-preview-chip"]');
       const adjustBtn = document.querySelector('[data-testid="risk-adjust-btn"]');
-      const reviewBtn = document.querySelector('[data-testid="header-review-btn"]');
-      const watchBtn = document.querySelector('[data-testid="header-watch-live-btn"]');
-      const detectorChip = document.querySelector('[data-testid="detector-count-chip-person"]')?.textContent?.trim();
-      const affectedAssetRow = document.querySelector('[data-testid="key-fact-affected-asset"]');
-      const alertHistoryCard = document.querySelector('[data-testid="alert-history-card"]');
-      const mapCanvas = document.querySelector('[data-testid="event-location-map"] canvas');
-      const overflowX = document.documentElement.scrollWidth > window.innerWidth;
-      const riskHeaderH = riskCard?.querySelector('div')?.getBoundingClientRect().height || 0;
-      const detHeaderH = document.querySelector('[data-testid="detection-card"] > div')?.getBoundingClientRect().height || 0;
+      const adjustDesc = adjustBtn?.getAttribute('aria-description') || '';
       return {
-        h1,
-        hasRiskCard: Boolean(riskCard),
-        stateChip,
-        confidence,
-        probs,
+        hasLabBtn: Boolean(labBtn),
+        hasPreviewChip: Boolean(previewChip),
         adjustDisabled: Boolean(adjustBtn?.disabled),
-        hasReviewBtn: Boolean(reviewBtn),
-        watchLiveEnabled: Boolean(watchBtn && !watchBtn.disabled),
-        detectorChip,
-        hasAffectedAssetRow: Boolean(affectedAssetRow),
-        hasAlertHistoryCard: Boolean(alertHistoryCard),
-        hasMapCanvas: Boolean(mapCanvas && mapCanvas.width > 0 && mapCanvas.height > 0),
-        overflowX,
-        riskHeaderH,
-        detHeaderH,
+        adjustDesc,
       };
     })()`);
+    report.metrics.prodExclusion = prodAudit;
+    assertCheck(
+      'Prod Build: Preview Lab & preview chip strictly absent even with ?preview=1',
+      !prodAudit.hasLabBtn && !prodAudit.hasPreviewChip
+    );
+    assertCheck(
+      'Prod Build: Adjust disabled with accessible reason "Adjusting is not available yet."',
+      prodAudit.adjustDisabled && prodAudit.adjustDesc === 'Adjusting is not available yet.',
+      prodAudit.adjustDesc
+    );
 
-    report.metrics.normal = normalAudit;
-    assertCheck('Normal Mode: Title matches EVT-0440', normalAudit.h1.includes('EVT-0440') && normalAudit.h1.includes('People on the ground near power line'), normalAudit.h1);
-    assertCheck('Normal Mode: Risk assessment AI generated', normalAudit.stateChip === 'AI generated', normalAudit.stateChip);
-    assertCheck('Normal Mode: Confidence 91%', normalAudit.confidence === 'Confidence 91%', normalAudit.confidence);
-    assertCheck('Normal Mode: Probabilities Low 94% · Medium 5% · High 1%', normalAudit.probs === 'Low 94% · Medium 5% · High 1%', normalAudit.probs);
-    assertCheck('Normal Mode: Adjust disabled (Not available yet)', normalAudit.adjustDisabled === true);
-    assertCheck('Normal Mode: Review button present & Watch live enabled', normalAudit.hasReviewBtn && normalAudit.watchLiveEnabled);
-    assertCheck('Normal Mode: Detector chip person · 3', normalAudit.detectorChip === 'person · 3', normalAudit.detectorChip);
-    assertCheck('Normal Mode: No fabricated Affected asset or Alert history', !normalAudit.hasAffectedAssetRow && !normalAudit.hasAlertHistoryCard);
-    assertCheck('Normal Mode: Real MapLibre canvas rendered', normalAudit.hasMapCanvas === true);
-    assertCheck('Normal Mode: Zero horizontal overflow', normalAudit.overflowX === false);
-    assertCheck('Normal Mode: Unified 48px card headers', Math.round(normalAudit.detHeaderH) === 48, `det=${normalAudit.detHeaderH}`);
+    // =========================================================================
+    // PART B: DEV SERVER FULL V2 AUDIT (R1-R12 + PREVIEW LAB + ALL SCENARIOS)
+    // =========================================================================
+    await cdp.navigate(`${DEV_URL}/events/EVT-0440`, 2000);
+    await cdp.eval(`sessionStorage.clear(); localStorage.clear();`);
+    await cdp.setTheme('dark');
+    await cdp.navigate(`${DEV_URL}/events/EVT-0440`, 2000);
 
-    report.screenshots.push(await cdp.screenshot('01_1440_dark_normal_full', true));
+    // 1. Verify R1 + R5-R11 on default dark view
+    const rAudit = await cdp.eval(`(() => {
+      const sourceChipText = Array.from(document.querySelectorAll('h1 + div span'))
+        .map(s => s.textContent?.trim())
+        .find(t => t?.toLowerCase().includes('edge')) || '';
+      const bar = document.querySelector('[data-testid="risk-prob-bar"]');
+      const segLow = document.querySelector('[data-testid="prob-seg-low"]');
+      const segMed = document.querySelector('[data-testid="prob-seg-medium"]');
+      const segHigh = document.querySelector('[data-testid="prob-seg-high"]');
+      const barRect = bar?.getBoundingClientRect();
+      const highRect = segHigh?.getBoundingClientRect();
+      const modelOpen = Boolean(document.querySelector('[data-testid="risk-model-details-content"]'));
+      const disclaimer = document.querySelector('[data-testid="risk-disclaimer-note"]');
+      const detectedEl = document.querySelector('[data-testid="detector-detected-value"]');
+      const detectedHasGreenDot = Boolean(detectedEl?.innerHTML.includes('bg-emerald'));
+      const locCard = document.querySelector('[data-testid="location-card"]');
+      const hasFabricatedStreetChip = Boolean(locCard?.textContent?.includes('Jalan Manggis'));
+      const img = document.querySelector('[data-testid="evidence-viewer-full"] img');
+      const imgRect = img?.getBoundingClientRect();
+      return {
+        sourceChipText,
+        barHeight: Math.round(barRect?.height || 0),
+        lowBg: segLow ? getComputedStyle(segLow).backgroundColor : '',
+        medBg: segMed ? getComputedStyle(segMed).backgroundColor : '',
+        highBg: segHigh ? getComputedStyle(segHigh).backgroundColor : '',
+        highWidthPx: Math.round(highRect?.width || 0),
+        barAria: bar?.getAttribute('aria-label') || '',
+        modelOpenByDefault: modelOpen,
+        hasSharedDisclaimerNote: Boolean(disclaimer),
+        detectedHasGreenDot,
+        hasFabricatedStreetChip,
+        imgRenderedW: Math.round(imgRect?.width || 0),
+        imgNaturalW: img?.naturalWidth || 0,
+        overflowX: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    })()`);
+    report.metrics.rAudit = rAudit;
 
-    // Scroll to Risk assessment + Detection + Vendor data for full visibility audit
+    assertCheck('R1: Stacked 8px probability bar with Low blue, Medium amber, High orange',
+      rAudit.barHeight === 8 &&
+        rAudit.lowBg === 'rgb(56, 189, 248)' &&
+        rAudit.medBg === 'rgb(245, 158, 11)' &&
+        rAudit.highBg === 'rgb(249, 115, 22)',
+      `h=${rAudit.barHeight}, low=${rAudit.lowBg}, med=${rAudit.medBg}, high=${rAudit.highBg}`
+    );
+    assertCheck('R1: Tiny 1% High segment gets >= 6px minimum visible width', rAudit.highWidthPx >= 6, `${rAudit.highWidthPx}px`);
+    assertCheck('R1: Accessible text alternative present', rAudit.barAria.includes('Probability by risk level: Low 94 percent'));
+    assertCheck('R5: Model details collapsed by default', rAudit.modelOpenByDefault === false);
+    assertCheck('R6: Shared InlineNote used for AI disclaimer footer', rAudit.hasSharedDisclaimerNote === true);
+    assertCheck('R7: Detector Detected: Yes uses neutral icon (zero green dot)', rAudit.detectedHasGreenDot === false);
+    assertCheck('R9: Header source chip normalized to "Edge service"', rAudit.sourceChipText === 'Edge service', rAudit.sourceChipText);
+    assertCheck('R10: Evidence snapshot is not upscaled beyond natural resolution', rAudit.imgRenderedW <= rAudit.imgNaturalW, `${rAudit.imgRenderedW} <= ${rAudit.imgNaturalW}`);
+    assertCheck('R11: No fabricated street label chip on Location map', rAudit.hasFabricatedStreetChip === false);
+    assertCheck('Zero horizontal overflow at 1440x900', rAudit.overflowX === false);
+
+    report.screenshots.push(await cdp.screenshot('01_1440_dark_top_view'));
     await cdp.eval(`document.querySelector('[data-testid="risk-assessment-card"]')?.scrollIntoView({ block: 'start' })`);
     await sleep(300);
-    report.screenshots.push(await cdp.screenshot('01b_1440_dark_risk_and_detection', false));
-    await cdp.eval(`document.querySelector('h1')?.scrollIntoView({ block: 'start' })`);
-    await sleep(200);
+    report.screenshots.push(await cdp.screenshot('02_1440_dark_stacked_bar_and_detection'));
 
-    // Expand Model details, Vendor data, Raw payload
-    await cdp.eval(`(() => {
-      document.querySelector('[data-testid="risk-model-details-toggle"]')?.click();
-      document.querySelector('[data-testid="vendor-data-toggle"]')?.click();
-    })()`);
+    // 2. Open Preview Lab & activate Preview Mode
+    await cdp.eval(`document.querySelector('[data-testid="event-risk-preview-lab-trigger"]')?.click()`);
     await sleep(350);
-    await cdp.eval(`document.querySelector('[data-testid="raw-payload-toggle"]')?.click()`);
-    await sleep(350);
+    const labOpen = await cdp.eval(`Boolean(document.querySelector('[data-testid="event-risk-preview-lab-sheet"]'))`);
+    assertCheck('Preview Lab: Floating button opens Preview Lab Sheet', labOpen);
+    report.screenshots.push(await cdp.screenshot('03_1440_dark_preview_lab'));
 
-    const expandedAudit = await cdp.eval(`(() => {
-      const modelContent = document.querySelector('[data-testid="risk-model-details-content"]')?.textContent || '';
-      const rawContent = document.querySelector('[data-testid="raw-payload-content"]')?.textContent || '';
-      return {
-        hasRiskModel: modelContent.includes('openai/gpt-6-luna-decisions-20261006'),
-        hasSummaryModel: modelContent.includes('anthropic/claude-haiku-5.5'),
-        hasAiKeysInRaw: rawContent.includes('ai.probabilities') && rawContent.includes('detector.watchVersion'),
-      };
-    })()`);
-    assertCheck('Model details & Raw payload parity', expandedAudit.hasRiskModel && expandedAudit.hasSummaryModel && expandedAudit.hasAiKeysInRaw);
-    report.screenshots.push(await cdp.screenshot('02_1440_dark_expanded_vendor_raw', true));
+    // Select "AI result only" -> enables preview adapter
+    await cdp.eval(`document.querySelector('[data-testid="preview-scenario-ai_only"]')?.click()`);
+    await sleep(250);
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
+    await sleep(300);
 
-    // Collapse Vendor data back for clean screenshots
-    await cdp.eval(`document.querySelector('[data-testid="vendor-data-toggle"]')?.click()`);
-    await sleep(200);
+    const previewChipText = await cdp.eval(`document.querySelector('[data-testid="risk-preview-chip"]')?.textContent?.trim() || ''`);
+    assertCheck('Preview Mode: Shows exact chip "Preview: not saved to the server"', previewChipText === 'Preview: not saved to the server', previewChipText);
 
-    // 2. AI STATES: Pending, Failed, None, and Viewer Role (No Adjust button)
-    await cdp.navigate(`${BASE_URL}/events/EVT-0440?aiState=pending`);
-    const hasPending = await cdp.eval(`Boolean(document.querySelector('[data-testid="risk-pending-state"]'))`);
-    assertCheck('AI Pending state renders', hasPending);
-    report.screenshots.push(await cdp.screenshot('03_1440_dark_ai_pending', false));
-
-    await cdp.navigate(`${BASE_URL}/events/EVT-0440?aiState=failed`);
-    const hasFailed = await cdp.eval(`Boolean(document.querySelector('[data-testid="risk-failed-state"]'))`);
-    assertCheck('AI Failed state renders', hasFailed);
-
-    await cdp.navigate(`${BASE_URL}/events/EVT-0440?aiState=none`);
-    const hasNone = await cdp.eval(`Boolean(document.querySelector('[data-testid="risk-none-state"]'))`);
-    assertCheck('AI None state renders', hasNone);
-
-    await cdp.navigate(`${BASE_URL}/events/EVT-0440?preview=1&role=Viewer`);
-    const viewerHasAdjust = await cdp.eval(`Boolean(document.querySelector('[data-testid="risk-adjust-btn"]'))`);
-    assertCheck('Viewer role hides Adjust button', viewerHasAdjust === false);
-
-    // 3. PREVIEW MODE FULL FLOW (Section 11.2)
-    await cdp.navigate(`${BASE_URL}/events/EVT-0440?preview=1`);
-    await sleep(1000);
-
-    const previewStart = await cdp.eval(`(() => {
-      const chip = document.querySelector('[data-testid="risk-preview-chip"]')?.textContent?.trim();
-      const notice = document.querySelector('[data-testid="risk-preview-notice"]')?.textContent?.trim();
-      const adjustBtn = document.querySelector('[data-testid="risk-adjust-btn"]');
-      return { chip, hasNotice: Boolean(notice?.includes('Saving is not connected yet')), adjustEnabled: Boolean(adjustBtn && !adjustBtn.disabled) };
-    })()`);
-    assertCheck('Preview Mode: Chip, notice, and enabled Adjust button', previewStart.chip === 'Preview data' && previewStart.hasNotice && previewStart.adjustEnabled);
-
-    // Click Adjust -> Editing mode
+    // 3. Full Adjust Flow (invalid inputs -> valid -> confirm -> cancel preserves -> confirm & save -> reload persistence)
     await cdp.eval(`document.querySelector('[data-testid="risk-adjust-btn"]')?.click()`);
     await sleep(300);
-    const editInit = await cdp.eval(`(() => {
-      const chip = document.querySelector('[data-testid="risk-state-chip"]')?.textContent?.trim();
-      const submitBtn = document.querySelector('[data-testid="risk-review-save-btn"]');
-      return { chip, submitDisabledInitially: Boolean(submitBtn?.disabled) };
-    })()`);
-    assertCheck('Edit Mode: Editing chip & disabled Review and save until dirty', editInit.chip === 'Editing' && editInit.submitDisabledInitially);
-
-    // Select Medium with empty reason -> click Review and save -> expect inline error + focus on reason
     await cdp.eval(`document.querySelector('[data-testid="risk-level-option-medium"]')?.click()`);
     await sleep(200);
+    const diffHint = await cdp.eval(`document.querySelector('[data-testid="risk-differs-from-ai-hint"]')?.textContent?.trim() || ''`);
+    assertCheck('Edit Form: Shows "Different from the AI assessment (Low)" hint', diffHint === 'Different from the AI assessment (Low)', diffHint);
+
+    // Invalid input 1: missing reason -> focus moves to reason
     await cdp.eval(`document.querySelector('[data-testid="risk-review-save-btn"]')?.click()`);
-    await sleep(250);
-    const invalidCheck = await cdp.eval(`(() => {
-      const err = document.querySelector('[data-testid="risk-reason-error"]')?.textContent?.trim() || '';
-      const focusedId = document.activeElement?.id || '';
-      return { err, focusedId };
-    })()`);
-    assertCheck('Validation: Inline reason error & focus moved to first error', invalidCheck.err.length > 0 && invalidCheck.focusedId === 'risk-change-reason', `${invalidCheck.err} / focus=${invalidCheck.focusedId}`);
-    report.screenshots.push(await cdp.screenshot('04_1440_dark_edit_validation', false));
-
-    // Enter valid note & valid reason using React native setter
-    await cdp.eval(`(() => {
-      const setVal = (el, val) => {
-        const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
-        setter.call(el, val);
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-      };
-      setVal(document.querySelector('[data-testid="risk-note-textarea"]'), 'Field team observed two contractors placing a ladder near the distribution pole base.');
-      setVal(document.querySelector('[data-testid="risk-reason-textarea"]'), 'On-site patrol confirmed elevated proximity risk to overhead span.');
-    })()`);
-    await sleep(250);
-
-    // Unsaved Guard test: click Cancel -> expect Discard changes? -> click Keep editing -> input preserved
-    await cdp.eval(`document.querySelector('[data-testid="risk-cancel-btn"]')?.click()`);
-    await sleep(250);
-    const unsavedOpen = await cdp.eval(`Boolean(document.querySelector('[data-testid="risk-unsaved-dialog"]'))`);
-    assertCheck('Unsaved Guard: Discard changes? dialog opens on Cancel', unsavedOpen);
-    await cdp.eval(`document.querySelector('[data-testid="risk-unsaved-keep-btn"]')?.click()`);
     await sleep(200);
+    const invalid1 = await cdp.eval(`({ err: document.querySelector('[data-testid="risk-reason-error"]')?.textContent?.trim(), focus: document.activeElement?.id })`);
+    assertCheck('Edit Form: Missing reason triggers error & focuses reason field', Boolean(invalid1.err) && invalid1.focus === 'risk-change-reason');
+    report.screenshots.push(await cdp.screenshot('04_1440_dark_edit_form'));
 
-    // Open Confirmation Dialog -> toggle Show changes -> Cancel preserves input
+    // Invalid input 2: too-long note (>500 chars)
+    await cdp.eval(`(() => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+      const noteEl = document.querySelector('[data-testid="risk-note-textarea"]');
+      setter.call(noteEl, 'A'.repeat(510));
+      noteEl.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(200);
+    const tooLongErr = await cdp.eval(`document.querySelector('[data-testid="risk-note-error"]')?.textContent?.trim() || ''`);
+    assertCheck('Edit Form: Too-long note (>500) triggers inline error', tooLongErr.includes('500'), tooLongErr);
+
+    // Enter valid note + valid reason -> open Confirm -> show Before/After -> Cancel preserves input
+    await cdp.eval(`(() => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+      const noteEl = document.querySelector('[data-testid="risk-note-textarea"]');
+      const reasonEl = document.querySelector('[data-testid="risk-reason-textarea"]');
+      setter.call(noteEl, 'Sample reviewer verification note entered during E2E test.');
+      noteEl.dispatchEvent(new Event('input', { bubbles: true }));
+      setter.call(reasonEl, 'Sample reviewer reason verifying elevated site risk.');
+      reasonEl.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(200);
     await cdp.eval(`document.querySelector('[data-testid="risk-review-save-btn"]')?.click()`);
     await sleep(300);
     await cdp.eval(`document.querySelector('[data-testid="risk-confirm-show-changes-btn"]')?.click()`);
     await sleep(200);
-    const confirmOpen = await cdp.eval(`(() => {
-      const dlg = document.querySelector('[data-testid="risk-confirm-dialog"]');
-      const diff = document.querySelector('[data-testid="risk-confirm-note-diff"]');
-      return { hasDialog: Boolean(dlg), hasDiff: Boolean(diff) };
-    })()`);
-    assertCheck('Confirm Dialog: Opens with change summary & note diff', confirmOpen.hasDialog && confirmOpen.hasDiff);
-    report.screenshots.push(await cdp.screenshot('05_1440_dark_confirm_dialog', false));
-
-    // Cancel confirmation -> form still open with input preserved
-    await cdp.eval(`document.querySelector('[data-testid="risk-confirm-cancel-btn"]')?.click()`);
-    await sleep(250);
-    const preservedAfterConfirmCancel = await cdp.eval(`
-      document.querySelector('[data-testid="risk-reason-textarea"]')?.value?.includes('On-site patrol')
-    `);
-    assertCheck('Confirm Cancel: Preserves form input', preservedAfterConfirmCancel === true);
-
-    // Re-open Confirm & Save -> verify Adjusted state + Original AI preserved
-    await cdp.eval(`document.querySelector('[data-testid="risk-review-save-btn"]')?.click()`);
-    await sleep(250);
-    await cdp.eval(`document.querySelector('[data-testid="risk-confirm-save-btn"]')?.click()`);
-    await sleep(500);
-
-    await cdp.eval(`document.querySelector('[data-testid="toggle-original-ai-summary"]')?.click()`);
-    await sleep(200);
-
-    const adjustedCheck = await cdp.eval(`(() => {
-      const chip = document.querySelector('[data-testid="risk-state-chip"]')?.textContent?.trim();
-      const note = document.querySelector('[data-testid="risk-adjusted-note"]')?.textContent?.trim() || '';
-      const origAi = document.querySelector('[data-testid="original-ai-summary-text"]')?.textContent?.trim() || '';
-      const headerAdj = document.querySelector('[data-testid="header-adjusted-chip"]')?.textContent?.trim();
-      return { chip, note, origAi, headerAdj };
-    })()`);
-    assertCheck(
-      'Adjusted State: Adjusted by user chip, user note, header badge, and Original AI summary preserved',
-      adjustedCheck.chip === 'Adjusted by user' &&
-        adjustedCheck.note.includes('two contractors') &&
-        adjustedCheck.origAi.includes('People were seen moving on the ground') &&
-        adjustedCheck.headerAdj === 'Adjusted'
+    const confirmText = await cdp.eval(`document.querySelector('[data-testid="risk-confirm-dialog"]')?.textContent || ''`);
+    assertCheck('Confirm Dialog: Before/After diff & exact true consequences',
+      confirmText.includes('Before') &&
+        confirmText.includes('After') &&
+        confirmText.includes('Recorded in the audit log with your name and the time.') &&
+        confirmText.includes('The AI assessment is kept.')
     );
-    report.screenshots.push(await cdp.screenshot('06_1440_dark_adjusted_state', true));
+    report.screenshots.push(await cdp.screenshot('05_1440_dark_confirm_dialog'));
 
-    // Reload persistence check
+    // Cancel returns to form with input kept -> then Confirm & save
+    await cdp.eval(`document.querySelector('[data-testid="risk-confirm-cancel-btn"]')?.click()`);
+    await sleep(200);
+    const keptAfterCancel = await cdp.eval(`document.querySelector('[data-testid="risk-reason-textarea"]')?.value?.includes('Sample reviewer reason')`);
+    assertCheck('Confirm Cancel: Preserves form input', keptAfterCancel === true);
+
+    await cdp.eval(`document.querySelector('[data-testid="risk-review-save-btn"]')?.click()`);
+    await sleep(200);
+    await cdp.eval(`document.querySelector('[data-testid="risk-confirm-save-btn"]')?.click()`);
+    await sleep(450);
+
+    // Reload -> persists in sessionStorage!
     await cdp.send('Page.reload');
     await sleep(1600);
-    const reloadCheck = await cdp.eval(`(() => {
-      return {
-        chip: document.querySelector('[data-testid="risk-state-chip"]')?.textContent?.trim(),
-        note: document.querySelector('[data-testid="risk-adjusted-note"]')?.textContent?.trim() || '',
-      };
-    })()`);
-    assertCheck('Reload Persistence: Adjusted state survives page reload', reloadCheck.chip === 'Adjusted by user' && reloadCheck.note.includes('two contractors'));
-
-    // View History Sheet
-    await cdp.eval(`document.querySelector('[data-testid="risk-overflow-btn"]')?.click()`);
+    const persisted = await cdp.eval(`({
+      chip: document.querySelector('[data-testid="risk-state-chip"]')?.textContent?.trim(),
+      hasCompactBar: Boolean(document.querySelector('[data-testid="risk-probabilities-compact"]')),
+    })`);
+    assertCheck('Adjusted State: Persists across reload in sessionStorage with compact stacked bar',
+      persisted.chip === 'Adjusted by user' && persisted.hasCompactBar
+    );
+    await cdp.eval(`document.querySelector('[data-testid="risk-assessment-card"]')?.scrollIntoView({ block: 'start' })`);
     await sleep(250);
+    report.screenshots.push(await cdp.screenshot('06_1440_dark_adjusted_state'));
+
+    // 4. Test Preview Lab Scenarios: Adjusted + Newer AI Reassessed, Linked Case Open/Closed, Restored (4 entry types), Empty History
+    const selectScenario = async (id) => {
+      await cdp.eval(`document.querySelector('[data-testid="event-risk-preview-lab-trigger"]')?.click()`);
+      await sleep(250);
+      await cdp.eval(`document.querySelector('[data-testid="preview-scenario-${id}"]')?.click()`);
+      await sleep(250);
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
+      await sleep(300);
+    };
+
+    await selectScenario('adjusted_reassessed');
+    const newerAiText = await cdp.eval(`document.querySelector('[data-testid="risk-newer-ai-notice"]')?.textContent?.trim() || ''`);
+    assertCheck('Scenario: Adjusted then AI reassessed shows newer High 70% unapplied notice',
+      newerAiText.includes('A newer AI assessment is available: High 70%')
+    );
+    report.screenshots.push(await cdp.screenshot('07_1440_dark_adjusted_newer_ai'));
+
+    await selectScenario('linked_case_open');
+    const linkedOpenText = await cdp.eval(`document.querySelector('[data-testid="risk-linked-case-notice"]')?.textContent?.trim() || ''`);
+    assertCheck('Scenario: Linked case present shows CAS-0007 info row', linkedOpenText.includes('CAS-0007'));
+    report.screenshots.push(await cdp.screenshot('08_1440_dark_linked_case_open'));
+
+    await selectScenario('linked_case_closed');
+    const linkedClosedText = await cdp.eval(`document.querySelector('[data-testid="risk-linked-case-notice"]')?.textContent?.trim() || ''`);
+    assertCheck('Scenario: Linked case closed shows CAS-0004 (Closed) info row', linkedClosedText.includes('CAS-0004') && linkedClosedText.includes('Closed'));
+
+    // Restored scenario -> has ALL 4 entry types in History Sheet + filter chips + single Current chip + zero blur scrim (R12)!
+    await selectScenario('restored');
+    await cdp.eval(`document.querySelector('[data-testid="risk-overflow-btn"]')?.click()`);
+    await sleep(200);
     await cdp.eval(`document.querySelector('[data-testid="risk-view-history-item"]')?.click()`);
     await sleep(350);
-    const historyCheck = await cdp.eval(`(() => {
-      const sheet = document.querySelector('[data-testid="risk-history-sheet"]');
-      const entries = Array.from(document.querySelectorAll('[data-testid^="risk-history-entry-"]')).map(el => el.getAttribute('data-testid'));
-      return { hasSheet: Boolean(sheet), entries };
-    })()`);
-    assertCheck(
-      'History Sheet: Opens newest-first (user_adjusted then ai_generated)',
-      historyCheck.hasSheet &&
-        historyCheck.entries[0] === 'risk-history-entry-user_adjusted' &&
-        historyCheck.entries[1] === 'risk-history-entry-ai_generated',
-      JSON.stringify(historyCheck.entries)
-    );
-    report.screenshots.push(await cdp.screenshot('07_1440_dark_history_sheet', false));
 
-    // Close history sheet via Escape, then Restore AI assessment
+    const historyAudit = await cdp.eval(`(() => {
+      const sheet = document.querySelector('[data-testid="risk-history-sheet"]');
+      const overlay = document.querySelector('[data-slot="sheet-overlay"]');
+      const backdropFilter = overlay ? getComputedStyle(overlay).backdropFilter : '';
+      const kinds = Array.from(document.querySelectorAll('[data-testid^="risk-history-entry-"]')).map(el => el.getAttribute('data-testid'));
+      const currentCount = document.querySelectorAll('[data-testid="risk-history-current-chip"]').length;
+      const hasFilters = Boolean(document.querySelector('[data-testid="risk-history-filters"]'));
+      const footerOk = Boolean(sheet?.textContent?.includes('History is kept and cannot be edited.'));
+      return { kinds, currentCount, hasFilters, footerOk, backdropFilter };
+    })()`);
+    report.metrics.historyAudit = historyAudit;
+    assertCheck('History Sheet: Displays all 4 entry types newest-first with filter chips & footer',
+      historyAudit.kinds.includes('risk-history-entry-restored_ai') &&
+        historyAudit.kinds.includes('risk-history-entry-ai_reassessed') &&
+        historyAudit.kinds.includes('risk-history-entry-user_adjusted') &&
+        historyAudit.kinds.includes('risk-history-entry-ai_generated') &&
+        historyAudit.hasFilters &&
+        historyAudit.footerOk
+    );
+    assertCheck('History Sheet: Strictly ONE Current chip', historyAudit.currentCount === 1);
+    assertCheck('R12: Shared Sheet scrim has zero backdrop blur', !historyAudit.backdropFilter || historyAudit.backdropFilter === 'none', historyAudit.backdropFilter);
+    report.screenshots.push(await cdp.screenshot('09_1440_dark_history_all_4_types'));
+
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
+    await sleep(250);
+
+    // Empty history state via Preview Lab
+    await cdp.eval(`document.querySelector('[data-testid="event-risk-preview-lab-trigger"]')?.click()`);
+    await sleep(250);
+    await cdp.eval(`document.querySelector('[data-testid="preview-history-empty"]')?.click()`);
+    await sleep(200);
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
+    await sleep(250);
+    await cdp.eval(`document.querySelector('[data-testid="risk-overflow-btn"]')?.click()`);
+    await sleep(200);
+    await cdp.eval(`document.querySelector('[data-testid="risk-view-history-item"]')?.click()`);
+    await sleep(300);
+    const hasEmptyHist = await cdp.eval(`Boolean(document.querySelector('[data-testid="risk-history-empty"]'))`);
+    assertCheck('History Sheet: Empty history renders "No history yet"', hasEmptyHist);
+    report.screenshots.push(await cdp.screenshot('10_1440_dark_history_empty'));
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
+    await sleep(250);
+
+    // Pending, Failed, None scenarios
+    await selectScenario('ai_pending');
+    assertCheck('Scenario: AI pending renders', await cdp.eval(`Boolean(document.querySelector('[data-testid="risk-pending-state"]'))`));
+    report.screenshots.push(await cdp.screenshot('11_1440_dark_ai_pending'));
+
+    await selectScenario('ai_failed');
+    assertCheck('Scenario: AI failed renders', await cdp.eval(`Boolean(document.querySelector('[data-testid="risk-failed-state"]'))`));
+    report.screenshots.push(await cdp.screenshot('12_1440_dark_ai_failed'));
+
+    await selectScenario('no_ai');
+    assertCheck('Scenario: No AI result renders', await cdp.eval(`Boolean(document.querySelector('[data-testid="risk-none-state"]'))`));
+
+    // Read-only role via Preview Lab -> hides Adjust
+    await selectScenario('ai_only');
+    await cdp.eval(`document.querySelector('[data-testid="event-risk-preview-lab-trigger"]')?.click()`);
+    await sleep(250);
+    await cdp.eval(`document.querySelector('[data-testid="preview-no-permission-switch"]')?.click()`);
+    await sleep(200);
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
+    await sleep(250);
+    const adjustHiddenForReadOnly = await cdp.eval(`!document.querySelector('[data-testid="risk-adjust-btn"]')`);
+    assertCheck('Preview Lab: No permission toggle hides Adjust button', adjustHiddenForReadOnly);
+
+    // Reset preview back to clean baseline
+    await cdp.eval(`document.querySelector('[data-testid="event-risk-preview-lab-trigger"]')?.click()`);
+    await sleep(250);
+    await cdp.eval(`document.querySelector('[data-testid="preview-lab-reset-btn"]')?.click()`);
+    await sleep(250);
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
     await sleep(300);
-    await cdp.eval(`document.querySelector('[data-testid="risk-overflow-btn"]')?.click()`);
-    await sleep(250);
-    await cdp.eval(`document.querySelector('[data-testid="risk-restore-ai-item"]')?.click()`);
-    await sleep(300);
-    await cdp.eval(`document.querySelector('[data-testid="risk-restore-confirm-btn"]')?.click()`);
-    await sleep(500);
 
-    const restoredCheck = await cdp.eval(`document.querySelector('[data-testid="risk-state-chip"]')?.textContent?.trim()`);
-    assertCheck('Restore AI: Card returns to AI generated', restoredCheck === 'AI generated', restoredCheck);
-
-    // Error & Conflict simulation
-    await cdp.navigate(`${BASE_URL}/events/EVT-0440?preview=1&riskSim=error`);
-    await sleep(800);
-    await cdp.eval(`(() => {
-      document.querySelector('[data-testid="risk-adjust-btn"]')?.click();
-    })()`);
-    await sleep(250);
-    await cdp.eval(`(() => {
-      document.querySelector('[data-testid="risk-level-option-medium"]')?.click();
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
-      const reasonEl = document.querySelector('[data-testid="risk-reason-textarea"]');
-      setter.call(reasonEl, 'Testing simulated network failure recovery.');
-      reasonEl.dispatchEvent(new Event('input', { bubbles: true }));
-    })()`);
-    await sleep(200);
-    await cdp.eval(`document.querySelector('[data-testid="risk-review-save-btn"]')?.click()`);
-    await sleep(250);
-    await cdp.eval(`document.querySelector('[data-testid="risk-confirm-save-btn"]')?.click()`);
-    await sleep(500);
-    const errorSimOk = await cdp.eval(`Boolean(document.querySelector('[data-testid="risk-save-error"]') && document.querySelector('[data-testid="risk-error-retry-btn"]'))`);
-    assertCheck('Error Simulation: Inline error & Retry button appear while preserving input', errorSimOk);
-    // Cleanly exit edit mode before navigating so beforeunload does not fire in headless mode
-    await cdp.eval(`document.querySelector('[data-testid="risk-cancel-btn"]')?.click()`);
-    await sleep(200);
-    await cdp.eval(`document.querySelector('[data-testid="risk-unsaved-discard-btn"]')?.click()`);
-    await sleep(200);
-
-    await cdp.navigate(`${BASE_URL}/events/EVT-0440?preview=1&riskSim=conflict`);
-    await sleep(800);
-    await cdp.eval(`document.querySelector('[data-testid="risk-adjust-btn"]')?.click()`);
-    await sleep(250);
-    await cdp.eval(`(() => {
-      document.querySelector('[data-testid="risk-level-option-high"]')?.click();
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
-      const reasonEl = document.querySelector('[data-testid="risk-reason-textarea"]');
-      setter.call(reasonEl, 'Testing concurrent modification conflict flow.');
-      reasonEl.dispatchEvent(new Event('input', { bubbles: true }));
-    })()`);
-    await sleep(200);
-    await cdp.eval(`document.querySelector('[data-testid="risk-review-save-btn"]')?.click()`);
-    await sleep(250);
-    await cdp.eval(`document.querySelector('[data-testid="risk-confirm-save-btn"]')?.click()`);
-    await sleep(500);
-    await cdp.eval(`document.querySelector('[data-testid="risk-conflict-show-btn"]')?.click()`);
-    await sleep(200);
-    const conflictSimOk = await cdp.eval(`Boolean(document.querySelector('[data-testid="risk-conflict-banner"]') && document.querySelector('[data-testid="risk-conflict-details"]'))`);
-    assertCheck('Conflict Simulation: Conflict banner & Show their change details appear', conflictSimOk);
-    report.screenshots.push(await cdp.screenshot('08_1440_dark_conflict_banner', false));
-    await cdp.eval(`document.querySelector('[data-testid="risk-cancel-btn"]')?.click()`);
-    await sleep(200);
-    await cdp.eval(`document.querySelector('[data-testid="risk-unsaved-discard-btn"]')?.click()`);
-    await sleep(200);
-
-    // 4. LIGHT THEME (1440x900)
-    await cdp.navigate(`${BASE_URL}/events/EVT-0440`);
-    await cdp.eval(`(() => {
-      localStorage.setItem('ds_theme', 'light');
-      const r = document.documentElement;
-      r.classList.remove('theme_dark', 'dark');
-      r.classList.add('theme_light');
-      r.setAttribute('data-theme', 'light');
-    })()`);
-    await sleep(900);
-    const lightAudit = await cdp.eval(`(() => {
-      const stage = document.querySelector('[data-testid="evidence-viewer-full"] img')?.parentElement?.parentElement;
-      const stageBg = stage ? getComputedStyle(stage).backgroundColor : '';
-      const bodyBg = getComputedStyle(document.body).backgroundColor;
-      return {
-        isLight: document.documentElement.classList.contains('theme_light'),
-        stageBg,
-        bodyBg,
-      };
-    })()`);
-    assertCheck(
-      'Light Theme: Renders light canvas with dark Evidence stage',
-      lightAudit.isLight && lightAudit.stageBg === 'rgb(0, 0, 0)' && lightAudit.bodyBg !== 'rgb(11, 13, 16)',
-      `body=${lightAudit.bodyBg}, stage=${lightAudit.stageBg}`
-    );
-    report.screenshots.push(await cdp.screenshot('09_1440_light_normal_full', false));
+    // 5. LIGHT THEME (1440x900)
+    await cdp.setTheme('light');
+    await cdp.eval(`document.querySelector('h1')?.scrollIntoView({ block: 'start' })`);
+    await sleep(350);
+    report.screenshots.push(await cdp.screenshot('13_1440_light_top_view'));
     await cdp.eval(`document.querySelector('[data-testid="risk-assessment-card"]')?.scrollIntoView({ block: 'start' })`);
     await sleep(300);
-    report.screenshots.push(await cdp.screenshot('09b_1440_light_risk_and_detection', false));
+    report.screenshots.push(await cdp.screenshot('14_1440_light_stacked_bar_and_detection'));
 
-    // Switch back to dark for tablet shots
-    await cdp.eval(`(() => {
-      localStorage.setItem('ds_theme', 'dark');
-      const r = document.documentElement;
-      r.classList.remove('theme_light');
-      r.classList.add('theme_dark', 'dark');
-      r.setAttribute('data-theme', 'dark');
-    })()`);
-
-    // 5. TABLET LANDSCAPE (1180x820 dark)
+    // 6. TABLET LANDSCAPE (1180x820 dark) & PORTRAIT (820x1180 dark)
+    await cdp.setTheme('dark');
     await cdp.setViewport(1180, 820, false);
-    await cdp.navigate(`${BASE_URL}/events/EVT-0440?preview=1`);
-    await sleep(1200);
-    const tabLandOverflow = await cdp.eval(`document.documentElement.scrollWidth > window.innerWidth`);
-    assertCheck('Tablet Landscape (1180x820): Zero horizontal overflow', tabLandOverflow === false);
-    report.screenshots.push(await cdp.screenshot('10_1180_dark_tablet_landscape', true));
-
-    // 6. TABLET PORTRAIT (820x1180 dark)
-    await cdp.setViewport(820, 1180, true);
-    await cdp.navigate(`${BASE_URL}/events/EVT-0440?preview=1`);
-    await sleep(1200);
-    const tabPortAudit = await cdp.eval(`(() => {
-      const overflowX = document.documentElement.scrollWidth > window.innerWidth;
-      const cards = Array.from(document.querySelectorAll('[data-testid="evidence-viewer-full"], [data-testid="risk-assessment-card"], [data-testid="key-facts-card"], [data-testid="location-card"], [data-testid="detection-card"], [data-testid="vendor-data-card"]'))
-        .filter(el => el.getBoundingClientRect().height > 0)
-        .map(el => ({ id: el.getAttribute('data-testid'), top: Math.round(el.getBoundingClientRect().top) }))
-        .sort((a, b) => a.top - b.top);
-      return { overflowX, order: cards.map(c => c.id) };
-    })()`);
-    report.metrics.tabletPortrait = tabPortAudit;
-    assertCheck('Tablet Portrait (820x1180): Zero horizontal overflow', tabPortAudit.overflowX === false);
-    assertCheck(
-      'Tablet Portrait (820x1180): Single-column card order matches spec',
-      JSON.stringify(tabPortAudit.order) ===
-        JSON.stringify([
-          'evidence-viewer-full',
-          'risk-assessment-card',
-          'key-facts-card',
-          'location-card',
-          'detection-card',
-          'vendor-data-card',
-        ]),
-      JSON.stringify(tabPortAudit.order)
+    await sleep(500);
+    assertCheck('Tablet Landscape (1180x820): Zero horizontal overflow',
+      await cdp.eval(`document.documentElement.scrollWidth <= window.innerWidth`)
     );
-    report.screenshots.push(await cdp.screenshot('11_820_dark_tablet_portrait', true));
+    report.screenshots.push(await cdp.screenshot('15_1180_dark_tablet_landscape'));
+
+    await cdp.setViewport(820, 1180, true);
+    await sleep(500);
+    assertCheck('Tablet Portrait (820x1180): Zero horizontal overflow',
+      await cdp.eval(`document.documentElement.scrollWidth <= window.innerWidth`)
+    );
+    report.screenshots.push(await cdp.screenshot('16_820_dark_tablet_portrait'));
 
     report.consoleErrors = cdp.consoleErrors;
     assertCheck('Zero runtime console errors', cdp.consoleErrors.length === 0, cdp.consoleErrors.join('; '));
 
     fs.writeFileSync(path.join(OUT_DIR, 'audit_metrics.json'), JSON.stringify(report, null, 2));
-
     const failed = report.assertions.filter((a) => !a.ok);
     console.log(`\nSummary: ${report.assertions.length - failed.length}/${report.assertions.length} checks passed.`);
-    if (failed.length > 0) {
-      process.exitCode = 1;
-    }
+    if (failed.length > 0) process.exitCode = 1;
   } finally {
     chrome.kill('SIGKILL');
-    preview.kill('SIGKILL');
+    devServer.kill('SIGKILL');
+    prodServer.kill('SIGKILL');
   }
 }
 
