@@ -1,0 +1,292 @@
+/**
+ * Shared Map Module Configuration (reused by both Overview and Asset Maps).
+ * Centralizes z-index stacking, basemap styles with POI hiding, cluster config,
+ * debounce timings, and collision-free categorical symbology.
+ */
+
+export const MAP_Z_INDEX = {
+  map: 0,
+  markers: 10,
+  markerHoverTooltip: 15,
+  toolbarAndLegend: 20,
+  mapControlsPanel: 25,
+  markerPopup: 30,
+  rightPanelsAndFloatingIcons: 40,
+  headerAndBars: 50,
+} as const;
+
+export type MapZIndexKey = keyof typeof MAP_Z_INDEX;
+
+export const ASSET_MAP_CLUSTER_CONFIG = {
+  /** Zoom level at which point clusters break apart into individual asset symbols */
+  clusterMaxZoom: 15,
+  /** Cluster radius in pixels */
+  clusterRadius: 48,
+} as const;
+
+export const ASSET_MAP_SEARCH_DEBOUNCE_MS = 200;
+
+export const MAPBOX_TOKEN =
+  (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_MAPBOX_TOKEN?.trim()) || '';
+
+export const IS_USING_MAPLIBRE_FALLBACK = !MAPBOX_TOKEN;
+
+export type BasemapMode = 'satellite' | 'street';
+
+/**
+ * Resolves basemap style URL (Mapbox) or clean MapLibre raster style JSON.
+ * Business POIs (shops, banks, fuel stations) are excluded on fallback Street
+ * via CARTO Positron/Dark Matter no-POI tiles and hidden via hideMapPoiLayers on Mapbox.
+ */
+export function getSharedMapStyle(
+  mode: BasemapMode,
+  theme: 'dark' | 'light' = 'dark'
+): string | Record<string, any> {
+  if (!IS_USING_MAPLIBRE_FALLBACK) {
+    if (mode === 'street') {
+      return theme === 'dark'
+        ? 'mapbox://styles/mapbox/dark-v11'
+        : 'mapbox://styles/mapbox/streets-v12';
+    }
+    return 'mapbox://styles/mapbox/satellite-streets-v12';
+  }
+
+  if (mode === 'street') {
+    const cartoVariant = theme === 'dark' ? 'dark_all' : 'light_all';
+    return {
+      version: 8,
+      sources: {
+        'carto-street': {
+          type: 'raster',
+          tiles: [
+            `https://a.basemaps.cartocdn.com/${cartoVariant}/{z}/{x}/{y}@2x.png`,
+            `https://b.basemaps.cartocdn.com/${cartoVariant}/{z}/{x}/{y}@2x.png`,
+            `https://c.basemaps.cartocdn.com/${cartoVariant}/{z}/{x}/{y}@2x.png`,
+          ],
+          tileSize: 256,
+          maxzoom: 20,
+          attribution: '© OpenStreetMap contributors · © CARTO',
+        },
+      },
+      layers: [
+        {
+          id: 'carto-street-layer',
+          type: 'raster',
+          source: 'carto-street',
+          minzoom: 0,
+          maxzoom: 22,
+        },
+      ],
+    };
+  }
+
+  return {
+    version: 8,
+    sources: {
+      'esri-world-imagery': {
+        type: 'raster',
+        tiles: [
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        ],
+        tileSize: 256,
+        maxzoom: 19,
+        attribution: '© Esri, Maxar, Earthstar Geographics · © OpenStreetMap contributors',
+      },
+      'esri-reference-transportation': {
+        type: 'raster',
+        tiles: [
+          'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+        ],
+        tileSize: 256,
+        maxzoom: 19,
+      },
+      'esri-reference-places': {
+        type: 'raster',
+        tiles: [
+          'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        ],
+        tileSize: 256,
+        maxzoom: 19,
+      },
+    },
+    layers: [
+      {
+        id: 'esri-world-imagery-layer',
+        type: 'raster',
+        source: 'esri-world-imagery',
+        minzoom: 0,
+        maxzoom: 22,
+      },
+      {
+        id: 'esri-reference-transportation-layer',
+        type: 'raster',
+        source: 'esri-reference-transportation',
+        minzoom: 0,
+        maxzoom: 22,
+        paint: { 'raster-opacity': 0.88 },
+      },
+      {
+        id: 'esri-reference-places-layer',
+        type: 'raster',
+        source: 'esri-reference-places',
+        minzoom: 0,
+        maxzoom: 22,
+        paint: { 'raster-opacity': 0.92 },
+      },
+    ],
+  };
+}
+
+/**
+ * Hides competing business/POI icons and labels (shops, banks, fuel stations)
+ * on Mapbox vector basemaps while preserving roads, areas, and place names (F7).
+ */
+export function hideMapPoiLayers(map: any) {
+  if (!map || typeof map.getStyle !== 'function') return;
+  try {
+    const style = map.getStyle();
+    if (!style?.layers) return;
+    for (const layer of style.layers) {
+      const id = String(layer.id || '').toLowerCase();
+      if (
+        id.includes('poi') ||
+        id.includes('business') ||
+        id.includes('shop') ||
+        id.includes('airport-label')
+      ) {
+        if (map.getLayer(layer.id)) {
+          map.setLayoutProperty(layer.id, 'visibility', 'none');
+        }
+      }
+    }
+  } catch {
+    // Ignore on pure raster fallback styles
+  }
+}
+
+/**
+ * Collision-free categorical asset & cable symbology (resolves F9):
+ * - Avoids status colors (green Online, red Offline, amber Warning, grey Stale)
+ * - Avoids severity colors (red Critical, orange High, amber Medium, sky-blue Low)
+ */
+export type PointAssetCode = 'RT' | 'FDC' | 'FDP' | 'ROL';
+export type CableTypeCode = 'FCBL' | 'FDCBL' | 'JNT' | 'TRUNK';
+
+export interface AssetSymbolMeta {
+  code: PointAssetCode;
+  fullName: string;
+  categoryLabel: string;
+  canvasColor: string;
+  canvasRingColor: string;
+  spriteId: string;
+  /** Tailwind token classes for UI badges/icons (strictly existing scale) */
+  badgeClass: string;
+  dotClass: string;
+}
+
+export const POINT_ASSET_META: Record<PointAssetCode, AssetSymbolMeta> = {
+  RT: {
+    code: 'RT',
+    fullName: 'Remote Terminal',
+    categoryLabel: 'RT · Remote Terminal',
+    canvasColor: '#7c3aed',
+    canvasRingColor: '#a78bfa',
+    spriteId: 'asset-sprite-rt',
+    badgeClass: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
+    dotClass: 'bg-purple-600 text-white',
+  },
+  FDC: {
+    code: 'FDC',
+    fullName: 'Fiber Distribution Cabinet',
+    categoryLabel: 'FDC · Fiber Distribution Cabinet',
+    canvasColor: '#4f46e5',
+    canvasRingColor: '#818cf8',
+    spriteId: 'asset-sprite-fdc',
+    badgeClass: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
+    dotClass: 'bg-indigo-600 text-white',
+  },
+  FDP: {
+    code: 'FDP',
+    fullName: 'Fiber Distribution Point',
+    categoryLabel: 'FDP · Fiber Distribution Point',
+    canvasColor: '#0891b2',
+    canvasRingColor: '#22d3ee',
+    spriteId: 'asset-sprite-fdp',
+    badgeClass: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30',
+    dotClass: 'bg-cyan-600 text-white',
+  },
+  ROL: {
+    code: 'ROL',
+    fullName: 'Roller',
+    categoryLabel: 'ROL · Roller',
+    // Remapped from staging green (collided with Online status in F9) to fuchsia
+    canvasColor: '#c026d3',
+    canvasRingColor: '#e879f9',
+    spriteId: 'asset-sprite-rol',
+    badgeClass: 'bg-fuchsia-500/15 text-fuchsia-400 border-fuchsia-500/30',
+    dotClass: 'bg-fuchsia-600 text-white',
+  },
+};
+
+export interface CableSymbolMeta {
+  code: CableTypeCode;
+  fullName: string;
+  categoryLabel: string;
+  canvasColor: string;
+  dashArray?: number[];
+  lineWidth: number;
+  swatchClass: string;
+  badgeClass: string;
+}
+
+export const CABLE_TYPE_META: Record<CableTypeCode, CableSymbolMeta> = {
+  FCBL: {
+    code: 'FCBL',
+    fullName: 'Feeder Cable',
+    categoryLabel: 'FCBL · Feeder Cable',
+    canvasColor: '#14b8a6',
+    lineWidth: 3,
+    swatchClass: 'bg-teal-400',
+    badgeClass: 'bg-teal-500/15 text-teal-400 border-teal-500/30',
+  },
+  FDCBL: {
+    code: 'FDCBL',
+    fullName: 'Distribution Cable',
+    categoryLabel: 'FDCBL · Distribution Cable',
+    // Remapped from staging orange (collided with High severity in F9) to pink dashed
+    canvasColor: '#ec4899',
+    dashArray: [4, 2],
+    lineWidth: 2.5,
+    swatchClass: 'bg-pink-500',
+    badgeClass: 'bg-pink-500/15 text-pink-400 border-pink-500/30',
+  },
+  JNT: {
+    code: 'JNT',
+    fullName: 'Joint Cable',
+    categoryLabel: 'JNT · Joint Cable',
+    // Remapped from staging yellow/amber (collided with Medium severity) to violet dotted
+    canvasColor: '#a855f7',
+    dashArray: [1.5, 2],
+    lineWidth: 2.5,
+    swatchClass: 'bg-purple-400',
+    badgeClass: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
+  },
+  TRUNK: {
+    code: 'TRUNK',
+    fullName: 'Trunk Cable',
+    categoryLabel: 'TRUNK · Trunk Cable',
+    canvasColor: '#94a3b8',
+    lineWidth: 3.5,
+    swatchClass: 'bg-slate-400',
+    badgeClass: 'bg-muted text-muted-foreground border-border',
+  },
+};
+
+export const NEUTRAL_CLUSTER_COLORS = {
+  fillDark: '#161718',
+  strokeDark: '#d0d6e0',
+  textDark: '#ffffff',
+  fillLight: '#ffffff',
+  strokeLight: '#23252a',
+  textLight: '#0f1011',
+} as const;

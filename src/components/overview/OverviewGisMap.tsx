@@ -19,6 +19,7 @@ import {
   createMapLibreFallbackStyle,
 } from '@/lib/gisMapUtils';
 import { OVERVIEW_Z_INDEX } from './overviewLayers';
+import { hideMapPoiLayers } from '@/components/map/mapConfig';
 
 export interface HoverTooltipData {
   id: string;
@@ -732,6 +733,7 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = ({
       // Re-attach custom GeoJSON layers on initial load and every style switch
       mapInstance.on('style.load', () => {
         mapReadyRef.current = true;
+        hideMapPoiLayers(mapInstance);
         attachCustomLayers(mapInstance);
       });
 
