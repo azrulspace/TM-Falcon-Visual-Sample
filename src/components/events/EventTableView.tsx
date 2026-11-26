@@ -147,7 +147,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
   onOpenLightbox,
 }) => {
   const navigate = useNavigate();
-  const { acknowledgeEvent } = useEvents();
+  const { acknowledgeEvent, riskAdjustedEventIds } = useEvents();
   const { addToast } = useToast();
 
   const { resolvedMode, orientation } = useUiMode();
@@ -424,7 +424,17 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                   {/* Priority (110px) */}
                   {columns.priority && (
                     <td className="py-2 px-3">
-                      <PriorityBadge priority={event.priority} size="sm" />
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <PriorityBadge priority={event.priority} size="sm" />
+                        {riskAdjustedEventIds[event.id.toUpperCase()] && (
+                          <span
+                            data-testid={`inbox-adjusted-${event.id}`}
+                            className="h-5 px-1.5 rounded bg-primary/10 text-primary border border-primary/30 text-[11px] font-medium inline-flex items-center"
+                          >
+                            Adjusted
+                          </span>
+                        )}
+                      </div>
                     </td>
                   )}
 

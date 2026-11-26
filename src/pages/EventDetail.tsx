@@ -12,6 +12,8 @@ import {
 } from '@/components/events/detail/RiskAdjustmentForm';
 import { RiskConfirmDialog } from '@/components/events/detail/RiskConfirmDialog';
 import { RiskUnsavedDialog } from '@/components/events/detail/RiskUnsavedDialog';
+import { RiskRestoreDialog } from '@/components/events/detail/RiskRestoreDialog';
+import { RiskHistorySheet } from '@/components/events/detail/RiskHistorySheet';
 import { VendorDataCard } from '@/components/events/detail/VendorDataCard';
 import { AlertHistoryCard } from '@/components/events/detail/AlertHistoryCard';
 import { LightboxModal } from '@/components/events/dialogs/LightboxModal';
@@ -35,13 +37,19 @@ import {
   computeRiskAdjustmentDiff,
   validateRiskAdjustment,
 } from '@/lib/riskAssessment';
-import type { EventDetailViewModel, RiskLevel, UserRiskAdjustment } from '@/types/eventDetail';
+import { createRiskAssessmentAdapter } from '@/adapters/riskAssessmentAdapter';
+import type {
+  EventDetailViewModel,
+  RiskHistoryEntry,
+  RiskLevel,
+  UserRiskAdjustment,
+} from '@/types/eventDetail';
 
 export default function EventDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const { events, acknowledgeEvent } = useEvents();
+  const { events, acknowledgeEvent, updateEventRiskOverride } = useEvents();
   const { accountLabel, previewDataMode } = useAppContext();
   const { addToast } = useToast();
   const { isTablet, orientation } = useUiMode();
@@ -57,12 +65,17 @@ export default function EventDetail() {
     return params.get('role') || accountLabel;
   }, [location.search, accountLabel]);
 
+  const riskAdapter = useMemo(
+    () => createRiskAssessmentAdapter(isPreviewMode),
+    [isPreviewMode]
+  );
+
   const riskPermissions = useMemo(
     () =>
       getEventRiskPermissions(getRoleFromAccountLabel(roleOverride), {
-        hasAdjustEndpoint: isPreviewMode,
+        hasAdjustEndpoint: riskAdapter.capabilities.canAdjust,
       }),
-    [roleOverride, isPreviewMode]
+    [roleOverride, riskAdapter.capabilities.canAdjust]
   );
 
   // Load canonical ViewModel & neighbors via useEventDetail
@@ -96,20 +109,43 @@ export default function EventDetail() {
   const [isAcknowledging, setIsAcknowledging] = useState(false);
   const [isReviewing, setIsReviewing] = useState(false);
 
-  // Risk adjustment state (Phase 4 inline edit + confirmation + error/conflict/unsaved guard)
+  // Risk adjustment & audit history state (Phase 5 adapter-backed persistence)
   const riskTitleRef = useRef<HTMLHeadingElement>(null);
   const [riskAdjustment, setRiskAdjustment] = useState<UserRiskAdjustment | null>(null);
+  const [riskHistory, setRiskHistory] = useState<RiskHistoryEntry[]>([]);
   const [isEditingRisk, setIsEditingRisk] = useState(false);
   const [draftRiskLevel, setDraftRiskLevel] = useState<RiskLevel>('Low');
   const [draftRiskNote, setDraftRiskNote] = useState('');
   const [draftRiskReason, setDraftRiskReason] = useState('');
   const [confirmRiskOpen, setConfirmRiskOpen] = useState(false);
   const [unsavedRiskOpen, setUnsavedRiskOpen] = useState(false);
+  const [restoreRiskOpen, setRestoreRiskOpen] = useState(false);
+  const [historySheetOpen, setHistorySheetOpen] = useState(false);
   const [pendingNavAction, setPendingNavAction] = useState<(() => void) | null>(null);
   const [isSavingRisk, setIsSavingRisk] = useState(false);
+  const [isRestoringRisk, setIsRestoringRisk] = useState(false);
   const [riskSaveError, setRiskSaveError] = useState<string | null>(null);
   const [riskConflict, setRiskConflict] = useState<RiskConflictDetails | null>(null);
   const [riskLiveAnnouncement, setRiskLiveAnnouncement] = useState('');
+
+  // Hydrate persisted adjustment & history from RiskAssessmentAdapter
+  useEffect(() => {
+    if (!event?.id) return;
+    let cancelled = false;
+    const aiRisk = viewModel?.aiRisk ?? null;
+    const captured = viewModel?.captured ?? null;
+    void riskAdapter.getState(event.id, aiRisk, captured).then((state) => {
+      if (cancelled) return;
+      setRiskAdjustment(state.adjustment);
+      setRiskHistory(state.history);
+      if (state.adjustment) {
+        updateEventRiskOverride(event.id, state.adjustment.riskLevel, true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [event?.id, viewModel?.aiRisk, viewModel?.captured, riskAdapter, updateEventRiskOverride]);
 
   const baselineRiskLevel: RiskLevel | null =
     riskAdjustment?.riskLevel ?? viewModel?.aiRisk?.riskLevel ?? null;
@@ -179,43 +215,41 @@ export default function EventDetail() {
     setRiskConflict(null);
     try {
       const params = new URLSearchParams(location.search);
-      const simMode = params.get('riskSim');
-      await new Promise((r) => setTimeout(r, 180));
-      if (simMode === 'error') {
-        throw new Error('The risk service did not respond. Your input has been kept.');
-      }
-      if (simMode === 'forbidden') {
-        throw new Error('Permission denied: your account cannot adjust risk assessments.');
-      }
-      if (simMode === 'conflict') {
-        setRiskConflict({
-          actor: 'Nurul Huda',
-          timestamp: new Date().toISOString(),
-          riskLevel: 'Medium',
-          note: 'Two pedestrians stopped briefly under the overhead span before moving on.',
-          reason: 'Verified via live camera feed.',
-          version: (riskAdjustment?.version ?? 0) + 1,
-        });
+      const rawSim = params.get('riskSim');
+      const simMode =
+        rawSim === 'error' || rawSim === 'conflict' || rawSim === 'forbidden' ? rawSim : null;
+
+      const actorName = (accountLabel || 'Ahmad Syukri').replace(/\s*\(sample\)\s*/i, '').trim();
+      const result = await riskAdapter.adjustRisk({
+        eventId: event.id,
+        aiRisk: viewModel?.aiRisk ?? null,
+        capturedAt: viewModel?.captured ?? null,
+        riskLevel: draftRiskLevel,
+        note: draftRiskNote,
+        reason: draftRiskReason,
+        actor: actorName || 'Ahmad Syukri',
+        actorRole: getRoleFromAccountLabel(roleOverride),
+        expectedVersion: riskAdjustment?.version ?? 0,
+        simMode,
+      });
+
+      if (!result.ok) {
         setConfirmRiskOpen(false);
+        if (result.code === 'CONFLICT' && result.conflict) {
+          setRiskConflict(result.conflict);
+        } else {
+          setRiskSaveError(result.message);
+        }
         return;
       }
 
-      const actorName = (accountLabel || 'Ahmad Syukri').replace(/\s*\(sample\)\s*/i, '').trim();
-      const saved: UserRiskAdjustment = {
-        riskLevel: draftRiskLevel,
-        note: draftRiskNote.trim(),
-        reason: draftRiskReason.trim(),
-        adjustedBy: actorName || 'Ahmad Syukri',
-        adjustedAt: new Date().toISOString(),
-        version: (riskAdjustment?.version ?? 0) + 1,
-        previousLevel: baselineRiskLevel || 'Low',
-        isPreview: isPreviewMode,
-      };
-      setRiskAdjustment(saved);
+      setRiskAdjustment(result.adjustment);
+      setRiskHistory(result.history);
+      updateEventRiskOverride(event.id, result.adjustment.riskLevel, true);
       setConfirmRiskOpen(false);
       setIsEditingRisk(false);
       setRiskLiveAnnouncement(
-        `Risk assessment saved as ${saved.riskLevel} by ${saved.adjustedBy}.`
+        `Risk assessment saved as ${result.adjustment.riskLevel} by ${result.adjustment.adjustedBy}.`
       );
       addToast('success', 'Risk assessment saved');
       setTimeout(() => riskTitleRef.current?.focus(), 40);
@@ -229,13 +263,57 @@ export default function EventDetail() {
     event,
     isSavingRisk,
     location.search,
-    riskAdjustment?.version,
     accountLabel,
+    riskAdapter,
+    viewModel?.aiRisk,
+    viewModel?.captured,
     draftRiskLevel,
     draftRiskNote,
     draftRiskReason,
-    baselineRiskLevel,
-    isPreviewMode,
+    roleOverride,
+    riskAdjustment?.version,
+    updateEventRiskOverride,
+    addToast,
+  ]);
+
+  const handleConfirmRestoreRisk = useCallback(async () => {
+    if (!event || isRestoringRisk) return;
+    setIsRestoringRisk(true);
+    try {
+      const actorName = (accountLabel || 'Ahmad Syukri').replace(/\s*\(sample\)\s*/i, '').trim();
+      const result = await riskAdapter.restoreAiRisk({
+        eventId: event.id,
+        aiRisk: viewModel?.aiRisk ?? null,
+        capturedAt: viewModel?.captured ?? null,
+        actor: actorName || 'Ahmad Syukri',
+        actorRole: getRoleFromAccountLabel(roleOverride),
+      });
+
+      if (!result.ok) {
+        addToast('error', result.message);
+        return;
+      }
+
+      const aiLevel: RiskLevel = viewModel?.aiRisk?.riskLevel ?? 'Low';
+      setRiskAdjustment(null);
+      setRiskHistory(result.history);
+      updateEventRiskOverride(event.id, aiLevel, false);
+      setRestoreRiskOpen(false);
+      setRiskLiveAnnouncement(`Original AI risk assessment (${aiLevel}) restored.`);
+      addToast('success', 'AI assessment restored');
+      setTimeout(() => riskTitleRef.current?.focus(), 40);
+    } finally {
+      setIsRestoringRisk(false);
+    }
+  }, [
+    event,
+    isRestoringRisk,
+    accountLabel,
+    riskAdapter,
+    viewModel?.aiRisk,
+    viewModel?.captured,
+    roleOverride,
+    updateEventRiskOverride,
     addToast,
   ]);
 
@@ -556,6 +634,8 @@ export default function EventDetail() {
               isPreviewMode={isPreviewMode}
               isEditing={isEditingRisk}
               onStartAdjust={handleStartAdjustRisk}
+              onOpenHistory={() => setHistorySheetOpen(true)}
+              onRequestRestore={() => setRestoreRiskOpen(true)}
               titleRef={riskTitleRef}
               liveAnnouncement={riskLiveAnnouncement}
               editorSlot={
@@ -724,6 +804,23 @@ export default function EventDetail() {
           setPendingNavAction(null);
         }}
         onDiscard={handleDiscardRiskEdits}
+      />
+
+      <RiskRestoreDialog
+        open={restoreRiskOpen}
+        onOpenChange={setRestoreRiskOpen}
+        currentLevel={riskAdjustment?.riskLevel ?? 'Low'}
+        aiLevel={vm?.aiRisk?.riskLevel ?? 'Low'}
+        isRestoring={isRestoringRisk}
+        onConfirmRestore={handleConfirmRestoreRisk}
+      />
+
+      <RiskHistorySheet
+        open={historySheetOpen}
+        onOpenChange={setHistorySheetOpen}
+        eventId={formatId(event.id)}
+        history={riskHistory}
+        isPreviewMode={isPreviewMode}
       />
     </div>
   );
