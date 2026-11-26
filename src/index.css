@@ -434,21 +434,20 @@
   gap: 4px;
 }
 
-/* Asset Maps V2 (W12): single dedicated bottom-right row for scale + attribution, never overlapping controls */
-.falcon-asset-map-canvas .maplibregl-ctrl-bottom-right,
-.falcon-asset-map-canvas .mapboxgl-ctrl-bottom-right {
-  right: var(--asset-map-right-offset, 16px);
+/* Asset Maps V2 (W12): single dedicated bottom-right row for scale + attribution, never overlapping controls or toolbar */
+.falcon-gis-container.falcon-asset-map-canvas .maplibregl-ctrl-bottom-right,
+.falcon-gis-container.falcon-asset-map-canvas .mapboxgl-ctrl-bottom-right {
+  right: 16px;
   bottom: 12px;
   z-index: 18;
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: 8px;
-  transition: right 200ms ease;
 }
 
-.falcon-asset-map-canvas .maplibregl-ctrl-scale,
-.falcon-asset-map-canvas .mapboxgl-ctrl-scale {
+.falcon-gis-container.falcon-asset-map-canvas .maplibregl-ctrl-scale,
+.falcon-gis-container.falcon-asset-map-canvas .mapboxgl-ctrl-scale {
   background: var(--popover);
   color: var(--foreground);
   border-color: var(--border-strong);
@@ -459,8 +458,8 @@
   margin: 0;
 }
 
-.falcon-asset-map-canvas .maplibregl-ctrl-attrib,
-.falcon-asset-map-canvas .mapboxgl-ctrl-attrib {
+.falcon-gis-container.falcon-asset-map-canvas .maplibregl-ctrl-attrib,
+.falcon-gis-container.falcon-asset-map-canvas .mapboxgl-ctrl-attrib {
   background: var(--popover);
   color: var(--muted-foreground);
   border: 1px solid var(--border);
@@ -470,8 +469,8 @@
   margin: 0;
 }
 
-.falcon-asset-map-canvas .maplibregl-ctrl-attrib a,
-.falcon-asset-map-canvas .mapboxgl-ctrl-attrib a {
+.falcon-gis-container.falcon-asset-map-canvas .maplibregl-ctrl-attrib a,
+.falcon-gis-container.falcon-asset-map-canvas .mapboxgl-ctrl-attrib a {
   color: var(--foreground);
 }
 

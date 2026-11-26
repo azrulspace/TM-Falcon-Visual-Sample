@@ -185,10 +185,15 @@ export default function AssetMaps() {
     return match && match.hasLocation ? { feature: match, timestamp: Date.now() } : null;
   });
 
-  // Left Features panel: expanded by default on desktop >= 1280px, collapsed on tablet / <1280px
+  // Left Features panel: expanded by default on desktop >= 1280px, collapsed on tablet / <1280px,
+  // and auto-collapsed on deep-linked ?feature= if both overlays would cover > 45% of map width (W5)
   const [leftPanelOpen, setLeftPanelOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
-    return window.innerWidth >= 1280;
+    if (window.innerWidth < 1280) return false;
+    if (initialUrlRef.current.feature && shouldAutoCollapseFeatures(window.innerWidth - 72)) {
+      return false;
+    }
+    return true;
   });
 
   const [, setAnchorPos] = useState<{ x: number; y: number } | null>(null);
