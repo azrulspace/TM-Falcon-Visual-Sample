@@ -452,30 +452,32 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
       );
     }
 
-    // Cables highlight on hover & selection
-    if (map.getLayer('asset-cables-line')) {
-      map.setPaintProperty('asset-cables-line', 'line-width', [
-        'case',
-        ['==', ['get', 'featureId'], selId],
-        ['+', ['get', 'lineWidth'], 2.5],
-        ['==', ['get', 'featureId'], hovId],
-        ['+', ['get', 'lineWidth'], 1.5],
-        ['get', 'lineWidth'],
-      ]);
-      map.setPaintProperty(
-        'asset-cables-line',
-        'line-opacity',
-        hasSelection
-          ? [
-              'case',
-              ['==', ['get', 'featureId'], selId],
-              1,
-              ['==', ['get', 'featureId'], hovId],
-              0.92,
-              0.48,
-            ]
-          : 0.9
-      );
+    // Cables highlight on hover & selection (across solid, dashed FDCBL, and dotted JNT layers)
+    for (const cableLayerId of ['asset-cables-line', 'asset-cables-dashed', 'asset-cables-dotted']) {
+      if (map.getLayer(cableLayerId)) {
+        map.setPaintProperty(cableLayerId, 'line-width', [
+          'case',
+          ['==', ['get', 'featureId'], selId],
+          ['+', ['get', 'lineWidth'], 2.5],
+          ['==', ['get', 'featureId'], hovId],
+          ['+', ['get', 'lineWidth'], 1.5],
+          ['get', 'lineWidth'],
+        ]);
+        map.setPaintProperty(
+          cableLayerId,
+          'line-opacity',
+          hasSelection
+            ? [
+                'case',
+                ['==', ['get', 'featureId'], selId],
+                1,
+                ['==', ['get', 'featureId'], hovId],
+                0.92,
+                0.48,
+              ]
+            : 0.9
+        );
+      }
     }
 
     // Device markers: crisp 2px primary ring (no glow)
@@ -570,6 +572,7 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
         id: 'asset-cables-line',
         type: 'line',
         source: 'asset-cables-source',
+        filter: ['in', ['get', 'cableType'], ['literal', ['FCBL', 'TRUNK']]],
         layout: {
           'line-cap': 'round',
           'line-join': 'round',
@@ -577,6 +580,42 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
         paint: {
           'line-color': ['get', 'color'],
           'line-width': ['get', 'lineWidth'],
+          'line-opacity': 0.9,
+        },
+      });
+    }
+    if (!map.getLayer('asset-cables-dashed')) {
+      map.addLayer({
+        id: 'asset-cables-dashed',
+        type: 'line',
+        source: 'asset-cables-source',
+        filter: ['==', ['get', 'cableType'], 'FDCBL'],
+        layout: {
+          'line-cap': 'round',
+          'line-join': 'round',
+        },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': ['get', 'lineWidth'],
+          'line-dasharray': [4, 2],
+          'line-opacity': 0.9,
+        },
+      });
+    }
+    if (!map.getLayer('asset-cables-dotted')) {
+      map.addLayer({
+        id: 'asset-cables-dotted',
+        type: 'line',
+        source: 'asset-cables-source',
+        filter: ['==', ['get', 'cableType'], 'JNT'],
+        layout: {
+          'line-cap': 'round',
+          'line-join': 'round',
+        },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': ['get', 'lineWidth'],
+          'line-dasharray': [1.5, 2],
           'line-opacity': 0.9,
         },
       });

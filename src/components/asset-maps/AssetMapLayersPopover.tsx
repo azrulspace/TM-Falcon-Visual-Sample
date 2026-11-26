@@ -1,14 +1,5 @@
 import React from 'react';
-import {
-  Server,
-  HardDrive,
-  Disc,
-  CircleDot,
-  Cpu,
-  Radio,
-  Shield,
-  X,
-} from 'lucide-react';
+import { Shield, X } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
@@ -18,6 +9,7 @@ import {
   type CableTypeCode,
   type PointAssetCode,
 } from '@/components/map/mapConfig';
+import { AssetMapTypeIcon } from './AssetMapTypeIcon';
 import type {
   AssetMapLayerState,
   FeatureCountsSummary,
@@ -34,22 +26,9 @@ export interface AssetMapLayersContentProps {
   showHeader?: boolean;
 }
 
-export function renderPointAssetGlyph(code: PointAssetCode, sizeClass = 'size-3') {
-  switch (code) {
-    case 'RT':
-      return <Server className={sizeClass} />;
-    case 'FDC':
-      return <HardDrive className={sizeClass} />;
-    case 'FDP':
-      return <Disc className={sizeClass} />;
-    case 'ROL':
-      return <CircleDot className={sizeClass} />;
-  }
-}
-
 /**
  * Shared Layers panel body rendered inside an upward popover (desktop/tablet landscape)
- * or bottom Sheet (tablet portrait). Strictly adheres to Section 8 rules.
+ * or bottom Sheet (tablet portrait). Uses the single unified 24px AssetMapTypeIcon anatomy (W6/W15).
  */
 export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
   layers,
@@ -62,6 +41,7 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
   showHeader = true,
 }) => {
   const hiddenSet = new Set(hiddenLayerKeys);
+
   const dataRows: Array<{
     key: 'passiveProtection' | 'devices' | 'events';
     label: string;
@@ -75,14 +55,21 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
       label: 'Passive protection',
       tooltip: 'Passive network infrastructure (assets, rollers and cables)',
       count: layerCounts.passiveProtection,
-      icon: <Shield className="size-3.5 text-muted-foreground shrink-0" />,
+      icon: (
+        <span
+          className="size-6 rounded-full border border-border bg-muted text-foreground flex items-center justify-center shrink-0"
+          aria-hidden="true"
+        >
+          <Shield className="size-3.5 shrink-0" />
+        </span>
+      ),
     },
     {
       key: 'devices',
       label: 'Devices',
       tooltip: 'Installed field telemetry devices',
       count: layerCounts.devices,
-      icon: <Cpu className="size-3.5 text-muted-foreground shrink-0" />,
+      icon: <AssetMapTypeIcon kind="DEVICES" />,
     },
     {
       key: 'events',
@@ -90,7 +77,7 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
       helper: 'Latest event of each device, any age',
       tooltip: 'Latest event of each device, whatever its age',
       count: layerCounts.events,
-      icon: <Radio className="size-3.5 text-muted-foreground shrink-0" />,
+      icon: <AssetMapTypeIcon kind="EVENT" />,
     },
   ];
 
@@ -142,14 +129,14 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {dataRows.map((row) => {
               const isEmpty = row.count === 0;
               const isHighlighted = highlightedLayerKey === row.key;
               const isHidingFeatures = hiddenSet.has(row.key);
               const content = (
                 <label
-                  className={`flex items-start justify-between gap-2 rounded-md px-1.5 py-1 transition-colors ${
+                  className={`flex items-center justify-between gap-2 rounded-md px-1.5 py-1 transition-colors ${
                     isHighlighted ? 'ring-1 ring-primary bg-muted' : ''
                   } ${
                     isEmpty
@@ -157,27 +144,26 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
                       : 'cursor-pointer hover:bg-muted'
                   }`}
                 >
-                  <span className="flex items-start gap-2.5 min-w-0">
+                  <span className="flex items-center gap-2.5 min-w-0">
                     <Checkbox
                       checked={layers[row.key]}
                       disabled={isEmpty}
                       onCheckedChange={() => onToggleLayer(row.key)}
-                      className="mt-0.5"
                       aria-label={row.label}
                     />
-                    <span className="mt-0.5">{row.icon}</span>
+                    {row.icon}
                     <span className="flex flex-col min-w-0">
-                      <span className="text-xs font-medium text-foreground leading-snug">
+                      <span className="text-xs font-medium text-foreground leading-4">
                         {row.label}
                       </span>
                       {row.helper && (
-                        <span className="text-xs text-muted-foreground leading-snug">
+                        <span className="text-xs text-muted-foreground leading-4">
                           {row.helper}
                         </span>
                       )}
                     </span>
                   </span>
-                  <span className="flex items-center gap-1.5 shrink-0 mt-0.5">
+                  <span className="flex items-center gap-1.5 shrink-0">
                     {isHidingFeatures && (
                       <span className="px-1.5 py-0.5 rounded bg-muted border border-border text-xs text-muted-foreground">
                         Hidden
@@ -193,7 +179,7 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
               return (
                 <Tooltip key={row.key}>
                   <TooltipTrigger render={<div>{content}</div>} />
-                  <TooltipContent side="right" className="text-xs">
+                  <TooltipContent side="right" className="text-xs bg-popover text-popover-foreground border border-border">
                     {isEmpty ? 'No features' : row.tooltip}
                   </TooltipContent>
                 </Tooltip>
@@ -257,11 +243,7 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
                             onCheckedChange={() => onToggleLayer(code)}
                             aria-label={`${code} ${meta.fullName}`}
                           />
-                          <span
-                            className={`size-5 rounded-full flex items-center justify-center shrink-0 ${meta.dotClass}`}
-                          >
-                            {renderPointAssetGlyph(code, 'size-3')}
-                          </span>
+                          <AssetMapTypeIcon kind={code} />
                           <span className="font-mono text-xs font-medium text-foreground">
                             {code}
                           </span>
@@ -279,7 +261,7 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
                       </label>
                     }
                   />
-                  <TooltipContent side="right" className="text-xs">
+                  <TooltipContent side="right" className="text-xs bg-popover text-popover-foreground border border-border">
                     {isEmpty ? 'No features' : meta.categoryLabel}
                   </TooltipContent>
                 </Tooltip>
@@ -343,17 +325,7 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
                             onCheckedChange={() => onToggleLayer(code)}
                             aria-label={`${code} ${meta.fullName}`}
                           />
-                          <span
-                            className={`w-5 h-0.5 rounded-full shrink-0 ${meta.swatchClass}`}
-                            style={
-                              meta.dashArray
-                                ? {
-                                    backgroundImage:
-                                      'repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px)',
-                                  }
-                                : undefined
-                            }
-                          />
+                          <AssetMapTypeIcon kind={code} />
                           <span className="font-mono text-xs font-medium text-foreground">
                             {code}
                           </span>
@@ -371,7 +343,7 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
                       </label>
                     }
                   />
-                  <TooltipContent side="right" className="text-xs">
+                  <TooltipContent side="right" className="text-xs bg-popover text-popover-foreground border border-border">
                     {isEmpty ? 'No features' : meta.categoryLabel}
                   </TooltipContent>
                 </Tooltip>

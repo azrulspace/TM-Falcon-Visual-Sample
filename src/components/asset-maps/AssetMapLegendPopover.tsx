@@ -6,7 +6,7 @@ import {
   type CableTypeCode,
   type PointAssetCode,
 } from '@/components/map/mapConfig';
-import { renderPointAssetGlyph } from './AssetMapLayersPopover';
+import { AssetMapTypeIcon } from './AssetMapTypeIcon';
 
 export interface AssetMapLegendContentProps {
   eventsLayerEnabled: boolean;
@@ -15,9 +15,9 @@ export interface AssetMapLegendContentProps {
 }
 
 /**
- * Scrollable Legend content for Asset Maps (Section 10).
- * Uses canonical system device states (Online, Stale, Offline, Not installed)
- * because deviceSelectors.ts treats missing contact separately from Stale.
+ * Scrollable Legend content for Asset Maps (Section 5.5 & W15).
+ * Mirrors the exact 24px AssetMapTypeIcon containers used in the list, Layers popover,
+ * inspector header, and map markers, plus canonical system device states.
  */
 export const AssetMapLegendContent: React.FC<AssetMapLegendContentProps> = ({
   eventsLayerEnabled,
@@ -49,23 +49,19 @@ export const AssetMapLegendContent: React.FC<AssetMapLegendContentProps> = ({
         {/* 1. Assets */}
         <section className="space-y-2" aria-label="Asset symbols">
           <span className="text-xs font-semibold text-muted-foreground block">Assets</span>
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {assetCodes.map((code) => {
               const meta = POINT_ASSET_META[code];
               return (
                 <div key={code} className="flex items-center gap-2.5">
-                  <span
-                    className={`size-5 rounded-full flex items-center justify-center shrink-0 ${meta.dotClass}`}
-                  >
-                    {renderPointAssetGlyph(code, 'size-3')}
-                  </span>
+                  <AssetMapTypeIcon kind={code} />
                   <span className="font-mono text-xs font-semibold text-foreground">{code}</span>
                   <span className="text-xs text-muted-foreground truncate">{meta.fullName}</span>
                 </div>
               );
             })}
-            <div className="flex items-center gap-2.5 pt-1">
-              <span className="size-5 rounded-full border-2 border-border-strong bg-popover text-foreground font-mono text-xs font-bold flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-2.5 pt-0.5">
+              <span className="size-6 rounded-full border-2 border-border-strong bg-popover text-foreground font-mono text-xs font-bold flex items-center justify-center shrink-0">
                 5
               </span>
               <span className="text-xs text-muted-foreground">Cluster (click to zoom in)</span>
@@ -76,12 +72,22 @@ export const AssetMapLegendContent: React.FC<AssetMapLegendContentProps> = ({
         {/* 2. Cables */}
         <section className="space-y-2 border-t border-border pt-3" aria-label="Cable symbols">
           <span className="text-xs font-semibold text-muted-foreground block">Cables</span>
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {cableCodes.map((code) => {
               const meta = CABLE_TYPE_META[code];
+              const lineStyle =
+                code === 'FDCBL'
+                  ? 'border-t-2 border-dashed border-pink-500'
+                  : code === 'JNT'
+                  ? 'border-t-2 border-dotted border-violet-500'
+                  : code === 'FCBL'
+                  ? 'border-t-2 border-solid border-teal-500'
+                  : 'border-t-2 border-solid border-slate-400';
+
               return (
                 <div key={code} className="flex items-center gap-2.5">
-                  <span className={`w-5 h-0.5 rounded-full shrink-0 ${meta.swatchClass}`} />
+                  <AssetMapTypeIcon kind={code} />
+                  <span className={`w-5 shrink-0 ${lineStyle}`} aria-hidden="true" />
                   <span className="font-mono text-xs font-semibold text-foreground">{code}</span>
                   <span className="text-xs text-muted-foreground truncate">{meta.fullName}</span>
                 </div>
@@ -93,42 +99,42 @@ export const AssetMapLegendContent: React.FC<AssetMapLegendContentProps> = ({
         {/* 3. Devices (canonical state helper vocabulary with non-color ring + glyph cues) */}
         <section className="space-y-2 border-t border-border pt-3" aria-label="Device states">
           <span className="text-xs font-semibold text-muted-foreground block">Devices</span>
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex items-center gap-2.5">
-              <span className="size-5 rounded-full bg-emerald-600 text-white border-2 border-emerald-400 font-sans text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="size-6 rounded-full bg-emerald-600 text-white border-2 border-emerald-400 font-sans text-xs font-bold flex items-center justify-center shrink-0">
                 D
               </span>
-              <Check className="size-3 text-emerald-500 shrink-0" />
+              <Check className="size-3.5 text-emerald-500 shrink-0" />
               <span className="text-xs text-foreground">Online</span>
             </div>
 
             <div className="flex items-center gap-2.5">
-              <span className="size-5 rounded-full bg-slate-500 text-white border-2 border-dashed border-slate-300 font-sans text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="size-6 rounded-full bg-slate-500 text-white border-2 border-dashed border-slate-300 font-sans text-xs font-bold flex items-center justify-center shrink-0">
                 D
               </span>
-              <Clock className="size-3 text-muted-foreground shrink-0" />
+              <Clock className="size-3.5 text-muted-foreground shrink-0" />
               <span className="text-xs text-foreground">Stale</span>
             </div>
 
             <div className="flex items-center gap-2.5">
-              <span className="size-5 rounded-full bg-destructive text-destructive-foreground border-2 border-dotted border-rose-300 font-sans text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="size-6 rounded-full bg-destructive text-destructive-foreground border-2 border-dotted border-rose-300 font-sans text-xs font-bold flex items-center justify-center shrink-0">
                 D
               </span>
-              <XCircle className="size-3 text-destructive shrink-0" />
+              <XCircle className="size-3.5 text-destructive shrink-0" />
               <span className="text-xs text-foreground">Offline</span>
             </div>
 
             <div className="flex items-center gap-2.5">
-              <span className="size-5 rounded-full bg-muted text-foreground border-2 border-dotted border-border-strong font-sans text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="size-6 rounded-full bg-muted text-foreground border-2 border-dotted border-border-strong font-sans text-xs font-bold flex items-center justify-center shrink-0">
                 D
               </span>
-              <Minus className="size-3 text-muted-foreground shrink-0" />
+              <Minus className="size-3.5 text-muted-foreground shrink-0" />
               <span className="text-xs text-foreground">Not installed</span>
             </div>
           </div>
         </section>
 
-        {/* 4. Events severity (ONLY shown when Events layer is active per Section 10.2) */}
+        {/* 4. Events severity (ONLY shown when Events layer is active) */}
         {eventsLayerEnabled && (
           <section className="space-y-2 border-t border-border pt-3" aria-label="Event severities">
             <span className="text-xs font-semibold text-muted-foreground block">
@@ -136,25 +142,25 @@ export const AssetMapLegendContent: React.FC<AssetMapLegendContentProps> = ({
             </span>
             <div className="grid grid-cols-2 gap-2">
               <div className="flex items-center gap-2">
-                <span className="size-4 rounded-full bg-destructive text-destructive-foreground text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="size-5 rounded-full bg-destructive text-destructive-foreground text-xs font-bold flex items-center justify-center shrink-0">
                   !
                 </span>
                 <span className="text-xs text-foreground">Critical</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="size-4 rounded-full bg-orange-500 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="size-5 rounded-full bg-orange-500 text-white text-xs font-bold flex items-center justify-center shrink-0">
                   !
                 </span>
                 <span className="text-xs text-foreground">High</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="size-4 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="size-5 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center shrink-0">
                   !
                 </span>
                 <span className="text-xs text-foreground">Medium</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="size-4 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="size-5 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center shrink-0">
                   !
                 </span>
                 <span className="text-xs text-foreground">Low</span>
