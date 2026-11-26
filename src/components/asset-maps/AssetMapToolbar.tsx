@@ -57,9 +57,9 @@ export const AssetMapToolbar: React.FC<AssetMapToolbarProps> = ({
   onSetGroupLayers,
   onBasemapChange,
 }) => {
-  const { resolvedMode, orientation } = useUiMode();
-  const isTablet = resolvedMode === 'tablet';
-  const isTabletPortrait = isTablet && orientation === 'portrait';
+  const { resolvedMode, orientation, viewportWidth } = useUiMode();
+  const isTablet = resolvedMode === 'tablet' || viewportWidth < 1280;
+  const isTabletPortrait = (isTablet && orientation === 'portrait') || viewportWidth < 900;
 
   const [openKey, setOpenKey] = useState<ActivePopoverKey>(null);
   const [highlightedLayerKey, setHighlightedLayerKey] = useState<keyof AssetMapLayerState | null>(null);

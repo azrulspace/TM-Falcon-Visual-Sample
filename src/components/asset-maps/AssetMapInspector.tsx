@@ -82,8 +82,8 @@ export const AssetMapInspector: React.FC<AssetMapInspectorProps> = ({
 }) => {
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const { resolvedMode } = useUiMode();
-  const isTablet = resolvedMode === 'tablet';
+  const { resolvedMode, viewportWidth } = useUiMode();
+  const isSheetMode = resolvedMode === 'tablet' || viewportWidth < 1280;
 
   useEffect(() => {
     if (!feature) return;
@@ -643,7 +643,7 @@ export const AssetMapInspector: React.FC<AssetMapInspectorProps> = ({
       {/* Compact 48px Header (Section 5.3) */}
       <div
         className={`flex items-center justify-between gap-2 h-12 px-4 border-b border-border bg-card shrink-0 ${
-          isTablet ? 'pr-10' : ''
+          isSheetMode ? 'pr-10' : ''
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
@@ -671,7 +671,7 @@ export const AssetMapInspector: React.FC<AssetMapInspectorProps> = ({
             <Copy className="size-3.5" />
           </Button>
         </div>
-        {!isTablet && (
+        {!isSheetMode && (
           <Button
             type="button"
             variant="ghost"
@@ -698,8 +698,8 @@ export const AssetMapInspector: React.FC<AssetMapInspectorProps> = ({
     </div>
   );
 
-  // Tablet landscape & portrait: right Sheet
-  if (isTablet) {
+  // Below 1280px / Tablet: right Sheet (Section 7)
+  if (isSheetMode) {
     return (
       <Sheet open={Boolean(feature)} onOpenChange={(open) => !open && onClose()}>
         <SheetContent

@@ -61,6 +61,7 @@ export interface AssetMapCanvasProps {
   onAnchorScreenPosChange: (pos: { x: number; y: number } | null) => void;
   onContainerSizeChange: (size: { width: number; height: number }) => void;
   onFitToFeaturesClick: () => void;
+  forceTileFailure?: boolean;
 }
 
 interface HoverTooltipState {
@@ -214,6 +215,7 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
   onAnchorScreenPosChange,
   onContainerSizeChange,
   onFitToFeaturesClick,
+  forceTileFailure = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
@@ -1131,7 +1133,7 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Honest persistent tile failure alert with Retry (W3) */}
-      {tileWarning && (
+      {(tileWarning || forceTileFailure) && (
         <div
           style={{ zIndex: MAP_Z_INDEX.toolbarAndLegend }}
           className="absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2.5 px-3 py-2 rounded-lg border border-border bg-popover text-xs text-foreground"

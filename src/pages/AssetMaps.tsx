@@ -70,9 +70,10 @@ export default function AssetMaps() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { accountLabel, selectedSite, previewDataMode } = useAppContext();
-  const { resolvedMode, orientation } = useUiMode();
-  const isTablet = resolvedMode === 'tablet';
-  const isTabletPortrait = isTablet && orientation === 'portrait';
+  const { resolvedMode, orientation, viewportWidth } = useUiMode();
+  const isCompactLayout = resolvedMode === 'tablet' || viewportWidth < 1280;
+  const isPortraitSheetLayout =
+    (isCompactLayout && orientation === 'portrait') || viewportWidth < 900;
 
   const role = getRoleFromAccountLabel(accountLabel);
   const simulateNoPermission = searchParams.get('permission') === 'denied';
@@ -83,6 +84,7 @@ export default function AssetMaps() {
   const isLoadingState = stateParam === 'loading';
   const isErrorState = stateParam === 'error';
   const isForcedEmpty = stateParam === 'empty';
+  const isForcedTileError = stateParam === 'tile-error';
 
   const previewQueryFlag = searchParams.get('preview') === '1';
   const isPreviewMode = previewDataMode || previewQueryFlag;
@@ -196,14 +198,14 @@ export default function AssetMaps() {
   });
 
   const maybeAutoCollapseFeatures = useCallback(() => {
-    if (isTablet) {
+    if (isCompactLayout) {
       setLeftPanelOpen(false);
       return;
     }
     if (shouldAutoCollapseFeatures(containerSize.width)) {
       setLeftPanelOpen(false);
     }
-  }, [isTablet, containerSize.width]);
+  }, [isCompactLayout, containerSize.width]);
 
   // Document title
   useEffect(() => {
@@ -421,8 +423,8 @@ export default function AssetMaps() {
     );
   }
 
-  const desktopLeftOpen = !isTablet && leftPanelOpen;
-  const desktopInspectorOpen = !isTablet && inspectorOpen && Boolean(selectedFeature);
+  const desktopLeftOpen = !isCompactLayout && leftPanelOpen;
+  const desktopInspectorOpen = !isCompactLayout && inspectorOpen && Boolean(selectedFeature);
   const marginPx = ASSET_MAP_OVERLAY_CONFIG.marginPx;
   const toolbarLeftOffset = desktopLeftOpen
     ? ASSET_MAP_OVERLAY_CONFIG.featuresPanelWidth + marginPx * 2
@@ -465,6 +467,7 @@ export default function AssetMaps() {
         onAnchorScreenPosChange={setAnchorPos}
         onContainerSizeChange={setContainerSize}
         onFitToFeaturesClick={handleFitToFeatures}
+        forceTileFailure={isForcedTileError}
       />
 
       {/* Error State Overlay Card (Section 13) */}
@@ -582,7 +585,7 @@ export default function AssetMaps() {
             size="sm"
             onClick={() => setLeftPanelOpen(true)}
             className={`${
-              isTablet ? 'h-11 px-3.5' : 'h-9 px-3'
+              isCompactLayout ? 'h-11 px-3.5' : 'h-9 px-3'
             } text-xs font-medium gap-2 bg-popover border-border text-foreground hover:bg-muted cursor-pointer`}
             data-testid="expand-features-panel-btn"
           >
@@ -595,13 +598,13 @@ export default function AssetMaps() {
         </div>
       )}
 
-      {/* Tablet Features Sheet: Left 360px Sheet in Landscape, Bottom Sheet in Portrait */}
-      {!isErrorState && isTablet && (
+      {/* Compact / Tablet Features Sheet: Left 360px Sheet in Landscape (<1280px), Bottom Sheet in Portrait */}
+      {!isErrorState && isCompactLayout && (
         <Sheet open={leftPanelOpen} onOpenChange={setLeftPanelOpen}>
           <SheetContent
-            side={isTabletPortrait ? 'bottom' : 'left'}
+            side={isPortraitSheetLayout ? 'bottom' : 'left'}
             className={
-              isTabletPortrait
+              isPortraitSheetLayout
                 ? 'p-0 h-[72vh] rounded-t-2xl bg-popover border-t border-border flex flex-col overflow-hidden'
                 : 'p-0 w-[360px] max-w-[90vw] bg-popover border-r border-border flex flex-col overflow-hidden'
             }
