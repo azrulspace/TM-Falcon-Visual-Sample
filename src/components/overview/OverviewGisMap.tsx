@@ -1011,7 +1011,7 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = ({
       {IS_USING_MAPLIBRE_FALLBACK && (
         <div
           style={{ zIndex: OVERVIEW_Z_INDEX.markers }}
-          className="pointer-events-none absolute left-3 bottom-[62px] px-2 py-0.5 rounded bg-background/75 border border-border/60 text-[10px] font-medium text-foreground/85 backdrop-blur-xs shadow-sm"
+          className="pointer-events-none absolute left-3 bottom-[62px] px-2.5 py-1 rounded-md bg-popover border border-border text-[10px] font-medium text-foreground shadow-md"
         >
           Esri Imagery · MapLibre
         </div>

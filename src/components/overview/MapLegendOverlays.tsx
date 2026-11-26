@@ -25,7 +25,7 @@ export const MapLegendOverlays: React.FC<MapLegendOverlaysProps> = ({
       {/* 1. Risk Level Pill: Low, Medium, High (only when Risk layer active) */}
       {showRiskLegend && (
         <div
-          className="pointer-events-auto inline-flex items-center gap-3 px-3 py-1.5 rounded-lg border border-border bg-popover/95 shadow-lg text-xs text-foreground"
+          className="pointer-events-auto inline-flex items-center gap-3 px-3 py-1.5 rounded-lg border border-border bg-popover shadow-lg text-xs text-foreground"
           data-testid="risk-legend-pill"
         >
           <span className="inline-flex items-center gap-1.5">
@@ -46,7 +46,7 @@ export const MapLegendOverlays: React.FC<MapLegendOverlaysProps> = ({
       {/* 2. Camera Activity Card (only when Camera activity layer active) */}
       {showCameraActivityLegend && (
         <div
-          className="pointer-events-auto w-[216px] p-2.5 rounded-xl border border-border bg-popover/95 shadow-lg space-y-1.5"
+          className="pointer-events-auto w-[216px] p-2.5 rounded-xl border border-border bg-popover shadow-lg space-y-1.5"
           data-testid="camera-activity-legend-card"
         >
           <div className="flex items-center justify-between gap-2 text-[11px]">

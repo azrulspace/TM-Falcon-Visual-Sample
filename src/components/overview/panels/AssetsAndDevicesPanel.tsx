@@ -214,7 +214,7 @@ export const AssetsAndDevicesPanel: React.FC<AssetsAndDevicesPanelProps> = ({ on
             )}
           </div>
         ) : (
-          <div className="divide-y divide-border/50">
+          <div className="divide-y divide-border">
             {/* ================= GROUP 1: RT (8) ================= */}
             {filteredRT.length > 0 && (
               <div>
@@ -222,7 +222,7 @@ export const AssetsAndDevicesPanel: React.FC<AssetsAndDevicesPanelProps> = ({ on
                   type="button"
                   onClick={() => setRtExpanded((v) => !v)}
                   aria-expanded={rtExpanded}
-                  className="sticky top-0 z-10 w-full h-9 px-3 flex items-center justify-between text-xs font-semibold text-foreground bg-card/95 backdrop-blur-xs hover:bg-muted/60 border-b border-border/40 transition-colors cursor-pointer"
+                  className="sticky top-0 z-10 w-full h-9 px-3 flex items-center justify-between text-xs font-semibold text-foreground bg-card hover:bg-muted border-b border-border transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2">
                     {rtExpanded ? (
@@ -272,8 +272,8 @@ export const AssetsAndDevicesPanel: React.FC<AssetsAndDevicesPanelProps> = ({ on
                           }}
                           className={`flex items-center justify-between px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
                             isSelected
-                              ? 'bg-primary/15 ring-1 ring-primary/40 text-foreground'
-                              : 'hover:bg-muted/50 text-foreground'
+                              ? 'bg-muted ring-1 ring-primary text-foreground'
+                              : 'hover:bg-muted text-foreground'
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -311,7 +311,7 @@ export const AssetsAndDevicesPanel: React.FC<AssetsAndDevicesPanelProps> = ({ on
                   type="button"
                   onClick={() => setFdcExpanded((v) => !v)}
                   aria-expanded={fdcExpanded}
-                  className="sticky top-0 z-10 w-full h-9 px-3 flex items-center justify-between text-xs font-semibold text-foreground bg-card/95 backdrop-blur-xs hover:bg-muted/60 border-b border-border/40 transition-colors cursor-pointer"
+                  className="sticky top-0 z-10 w-full h-9 px-3 flex items-center justify-between text-xs font-semibold text-foreground bg-card hover:bg-muted border-b border-border transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2">
                     {fdcExpanded ? (
@@ -361,8 +361,8 @@ export const AssetsAndDevicesPanel: React.FC<AssetsAndDevicesPanelProps> = ({ on
                           }}
                           className={`flex items-center justify-between px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
                             isSelected
-                              ? 'bg-primary/15 ring-1 ring-primary/40 text-foreground'
-                              : 'hover:bg-muted/50 text-foreground'
+                              ? 'bg-muted ring-1 ring-primary text-foreground'
+                              : 'hover:bg-muted text-foreground'
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -400,7 +400,7 @@ export const AssetsAndDevicesPanel: React.FC<AssetsAndDevicesPanelProps> = ({ on
                   type="button"
                   onClick={() => setDevicesExpanded((v) => !v)}
                   aria-expanded={devicesExpanded}
-                  className="sticky top-0 z-10 w-full h-9 px-3 flex items-center justify-between text-xs font-semibold text-foreground bg-card/95 backdrop-blur-xs hover:bg-muted/60 border-b border-border/40 transition-colors cursor-pointer"
+                  className="sticky top-0 z-10 w-full h-9 px-3 flex items-center justify-between text-xs font-semibold text-foreground bg-card hover:bg-muted border-b border-border transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2">
                     {devicesExpanded ? (
@@ -453,8 +453,8 @@ export const AssetsAndDevicesPanel: React.FC<AssetsAndDevicesPanelProps> = ({ on
                           }}
                           className={`flex items-center justify-between px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
                             isSelected
-                              ? 'border-primary/50 bg-primary/15 shadow-xs'
-                              : 'border-transparent hover:bg-muted/50'
+                              ? 'border-primary bg-muted shadow-xs'
+                              : 'border-transparent hover:bg-muted'
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0 pr-1">

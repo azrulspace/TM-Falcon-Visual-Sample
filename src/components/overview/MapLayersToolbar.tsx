@@ -141,7 +141,7 @@ export const MapLayersToolbar: React.FC<MapLayersToolbarProps> = ({
               </div>
             </div>
 
-            <div className="border-t border-border/60 pt-2.5 space-y-2">
+            <div className="border-t border-border pt-2.5 space-y-2">
               <span className="text-[11px] font-medium text-muted-foreground block">
                 Events &amp; Devices
               </span>
@@ -167,7 +167,7 @@ export const MapLayersToolbar: React.FC<MapLayersToolbarProps> = ({
               </div>
             </div>
 
-            <div className="border-t border-border/60 pt-2.5 flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="border-t border-border pt-2.5 flex items-center justify-between text-[11px] text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2 rounded-full bg-emerald-500" />
                 <span>Online</span>
@@ -266,7 +266,7 @@ export const MapLayersToolbar: React.FC<MapLayersToolbarProps> = ({
             </div>
 
             {/* 2. Cable layers (FCBL, FDCBL, JNT, TRUNK — all unchecked, 0 cables) */}
-            <div className="space-y-2 border-t border-border/60 pt-3">
+            <div className="space-y-2 border-t border-border pt-3">
               <span className="text-[11px] font-medium text-muted-foreground block">
                 Cable layers
               </span>
@@ -310,11 +310,11 @@ export const MapLayersToolbar: React.FC<MapLayersToolbarProps> = ({
             </div>
 
             {/* 3. Map style (Street / Satellite) */}
-            <div className="space-y-2 border-t border-border/60 pt-3">
+            <div className="space-y-2 border-t border-border pt-3">
               <span className="text-[11px] font-medium text-muted-foreground block">
                 Map style
               </span>
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-muted/60 border border-border">
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-muted border border-border">
                 <button
                   type="button"
                   onClick={() => onMapStyleChange('street')}
@@ -358,7 +358,7 @@ export const MapLayersToolbar: React.FC<MapLayersToolbarProps> = ({
             </div>
 
             {/* 4. Status legend row */}
-            <div className="border-t border-border/60 pt-2.5 flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="border-t border-border pt-2.5 flex items-center justify-between text-[11px] text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2 rounded-full bg-emerald-500" />
                 <span>Online</span>
@@ -380,7 +380,7 @@ export const MapLayersToolbar: React.FC<MapLayersToolbarProps> = ({
       <div
         className={`flex items-center ${
           isTablet ? 'h-[52px] px-1.5 py-1 gap-1.5' : 'h-[42px] px-1.5 py-1 gap-1'
-        } rounded-xl border border-border bg-popover/95 shadow-xl transition-colors`}
+        } rounded-xl border border-border bg-popover shadow-xl transition-colors`}
         data-testid="map-layers-toolbar"
         role="toolbar"
         aria-label="Map layers and controls toolbar"
