@@ -30,6 +30,15 @@ interface UndoSnapshot {
   description: string;
 }
 
+export interface EventRiskOverrideMeta {
+  fromLevel: string;
+  toLevel: string;
+  aiLevel: string;
+  aiConfidence?: number | null;
+  actor: string;
+  timestamp: string;
+}
+
 export interface EventsContextType {
   events: FalconEvent[];
   activeEventId: string | null;
@@ -47,9 +56,16 @@ export interface EventsContextType {
   /** Marks an event as reviewed (staging Review button) */
   reviewEvent: (id: string) => void;
   /** Reflects a saved user risk adjustment or restore in shared Events state */
-  updateEventRiskOverride: (id: string, riskLevel: 'Low' | 'Medium' | 'High', isAdjusted: boolean) => void;
+  updateEventRiskOverride: (
+    id: string,
+    riskLevel: 'Low' | 'Medium' | 'High',
+    isAdjusted: boolean,
+    meta?: EventRiskOverrideMeta | null
+  ) => void;
   /** Map of eventId -> adjusted risk badge indicator for inbox rows */
   riskAdjustedEventIds: Record<string, boolean>;
+  /** Live metadata of user risk adjustments for read-only references (e.g. linked Cases) */
+  riskAdjustmentsByEvent: Record<string, EventRiskOverrideMeta | undefined>;
   // Saved Views
   savedViews: SavedView[];
   saveView: (name: string, filters: SavedView['filters']) => void;
@@ -76,6 +92,9 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     ...initialEventsData,
   ]);
   const [riskAdjustedEventIds, setRiskAdjustedEventIds] = useState<Record<string, boolean>>({});
+  const [riskAdjustmentsByEvent, setRiskAdjustmentsByEvent] = useState<
+    Record<string, EventRiskOverrideMeta | undefined>
+  >({});
   const [activeEventId, setActiveEventId] = useState<string | null>(null);
   const [undoStack, setUndoStack] = useState<UndoSnapshot[]>([]);
   const [incomingNewEventsCount, setIncomingNewEventsCount] = useState<number>(0);
@@ -441,13 +460,38 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     addToast('success', `${id} marked as reviewed.`);
   }, [addToast, pushUndo]);
 
-  // Propagate risk assessment adjustment or restore to shared inbox state (idempotent)
+  // Propagate risk assessment adjustment or restore to shared inbox & cases live reference (idempotent)
   const updateEventRiskOverride = useCallback(
-    (id: string, riskLevel: 'Low' | 'Medium' | 'High', isAdjusted: boolean) => {
+    (
+      id: string,
+      riskLevel: 'Low' | 'Medium' | 'High',
+      isAdjusted: boolean,
+      meta?: EventRiskOverrideMeta | null
+    ) => {
       const upper = id.toUpperCase();
       setRiskAdjustedEventIds((prev) =>
         prev[upper] === isAdjusted ? prev : { ...prev, [upper]: isAdjusted }
       );
+      if (isAdjusted && meta) {
+        setRiskAdjustmentsByEvent((prev) => {
+          const existing = prev[upper];
+          if (
+            existing &&
+            existing.toLevel === meta.toLevel &&
+            existing.timestamp === meta.timestamp
+          ) {
+            return prev;
+          }
+          return { ...prev, [upper]: meta };
+        });
+      } else if (!isAdjusted) {
+        setRiskAdjustmentsByEvent((prev) => {
+          if (!prev[upper]) return prev;
+          const next = { ...prev };
+          delete next[upper];
+          return next;
+        });
+      }
       setEvents((prev) => {
         const target = prev.find((e) => e.id.toLowerCase() === id.toLowerCase());
         if (!target || target.priority === riskLevel) return prev;
@@ -507,6 +551,7 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         reviewEvent,
         updateEventRiskOverride,
         riskAdjustedEventIds,
+        riskAdjustmentsByEvent,
         savedViews,
         saveView,
         renameSavedView,

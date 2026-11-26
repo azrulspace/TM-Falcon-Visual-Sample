@@ -24,6 +24,7 @@ import { ResolveEventDialog } from '@/components/events/dialogs/ResolveEventDial
 import { VendorDataDialog } from '@/components/events/dialogs/VendorDataDialog';
 import { KeyboardShortcutsDialog } from '@/components/events/dialogs/KeyboardShortcutsDialog';
 import { useEvents } from '@/contexts/EventsContext';
+import { useCases } from '@/contexts/CasesContext';
 import { useAppContext } from '@/contexts/AppContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useEventDetail } from '@/hooks/useEventDetail';
@@ -74,6 +75,7 @@ export default function EventDetail() {
   const navigate = useNavigate();
   const location = useLocation();
   const { events, acknowledgeEvent, updateEventRiskOverride } = useEvents();
+  const { recordSourceEventRiskAdjustment } = useCases();
   const { accountLabel, previewDataMode } = useAppContext();
   const { addToast } = useToast();
   const { isTablet, orientation } = useUiMode();
@@ -244,7 +246,14 @@ export default function EventDetail() {
       setNewerAiUnapplied(state.newerAiUnapplied);
       setRiskVersion(state.version);
       if (state.adjustment) {
-        updateEventRiskOverride(event.id, state.adjustment.riskLevel, true);
+        updateEventRiskOverride(event.id, state.adjustment.riskLevel, true, {
+          fromLevel: state.adjustment.previousLevel,
+          toLevel: state.adjustment.riskLevel,
+          aiLevel: aiRiskRef.current?.riskLevel || 'Low',
+          aiConfidence: aiRiskRef.current?.confidence ?? null,
+          actor: state.adjustment.adjustedBy,
+          timestamp: state.adjustment.adjustedAt,
+        });
       }
     });
     return () => {
@@ -413,7 +422,23 @@ export default function EventDetail() {
       setRiskHistory(result.history);
       setNewerAiUnapplied(result.newerAiUnapplied);
       setRiskVersion(result.adjustment.version);
-      updateEventRiskOverride(event.id, result.adjustment.riskLevel, true);
+      updateEventRiskOverride(event.id, result.adjustment.riskLevel, true, {
+        fromLevel: result.adjustment.previousLevel,
+        toLevel: result.adjustment.riskLevel,
+        aiLevel: effectiveAiRisk?.riskLevel || 'Low',
+        aiConfidence: effectiveAiRisk?.confidence ?? null,
+        actor: result.adjustment.adjustedBy,
+        timestamp: result.adjustment.adjustedAt,
+      });
+      if (effectiveLinkedCase) {
+        recordSourceEventRiskAdjustment(effectiveLinkedCase.id, {
+          eventId: formatId(event.id),
+          fromLevel: result.adjustment.previousLevel,
+          toLevel: result.adjustment.riskLevel,
+          actor: result.adjustment.adjustedBy,
+          timestamp: result.adjustment.adjustedAt,
+        });
+      }
       setConfirmRiskOpen(false);
       setIsEditingRisk(false);
       setRiskLiveAnnouncement(

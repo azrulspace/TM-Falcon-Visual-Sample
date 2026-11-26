@@ -42,6 +42,17 @@ export interface CasesContextType {
   saveVerification: (caseId: string, data: Partial<CaseVerificationData>, actor?: string) => Promise<boolean>;
   saveFieldFindings: (caseId: string, data: Partial<CaseFieldFindingsData>, actor?: string) => Promise<boolean>;
   saveClosure: (caseId: string, data: Partial<CaseClosureData>, actor?: string) => Promise<boolean>;
+  /** Appends an audit-only entry when a linked source event's risk assessment is adjusted (never edits case fields) */
+  recordSourceEventRiskAdjustment: (
+    caseId: string,
+    payload: {
+      eventId: string;
+      fromLevel: string;
+      toLevel: string;
+      actor: string;
+      timestamp: string;
+    }
+  ) => void;
   refreshCases: () => Promise<void>;
   isRefreshing: boolean;
   lastFetchedAt: Date;
@@ -513,6 +524,46 @@ export const CasesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [addToast]
   );
 
+  // Append-only Activity Log entry when source event risk changes (Section 5: never mutates case fields, works on closed cases too)
+  const recordSourceEventRiskAdjustment = useCallback(
+    (
+      caseId: string,
+      payload: {
+        eventId: string;
+        fromLevel: string;
+        toLevel: string;
+        actor: string;
+        timestamp: string;
+      }
+    ) => {
+      const entry: CaseActivityEntry = {
+        id: `act-risk-${caseId}-${Date.now()}`,
+        type: 'note',
+        text: `Event ${payload.eventId} risk adjusted from ${payload.fromLevel} to ${payload.toLevel} by ${payload.actor}.`,
+        actor: payload.actor,
+        timestamp: payload.timestamp,
+        fieldChanges: [
+          {
+            field: 'Source event risk',
+            from: payload.fromLevel,
+            to: payload.toLevel,
+          },
+        ],
+      };
+
+      setCases((prev) =>
+        prev.map((c) => {
+          if (c.id.toLowerCase() !== caseId.toLowerCase()) return c;
+          return {
+            ...c,
+            activities: [entry, ...c.activities],
+          };
+        })
+      );
+    },
+    []
+  );
+
   // Refresh Cases
   const refreshCases = useCallback(async () => {
     setIsRefreshing(true);
@@ -536,6 +587,7 @@ export const CasesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         saveVerification,
         saveFieldFindings,
         saveClosure,
+        recordSourceEventRiskAdjustment,
         refreshCases,
         isRefreshing,
         lastFetchedAt,

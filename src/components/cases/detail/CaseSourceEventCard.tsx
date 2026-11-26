@@ -6,7 +6,10 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { AssetChip } from '@/components/common/AssetChip';
 import { DeviceChip } from '@/components/common/DeviceChip';
 import { RelativeTime } from '@/components/common/RelativeTime';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import { useEvents } from '@/contexts/EventsContext';
 import { formatAbsoluteMYT, parseDate } from '@/lib/dateTime';
+import { formatConfidencePct } from '@/lib/riskAssessment';
 import type { CaseWithSourceEvent } from '@/types/cases';
 
 export interface CaseSourceEventCardProps {
@@ -14,7 +17,12 @@ export interface CaseSourceEventCardProps {
 }
 
 export const CaseSourceEventCard: React.FC<CaseSourceEventCardProps> = ({ caseData }) => {
+  const { riskAdjustedEventIds, riskAdjustmentsByEvent } = useEvents();
   const event = caseData.sourceEvent;
+  const upperEventId = caseData.sourceEventId.toUpperCase();
+  const isEventRiskAdjusted = Boolean(riskAdjustedEventIds[upperEventId]);
+  const riskMeta = riskAdjustmentsByEvent[upperEventId];
+  const aiConfidenceText = formatConfidencePct(riskMeta?.aiConfidence);
   const capturedDate = event?.captured ? parseDate(event.captured) : null;
   const capturedMYT = capturedDate ? formatAbsoluteMYT(capturedDate) : (event?.captured || 'Not available');
 
@@ -50,6 +58,24 @@ export const CaseSourceEventCard: React.FC<CaseSourceEventCardProps> = ({ caseDa
             </Link>
             {event?.priority && (
               <PriorityBadge priority={event.priority} size="sm" />
+            )}
+            {isEventRiskAdjusted && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <span
+                      data-testid="case-source-event-adjusted-chip"
+                      className="h-5 px-1.5 rounded bg-primary/10 text-primary border border-primary/30 text-[11px] font-medium inline-flex items-center cursor-help"
+                    >
+                      Adjusted
+                    </span>
+                  }
+                />
+                <TooltipContent side="top" className="text-xs font-sans">
+                  Original AI assessment: {riskMeta?.aiLevel || 'Unknown'}
+                  {aiConfidenceText ? ` (${aiConfidenceText})` : ''}
+                </TooltipContent>
+              </Tooltip>
             )}
             {event?.status && (
               <StatusBadge status={event.status} size="sm" />
