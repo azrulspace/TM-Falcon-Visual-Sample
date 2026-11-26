@@ -157,7 +157,7 @@ test('Event Risk Permissions: Admin/Operator vs Viewer & connected vs disconnect
   const adminDisconnected = getEventRiskPermissions('Admin', { hasAdjustEndpoint: false });
   assert.equal(adminDisconnected.canAdjustRisk, true);
   assert.equal(adminDisconnected.isAdjustConnected, false);
-  assert.equal(adminDisconnected.adjustDisabledReason, 'Not available yet');
+  assert.equal(adminDisconnected.adjustDisabledReason, 'Adjusting is not available yet.');
 
   const adminConnected = getEventRiskPermissions('Admin', { hasAdjustEndpoint: true });
   assert.equal(adminConnected.canAdjustRisk, true);

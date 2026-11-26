@@ -38,6 +38,7 @@ export interface RiskAssessmentCardProps {
   onStartAdjust?: () => void;
   onOpenHistory?: () => void;
   onRequestRestore?: () => void;
+  onResetPreview?: () => void;
   /** Optional inline editor rendered in Phase 4 when isEditing === true */
   editorSlot?: React.ReactNode;
   /** Optional ref for focusing the card title after save/restore */
@@ -55,6 +56,7 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
   onStartAdjust,
   onOpenHistory,
   onRequestRestore,
+  onResetPreview,
   editorSlot,
   titleRef,
   liveAnnouncement = '',
@@ -153,7 +155,7 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
               data-testid="risk-preview-chip"
               className="h-6 px-2 rounded-md text-xs font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 inline-flex items-center"
             >
-              Preview data
+              Preview: not saved to the server
             </span>
           )}
         </div>
@@ -190,7 +192,7 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
               />
               {!permissions.isAdjustConnected && (
                 <TooltipContent side="bottom" className="text-xs font-sans">
-                  {permissions.adjustDisabledReason || 'Not available yet'}
+                  {permissions.adjustDisabledReason || 'Adjusting is not available yet.'}
                 </TooltipContent>
               )}
             </Tooltip>
@@ -263,12 +265,24 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
       {isPreviewMode && (
         <div
           data-testid="risk-preview-notice"
-          className="px-5 py-2.5 bg-muted border-b border-border flex items-center gap-2 text-xs text-muted-foreground"
+          className="px-5 py-2.5 bg-muted border-b border-border flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
         >
-          <Info className="size-3.5 text-amber-500 shrink-0 stroke-[1.5]" />
-          <span>
-            Saving is not connected yet. Changes made in preview mode are stored locally in this browser.
-          </span>
+          <div className="flex items-center gap-2">
+            <Info className="size-3.5 text-amber-500 shrink-0 stroke-[1.5]" />
+            <span>
+              Preview mode: changes are stored in session storage only and are not saved to the server.
+            </span>
+          </div>
+          {onResetPreview && (
+            <button
+              type="button"
+              onClick={onResetPreview}
+              data-testid="risk-reset-preview-btn"
+              className="text-xs font-medium text-primary hover:underline cursor-pointer shrink-0"
+            >
+              Reset preview
+            </button>
+          )}
         </div>
       )}
 

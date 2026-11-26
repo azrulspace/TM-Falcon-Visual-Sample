@@ -370,7 +370,7 @@ export function getEventRiskPermissions(
     adjustDisabledReason: !canAdjustRole
       ? 'Your role does not have permission to adjust risk assessments.'
       : !isAdjustConnected
-      ? 'Not available yet'
+      ? 'Adjusting is not available yet.'
       : undefined,
     canRestoreAiRisk: canAdjustRole && isAdjustConnected,
     canViewRiskHistory: true,

@@ -1,9 +1,11 @@
 import type {
   AiRiskAssessment,
+  NewerAiAssessmentNotice,
   RiskHistoryEntry,
   RiskLevel,
   UserRiskAdjustment,
 } from '../types/eventDetail.ts';
+import type { EventRiskDataScenario } from '../preview/eventRisk/eventRiskPreviewConfig.ts';
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -20,6 +22,8 @@ export interface RiskAssessmentCapabilities {
 export interface RiskAssessmentState {
   adjustment: UserRiskAdjustment | null;
   history: RiskHistoryEntry[];
+  newerAiUnapplied: NewerAiAssessmentNotice | null;
+  version: number;
 }
 
 export interface AdjustRiskParams {
@@ -33,6 +37,7 @@ export interface AdjustRiskParams {
   actorRole?: string;
   expectedVersion: number;
   simMode?: 'error' | 'conflict' | 'forbidden' | null;
+  delayMsOverride?: number;
 }
 
 export interface RiskConflictPayload {
@@ -49,6 +54,7 @@ export type AdjustRiskResult =
       ok: true;
       adjustment: UserRiskAdjustment;
       history: RiskHistoryEntry[];
+      newerAiUnapplied: NewerAiAssessmentNotice | null;
     }
   | {
       ok: false;
@@ -63,6 +69,8 @@ export interface RestoreAiRiskParams {
   capturedAt?: string | null;
   actor: string;
   actorRole?: string;
+  restoreNote?: string;
+  delayMsOverride?: number;
 }
 
 export type RestoreAiRiskResult =
@@ -70,6 +78,7 @@ export type RestoreAiRiskResult =
       ok: true;
       adjustment: null;
       history: RiskHistoryEntry[];
+      newerAiUnapplied: NewerAiAssessmentNotice | null;
     }
   | {
       ok: false;
@@ -92,6 +101,13 @@ export interface RiskAssessmentAdapter {
     aiRisk: AiRiskAssessment | null,
     capturedAt?: string | null
   ): Promise<RiskHistoryEntry[]>;
+  resetEventPreview?: (eventId: string) => void;
+  seedScenario?: (
+    eventId: string,
+    scenario: EventRiskDataScenario,
+    aiRisk: AiRiskAssessment | null,
+    capturedAt?: string | null
+  ) => RiskAssessmentState;
 }
 
 function buildBaselineHistory(
@@ -109,14 +125,64 @@ function buildBaselineHistory(
       riskLevel: aiRisk.riskLevel,
       previousLevel: null,
       summaryOrNote: aiRisk.summary || 'Automated AI risk assessment.',
+      previousNote: null,
       reason: null,
-      actor: aiRisk.model || 'AI risk service',
-      timestamp: aiRisk.analyzedAt || capturedAt || new Date().toISOString(),
+      actor: 'AI',
+      timestamp: aiRisk.analyzedAt || capturedAt || '2026-11-26T15:01:00+08:00',
       confidence: aiRisk.confidence,
+      probabilities: aiRisk.probabilities,
       model: aiRisk.model,
       version: 0,
+      applied: true,
     },
   ];
+}
+
+/**
+ * Finds the latest unapplied AI reassessment if one exists after a user adjustment.
+ */
+export function findNewerUnappliedAi(
+  adjustment: UserRiskAdjustment | null,
+  history: RiskHistoryEntry[]
+): NewerAiAssessmentNotice | null {
+  if (!adjustment) return null;
+  const entry = history.find((h) => h.kind === 'ai_reassessed' && h.applied === false);
+  if (!entry) return null;
+  return {
+    riskLevel: entry.riskLevel,
+    confidence: entry.confidence ?? null,
+    probabilities: entry.probabilities ?? null,
+    summary: entry.summaryOrNote,
+    model: entry.model || 'AI risk service',
+    timestamp: entry.timestamp,
+    applied: false,
+  };
+}
+
+/**
+ * Determines which single history entry ID is currently in effect ("Current" chip).
+ * Rules (Section 5 & Section 6):
+ * - If a user adjustment is active, the latest `user_adjusted` entry is Current.
+ * - Otherwise, the latest applied AI entry (`ai_reassessed` with applied !== false,
+ *   or `ai_generated`) is Current (even if a `restored_ai` audit entry is newer,
+ *   or the restored entry's target AI result is restored as effective).
+ */
+export function getCurrentHistoryEntryId(
+  adjustment: UserRiskAdjustment | null,
+  history: RiskHistoryEntry[]
+): string | null {
+  if (history.length === 0) return null;
+  if (adjustment) {
+    const latestAdj = history.find((e) => e.kind === 'user_adjusted');
+    return latestAdj ? latestAdj.id : history[0].id;
+  }
+  // When not adjusted, latest applied AI entry (or ai_generated) is in effect
+  const latestAppliedAi = history.find(
+    (e) =>
+      (e.kind === 'ai_reassessed' && e.applied !== false) ||
+      e.kind === 'ai_generated'
+  );
+  return latestAppliedAi ? latestAppliedAi.id : history[0].id;
 }
 
 /**
@@ -140,6 +206,8 @@ export class RealRiskAssessmentAdapter implements RiskAssessmentAdapter {
     return {
       adjustment: null,
       history: buildBaselineHistory(eventId, aiRisk, capturedAt),
+      newerAiUnapplied: null,
+      version: 0,
     };
   }
 
@@ -147,7 +215,7 @@ export class RealRiskAssessmentAdapter implements RiskAssessmentAdapter {
     return {
       ok: false,
       code: 'NOT_IMPLEMENTED',
-      message: 'Not available yet',
+      message: 'Adjusting is not available yet.',
     };
   }
 
@@ -155,7 +223,7 @@ export class RealRiskAssessmentAdapter implements RiskAssessmentAdapter {
     return {
       ok: false,
       code: 'NOT_IMPLEMENTED',
-      message: 'Not available yet',
+      message: 'Adjusting is not available yet.',
     };
   }
 
@@ -168,7 +236,7 @@ export class RealRiskAssessmentAdapter implements RiskAssessmentAdapter {
   }
 }
 
-const PREVIEW_STORAGE_PREFIX = 'falcon_preview_risk_v1:';
+const PREVIEW_STORAGE_PREFIX = 'falcon_preview_risk_v2:';
 
 function createMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
@@ -183,9 +251,9 @@ function createMemoryStorage(): StorageLike {
   };
 }
 
-function getDefaultStorage(): StorageLike {
-  if (typeof window !== 'undefined' && window.localStorage) {
-    return window.localStorage;
+function getDefaultSessionStorage(): StorageLike {
+  if (typeof window !== 'undefined' && window.sessionStorage) {
+    return window.sessionStorage;
   }
   return createMemoryStorage();
 }
@@ -197,9 +265,9 @@ interface StoredPreviewRecord {
 }
 
 /**
- * Preview adapter (active ONLY behind explicit `previewDataMode` or `?preview=1`).
- * Persists user risk adjustments, restore events, and full audit history in localStorage
- * without ever overwriting the original AI assessment.
+ * Preview adapter (active ONLY behind explicit preview flag, never in default prod build).
+ * Stores state in memory + sessionStorage so reloads persist within a review session
+ * and "Reset preview" clears it. Sample text is strictly generic (no invented people/incidents).
  */
 export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
   readonly mode = 'preview' as const;
@@ -210,10 +278,11 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
   };
 
   private storage: StorageLike;
+  private memoryCache = new Map<string, StoredPreviewRecord>();
   private delayMs: number;
 
   constructor(options?: { storage?: StorageLike; delayMs?: number }) {
-    this.storage = options?.storage ?? getDefaultStorage();
+    this.storage = options?.storage ?? getDefaultSessionStorage();
     this.delayMs = options?.delayMs ?? 120;
   }
 
@@ -226,21 +295,28 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
     aiRisk: AiRiskAssessment | null,
     capturedAt?: string | null
   ): StoredPreviewRecord {
+    const key = this.keyFor(eventId);
+    const cached = this.memoryCache.get(key);
+    if (cached) return cached;
+
     try {
-      const raw = this.storage.getItem(this.keyFor(eventId));
+      const raw = this.storage.getItem(key);
       if (raw) {
         const parsed = JSON.parse(raw) as StoredPreviewRecord;
         if (parsed && Array.isArray(parsed.history)) {
-          return {
+          const rec: StoredPreviewRecord = {
             adjustment: parsed.adjustment ?? null,
             history: parsed.history,
             version: typeof parsed.version === 'number' ? parsed.version : 0,
           };
+          this.memoryCache.set(key, rec);
+          return rec;
         }
       }
     } catch {
       // Fall back to baseline
     }
+
     return {
       adjustment: null,
       history: buildBaselineHistory(eventId, aiRisk, capturedAt),
@@ -249,16 +325,181 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
   }
 
   private writeRecord(eventId: string, record: StoredPreviewRecord): void {
+    const key = this.keyFor(eventId);
+    this.memoryCache.set(key, record);
     try {
-      this.storage.setItem(this.keyFor(eventId), JSON.stringify(record));
+      this.storage.setItem(key, JSON.stringify(record));
     } catch {
       // Ignore quota errors
     }
   }
 
-  private async wait(): Promise<void> {
-    if (this.delayMs > 0) {
-      await new Promise((r) => setTimeout(r, this.delayMs));
+  resetEventPreview(eventId: string): void {
+    const key = this.keyFor(eventId);
+    this.memoryCache.delete(key);
+    try {
+      this.storage.removeItem(key);
+    } catch {
+      // Ignore
+    }
+  }
+
+  /**
+   * Seeds deterministic generic preview data for Preview Lab scenarios.
+   * Never fabricates real people or incidents — all sample entries carry `isPreview: true`.
+   */
+  seedScenario(
+    eventId: string,
+    scenario: EventRiskDataScenario,
+    aiRisk: AiRiskAssessment | null,
+    capturedAt?: string | null
+  ): RiskAssessmentState {
+    const baseline = buildBaselineHistory(eventId, aiRisk, capturedAt);
+    const baseLevel: RiskLevel = aiRisk?.riskLevel ?? 'Low';
+    const baseSummary = aiRisk?.summary || 'Automated AI risk assessment.';
+    const upperId = eventId.toUpperCase();
+
+    if (
+      scenario === 'ai_only' ||
+      scenario === 'ai_pending' ||
+      scenario === 'ai_failed' ||
+      scenario === 'no_ai' ||
+      scenario === 'linked_case_open' ||
+      scenario === 'linked_case_closed'
+    ) {
+      const rec: StoredPreviewRecord = {
+        adjustment: null,
+        history: baseline,
+        version: 0,
+      };
+      this.writeRecord(eventId, rec);
+      return {
+        adjustment: null,
+        history: baseline,
+        newerAiUnapplied: null,
+        version: 0,
+      };
+    }
+
+    const sampleAdjustment: UserRiskAdjustment = {
+      riskLevel: 'Medium',
+      note: 'Sample preview note summarizing the on-site verification for review.',
+      reason: 'Sample preview reason explaining why the risk level differs from the AI output.',
+      adjustedBy: 'Session reviewer',
+      adjustedByRole: 'Admin',
+      adjustedAt: '2026-11-26T15:18:00+08:00',
+      version: 1,
+      previousLevel: baseLevel,
+      isPreview: true,
+    };
+
+    const sampleAdjustedEntry: RiskHistoryEntry = {
+      id: `preview-adj-${upperId}-1`,
+      kind: 'user_adjusted',
+      riskLevel: 'Medium',
+      previousLevel: baseLevel,
+      summaryOrNote: sampleAdjustment.note,
+      previousNote: baseSummary,
+      reason: sampleAdjustment.reason,
+      actor: sampleAdjustment.adjustedBy,
+      actorRole: sampleAdjustment.adjustedByRole,
+      timestamp: sampleAdjustment.adjustedAt,
+      version: 1,
+      isPreview: true,
+    };
+
+    if (scenario === 'adjusted') {
+      const history = [sampleAdjustedEntry, ...baseline];
+      const rec: StoredPreviewRecord = { adjustment: sampleAdjustment, history, version: 1 };
+      this.writeRecord(eventId, rec);
+      return {
+        adjustment: sampleAdjustment,
+        history,
+        newerAiUnapplied: null,
+        version: 1,
+      };
+    }
+
+    if (scenario === 'adjusted_reassessed') {
+      const reassessedEntry: RiskHistoryEntry = {
+        id: `preview-reassessed-${upperId}-2`,
+        kind: 'ai_reassessed',
+        riskLevel: 'High',
+        previousLevel: baseLevel,
+        summaryOrNote:
+          'Sample preview reassessment output from a newer model run (not applied because the event was adjusted).',
+        previousNote: null,
+        reason: null,
+        actor: 'AI',
+        timestamp: '2026-11-26T15:26:00+08:00',
+        confidence: 0.7,
+        probabilities: { Low: 0.08, Medium: 0.22, High: 0.7 },
+        model: aiRisk?.model || 'openai/gpt-6-luna-decisions-20261006',
+        version: 1,
+        applied: false,
+        isPreview: true,
+      };
+      const history = [reassessedEntry, sampleAdjustedEntry, ...baseline];
+      const rec: StoredPreviewRecord = { adjustment: sampleAdjustment, history, version: 1 };
+      this.writeRecord(eventId, rec);
+      return {
+        adjustment: sampleAdjustment,
+        history,
+        newerAiUnapplied: findNewerUnappliedAi(sampleAdjustment, history),
+        version: 1,
+      };
+    }
+
+    // scenario === 'restored' (includes all 4 entry types for full history review!)
+    const reassessedEntry: RiskHistoryEntry = {
+      id: `preview-reassessed-${upperId}-2`,
+      kind: 'ai_reassessed',
+      riskLevel: 'High',
+      previousLevel: baseLevel,
+      summaryOrNote:
+        'Sample preview reassessment output from a newer model run (not applied while user adjustment was active).',
+      previousNote: null,
+      reason: null,
+      actor: 'AI',
+      timestamp: '2026-11-26T15:26:00+08:00',
+      confidence: 0.7,
+      probabilities: { Low: 0.08, Medium: 0.22, High: 0.7 },
+      model: aiRisk?.model || 'openai/gpt-6-luna-decisions-20261006',
+      version: 1,
+      applied: false,
+      isPreview: true,
+    };
+
+    const restoredEntry: RiskHistoryEntry = {
+      id: `preview-restored-${upperId}-3`,
+      kind: 'restored_ai',
+      riskLevel: baseLevel,
+      previousLevel: 'Medium',
+      summaryOrNote: baseSummary,
+      previousNote: sampleAdjustment.note,
+      reason: 'Sample preview restore note: returning to the original AI assessment.',
+      actor: 'Session reviewer',
+      actorRole: 'Admin',
+      timestamp: '2026-11-26T15:35:00+08:00',
+      version: 2,
+      isPreview: true,
+    };
+
+    const history = [restoredEntry, reassessedEntry, sampleAdjustedEntry, ...baseline];
+    const rec: StoredPreviewRecord = { adjustment: null, history, version: 2 };
+    this.writeRecord(eventId, rec);
+    return {
+      adjustment: null,
+      history,
+      newerAiUnapplied: null,
+      version: 2,
+    };
+  }
+
+  private async wait(overrideMs?: number): Promise<void> {
+    const ms = overrideMs !== undefined ? overrideMs : this.delayMs;
+    if (ms > 0) {
+      await new Promise((r) => setTimeout(r, ms));
     }
   }
 
@@ -271,11 +512,13 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
     return {
       adjustment: rec.adjustment,
       history: rec.history,
+      newerAiUnapplied: findNewerUnappliedAi(rec.adjustment, rec.history),
+      version: rec.version,
     };
   }
 
   async adjustRisk(params: AdjustRiskParams): Promise<AdjustRiskResult> {
-    await this.wait();
+    await this.wait(params.delayMsOverride);
 
     if (params.simMode === 'error') {
       return {
@@ -289,7 +532,8 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
       return {
         ok: false,
         code: 'FORBIDDEN',
-        message: 'Permission denied: your account does not have permission to adjust risk assessments.',
+        message:
+          'Permission denied: your account no longer has permission to adjust risk assessments.',
       };
     }
 
@@ -299,13 +543,13 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
       return {
         ok: false,
         code: 'CONFLICT',
-        message: 'Another operator updated this assessment.',
+        message: 'Another user updated this assessment.',
         conflict: {
-          actor: 'Nurul Huda',
+          actor: 'Another reviewer (preview)',
           timestamp: new Date().toISOString(),
           riskLevel: 'Medium',
-          note: 'Two pedestrians stopped briefly under the overhead span before moving on.',
-          reason: 'Verified via live camera feed.',
+          note: 'Sample preview update saved in another session before your submission.',
+          reason: 'Sample preview conflict reason for concurrent edit verification.',
           version: current.version + 1,
         },
       };
@@ -315,7 +559,7 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
       return {
         ok: false,
         code: 'CONFLICT',
-        message: 'Another operator updated this assessment.',
+        message: 'Another user updated this assessment.',
         conflict: {
           actor: current.adjustment.adjustedBy,
           timestamp: current.adjustment.adjustedAt,
@@ -331,6 +575,7 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
     const nextVersion = current.version + 1;
     const previousLevel: RiskLevel =
       current.adjustment?.riskLevel ?? params.aiRisk?.riskLevel ?? 'Low';
+    const previousNote = current.adjustment?.note ?? params.aiRisk?.summary ?? '';
 
     const adjustment: UserRiskAdjustment = {
       riskLevel: params.riskLevel,
@@ -350,11 +595,13 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
       riskLevel: adjustment.riskLevel,
       previousLevel,
       summaryOrNote: adjustment.note,
+      previousNote,
       reason: adjustment.reason || null,
       actor: adjustment.adjustedBy,
       actorRole: adjustment.adjustedByRole,
       timestamp: nowIso,
       version: nextVersion,
+      isPreview: true,
     };
 
     const history = [entry, ...current.history];
@@ -368,11 +615,12 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
       ok: true,
       adjustment,
       history,
+      newerAiUnapplied: findNewerUnappliedAi(adjustment, history),
     };
   }
 
   async restoreAiRisk(params: RestoreAiRiskParams): Promise<RestoreAiRiskResult> {
-    await this.wait();
+    await this.wait(params.delayMsOverride);
 
     const current = this.readRecord(params.eventId, params.aiRisk, params.capturedAt);
     const aiLevel: RiskLevel = params.aiRisk?.riskLevel ?? 'Low';
@@ -385,11 +633,13 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
       riskLevel: aiLevel,
       previousLevel: current.adjustment?.riskLevel ?? null,
       summaryOrNote: params.aiRisk?.summary || 'Restored original AI assessment.',
-      reason: 'Restored original AI risk assessment.',
+      previousNote: current.adjustment?.note ?? null,
+      reason: params.restoreNote?.trim() || null,
       actor: params.actor,
       actorRole: params.actorRole,
       timestamp: nowIso,
       version: nextVersion,
+      isPreview: true,
     };
 
     const history = [entry, ...current.history];
@@ -403,6 +653,7 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
       ok: true,
       adjustment: null,
       history,
+      newerAiUnapplied: null,
     };
   }
 
@@ -415,6 +666,6 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
   }
 }
 
-export function createRiskAssessmentAdapter(isPreviewMode: boolean): RiskAssessmentAdapter {
-  return isPreviewMode ? new PreviewRiskAssessmentAdapter() : new RealRiskAssessmentAdapter();
+export function createRiskAssessmentAdapter(isPreviewActive: boolean): RiskAssessmentAdapter {
+  return isPreviewActive ? new PreviewRiskAssessmentAdapter() : new RealRiskAssessmentAdapter();
 }

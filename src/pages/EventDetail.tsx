@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { EventDetailHeader } from '@/components/events/detail/EventDetailHeader';
 import { EvidenceViewer } from '@/components/evidence/EvidenceViewer';
@@ -38,12 +38,33 @@ import {
   validateRiskAdjustment,
 } from '@/lib/riskAssessment';
 import { createRiskAssessmentAdapter } from '@/adapters/riskAssessmentAdapter';
+import {
+  EVENT_RISK_PREVIEW_CHANGED_EVENT,
+  getEventRiskPreviewSession,
+  isEventRiskPreviewActive,
+  isEventRiskPreviewAllowed,
+  resetEventRiskPreviewSession,
+  type EventRiskDataScenario,
+  type EventRiskPreviewSession,
+} from '@/preview/eventRisk/eventRiskPreviewConfig';
 import type {
+  AiRiskAssessment,
   EventDetailViewModel,
+  LinkedCaseReference,
+  NewerAiAssessmentNotice,
   RiskHistoryEntry,
   RiskLevel,
   UserRiskAdjustment,
 } from '@/types/eventDetail';
+
+// Strictly tree-shaken / excluded from default production builds unless preview is allowed
+const LazyEventRiskPreviewLabSheet = isEventRiskPreviewAllowed()
+  ? lazy(() =>
+      import('@/preview/eventRisk/EventRiskPreviewLabSheet').then((m) => ({
+        default: m.EventRiskPreviewLabSheet,
+      }))
+    )
+  : null;
 
 export default function EventDetail() {
   const { id } = useParams<{ id: string }>();
@@ -55,15 +76,33 @@ export default function EventDetail() {
   const { isTablet, orientation } = useUiMode();
   const isPortrait = isTablet && orientation === 'portrait';
 
-  const isPreviewMode = useMemo(() => {
-    const params = new URLSearchParams(location.search);
-    return previewDataMode || params.get('preview') === '1';
-  }, [previewDataMode, location.search]);
+  const [previewSession, setPreviewSession] = useState<EventRiskPreviewSession>(() =>
+    getEventRiskPreviewSession()
+  );
+
+  useEffect(() => {
+    if (!isEventRiskPreviewAllowed()) return;
+    const sync = () => setPreviewSession(getEventRiskPreviewSession());
+    window.addEventListener(EVENT_RISK_PREVIEW_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(EVENT_RISK_PREVIEW_CHANGED_EVENT, sync);
+  }, []);
+
+  const isPreviewMode = useMemo(
+    () =>
+      isEventRiskPreviewActive({
+        urlSearch: location.search,
+        appPreviewFlag: previewDataMode || previewSession.enabled,
+      }),
+    [location.search, previewDataMode, previewSession.enabled]
+  );
 
   const roleOverride = useMemo(() => {
+    if (isPreviewMode && previewSession.noPermissionRole) {
+      return 'Viewer (read-only)';
+    }
     const params = new URLSearchParams(location.search);
     return params.get('role') || accountLabel;
-  }, [location.search, accountLabel]);
+  }, [isPreviewMode, previewSession.noPermissionRole, location.search, accountLabel]);
 
   const riskAdapter = useMemo(
     () => createRiskAssessmentAdapter(isPreviewMode),
@@ -113,6 +152,8 @@ export default function EventDetail() {
   const riskTitleRef = useRef<HTMLHeadingElement>(null);
   const [riskAdjustment, setRiskAdjustment] = useState<UserRiskAdjustment | null>(null);
   const [riskHistory, setRiskHistory] = useState<RiskHistoryEntry[]>([]);
+  const [newerAiUnapplied, setNewerAiUnapplied] = useState<NewerAiAssessmentNotice | null>(null);
+  const [riskVersion, setRiskVersion] = useState<number>(0);
   const [isEditingRisk, setIsEditingRisk] = useState(false);
   const [draftRiskLevel, setDraftRiskLevel] = useState<RiskLevel>('Low');
   const [draftRiskNote, setDraftRiskNote] = useState('');
@@ -128,12 +169,61 @@ export default function EventDetail() {
   const [riskConflict, setRiskConflict] = useState<RiskConflictDetails | null>(null);
   const [riskLiveAnnouncement, setRiskLiveAnnouncement] = useState('');
 
+  // Effective AI Risk under Preview Lab scenario overrides (pending / failed / none)
+  const effectiveAiRisk: AiRiskAssessment | null = useMemo(() => {
+    if (isPreviewMode) {
+      if (previewSession.dataScenario === 'ai_pending') {
+        return {
+          status: 'pending',
+          riskLevel: null,
+          summary: null,
+          probabilities: null,
+          confidence: null,
+          model: null,
+          summaryModel: null,
+          criteria: null,
+        };
+      }
+      if (previewSession.dataScenario === 'ai_failed') {
+        return {
+          status: 'failed',
+          riskLevel: null,
+          summary: null,
+          probabilities: null,
+          confidence: null,
+          model: null,
+          summaryModel: null,
+          criteria: null,
+          errorReason: 'Risk model timed out before returning a decision.',
+        };
+      }
+      if (previewSession.dataScenario === 'no_ai') {
+        return null;
+      }
+    }
+    return viewModel?.aiRisk ?? null;
+  }, [isPreviewMode, previewSession.dataScenario, viewModel?.aiRisk]);
+
+  // Effective linked case reference (real event.caseId or Preview Lab linked-case scenario)
+  const effectiveLinkedCase: LinkedCaseReference | null = useMemo(() => {
+    if (event?.caseId) {
+      return { id: event.caseId, status: 'Open' };
+    }
+    if (isPreviewMode && previewSession.dataScenario === 'linked_case_open') {
+      return { id: 'CAS-0007', status: 'In progress' };
+    }
+    if (isPreviewMode && previewSession.dataScenario === 'linked_case_closed') {
+      return { id: 'CAS-0004', status: 'Closed' };
+    }
+    return null;
+  }, [event?.caseId, isPreviewMode, previewSession.dataScenario]);
+
   // Stable primitive signature to prevent effect re-firing on unrelated EventsContext updates
-  const aiRiskRef = useRef(viewModel?.aiRisk ?? null);
-  aiRiskRef.current = viewModel?.aiRisk ?? null;
+  const aiRiskRef = useRef(effectiveAiRisk);
+  aiRiskRef.current = effectiveAiRisk;
   const capturedRef = useRef(viewModel?.captured ?? null);
   capturedRef.current = viewModel?.captured ?? null;
-  const aiRiskSignature = `${viewModel?.aiRisk?.status ?? 'none'}:${viewModel?.aiRisk?.riskLevel ?? ''}:${viewModel?.aiRisk?.summary ?? ''}`;
+  const aiRiskSignature = `${effectiveAiRisk?.status ?? 'none'}:${effectiveAiRisk?.riskLevel ?? ''}:${effectiveAiRisk?.summary ?? ''}`;
 
   // Hydrate persisted adjustment & history from RiskAssessmentAdapter
   useEffect(() => {
@@ -143,6 +233,8 @@ export default function EventDetail() {
       if (cancelled) return;
       setRiskAdjustment(state.adjustment);
       setRiskHistory(state.history);
+      setNewerAiUnapplied(state.newerAiUnapplied);
+      setRiskVersion(state.version);
       if (state.adjustment) {
         updateEventRiskOverride(event.id, state.adjustment.riskLevel, true);
       }
@@ -152,10 +244,56 @@ export default function EventDetail() {
     };
   }, [event?.id, aiRiskSignature, riskAdapter, updateEventRiskOverride]);
 
+  const handleApplyPreviewScenario = useCallback(
+    (scenario: EventRiskDataScenario) => {
+      if (!event?.id || !riskAdapter.seedScenario) return;
+      setIsEditingRisk(false);
+      setRiskSaveError(null);
+      setRiskConflict(null);
+      const seeded = riskAdapter.seedScenario(
+        event.id,
+        scenario,
+        viewModel?.aiRisk ?? null,
+        viewModel?.captured ?? null
+      );
+      setRiskAdjustment(seeded.adjustment);
+      setRiskHistory(seeded.history);
+      setNewerAiUnapplied(seeded.newerAiUnapplied);
+      setRiskVersion(seeded.version);
+      const aiLevel = viewModel?.aiRisk?.riskLevel ?? 'Low';
+      updateEventRiskOverride(
+        event.id,
+        seeded.adjustment?.riskLevel ?? aiLevel,
+        Boolean(seeded.adjustment)
+      );
+    },
+    [event?.id, riskAdapter, viewModel?.aiRisk, viewModel?.captured, updateEventRiskOverride]
+  );
+
+  const handleResetPreview = useCallback(() => {
+    if (event?.id) {
+      riskAdapter.resetEventPreview?.(event.id);
+    }
+    resetEventRiskPreviewSession(true);
+    setIsEditingRisk(false);
+    setRiskSaveError(null);
+    setRiskConflict(null);
+    setRiskAdjustment(null);
+    setNewerAiUnapplied(null);
+    setRiskVersion(0);
+    if (event?.id) {
+      const aiLevel = viewModel?.aiRisk?.riskLevel ?? 'Low';
+      updateEventRiskOverride(event.id, aiLevel, false);
+      void riskAdapter.getState(event.id, viewModel?.aiRisk ?? null, viewModel?.captured ?? null).then((s) => {
+        setRiskHistory(s.history);
+      });
+    }
+  }, [event?.id, riskAdapter, viewModel?.aiRisk, viewModel?.captured, updateEventRiskOverride]);
+
   const baselineRiskLevel: RiskLevel | null =
-    riskAdjustment?.riskLevel ?? viewModel?.aiRisk?.riskLevel ?? null;
+    riskAdjustment?.riskLevel ?? effectiveAiRisk?.riskLevel ?? null;
   const baselineRiskNote: string =
-    riskAdjustment?.note ?? viewModel?.aiRisk?.summary ?? '';
+    riskAdjustment?.note ?? effectiveAiRisk?.summary ?? '';
 
   const draftValidation = useMemo(
     () =>
@@ -221,21 +359,34 @@ export default function EventDetail() {
     try {
       const params = new URLSearchParams(location.search);
       const rawSim = params.get('riskSim');
+      const labSim =
+        isPreviewMode && previewSession.saveBehavior === 'fails'
+          ? 'error'
+          : isPreviewMode && previewSession.saveBehavior === 'conflict'
+          ? 'conflict'
+          : isPreviewMode && previewSession.saveBehavior === 'no_permission_save'
+          ? 'forbidden'
+          : null;
       const simMode =
-        rawSim === 'error' || rawSim === 'conflict' || rawSim === 'forbidden' ? rawSim : null;
+        rawSim === 'error' || rawSim === 'conflict' || rawSim === 'forbidden'
+          ? rawSim
+          : labSim;
 
-      const actorName = (accountLabel || 'Ahmad Syukri').replace(/\s*\(sample\)\s*/i, '').trim();
+      const actorName = (accountLabel || 'Session reviewer')
+        .replace(/\s*\(sample\)\s*/i, '')
+        .trim();
       const result = await riskAdapter.adjustRisk({
         eventId: event.id,
-        aiRisk: viewModel?.aiRisk ?? null,
+        aiRisk: effectiveAiRisk,
         capturedAt: viewModel?.captured ?? null,
         riskLevel: draftRiskLevel,
         note: draftRiskNote,
         reason: draftRiskReason,
-        actor: actorName || 'Ahmad Syukri',
+        actor: actorName || 'Session reviewer',
         actorRole: getRoleFromAccountLabel(roleOverride),
-        expectedVersion: riskAdjustment?.version ?? 0,
+        expectedVersion: riskVersion,
         simMode,
+        delayMsOverride: isPreviewMode && previewSession.slowNetwork ? 1400 : undefined,
       });
 
       if (!result.ok) {
@@ -250,6 +401,8 @@ export default function EventDetail() {
 
       setRiskAdjustment(result.adjustment);
       setRiskHistory(result.history);
+      setNewerAiUnapplied(result.newerAiUnapplied);
+      setRiskVersion(result.adjustment.version);
       updateEventRiskOverride(event.id, result.adjustment.riskLevel, true);
       setConfirmRiskOpen(false);
       setIsEditingRisk(false);
@@ -299,9 +452,11 @@ export default function EventDetail() {
         return;
       }
 
-      const aiLevel: RiskLevel = viewModel?.aiRisk?.riskLevel ?? 'Low';
+      const aiLevel: RiskLevel = effectiveAiRisk?.riskLevel ?? 'Low';
       setRiskAdjustment(null);
       setRiskHistory(result.history);
+      setNewerAiUnapplied(null);
+      setRiskVersion((v) => v + 1);
       updateEventRiskOverride(event.id, aiLevel, false);
       setRestoreRiskOpen(false);
       setRiskLiveAnnouncement(`Original AI risk assessment (${aiLevel}) restored.`);
@@ -633,7 +788,7 @@ export default function EventDetail() {
             />
 
             <RiskAssessmentCard
-              aiRisk={vm?.aiRisk ?? null}
+              aiRisk={effectiveAiRisk}
               adjustment={riskAdjustment}
               permissions={riskPermissions}
               isPreviewMode={isPreviewMode}
@@ -641,11 +796,12 @@ export default function EventDetail() {
               onStartAdjust={handleStartAdjustRisk}
               onOpenHistory={() => setHistorySheetOpen(true)}
               onRequestRestore={() => setRestoreRiskOpen(true)}
+              onResetPreview={isPreviewMode ? handleResetPreview : undefined}
               titleRef={riskTitleRef}
               liveAnnouncement={riskLiveAnnouncement}
               editorSlot={
                 <RiskAdjustmentForm
-                  aiRisk={vm?.aiRisk ?? null}
+                  aiRisk={effectiveAiRisk}
                   baselineLevel={baselineRiskLevel}
                   baselineNote={baselineRiskNote}
                   selectedLevel={draftRiskLevel}
@@ -671,6 +827,7 @@ export default function EventDetail() {
                         previousLevel: baselineRiskLevel || 'Low',
                         isPreview: isPreviewMode,
                       });
+                      setRiskVersion(riskConflict.version);
                     }
                     setRiskConflict(null);
                   }}
@@ -796,7 +953,7 @@ export default function EventDetail() {
           toNote: draftRiskNote,
           reason: draftRiskReason,
         })}
-        caseId={event.caseId}
+        caseId={effectiveLinkedCase?.id ?? event.caseId}
         isPreviewMode={isPreviewMode}
         isSaving={isSavingRisk}
         onConfirm={handleConfirmSaveRisk}
@@ -815,7 +972,7 @@ export default function EventDetail() {
         open={restoreRiskOpen}
         onOpenChange={setRestoreRiskOpen}
         currentLevel={riskAdjustment?.riskLevel ?? 'Low'}
-        aiLevel={vm?.aiRisk?.riskLevel ?? 'Low'}
+        aiLevel={effectiveAiRisk?.riskLevel ?? 'Low'}
         isRestoring={isRestoringRisk}
         onConfirmRestore={handleConfirmRestoreRisk}
       />
@@ -827,6 +984,17 @@ export default function EventDetail() {
         history={riskHistory}
         isPreviewMode={isPreviewMode}
       />
+
+      {/* Preview Lab (strictly excluded from default production builds) */}
+      {LazyEventRiskPreviewLabSheet && (
+        <Suspense fallback={null}>
+          <LazyEventRiskPreviewLabSheet
+            onApplyScenario={handleApplyPreviewScenario}
+            onResetPreview={handleResetPreview}
+          />
+        </Suspense>
+      )}
+      {newerAiUnapplied && <span className="sr-only" data-has-newer-ai="true" />}
     </div>
   );
 }
