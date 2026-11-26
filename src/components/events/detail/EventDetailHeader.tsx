@@ -31,6 +31,7 @@ import { getServerNow } from '@/lib/dateTime';
 import { useToast } from '@/contexts/ToastContext';
 import { devices } from '@/data/devices';
 import { stagingDevices } from '@/data/overviewStagingFixtures';
+import { formatEventSourceLabel } from '@/lib/eventSourceLabels';
 import { cn, formatId } from '@/lib/utils';
 import { useUiMode } from '@/hooks/useUiMode';
 import type { FalconEvent } from '@/data/events';
@@ -112,9 +113,9 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
       ? devRecord.status === 'online'
       : false;
 
-  // Staging event data fields
+  // Staging event data fields (R9: shared sentence-case source label)
   const priority = effectivePriority || event.priority || 'Low';
-  const source = event.source || 'Edge-service';
+  const source = formatEventSourceLabel(event.source);
   const status = (event as EventDetailViewModel).status || (event as FalconEvent).state || 'New';
   const isReviewed =
     Boolean(vm.isReviewed) || status === 'Reviewed' || status === 'Acknowledged' || status === 'Resolved';

@@ -35,6 +35,7 @@ import { RelativeTime } from '@/components/common/RelativeTime';
 import { useEvents } from '@/contexts/EventsContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useUiMode } from '@/hooks/useUiMode';
+import { formatEventSourceLabel } from '@/lib/eventSourceLabels';
 import { cn, formatId } from '@/lib/utils';
 import type { FalconEvent } from '@/data/events';
 export interface ColumnVisibility {
@@ -374,7 +375,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                             <span className="text-[11px] font-medium text-foreground truncate block">{event.type}</span>
                             <span className="text-[10px] text-muted-foreground/80 flex items-center gap-1">
                               <Activity className="size-2.5" />
-                              <span>{event.source}</span>
+                              <span>{formatEventSourceLabel(event.source)}</span>
                             </span>
                           </div>
                         </div>
@@ -396,7 +397,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                         <span className="font-medium text-foreground truncate">{event.type}</span>
                         <span className="text-[11px] text-muted-foreground/80 flex items-center gap-1 mt-0.5">
                           <Activity className="size-2.5" />
-                          <span>{event.source}</span>
+                          <span>{formatEventSourceLabel(event.source)}</span>
                         </span>
                       </div>
                     </td>

@@ -54,7 +54,6 @@ export const LocationCard: React.FC<LocationCardProps> = ({
   const [mapReady, setMapReady] = useState(false);
 
   const vm = event as EventDetailViewModel;
-  const deviceId = vm.sourceDevice?.id || (event as FalconEvent).device || null;
   const affectedAsset = vm.affectedAsset || null;
   const poles = affectedAsset?.connectingAssets || null;
   const referencePole =
@@ -78,8 +77,8 @@ export const LocationCard: React.FC<LocationCardProps> = ({
 
   const hasValidCoords = lat !== null && lng !== null && !Number.isNaN(lat) && !Number.isNaN(lng);
   const gpsFormatted = hasValidCoords ? `${lat.toFixed(6)}, ${lng.toFixed(6)}` : '';
-  const locationChipLabel =
-    vm.locationLabel || (deviceId ? formatId(deviceId) : formatId(event.id));
+  // R11: Location label ONLY shown when explicitly supplied by the event API
+  const locationChipLabel = vm.locationLabel || null;
 
   // Initialize real MapLibre map centered on event GPS at zoom ~17
   useEffect(() => {
@@ -320,12 +319,14 @@ export const LocationCard: React.FC<LocationCardProps> = ({
             className="w-full h-full"
           />
 
-          {/* Single unobstructed label chip (solid popover token) */}
-          <div className="absolute top-2.5 left-2.5 z-10 max-w-[calc(100%-56px)] pointer-events-none">
-            <span className="h-6 px-2 rounded-md bg-popover border border-border text-xs font-medium text-foreground inline-flex items-center truncate max-w-full">
-              {locationChipLabel}
-            </span>
-          </div>
+          {/* R11: Label chip ONLY when explicitly supplied by event API */}
+          {locationChipLabel && (
+            <div className="absolute top-2.5 left-2.5 z-10 max-w-[calc(100%-56px)] pointer-events-none">
+              <span className="h-6 px-2 rounded-md bg-popover border border-border text-xs font-medium text-foreground inline-flex items-center truncate max-w-full">
+                {locationChipLabel}
+              </span>
+            </div>
+          )}
 
           {/* Map Zoom & Reset Controls (solid popover token) */}
           <div className="absolute top-2.5 right-2.5 z-10 flex flex-col gap-1">

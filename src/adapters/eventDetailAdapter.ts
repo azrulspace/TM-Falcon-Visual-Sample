@@ -328,7 +328,7 @@ export function adaptEventDetailDtoToViewModel(
     aiRisk,
     detectorResult,
 
-    locationLabel: asNonEmptyString(dto.location?.label) || (stagingDevice?.site ?? deviceRecord?.site ?? null),
+    locationLabel: asNonEmptyString(dto.location?.label),
     locationCoords: hasCoordinates && lat !== null && lng !== null ? { lat, lng } : null,
 
     sourceDevice: dto.device

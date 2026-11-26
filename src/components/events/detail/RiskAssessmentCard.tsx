@@ -20,8 +20,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
+import { InlineNote } from '@/components/common/InlineNote';
+import { RiskProbabilityBar } from '@/components/events/detail/RiskProbabilityBar';
 import { formatEventDate } from '@/lib/dateTime';
-import { formatConfidencePct, formatProbabilities } from '@/lib/riskAssessment';
+import { formatConfidencePct } from '@/lib/riskAssessment';
 import { cn } from '@/lib/utils';
 import { useUiMode } from '@/hooks/useUiMode';
 import type { EventRiskPermissions } from '@/lib/permissions';
@@ -67,7 +69,6 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
   const isAdjusted = Boolean(adjustment);
   const status = aiRisk?.status ?? null;
   const confidenceText = formatConfidencePct(aiRisk?.confidence);
-  const probs = formatProbabilities(aiRisk?.probabilities);
   const aiSummary = aiRisk?.summary || '';
   const summaryIsLong = aiSummary.length > 180;
 
@@ -334,11 +335,12 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
                   </div>
                 </div>
 
-                {probs && (
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {probs.summaryText}
-                  </span>
-                )}
+                <RiskProbabilityBar
+                  probabilities={aiRisk.probabilities}
+                  chosenLevel={aiRisk.riskLevel}
+                  compact={true}
+                  showLabel={false}
+                />
 
                 {aiSummary && (
                   <div className="flex flex-col gap-2">
@@ -422,50 +424,23 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
               </div>
             )}
 
-            {/* Single horizontal Probabilities bar (neutral tints + primary for highest, zero severity colors) */}
-            {probs && (
-              <div className="flex flex-col gap-2" data-testid="risk-probabilities">
-                <div
-                  role="img"
-                  aria-label={probs.ariaLabel}
-                  className="h-2 w-full rounded-full overflow-hidden flex bg-muted border border-border"
-                >
-                  {probs.segments.map((seg, idx) => (
-                    <div
-                      key={seg.level}
-                      style={{ width: `${seg.percent}%` }}
-                      className={cn(
-                        'h-full transition-all',
-                        seg.isHighest
-                          ? 'bg-primary'
-                          : idx === 1
-                          ? 'bg-muted-foreground/35'
-                          : 'bg-muted-foreground/20'
-                      )}
-                      title={`${seg.level}: ${seg.percent}%`}
-                    />
-                  ))}
-                </div>
-                <span
-                  data-testid="risk-probabilities-text"
-                  className="text-xs text-muted-foreground tabular-nums"
-                >
-                  {probs.summaryText}
-                </span>
-              </div>
-            )}
+            {/* Stacked 3-segment Probability Bar (Section 3: Low blue, Medium amber, High orange) */}
+            <RiskProbabilityBar
+              probabilities={aiRisk.probabilities}
+              chosenLevel={aiRisk.riskLevel}
+            />
 
-            {/* Collapsed Model details */}
+            {/* Collapsed Model details (R5: collapsed by default) */}
             <ModelDetailsDisclosure
               aiRisk={aiRisk}
               open={modelDetailsOpen}
               onToggle={() => setModelDetailsOpen((v) => !v)}
             />
 
-            {/* Mandatory trust/override one-line note */}
-            <p className="text-xs text-muted-foreground pt-3 border-t border-border">
+            {/* R6: Shared note component in card footer */}
+            <InlineNote variant="neutral" compact data-testid="risk-disclaimer-note">
               AI assessments can be wrong. Adjust it if the situation on site is different.
-            </p>
+            </InlineNote>
           </div>
         ) : status === 'pending' ? (
           /* PENDING STATE */

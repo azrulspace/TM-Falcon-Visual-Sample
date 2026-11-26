@@ -87,7 +87,6 @@ export const EVT_0440_FIXTURE: EventDetailDTO = {
   location: {
     lat: 2.923637,
     lng: 101.468205,
-    label: 'Jalan Manggis, Teluk Panglima Garang',
     coordinatesText: '2.923637, 101.468205',
   },
   detectionBox: null,

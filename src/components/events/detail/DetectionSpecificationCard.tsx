@@ -1,5 +1,6 @@
 import React from 'react';
-import { Info, ShieldAlert } from 'lucide-react';
+import { Check, Minus, ShieldAlert } from 'lucide-react';
+import { InlineNote } from '@/components/common/InlineNote';
 import { formatEventDate } from '@/lib/dateTime';
 import { formatDetectorCountsToChips } from '@/lib/riskAssessment';
 import type { FalconEvent } from '@/data/events';
@@ -52,16 +53,10 @@ export const DetectionSpecificationCard: React.FC<DetectionSpecificationCardProp
             </p>
           </div>
 
-          {/* Note callout */}
-          <div className="flex items-start gap-2.5 p-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-foreground">
-            <Info className="size-4 shrink-0 text-blue-500 dark:text-blue-400 mt-0.5 stroke-[1.5]" />
-            <div className="flex flex-col gap-0.5 font-sans">
-              <span className="font-semibold text-blue-600 dark:text-blue-400 text-xs">Note</span>
-              <span className="text-xs text-muted-foreground">
-                A detection is not proof of damage.
-              </span>
-            </div>
-          </div>
+          {/* R6: Shared Note callout */}
+          <InlineNote variant="info" title="Note">
+            A detection is not proof of damage.
+          </InlineNote>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
             <div className="flex flex-col gap-1 pb-3 border-b border-border">
@@ -116,18 +111,21 @@ export const DetectionSpecificationCard: React.FC<DetectionSpecificationCardProp
             <p className="text-xs text-muted-foreground">No detector result</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
-              {/* Detected */}
+              {/* R7: Detected (neutral check icon — green means Online only) */}
               <div className="flex flex-col gap-1 pb-3 border-b border-border">
                 <span className="text-xs text-muted-foreground">Detected</span>
-                <span className="text-xs font-semibold text-foreground inline-flex items-center gap-1.5">
+                <span
+                  data-testid="detector-detected-value"
+                  className="text-xs font-semibold text-foreground inline-flex items-center gap-1.5"
+                >
                   {detectorResult.detected === true ? (
                     <>
-                      <span className="size-1.5 rounded-full bg-emerald-500 shrink-0" />
+                      <Check className="size-3.5 text-muted-foreground shrink-0 stroke-[1.5]" />
                       <span>Yes</span>
                     </>
                   ) : detectorResult.detected === false ? (
                     <>
-                      <span className="size-1.5 rounded-full bg-muted-foreground shrink-0" />
+                      <Minus className="size-3.5 text-muted-foreground shrink-0 stroke-[1.5]" />
                       <span>No</span>
                     </>
                   ) : (

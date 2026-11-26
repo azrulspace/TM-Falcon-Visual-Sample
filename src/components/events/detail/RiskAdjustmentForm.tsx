@@ -2,12 +2,12 @@ import React, { useRef, useState } from 'react';
 import { AlertTriangle, ChevronDown, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
+import { RiskProbabilityBar } from '@/components/events/detail/RiskProbabilityBar';
 import { formatEventDate } from '@/lib/dateTime';
 import {
   RISK_ADJUSTMENT_CONFIG,
   RISK_LEVEL_ORDER,
   formatConfidencePct,
-  formatProbabilities,
   validateRiskAdjustment,
 } from '@/lib/riskAssessment';
 import { cn } from '@/lib/utils';
@@ -76,7 +76,6 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
   });
 
   const confidenceText = formatConfidencePct(aiRisk?.confidence);
-  const probs = formatProbabilities(aiRisk?.probabilities);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -401,33 +400,12 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
               )}
             </div>
 
-            {probs && (
-              <div className="flex flex-col gap-1.5">
-                <div
-                  role="img"
-                  aria-label={probs.ariaLabel}
-                  className="h-2 w-full rounded-full overflow-hidden flex bg-card border border-border"
-                >
-                  {probs.segments.map((seg, idx) => (
-                    <div
-                      key={seg.level}
-                      style={{ width: `${seg.percent}%` }}
-                      className={cn(
-                        'h-full',
-                        seg.isHighest
-                          ? 'bg-primary'
-                          : idx === 1
-                          ? 'bg-muted-foreground/35'
-                          : 'bg-muted-foreground/20'
-                      )}
-                    />
-                  ))}
-                </div>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {probs.summaryText}
-                </span>
-              </div>
-            )}
+            <RiskProbabilityBar
+              probabilities={aiRisk.probabilities}
+              chosenLevel={aiRisk.riskLevel}
+              compact={true}
+              showLabel={true}
+            />
 
             <p className="text-xs text-muted-foreground leading-5">
               The original AI result is never overwritten and stays visible alongside your adjustment.

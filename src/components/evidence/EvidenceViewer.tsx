@@ -694,7 +694,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
             <img
               src={snapshotUrl}
               alt={`Event ${eventId} evidence snapshot`}
-              className="w-full h-full object-contain cursor-zoom-in transition-transform duration-100"
+              className="max-w-full max-h-full w-auto h-auto object-contain cursor-zoom-in transition-transform duration-100"
               style={{
                 transform: `scale(${zoomLevel}) translate(${pan.x}px, ${pan.y}px)`,
               }}

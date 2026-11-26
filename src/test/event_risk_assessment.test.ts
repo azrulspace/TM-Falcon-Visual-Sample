@@ -50,7 +50,7 @@ test('Risk Assessment Helpers: formatConfidencePct & formatProbabilities (Low, M
   assert.equal(probs.segments[0].isHighest, true);
   assert.equal(probs.segments[1].isHighest, false);
   assert.equal(probs.segments[2].isHighest, false);
-  assert.match(probs.ariaLabel, /Low 94 percent, Medium 5 percent, High 1 percent/);
+  assert.match(probs.ariaLabel, /Probability by risk level: Low 94 percent, Medium 5 percent, High 1 percent/);
 });
 
 test('Risk Assessment Helpers: formatDetectorCountsToChips', () => {

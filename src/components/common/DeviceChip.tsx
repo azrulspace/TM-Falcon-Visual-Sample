@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { devices as fallbackDevices } from '@/data/devices';
 import { useAssets } from '@/contexts/AssetsContext';
@@ -74,7 +75,30 @@ export const DeviceChip: React.FC<DeviceChipProps> = ({
         </span>
       )}
       {richMatch?.vendorConflict && (
-        <AlertTriangle className="size-3 text-red-500 shrink-0" />
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <span
+                role="img"
+                aria-label={`Vendor serial conflict (${richMatch.vendorConflict.serial}): ${
+                  richMatch.vendorConflict.conflictReason || 'Serial mapping conflict detected.'
+                }`}
+                className="inline-flex items-center"
+              >
+                <AlertTriangle className="size-3.5 text-red-500 shrink-0 stroke-[1.5]" />
+              </span>
+            }
+          />
+          <TooltipContent side="top" className="text-xs font-sans max-w-xs">
+            <span className="font-semibold text-foreground block">
+              Vendor serial conflict ({richMatch.vendorConflict.serial})
+            </span>
+            <span className="text-muted-foreground">
+              {richMatch.vendorConflict.conflictReason ||
+                'Hardware serial conflicts with another device mapping in Vendor discovery.'}
+            </span>
+          </TooltipContent>
+        </Tooltip>
       )}
     </Link>
   );
