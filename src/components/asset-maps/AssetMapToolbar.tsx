@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Layers,
   Map as MapIcon,
@@ -58,13 +58,13 @@ export const AssetMapToolbar: React.FC<AssetMapToolbarProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  const closeAndReturnFocus = (keyToFocus?: ActivePopoverKey) => {
+  const closeAndReturnFocus = useCallback((keyToFocus?: ActivePopoverKey) => {
     const returnKey = keyToFocus ?? openKey;
     setOpenKey(null);
     if (returnKey && triggerRefs.current[returnKey]) {
       requestAnimationFrame(() => triggerRefs.current[returnKey]?.focus());
     }
-  };
+  }, [openKey]);
 
   useEffect(() => {
     if (!openKey || isTabletPortrait) return;
@@ -85,7 +85,7 @@ export const AssetMapToolbar: React.FC<AssetMapToolbarProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('pointerdown', handlePointerDown);
     };
-  }, [openKey, isTabletPortrait]);
+  }, [openKey, isTabletPortrait, closeAndReturnFocus]);
 
   const toggle = (key: Exclude<ActivePopoverKey, null>) => {
     setOpenKey((prev) => (prev === key ? null : key));

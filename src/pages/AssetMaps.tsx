@@ -1,7 +1,21 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ShieldOff, ArrowLeft, PanelLeftOpen } from 'lucide-react';
+import {
+  ShieldOff,
+  ArrowLeft,
+  PanelLeftOpen,
+  AlertTriangle,
+  RefreshCw,
+  MapPinOff,
+  ArrowRight,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { useAppContext } from '@/contexts/AppContext';
 import { useUiMode } from '@/hooks/useUiMode';
 import { getRoleFromAccountLabel, getAssetMapPermissions } from '@/lib/permissions';
@@ -37,25 +51,58 @@ function getRequiredLayerPatch(feature: AssetMapFeature): Partial<AssetMapLayerS
   return { events: true };
 }
 
+function getFeatureTypeAnnouncement(feature: AssetMapFeature): string {
+  if (feature.kind === 'asset') return feature.assetType;
+  if (feature.kind === 'cable') return feature.cableType;
+  if (feature.kind === 'device') return 'Device';
+  return 'Event';
+}
+
+function detectDocumentTheme(): 'dark' | 'light' {
+  if (typeof document === 'undefined') return 'dark';
+  return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+}
+
 export default function AssetMaps() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { accountLabel, selectedSite, previewDataMode } = useAppContext();
-  const { resolvedMode } = useUiMode();
+  const { resolvedMode, orientation } = useUiMode();
   const isTablet = resolvedMode === 'tablet';
+  const isTabletPortrait = isTablet && orientation === 'portrait';
 
   const role = getRoleFromAccountLabel(accountLabel);
   const simulateNoPermission = searchParams.get('permission') === 'denied';
   const permissions = getAssetMapPermissions(role, simulateNoPermission);
 
+  const stateParam = searchParams.get('state');
+  const [retryNonce, setRetryNonce] = useState(0);
+  const isLoadingState = stateParam === 'loading';
+  const isErrorState = stateParam === 'error';
+  const isForcedEmpty = stateParam === 'empty';
+
   const previewQueryFlag = searchParams.get('preview') === '1';
   const isPreviewMode = previewDataMode || previewQueryFlag;
 
+  // Observe document light/dark theme dynamically so basemap & clusters stay in sync
+  const [theme, setTheme] = useState<'dark' | 'light'>(detectDocumentTheme);
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const syncTheme = () => setTheme(detectDocumentTheme());
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+    return () => observer.disconnect();
+  }, []);
+
   // Source dataset (real staging by default, benchmark 321 set only in explicit Preview data mode)
-  const allFeatures = useMemo(
-    () => (isPreviewMode ? getPreviewBenchmarkAssetMapFeatures() : getStagingAssetMapFeatures()),
-    [isPreviewMode]
-  );
+  const allFeatures = useMemo(() => {
+    if (isForcedEmpty || isErrorState) return [];
+    return isPreviewMode ? getPreviewBenchmarkAssetMapFeatures() : getStagingAssetMapFeatures();
+  }, [isPreviewMode, isForcedEmpty, isErrorState, retryNonce]);
 
   const availableSites = useMemo(() => getAvailableAssetMapSites(allFeatures), [allFeatures]);
 
@@ -123,7 +170,7 @@ export default function AssetMaps() {
     return match && match.hasLocation ? { feature: match, timestamp: Date.now() } : null;
   });
 
-  // Left Features panel: expanded by default on desktop >= 1280px, collapsed below
+  // Left Features panel: expanded by default on desktop >= 1280px, collapsed on tablet / <1280px
   const [leftPanelOpen, setLeftPanelOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
     return window.innerWidth >= 1280;
@@ -162,6 +209,12 @@ export default function AssetMaps() {
     if (!selectedFeatureId) return null;
     return allFeatures.find((f) => f.id === selectedFeatureId) || null;
   }, [allFeatures, selectedFeatureId]);
+
+  // Polite ARIA live announcement when selection changes (Section 15)
+  const liveAnnouncement = useMemo(() => {
+    if (!selectedFeature) return '';
+    return `Selected ${getFeatureTypeAnnouncement(selectedFeature)} ${selectedFeature.code}, ${selectedFeature.site}`;
+  }, [selectedFeature]);
 
   // Sync bidirectional URL parameters (preserving diagnostic params like ?preview=1, ?state=, ?permission=)
   useEffect(() => {
@@ -241,14 +294,20 @@ export default function AssetMaps() {
     setInspectorOpen(false);
   }, []);
 
-  // Selection from Features panel -> fly to & open inspector
-  const handleSelectFromList = useCallback((feature: AssetMapFeature) => {
-    setSelectedFeatureId(feature.id);
-    setInspectorOpen(true);
-    if (feature.hasLocation) {
-      setFlyToTarget({ feature, timestamp: Date.now() });
-    }
-  }, []);
+  // Selection from Features panel -> fly to & open inspector (closes tablet Sheet cleanly)
+  const handleSelectFromList = useCallback(
+    (feature: AssetMapFeature) => {
+      setSelectedFeatureId(feature.id);
+      setInspectorOpen(true);
+      if (isTablet) {
+        setLeftPanelOpen(false);
+      }
+      if (feature.hasLocation) {
+        setFlyToTarget({ feature, timestamp: Date.now() });
+      }
+    },
+    [isTablet]
+  );
 
   // Selection of related feature from inspector -> auto-enable layer if needed, fly & inspect
   const handleSelectRelatedFeature = useCallback(
@@ -288,6 +347,13 @@ export default function AssetMaps() {
     setFitBoundsSignal((n) => n + 1);
   }, []);
 
+  const handleRetryLoad = useCallback(() => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('state');
+    setSearchParams(next, { replace: true });
+    setRetryNonce((n) => n + 1);
+  }, [searchParams, setSearchParams]);
+
   if (!permissions.canViewAssetMaps) {
     return (
       <div
@@ -322,6 +388,7 @@ export default function AssetMaps() {
   const desktopLeftOpen = !isTablet && leftPanelOpen;
   const desktopInspectorOpen = !isTablet && inspectorOpen && Boolean(selectedFeature);
   const toolbarLeftOffset = desktopLeftOpen ? 384 : 12;
+  const showEmptyScopeNotice = !isLoadingState && !isErrorState && counts.totalInScope === 0;
 
   return (
     <div
@@ -330,12 +397,23 @@ export default function AssetMaps() {
     >
       <h1 className="sr-only">Asset Maps</h1>
 
-      {/* Full-bleed Map Canvas */}
+      {/* Polite screen-reader announcement on feature selection */}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+        data-testid="asset-map-live-region"
+      >
+        {liveAnnouncement}
+      </div>
+
+      {/* Full-bleed Map Canvas (always visible even while loading) */}
       <AssetMapCanvas
-        visibleInventory={visibleInventory}
-        visibleEvents={visibleEvents}
+        visibleInventory={isLoadingState ? [] : visibleInventory}
+        visibleEvents={isLoadingState ? [] : visibleEvents}
         basemap={basemap}
-        theme="dark"
+        theme={theme}
         selectedFeatureId={selectedFeatureId}
         hoveredFeatureId={hoveredFeatureId}
         fitBoundsSignal={fitBoundsSignal}
@@ -350,8 +428,83 @@ export default function AssetMaps() {
         onFitToFeaturesClick={handleFitToFeatures}
       />
 
-      {/* Left 360px Collapsible Features Panel (Desktop) */}
-      {desktopLeftOpen ? (
+      {/* Error State Overlay Card (Section 13) */}
+      {isErrorState && (
+        <div
+          style={{ zIndex: MAP_Z_INDEX.rightPanelsAndFloatingIcons }}
+          className="pointer-events-auto absolute inset-0 flex items-center justify-center p-6 bg-black/60"
+          data-testid="asset-maps-error-state"
+        >
+          <div className="max-w-md w-full rounded-xl border border-border bg-card p-6 text-center space-y-3">
+            <div className="size-10 rounded-lg bg-destructive/15 border border-destructive/30 flex items-center justify-center mx-auto text-destructive">
+              <AlertTriangle className="size-5" />
+            </div>
+            <h2 className="text-sm font-semibold text-foreground">
+              Could not load map features
+            </h2>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              The inventory data request did not complete. Retry to reload assets, cables, and
+              devices for this view.
+            </p>
+            <div className="pt-1 flex items-center justify-center gap-2">
+              <Button
+                size="sm"
+                onClick={handleRetryLoad}
+                className="gap-1.5 text-xs cursor-pointer"
+                data-testid="asset-maps-retry-btn"
+              >
+                <RefreshCw className="size-3.5" />
+                <span>Retry</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Empty Scope Overlay Card (Section 13) */}
+      {showEmptyScopeNotice && (
+        <div
+          style={{ zIndex: MAP_Z_INDEX.mapControlsPanel }}
+          className="pointer-events-none absolute inset-0 flex items-center justify-center p-6"
+          data-testid="asset-maps-empty-scope"
+        >
+          <div className="pointer-events-auto max-w-sm w-full rounded-xl border border-border bg-popover p-5 text-center space-y-3">
+            <div className="size-9 rounded-lg bg-muted border border-border flex items-center justify-center mx-auto text-muted-foreground">
+              <MapPinOff className="size-4" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-sm font-semibold text-foreground">No features in this scope</h2>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                No assets, cables, or devices are available for the selected scope.
+              </p>
+            </div>
+            <div className="flex items-center justify-center gap-2 pt-0.5">
+              {siteScope !== 'All sites' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSiteScope('All sites')}
+                  className="text-xs cursor-pointer"
+                >
+                  Show all sites
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => navigate('/assets/poles')}
+                className="gap-1.5 text-xs cursor-pointer"
+              >
+                <span>Open Assets</span>
+                <ArrowRight className="size-3.5" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Left 360px Collapsible Features Panel (Desktop) OR Trigger + Sheet (Tablet) */}
+      {!isErrorState && desktopLeftOpen && (
         <aside
           aria-label="Features"
           style={{ zIndex: MAP_Z_INDEX.rightPanelsAndFloatingIcons }}
@@ -375,9 +528,12 @@ export default function AssetMaps() {
             onHoverFeature={setHoveredFeatureId}
             onCollapse={() => setLeftPanelOpen(false)}
             isPreviewDataMode={isPreviewMode}
+            isLoading={isLoadingState}
           />
         </aside>
-      ) : (
+      )}
+
+      {!isErrorState && !desktopLeftOpen && (
         <div
           style={{ zIndex: MAP_Z_INDEX.toolbarAndLegend }}
           className="pointer-events-auto absolute top-3 left-3"
@@ -387,7 +543,9 @@ export default function AssetMaps() {
             variant="outline"
             size="sm"
             onClick={() => setLeftPanelOpen(true)}
-            className="h-9 px-3 text-xs font-medium gap-2 bg-popover border-border text-foreground hover:bg-muted cursor-pointer"
+            className={`${
+              isTablet ? 'h-11 px-3.5' : 'h-9 px-3'
+            } text-xs font-medium gap-2 bg-popover border-border text-foreground hover:bg-muted cursor-pointer`}
             data-testid="expand-features-panel-btn"
           >
             <PanelLeftOpen className="size-4 text-muted-foreground" />
@@ -399,14 +557,74 @@ export default function AssetMaps() {
         </div>
       )}
 
-      {/* Bottom-left Map Tools Toolbar (Layers, Basemap, Legend, About) */}
+      {/* Tablet Features Sheet: Left 360px Sheet in Landscape, Bottom Sheet in Portrait */}
+      {!isErrorState && isTablet && (
+        <Sheet open={leftPanelOpen} onOpenChange={setLeftPanelOpen}>
+          <SheetContent
+            side={isTabletPortrait ? 'bottom' : 'left'}
+            className={
+              isTabletPortrait
+                ? 'p-0 h-[72vh] rounded-t-2xl bg-popover border-t border-border flex flex-col overflow-hidden'
+                : 'p-0 w-[360px] max-w-[90vw] bg-popover border-r border-border flex flex-col overflow-hidden'
+            }
+            data-testid="asset-map-features-sheet"
+          >
+            <SheetHeader className="px-4 py-3 border-b border-border bg-card text-left pr-10 shrink-0">
+              <SheetTitle className="text-sm font-semibold flex items-center gap-2">
+                <span>Features</span>
+                <span className="font-mono text-xs font-semibold px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border tabular-nums">
+                  {counts.visibleTotal}
+                </span>
+              </SheetTitle>
+            </SheetHeader>
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <AssetMapFeaturesPanel
+                visibleInventory={visibleInventory}
+                groups={groups}
+                counts={counts}
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                withoutLocationOnly={withoutLocationOnly}
+                onToggleWithoutLocation={() => setWithoutLocationOnly((v) => !v)}
+                availableSites={availableSites}
+                activeSiteScope={siteScope}
+                onSiteScopeChange={setSiteScope}
+                selectedFeatureId={selectedFeatureId}
+                hoveredFeatureId={hoveredFeatureId}
+                onSelectFeature={handleSelectFromList}
+                onClearSelection={handleClearSelection}
+                onHoverFeature={setHoveredFeatureId}
+                isPreviewDataMode={isPreviewMode}
+                isLoading={isLoadingState}
+                showHeader={false}
+              />
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
+
+      {/* Bottom-left Map Tools Toolbar (Layers, Basemap, Legend, About) + thin Loading progress bar */}
       <div
         style={{
           zIndex: MAP_Z_INDEX.toolbarAndLegend,
           left: `${toolbarLeftOffset}px`,
         }}
-        className="pointer-events-none absolute bottom-3 transition-[left] duration-200"
+        className="pointer-events-none absolute bottom-3 flex flex-col gap-2 transition-[left] duration-200"
       >
+        {isLoadingState && (
+          <div
+            className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-popover text-xs text-muted-foreground"
+            role="progressbar"
+            aria-label="Loading map features"
+            data-testid="asset-map-loading-bar"
+          >
+            <div className="h-1 w-24 rounded-full bg-muted overflow-hidden">
+              <div className="h-full w-1/2 rounded-full bg-primary animate-pulse" />
+            </div>
+            <span>Loading features…</span>
+          </div>
+        )}
+
         <AssetMapToolbar
           layers={layers}
           layerCounts={counts.layerCounts}
@@ -419,7 +637,7 @@ export default function AssetMaps() {
       </div>
 
       {/* Compact Anchored Preview Card (when marker clicked and inspector not open) */}
-      {selectedFeature && !inspectorOpen && (
+      {!isErrorState && selectedFeature && !inspectorOpen && (
         <AssetMapPreviewCard
           feature={selectedFeature}
           anchorPos={anchorPos}
@@ -431,7 +649,7 @@ export default function AssetMaps() {
       )}
 
       {/* Docked Right 400px Inspector (or Right Sheet on Tablet) */}
-      {selectedFeature && inspectorOpen && (
+      {!isErrorState && selectedFeature && inspectorOpen && (
         <AssetMapInspector
           feature={selectedFeature}
           allFeatures={allFeatures}

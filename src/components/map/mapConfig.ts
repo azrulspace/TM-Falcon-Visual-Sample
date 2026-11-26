@@ -290,3 +290,10 @@ export const NEUTRAL_CLUSTER_COLORS = {
   strokeLight: '#23252a',
   textLight: '#0f1011',
 } as const;
+
+export const MAP_SELECTION_RING_COLORS = {
+  deviceFill: '#2f6fed',
+  deviceStroke: '#4c86f5',
+  eventFill: '#2f6fed',
+  eventStroke: '#ffffff',
+} as const;

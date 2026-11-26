@@ -10,6 +10,7 @@ import {
   CABLE_TYPE_META,
   IS_USING_MAPLIBRE_FALLBACK,
   MAPBOX_TOKEN,
+  MAP_SELECTION_RING_COLORS,
   MAP_Z_INDEX,
   NEUTRAL_CLUSTER_COLORS,
   POINT_ASSET_META,
@@ -565,10 +566,10 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
         source: 'asset-devices-source',
         paint: {
           'circle-radius': 0,
-          'circle-color': '#2f6fed',
+          'circle-color': MAP_SELECTION_RING_COLORS.deviceFill,
           'circle-opacity': 0.2,
           'circle-stroke-width': 0,
-          'circle-stroke-color': '#4c86f5',
+          'circle-stroke-color': MAP_SELECTION_RING_COLORS.deviceStroke,
         },
       });
     }
@@ -600,10 +601,10 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
         source: 'asset-events-source',
         paint: {
           'circle-radius': 0,
-          'circle-color': '#2f6fed',
+          'circle-color': MAP_SELECTION_RING_COLORS.eventFill,
           'circle-opacity': 0.25,
           'circle-stroke-width': 2,
-          'circle-stroke-color': '#ffffff',
+          'circle-stroke-color': MAP_SELECTION_RING_COLORS.eventStroke,
         },
       });
     }
