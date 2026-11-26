@@ -20,6 +20,7 @@ import {
 } from '@/lib/gisMapUtils';
 import { OVERVIEW_Z_INDEX } from './overviewLayers';
 import { hideMapPoiLayers } from '@/components/map/mapConfig';
+import { ensureMapLibreWorker } from '@/components/map/initMapLibre';
 
 export interface HoverTooltipData {
   id: string;
@@ -697,6 +698,7 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = ({
           'bottom-right'
         );
       } else {
+        ensureMapLibreWorker();
         MarkerCtor = maplibregl.Marker;
         mapInstance = new maplibregl.Map({
           container,

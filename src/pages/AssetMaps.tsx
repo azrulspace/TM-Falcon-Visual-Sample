@@ -288,11 +288,18 @@ export default function AssetMaps() {
     []
   );
 
-  // Selection from map canvas -> compact anchored preview card
-  const handleSelectFromMap = useCallback((featureId: string) => {
-    setSelectedFeatureId(featureId);
-    setInspectorOpen(false);
-  }, []);
+  // Selection from map canvas -> fly camera to feature & open inspector directly
+  const handleSelectFromMap = useCallback(
+    (featureId: string) => {
+      const target = allFeatures.find((f) => f.id === featureId || f.code === featureId);
+      setSelectedFeatureId(featureId);
+      setInspectorOpen(true);
+      if (target && target.hasLocation) {
+        setFlyToTarget({ feature: target, timestamp: Date.now() });
+      }
+    },
+    [allFeatures]
+  );
 
   // Selection from Features panel -> fly to & open inspector (closes tablet Sheet cleanly)
   const handleSelectFromList = useCallback(

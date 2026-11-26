@@ -1,4 +1,8 @@
-import { POINT_ASSET_META, type PointAssetCode } from './mapConfig';
+import {
+  NEUTRAL_CLUSTER_COLORS,
+  POINT_ASSET_META,
+  type PointAssetCode,
+} from './mapConfig';
 
 export interface SpriteImageData {
   width: number;
@@ -233,6 +237,46 @@ export function createEventSeveritySprite(severity: EventSpriteSeverity): Sprite
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('!', cx, cy + 1);
+
+  const imgData = ctx.getImageData(0, 0, size, size);
+  return { width: size, height: size, data: new Uint8Array(imgData.data.buffer) };
+}
+
+/**
+ * Renders a 2x Retina neutral cluster circle badge with count text directly onto a canvas
+ * sprite so cluster counts never depend on an external vector `glyphs` PBF server.
+ */
+export function createClusterBadgeSprite(
+  countLabel: string,
+  theme: 'dark' | 'light' = 'dark'
+): SpriteImageData | null {
+  if (typeof document === 'undefined') return null;
+  const digits = countLabel.length;
+  const radius = digits >= 3 ? 21 : digits === 2 ? 19 : 17;
+  const size = 56;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const cx = size / 2;
+  const cy = size / 2;
+  const isDark = theme === 'dark';
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.fillStyle = isDark ? NEUTRAL_CLUSTER_COLORS.fillDark : NEUTRAL_CLUSTER_COLORS.fillLight;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = isDark ? NEUTRAL_CLUSTER_COLORS.strokeDark : NEUTRAL_CLUSTER_COLORS.strokeLight;
+  ctx.stroke();
+
+  ctx.fillStyle = isDark ? NEUTRAL_CLUSTER_COLORS.textDark : NEUTRAL_CLUSTER_COLORS.textLight;
+  ctx.font = '700 22px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(countLabel, cx, cy + 1);
 
   const imgData = ctx.getImageData(0, 0, size, size);
   return { width: size, height: size, data: new Uint8Array(imgData.data.buffer) };

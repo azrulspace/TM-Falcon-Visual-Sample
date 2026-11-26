@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState, memo } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { AlertTriangle, Maximize2 } from 'lucide-react';
+import { AlertTriangle, Maximize2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import { ensureMapLibreWorker } from '@/components/map/initMapLibre';
 import {
   ASSET_MAP_CLUSTER_CONFIG,
   CABLE_TYPE_META,
@@ -12,13 +13,17 @@ import {
   MAPBOX_TOKEN,
   MAP_SELECTION_RING_COLORS,
   MAP_Z_INDEX,
-  NEUTRAL_CLUSTER_COLORS,
   POINT_ASSET_META,
+  TILE_ERROR_CONFIG,
+  computeCameraOverlayPadding,
   getSharedMapStyle,
   hideMapPoiLayers,
   type BasemapMode,
 } from '@/components/map/mapConfig';
-import { registerAssetMapSprites } from '@/components/map/mapSprites';
+import {
+  createClusterBadgeSprite,
+  registerAssetMapSprites,
+} from '@/components/map/mapSprites';
 import type {
   AssetMapFeature,
   CableMapFeature,
@@ -60,6 +65,26 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+function isBasemapTileError(err: any): boolean {
+  if (!err) return false;
+  const sourceId = String(err.sourceId || '');
+  if (sourceId.startsWith('asset-')) return false;
+  if (
+    sourceId.startsWith('esri-') ||
+    sourceId.startsWith('carto-') ||
+    sourceId === 'composite' ||
+    sourceId === 'mapbox-satellite'
+  ) {
+    return true;
+  }
+  const status = err?.error?.status;
+  const url = String(err?.error?.url || err?.tile?.tileID || '');
+  if (typeof status === 'number' && status >= 400 && url.length > 0) {
+    return true;
+  }
+  return false;
+}
+
 function buildPointAssetsGeoJson(features: AssetMapFeature[]) {
   const points = features.filter(
     (f): f is PointAssetMapFeature => f.kind === 'asset' && f.hasLocation && Boolean(f.coordinates)
@@ -71,6 +96,7 @@ function buildPointAssetsGeoJson(features: AssetMapFeature[]) {
       id: idx + 1,
       geometry: {
         type: 'Point' as const,
+        // GeoJSON / MapLibre strictly require [longitude, latitude]
         coordinates: [p.coordinates!.lng, p.coordinates!.lat],
       },
       properties: {
@@ -185,8 +211,14 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
   const styleReadyRef = useRef(false);
   const styleKeyRef = useRef(`${basemap}:${theme}`);
   const initialFitDoneRef = useRef(false);
+  const pendingFlyToRef = useRef<AssetMapCanvasProps['flyToTarget']>(null);
+  const lastFlyToExecutedAtRef = useRef<number>(0);
 
+  // Honest tile error tracking (sliding window + auto-recovery per W3)
   const [tileWarning, setTileWarning] = useState(false);
+  const tileErrorTimestampsRef = useRef<number[]>([]);
+  const basemapTilesLoadedRef = useRef(false);
+
   const [hoverTooltip, setHoverTooltip] = useState<HoverTooltipState | null>(null);
   const hoverOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -202,6 +234,8 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
   hoveredIdRef.current = hoveredFeatureId;
   const themeRef = useRef(theme);
   themeRef.current = theme;
+  const basemapRef = useRef(basemap);
+  basemapRef.current = basemap;
   const leftOpenRef = useRef(leftPanelOpen);
   leftOpenRef.current = leftPanelOpen;
   const rightOpenRef = useRef(rightInspectorOpen);
@@ -267,6 +301,51 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
     }
   };
 
+  const getCurrentPadding = () =>
+    computeCameraOverlayPadding({
+      leftPanelOpen: leftOpenRef.current,
+      rightInspectorOpen: rightOpenRef.current,
+    });
+
+  const executeFlyTo = (map: any, feature: AssetMapFeature) => {
+    if (!map || !feature) return;
+    lastFlyToExecutedAtRef.current = Date.now();
+    const duration = prefersReducedMotion() ? 0 : 750;
+    const padding = getCurrentPadding();
+
+    if (feature.kind === 'cable' && feature.path && feature.path.length > 0) {
+      let minLng = Infinity;
+      let maxLng = -Infinity;
+      let minLat = Infinity;
+      let maxLat = -Infinity;
+      for (const [lng, lat] of feature.path) {
+        if (lng < minLng) minLng = lng;
+        if (lng > maxLng) maxLng = lng;
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+      }
+      map.fitBounds(
+        [
+          [minLng, minLat],
+          [maxLng, maxLat],
+        ],
+        { padding, maxZoom: 16.5, duration }
+      );
+      return;
+    }
+
+    const center = getFeatureCenterLngLat(feature);
+    if (!center) return;
+    const targetZoom = Math.max(map.getZoom(), ASSET_MAP_CLUSTER_CONFIG.clusterMaxZoom + 1.5);
+    map.flyTo({
+      center,
+      zoom: Math.min(targetZoom, 17.5),
+      duration,
+      padding,
+      essential: true,
+    });
+  };
+
   const fitBoundsToVisible = (animate: boolean) => {
     const map = mapRef.current;
     if (!map) return;
@@ -295,13 +374,8 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
       if (lat > maxLat) maxLat = lat;
     }
 
-    const duration = !animate || prefersReducedMotion() ? 0 : 850;
-    const padding = {
-      top: 48,
-      bottom: 84,
-      left: leftOpenRef.current ? 388 : 48,
-      right: rightOpenRef.current ? 428 : 64,
-    };
+    const duration = !animate || prefersReducedMotion() ? 0 : 750;
+    const padding = getCurrentPadding();
 
     if (minLng === maxLng && minLat === maxLat) {
       map.flyTo({ center: [minLng, minLat], zoom: 16.2, duration, padding });
@@ -314,42 +388,36 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
           [minLng, minLat],
           [maxLng, maxLat],
         ],
-        { padding, maxZoom: 16.5, duration }
+        { padding, maxZoom: 16.2, duration }
       );
     } catch {
       // ignore if map container not laid out yet
     }
   };
 
-  // Sync paint expressions for selection ring & slight muting without re-creating layers (Section 7.7)
+  // Sync paint expressions for crisp 2px primary selection ring (no glow) + slight muting (W2)
   const syncSelectionAndHoverPaint = (map: any) => {
     if (!map || !styleReadyRef.current) return;
     const selId = selectedIdRef.current || '';
     const hovId = hoveredIdRef.current || '';
     const hasSelection = Boolean(selId);
 
-    // Point assets selection/hover ring + mild muting of non-selected
+    // Point assets: crisp 2px primary selection ring (no glow) + slight muting of non-selected
     if (map.getLayer('asset-unclustered-ring')) {
       map.setPaintProperty('asset-unclustered-ring', 'circle-radius', [
         'case',
         ['==', ['get', 'featureId'], selId],
-        19,
-        ['==', ['get', 'featureId'], hovId],
         16,
-        0,
-      ]);
-      map.setPaintProperty('asset-unclustered-ring', 'circle-opacity', [
-        'case',
-        ['==', ['get', 'featureId'], selId],
-        0.3,
         ['==', ['get', 'featureId'], hovId],
-        0.2,
+        15,
         0,
       ]);
+      map.setPaintProperty('asset-unclustered-ring', 'circle-opacity', 0);
+      map.setPaintProperty('asset-unclustered-ring', 'circle-stroke-color', MAP_SELECTION_RING_COLORS.primary);
       map.setPaintProperty('asset-unclustered-ring', 'circle-stroke-width', [
         'case',
         ['==', ['get', 'featureId'], selId],
-        2.5,
+        2,
         ['==', ['get', 'featureId'], hovId],
         1.5,
         0,
@@ -366,8 +434,8 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
               ['==', ['get', 'featureId'], selId],
               1,
               ['==', ['get', 'featureId'], hovId],
-              0.95,
-              0.68,
+              0.92,
+              0.55,
             ]
           : 1
       );
@@ -392,55 +460,83 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
               ['==', ['get', 'featureId'], selId],
               1,
               ['==', ['get', 'featureId'], hovId],
-              0.95,
-              0.55,
+              0.92,
+              0.48,
             ]
           : 0.9
       );
     }
 
-    // Device markers ring
+    // Device markers: crisp 2px primary ring (no glow)
     if (map.getLayer('asset-devices-ring')) {
       map.setPaintProperty('asset-devices-ring', 'circle-radius', [
         'case',
         ['==', ['get', 'featureId'], selId],
-        22,
+        20,
         ['==', ['get', 'featureId'], hovId],
-        19,
+        18,
         0,
       ]);
+      map.setPaintProperty('asset-devices-ring', 'circle-opacity', 0);
+      map.setPaintProperty('asset-devices-ring', 'circle-stroke-color', MAP_SELECTION_RING_COLORS.primary);
       map.setPaintProperty('asset-devices-ring', 'circle-stroke-width', [
         'case',
         ['==', ['get', 'featureId'], selId],
-        2.5,
+        2,
         ['==', ['get', 'featureId'], hovId],
         1.5,
         0,
       ]);
     }
+    if (map.getLayer('asset-devices-icons')) {
+      map.setPaintProperty(
+        'asset-devices-icons',
+        'icon-opacity',
+        hasSelection
+          ? [
+              'case',
+              ['==', ['get', 'featureId'], selId],
+              1,
+              ['==', ['get', 'featureId'], hovId],
+              0.92,
+              0.55,
+            ]
+          : 1
+      );
+    }
 
-    // Events markers ring
+    // Events markers ring: crisp 2px primary ring (no glow)
     if (map.getLayer('asset-events-ring')) {
       map.setPaintProperty('asset-events-ring', 'circle-radius', [
         'case',
         ['==', ['get', 'featureId'], selId],
-        21,
-        ['==', ['get', 'featureId'], hovId],
         18,
+        ['==', ['get', 'featureId'], hovId],
+        16,
+        0,
+      ]);
+      map.setPaintProperty('asset-events-ring', 'circle-opacity', 0);
+      map.setPaintProperty('asset-events-ring', 'circle-stroke-color', MAP_SELECTION_RING_COLORS.primary);
+      map.setPaintProperty('asset-events-ring', 'circle-stroke-width', [
+        'case',
+        ['==', ['get', 'featureId'], selId],
+        2,
+        ['==', ['get', 'featureId'], hovId],
+        1.5,
         0,
       ]);
     }
   };
 
-  // Attach all GeoJSON sources & layers (called on load and after basemap style switches)
+  // Attach all GeoJSON sources & layers (called on load and after every basemap/theme style load)
   const attachDataLayers = (map: any) => {
     if (!map) return;
     hideMapPoiLayers(map);
     registerAssetMapSprites(map);
 
-    const isDark = themeRef.current === 'dark';
+    const clusterPrefix = themeRef.current === 'dark' ? 'cluster-badge-dark-' : 'cluster-badge-light-';
 
-    // 1. Cables source & line layers (drawn UNDER points per Section 7.5)
+    // 1. Cables source & line layers (drawn UNDER points)
     if (!map.getSource('asset-cables-source')) {
       map.addSource('asset-cables-source', {
         type: 'geojson',
@@ -448,7 +544,6 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
       });
     }
     if (!map.getLayer('asset-cables-hit')) {
-      // Wide invisible hit area for effortless cable hovering & clicking
       map.addLayer({
         id: 'asset-cables-hit',
         type: 'line',
@@ -476,7 +571,7 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
       });
     }
 
-    // 2. Clustered Point Assets source & layers (neutral cluster styling per Section 7.3)
+    // 2. Clustered Point Assets source & layers (canvas cluster sprites, zero `glyphs` dependency)
     if (!map.getSource('asset-points-source')) {
       map.addSource('asset-points-source', {
         type: 'geojson',
@@ -486,39 +581,17 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
         clusterRadius: ASSET_MAP_CLUSTER_CONFIG.clusterRadius,
       });
     }
-    if (!map.getLayer('asset-clusters-circle')) {
+    if (!map.getLayer('asset-clusters-symbol')) {
       map.addLayer({
-        id: 'asset-clusters-circle',
-        type: 'circle',
-        source: 'asset-points-source',
-        filter: ['has', 'point_count'],
-        paint: {
-          'circle-color': isDark
-            ? NEUTRAL_CLUSTER_COLORS.fillDark
-            : NEUTRAL_CLUSTER_COLORS.fillLight,
-          'circle-stroke-color': isDark
-            ? NEUTRAL_CLUSTER_COLORS.strokeDark
-            : NEUTRAL_CLUSTER_COLORS.strokeLight,
-          'circle-stroke-width': 2,
-          'circle-radius': ['step', ['get', 'point_count'], 16, 20, 20, 100, 24],
-        },
-      });
-    }
-    if (!map.getLayer('asset-clusters-count')) {
-      map.addLayer({
-        id: 'asset-clusters-count',
+        id: 'asset-clusters-symbol',
         type: 'symbol',
         source: 'asset-points-source',
         filter: ['has', 'point_count'],
         layout: {
-          'text-field': ['get', 'point_count_abbreviated'],
-          'text-size': 12,
-          'text-allow-overlap': true,
-        },
-        paint: {
-          'text-color': isDark
-            ? NEUTRAL_CLUSTER_COLORS.textDark
-            : NEUTRAL_CLUSTER_COLORS.textLight,
+          'icon-image': ['concat', clusterPrefix, ['to-string', ['get', 'point_count_abbreviated']]],
+          'icon-size': 1,
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
         },
       });
     }
@@ -530,10 +603,10 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
         filter: ['!', ['has', 'point_count']],
         paint: {
           'circle-radius': 0,
-          'circle-color': ['get', 'ringColor'],
+          'circle-color': MAP_SELECTION_RING_COLORS.primary,
           'circle-opacity': 0,
           'circle-stroke-width': 0,
-          'circle-stroke-color': ['get', 'ringColor'],
+          'circle-stroke-color': MAP_SELECTION_RING_COLORS.primary,
         },
       });
     }
@@ -552,7 +625,7 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
       });
     }
 
-    // 3. Devices GeoJSON source & symbol layer (with non-color state rings)
+    // 3. Devices GeoJSON source & symbol layer
     if (!map.getSource('asset-devices-source')) {
       map.addSource('asset-devices-source', {
         type: 'geojson',
@@ -566,10 +639,10 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
         source: 'asset-devices-source',
         paint: {
           'circle-radius': 0,
-          'circle-color': MAP_SELECTION_RING_COLORS.deviceFill,
-          'circle-opacity': 0.2,
+          'circle-color': MAP_SELECTION_RING_COLORS.primary,
+          'circle-opacity': 0,
           'circle-stroke-width': 0,
-          'circle-stroke-color': MAP_SELECTION_RING_COLORS.deviceStroke,
+          'circle-stroke-color': MAP_SELECTION_RING_COLORS.primary,
         },
       });
     }
@@ -601,10 +674,10 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
         source: 'asset-events-source',
         paint: {
           'circle-radius': 0,
-          'circle-color': MAP_SELECTION_RING_COLORS.eventFill,
-          'circle-opacity': 0.25,
-          'circle-stroke-width': 2,
-          'circle-stroke-color': MAP_SELECTION_RING_COLORS.eventStroke,
+          'circle-color': MAP_SELECTION_RING_COLORS.primary,
+          'circle-opacity': 0,
+          'circle-stroke-width': 0,
+          'circle-stroke-color': MAP_SELECTION_RING_COLORS.primary,
         },
       });
     }
@@ -647,7 +720,7 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
           container,
           style: getSharedMapStyle(basemap, theme) as string,
           center: [101.463, 2.9225],
-          zoom: 13.5,
+          zoom: 14.5,
           maxZoom: 20,
           attributionControl: false,
         });
@@ -664,11 +737,12 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
           'bottom-right'
         );
       } else {
+        ensureMapLibreWorker();
         mapInstance = new maplibregl.Map({
           container,
           style: getSharedMapStyle(basemap, theme) as any,
           center: [101.463, 2.9225],
-          zoom: 13.5,
+          zoom: 14.5,
           maxZoom: 20,
           attributionControl: false,
         });
@@ -687,6 +761,21 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
       }
 
       mapRef.current = mapInstance;
+      // Expose read-only map reference for automated viewport/rendered-feature tests
+      (container as any).__falconMap = mapInstance;
+
+      // Dynamically generate crisp Retina 2x cluster count badges on demand (zero external glyphs)
+      mapInstance.on('styleimagemissing', (e: any) => {
+        const imageId = String(e?.id || '');
+        if (imageId.startsWith('cluster-badge-dark-') || imageId.startsWith('cluster-badge-light-')) {
+          const isDark = imageId.startsWith('cluster-badge-dark-');
+          const label = imageId.replace(/^cluster-badge-(?:dark|light)-/, '');
+          const sprite = createClusterBadgeSprite(label, isDark ? 'dark' : 'light');
+          if (sprite && !mapInstance.hasImage(imageId)) {
+            mapInstance.addImage(imageId, sprite, { pixelRatio: 2 });
+          }
+        }
+      });
 
       mapInstance.on('style.load', () => {
         styleReadyRef.current = true;
@@ -698,19 +787,52 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
         attachDataLayers(mapInstance);
         if (!initialFitDoneRef.current) {
           initialFitDoneRef.current = true;
-          fitBoundsToVisible(false);
+          if (pendingFlyToRef.current) {
+            const target = pendingFlyToRef.current;
+            pendingFlyToRef.current = null;
+            executeFlyTo(mapInstance, target.feature);
+          } else {
+            fitBoundsToVisible(false);
+          }
         }
         emitSelectedAnchor();
       });
 
-      // Tile error resilience (Section 13: notice without hiding data layers)
+      // Auto-clear tile warning whenever basemap raster tiles recover and load cleanly (W3)
+      mapInstance.on('sourcedata', (e: any) => {
+        const sid = String(e?.sourceId || '');
+        if (
+          e?.isSourceLoaded &&
+          sid &&
+          !sid.startsWith('asset-') &&
+          (sid.startsWith('esri-') || sid.startsWith('carto-') || sid === 'composite')
+        ) {
+          basemapTilesLoadedRef.current = true;
+          tileErrorTimestampsRef.current = [];
+          setTileWarning(false);
+        }
+      });
+
+      // Honest tile failure detection: only surface alert on repeated raster tile errors (W3)
       mapInstance.on('error', (err: any) => {
-        if (err?.sourceId && String(err.sourceId).includes('asset-')) return;
-        setTileWarning(true);
+        if (!isBasemapTileError(err)) return;
+        const now = Date.now();
+        tileErrorTimestampsRef.current = tileErrorTimestampsRef.current
+          .filter((t) => now - t <= TILE_ERROR_CONFIG.windowMs)
+          .concat(now);
+
+        const failureCount = tileErrorTimestampsRef.current.length;
+        const threshold = basemapTilesLoadedRef.current
+          ? TILE_ERROR_CONFIG.thresholdCount * 2
+          : TILE_ERROR_CONFIG.thresholdCount;
+
+        if (failureCount >= threshold) {
+          setTileWarning(true);
+        }
       });
 
       // Click cluster -> zoom in smoothly to expansion zoom
-      mapInstance.on('click', 'asset-clusters-circle', (e: any) => {
+      mapInstance.on('click', 'asset-clusters-symbol', (e: any) => {
         const feature = e.features?.[0];
         if (!feature) return;
         e.originalEvent?.stopPropagation?.();
@@ -723,6 +845,7 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
             center: feature.geometry.coordinates,
             zoom: Math.min(zoom + 0.5, 18),
             duration: prefersReducedMotion() ? 0 : 450,
+            padding: getCurrentPadding(),
           });
         };
 
@@ -734,10 +857,10 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
         }
       });
 
-      mapInstance.on('mouseenter', 'asset-clusters-circle', () => {
+      mapInstance.on('mouseenter', 'asset-clusters-symbol', () => {
         mapInstance.getCanvas().style.cursor = 'pointer';
       });
-      mapInstance.on('mouseleave', 'asset-clusters-circle', () => {
+      mapInstance.on('mouseleave', 'asset-clusters-symbol', () => {
         mapInstance.getCanvas().style.cursor = '';
       });
 
@@ -782,10 +905,10 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
         });
       }
 
-      // Click empty map closes preview card / clears selection
+      // Click empty map clears selection
       mapInstance.on('click', (e: any) => {
         const existingLayers = [
-          'asset-clusters-circle',
+          'asset-clusters-symbol',
           ...interactiveLayers,
         ].filter((id) => Boolean(mapInstance.getLayer(id)));
         const hits =
@@ -822,6 +945,7 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
       if (resizeObserver) resizeObserver.disconnect();
       if (hoverOpenTimerRef.current) clearTimeout(hoverOpenTimerRef.current);
       if (hoverCloseTimerRef.current) clearTimeout(hoverCloseTimerRef.current);
+      if (container) delete (container as any).__falconMap;
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
@@ -837,6 +961,8 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
     if (!map || styleKeyRef.current === nextKey) return;
     styleKeyRef.current = nextKey;
     styleReadyRef.current = false;
+    basemapTilesLoadedRef.current = false;
+    tileErrorTimestampsRef.current = [];
     setTileWarning(false);
     map.setStyle(getSharedMapStyle(basemap, theme) as any);
   }, [basemap, theme]);
@@ -872,50 +998,44 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
     }
   }, [fitBoundsSignal]);
 
-  // 6. Fly to selected feature (respecting reduced motion & panel padding)
+  // 6. Fly to selected feature (respecting reduced motion & live overlay padding)
   useEffect(() => {
+    if (!flyToTarget) return;
     const map = mapRef.current;
-    if (!map || !flyToTarget) return;
-    const feature = flyToTarget.feature;
-    const duration = prefersReducedMotion() ? 0 : 950;
-    const padding = {
-      top: 120,
-      bottom: 84,
-      left: leftOpenRef.current ? 388 : 48,
-      right: rightOpenRef.current ? 428 : 64,
-    };
-
-    if (feature.kind === 'cable' && feature.path && feature.path.length > 0) {
-      let minLng = Infinity;
-      let maxLng = -Infinity;
-      let minLat = Infinity;
-      let maxLat = -Infinity;
-      for (const [lng, lat] of feature.path) {
-        if (lng < minLng) minLng = lng;
-        if (lng > maxLng) maxLng = lng;
-        if (lat < minLat) minLat = lat;
-        if (lat > maxLat) maxLat = lat;
-      }
-      map.fitBounds(
-        [
-          [minLng, minLat],
-          [maxLng, maxLat],
-        ],
-        { padding, maxZoom: 16.5, duration }
-      );
+    if (!map || !styleReadyRef.current) {
+      pendingFlyToRef.current = flyToTarget;
       return;
     }
-
-    const center = getFeatureCenterLngLat(feature);
-    if (!center) return;
-    map.flyTo({
-      center,
-      zoom: Math.max(map.getZoom(), ASSET_MAP_CLUSTER_CONFIG.clusterMaxZoom + 1.5),
-      duration,
-      padding,
-      essential: true,
-    });
+    executeFlyTo(map, flyToTarget.feature);
   }, [flyToTarget]);
+
+  // 7. Keep camera padding synchronized when overlays open, close, or collapse
+  //    Skip if executeFlyTo just started (flyTo already uses the updated padding and easeTo would cancel it).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleReadyRef.current) return;
+    if (Date.now() - lastFlyToExecutedAtRef.current < 900) return;
+    const padding = getCurrentPadding();
+    try {
+      map.easeTo({
+        padding,
+        duration: prefersReducedMotion() ? 0 : 220,
+      });
+    } catch {
+      // ignore during teardown
+    }
+  }, [leftPanelOpen, rightInspectorOpen]);
+
+  const handleRetryTiles = () => {
+    const map = mapRef.current;
+    tileErrorTimestampsRef.current = [];
+    basemapTilesLoadedRef.current = false;
+    setTileWarning(false);
+    if (map) {
+      styleReadyRef.current = false;
+      map.setStyle(getSharedMapStyle(basemapRef.current, themeRef.current) as any);
+    }
+  };
 
   return (
     <div
@@ -927,26 +1047,30 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
     >
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Tile failure non-blocking notice (Section 13) */}
+      {/* Honest persistent tile failure alert with Retry (W3) */}
       {tileWarning && (
         <div
           style={{ zIndex: MAP_Z_INDEX.toolbarAndLegend }}
-          className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-popover text-xs text-foreground"
-          role="status"
+          className="absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2.5 px-3 py-2 rounded-lg border border-border bg-popover text-xs text-foreground"
+          role="alert"
+          data-testid="tile-failure-alert"
         >
-          <AlertTriangle className="size-3.5 text-amber-500 shrink-0" />
-          <span>Map imagery tiles failed to load. Asset data layers remain active.</span>
-          <button
+          <AlertTriangle className="size-4 text-amber-500 shrink-0" />
+          <span>Map imagery tiles could not load.</span>
+          <Button
             type="button"
-            onClick={() => setTileWarning(false)}
-            className="text-primary font-medium hover:underline cursor-pointer"
+            variant="outline"
+            size="sm"
+            onClick={handleRetryTiles}
+            className="h-7 px-2.5 text-xs gap-1.5 bg-card border-border cursor-pointer"
           >
-            Dismiss
-          </button>
+            <RefreshCw className="size-3" />
+            <span>Retry</span>
+          </Button>
         </div>
       )}
 
-      {/* Fit to features control positioned above bottom-right native zoom/scale controls */}
+      {/* Fit to features control positioned cleanly in bottom-right control stack */}
       <div
         style={{ zIndex: MAP_Z_INDEX.toolbarAndLegend }}
         className="absolute right-3 bottom-[152px] pointer-events-auto"
@@ -972,16 +1096,6 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
         </Tooltip>
       </div>
 
-      {/* Fallback attribution badge offset cleanly above bottom-left toolbar */}
-      {IS_USING_MAPLIBRE_FALLBACK && (
-        <div
-          style={{ zIndex: MAP_Z_INDEX.markers }}
-          className="pointer-events-none absolute left-3 bottom-[62px] px-2 py-0.5 rounded-md bg-popover border border-border text-xs text-muted-foreground"
-        >
-          Esri Imagery · MapLibre
-        </div>
-      )}
-
       {/* Code-only hover tooltip (no popup, pointer-events: none, zIndex below overlays) */}
       {hoverTooltip && (
         <div
@@ -1002,4 +1116,3 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
 };
 
 export const AssetMapCanvas = memo(AssetMapCanvasInner);
-export default AssetMapCanvas;

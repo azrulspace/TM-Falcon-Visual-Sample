@@ -26,6 +26,45 @@ export const ASSET_MAP_CLUSTER_CONFIG = {
 
 export const ASSET_MAP_SEARCH_DEBOUNCE_MS = 200;
 
+export const TILE_ERROR_CONFIG = {
+  /** Sliding window (ms) for counting repeated basemap tile failures (W3) */
+  windowMs: 10_000,
+  /** Minimum tile failures inside window before surfacing the tile alert */
+  thresholdCount: 3,
+} as const;
+
+export const ASSET_MAP_OVERLAY_CONFIG = {
+  /** Uniform overlay margin in px (Section 4.1) */
+  marginPx: 16,
+  /** Left Features panel width in px */
+  featuresPanelWidth: 360,
+  /** Right compact Inspector width in px */
+  inspectorWidth: 360,
+  /** Maximum fraction of map width that open overlays may cover before auto-collapsing Features */
+  maxOverlayCoverageRatio: 0.45,
+} as const;
+
+export interface CameraOverlayPadding {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+export function computeCameraOverlayPadding(opts: {
+  leftPanelOpen: boolean;
+  rightInspectorOpen: boolean;
+  isTablet?: boolean;
+}): CameraOverlayPadding {
+  const m = ASSET_MAP_OVERLAY_CONFIG.marginPx;
+  return {
+    top: m + 8,
+    bottom: 76,
+    left: !opts.isTablet && opts.leftPanelOpen ? ASSET_MAP_OVERLAY_CONFIG.featuresPanelWidth + m * 2 : m + 8,
+    right: !opts.isTablet && opts.rightInspectorOpen ? ASSET_MAP_OVERLAY_CONFIG.inspectorWidth + m * 2 : m + 48,
+  };
+}
+
 export const MAPBOX_TOKEN =
   (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_MAPBOX_TOKEN?.trim()) || '';
 
@@ -292,8 +331,9 @@ export const NEUTRAL_CLUSTER_COLORS = {
 } as const;
 
 export const MAP_SELECTION_RING_COLORS = {
+  primary: '#2f6fed',
   deviceFill: '#2f6fed',
-  deviceStroke: '#4c86f5',
+  deviceStroke: '#2f6fed',
   eventFill: '#2f6fed',
-  eventStroke: '#ffffff',
+  eventStroke: '#2f6fed',
 } as const;
