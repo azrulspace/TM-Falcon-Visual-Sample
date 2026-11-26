@@ -7,7 +7,7 @@ import {
   Pencil,
   MoreHorizontal,
   Copy,
-  ExternalLink,
+  Map as MapIcon,
   Trash2,
   RotateCcw,
   Cpu,
@@ -186,7 +186,17 @@ export const PoleDetailHeader: React.FC<PoleDetailHeaderProps> = ({
         </div>
 
         {/* Right Action Cluster (No prominent red button — Delete lives inside More menu) */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate(`/assets/maps?feature=${encodeURIComponent(pole.identifier)}`)}
+            className="h-9 px-3 text-xs gap-1.5 bg-card border-border cursor-pointer"
+            data-testid="pole-view-on-map-btn"
+          >
+            <MapIcon className="size-3.5 text-primary" />
+            <span>View on map</span>
+          </Button>
           {!isDeleted && (
             <>
               <Tooltip>
@@ -271,10 +281,17 @@ export const PoleDetailHeader: React.FC<PoleDetailHeaderProps> = ({
                 <span>Copy link</span>
               </DropdownMenuItem>
               <DropdownMenuItem
+                onClick={() => navigate(`/assets/maps?feature=${encodeURIComponent(pole.identifier)}`)}
+                className="gap-2 text-xs cursor-pointer"
+              >
+                <MapIcon className="size-3.5" />
+                <span>View on Asset Maps</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
                 onClick={() => navigate(`/overview?asset=${encodeURIComponent(pole.identifier)}`)}
                 className="gap-2 text-xs cursor-pointer"
               >
-                <ExternalLink className="size-3.5" />
+                <MapIcon className="size-3.5" />
                 <span>Open on Overview map</span>
               </DropdownMenuItem>
               {pole.location && (

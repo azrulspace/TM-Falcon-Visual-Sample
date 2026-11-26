@@ -219,6 +219,19 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
 
         {/* Primary & Secondary Actions */}
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              navigate(`/assets/maps?feature=${encodeURIComponent(device.identifier)}`)
+            }
+            className="h-8 px-3 text-xs gap-1.5 border-border bg-card hover:bg-muted font-medium cursor-pointer"
+            data-testid="device-view-on-map-btn"
+          >
+            <MapIcon className="size-3.5 text-primary" />
+            <span>View on map</span>
+          </Button>
+
           {device.type?.toLowerCase().includes('camera') && (
             <Button
               variant="outline"
@@ -304,6 +317,15 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
                   <span>Open pole {device.installedPoleId}</span>
                 </DropdownMenuItem>
               )}
+              <DropdownMenuItem
+                onClick={() =>
+                  navigate(`/assets/maps?feature=${encodeURIComponent(device.identifier)}`)
+                }
+                className="gap-2 cursor-pointer"
+              >
+                <MapIcon className="size-3.5" />
+                <span>View on Asset Maps</span>
+              </DropdownMenuItem>
               {device.location && (
                 <DropdownMenuItem
                   onClick={() =>
