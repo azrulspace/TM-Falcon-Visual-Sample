@@ -28,19 +28,27 @@ export function createPointAssetSprite(kind: PointAssetCode): SpriteImageData | 
   const cy = size / 2;
   const r = 17;
 
-  // Base circle
+  // Unified icon container anatomy for map markers (Section 5.2 & 5.6):
+  // High-contrast obsidian base + low-opacity categorical tint + crisp hue border + glyph in type hue
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = '#161718';
+  ctx.fill();
+
+  ctx.save();
+  ctx.globalAlpha = 0.24;
   ctx.fillStyle = meta.canvasColor;
   ctx.fill();
+  ctx.restore();
+
   ctx.lineWidth = 2.5;
-  ctx.strokeStyle = '#ffffff';
+  ctx.strokeStyle = meta.canvasRingColor;
   ctx.stroke();
 
-  // Type-distinct inner glyph
-  ctx.strokeStyle = '#ffffff';
-  ctx.fillStyle = '#ffffff';
-  ctx.lineWidth = 2;
+  // Type-distinct inner glyph in bright categorical hue
+  ctx.strokeStyle = meta.canvasRingColor;
+  ctx.fillStyle = meta.canvasRingColor;
+  ctx.lineWidth = 2.2;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 

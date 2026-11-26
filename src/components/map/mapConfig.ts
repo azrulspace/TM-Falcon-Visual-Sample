@@ -243,8 +243,8 @@ export const POINT_ASSET_META: Record<PointAssetCode, AssetSymbolMeta> = {
     canvasColor: '#7c3aed',
     canvasRingColor: '#a78bfa',
     spriteId: 'asset-sprite-rt',
-    badgeClass: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
-    dotClass: 'bg-purple-600 text-white',
+    badgeClass: 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/45',
+    dotClass: 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/45',
   },
   FDC: {
     code: 'FDC',
@@ -253,8 +253,8 @@ export const POINT_ASSET_META: Record<PointAssetCode, AssetSymbolMeta> = {
     canvasColor: '#4f46e5',
     canvasRingColor: '#818cf8',
     spriteId: 'asset-sprite-fdc',
-    badgeClass: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
-    dotClass: 'bg-indigo-600 text-white',
+    badgeClass: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/45',
+    dotClass: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/45',
   },
   FDP: {
     code: 'FDP',
@@ -263,19 +263,19 @@ export const POINT_ASSET_META: Record<PointAssetCode, AssetSymbolMeta> = {
     canvasColor: '#0891b2',
     canvasRingColor: '#22d3ee',
     spriteId: 'asset-sprite-fdp',
-    badgeClass: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30',
-    dotClass: 'bg-cyan-600 text-white',
+    badgeClass: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border-cyan-500/45',
+    dotClass: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/45',
   },
   ROL: {
     code: 'ROL',
     fullName: 'Roller',
     categoryLabel: 'ROL · Roller',
-    // Remapped from staging green (collided with Online status in F9) to fuchsia
-    canvasColor: '#c026d3',
-    canvasRingColor: '#e879f9',
+    // Distinct Teal hue (avoids status green Online AND avoids RT purple / pink proximity per W6)
+    canvasColor: '#0d9488',
+    canvasRingColor: '#2dd4bf',
     spriteId: 'asset-sprite-rol',
-    badgeClass: 'bg-fuchsia-500/15 text-fuchsia-400 border-fuchsia-500/30',
-    dotClass: 'bg-fuchsia-600 text-white',
+    badgeClass: 'bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/45',
+    dotClass: 'bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/45',
   },
 };
 
@@ -297,30 +297,30 @@ export const CABLE_TYPE_META: Record<CableTypeCode, CableSymbolMeta> = {
     categoryLabel: 'FCBL · Feeder Cable',
     canvasColor: '#14b8a6',
     lineWidth: 3,
-    swatchClass: 'bg-teal-400',
-    badgeClass: 'bg-teal-500/15 text-teal-400 border-teal-500/30',
+    swatchClass: 'bg-teal-500',
+    badgeClass: 'bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/45',
   },
   FDCBL: {
     code: 'FDCBL',
     fullName: 'Distribution Cable',
     categoryLabel: 'FDCBL · Distribution Cable',
-    // Remapped from staging orange (collided with High severity in F9) to pink dashed
+    // Pink dashed (avoids High severity orange per F9/W6)
     canvasColor: '#ec4899',
     dashArray: [4, 2],
     lineWidth: 2.5,
     swatchClass: 'bg-pink-500',
-    badgeClass: 'bg-pink-500/15 text-pink-400 border-pink-500/30',
+    badgeClass: 'bg-pink-500/15 text-pink-600 dark:text-pink-400 border-pink-500/45',
   },
   JNT: {
     code: 'JNT',
     fullName: 'Joint Cable',
     categoryLabel: 'JNT · Joint Cable',
-    // Remapped from staging yellow/amber (collided with Medium severity) to violet dotted
-    canvasColor: '#a855f7',
+    // Violet dotted (avoids Medium severity amber/yellow per F9/W6)
+    canvasColor: '#8b5cf6',
     dashArray: [1.5, 2],
     lineWidth: 2.5,
-    swatchClass: 'bg-purple-400',
-    badgeClass: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
+    swatchClass: 'bg-violet-500',
+    badgeClass: 'bg-violet-500/15 text-violet-600 dark:text-violet-400 border-violet-500/45',
   },
   TRUNK: {
     code: 'TRUNK',

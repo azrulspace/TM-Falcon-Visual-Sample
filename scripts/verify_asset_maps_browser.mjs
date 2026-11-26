@@ -132,6 +132,18 @@ async function run() {
       const withoutLocDisabled = Boolean(
         document.querySelector('[data-testid="filter-without-location-chip"]')?.hasAttribute('disabled')
       );
+      const ctrlRect = document.querySelector('[data-testid="asset-map-controls-stack"]')?.getBoundingClientRect();
+      const attribRect = document.querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
+      const controlsOverlapAttrib = Boolean(
+        ctrlRect &&
+        attribRect &&
+        !(
+          ctrlRect.right <= attribRect.left ||
+          ctrlRect.left >= attribRect.right ||
+          ctrlRect.bottom <= attribRect.top ||
+          ctrlRect.top >= attribRect.bottom
+        )
+      );
       return {
         ok: true,
         layers,
@@ -140,6 +152,7 @@ async function run() {
         rtHeaders,
         scopeLine,
         withoutLocDisabled,
+        controlsOverlapAttrib,
         center: { lng: center.lng, lat: center.lat },
         zoom: map.getZoom(),
       };
@@ -159,6 +172,7 @@ async function run() {
       `Expected Scope line to match shell (W8), got "${initial.scopeLine}"`
     );
     assert.strictEqual(initial.withoutLocDisabled, true, 'Expected Without location (0) chip disabled (W9)');
+    assert.strictEqual(initial.controlsOverlapAttrib, false, 'Map controls overlap attribution (W12)');
     assert.ok(
       initial.renderedCount > 0,
       `Expected rendered asset features > 0 after load (W1), got ${initial.renderedCount}`

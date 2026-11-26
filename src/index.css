@@ -434,6 +434,19 @@
   gap: 4px;
 }
 
+/* Asset Maps V2 (W12): single dedicated bottom-right row for scale + attribution, never overlapping controls */
+.falcon-asset-map-canvas .maplibregl-ctrl-bottom-right,
+.falcon-asset-map-canvas .mapboxgl-ctrl-bottom-right {
+  right: var(--asset-map-right-offset, 16px);
+  bottom: 12px;
+  z-index: 18;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  transition: right 200ms ease;
+}
+
 .falcon-gis-container .maplibregl-ctrl-scale,
 .falcon-gis-container .mapboxgl-ctrl-scale {
   background: rgba(15, 16, 17, 0.78);

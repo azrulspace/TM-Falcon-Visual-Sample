@@ -7,8 +7,6 @@ import {
   ChevronRight,
   PanelLeftClose,
   MapPinOff,
-  Cpu,
-  Cable,
   SearchX,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -16,10 +14,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import {
   ASSET_MAP_SEARCH_DEBOUNCE_MS,
-  CABLE_TYPE_META,
   POINT_ASSET_META,
 } from '@/components/map/mapConfig';
-import { renderPointAssetGlyph } from './AssetMapLayersPopover';
+import { AssetMapTypeIcon, type AssetMapIconKind } from './AssetMapTypeIcon';
 import type {
   AssetMapFeature,
   CableMapFeature,
@@ -286,60 +283,29 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
     }
   };
 
-  const renderGroupIcon = (key: FeatureGroupKey) => {
+  const getGroupFullName = (key: FeatureGroupKey): string => {
     if (key === 'RT' || key === 'FDC' || key === 'FDP' || key === 'ROL') {
-      const meta = POINT_ASSET_META[key];
-      return (
-        <span className={`size-5 rounded-full flex items-center justify-center shrink-0 ${meta.dotClass}`}>
-          {renderPointAssetGlyph(key, 'size-3')}
-        </span>
-      );
+      return POINT_ASSET_META[key].fullName;
     }
-    if (key === 'CABLES') {
-      return (
-        <span className="size-5 rounded-full bg-muted border border-border text-muted-foreground flex items-center justify-center shrink-0">
-          <Cable className="size-3" />
-        </span>
-      );
-    }
-    return (
-      <span className="size-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
-        <Cpu className="size-3" />
-      </span>
-    );
+    if (key === 'CABLES') return 'Network Cables';
+    return 'Installed Devices';
   };
+
+  const renderGroupIcon = (key: FeatureGroupKey) => (
+    <AssetMapTypeIcon kind={key as AssetMapIconKind} />
+  );
 
   const renderRowLeadingIcon = (feature: AssetMapFeature) => {
     if (feature.kind === 'asset') {
-      const meta = POINT_ASSET_META[feature.assetType];
-      return (
-        <span className={`size-6 rounded-full flex items-center justify-center shrink-0 ${meta.dotClass}`}>
-          {renderPointAssetGlyph(feature.assetType, 'size-3')}
-        </span>
-      );
+      return <AssetMapTypeIcon kind={feature.assetType} />;
     }
     if (feature.kind === 'cable') {
-      const meta = CABLE_TYPE_META[feature.cableType];
-      return (
-        <span className="size-6 rounded-full bg-muted border border-border flex items-center justify-center shrink-0">
-          <span className={`w-3.5 h-0.5 rounded-full ${meta.swatchClass}`} />
-        </span>
-      );
+      return <AssetMapTypeIcon kind={feature.cableType} />;
     }
     if (feature.kind === 'device') {
-      const dotColor =
-        feature.connectivityState === 'online'
-          ? 'bg-emerald-600 text-white'
-          : feature.connectivityState === 'offline'
-          ? 'bg-destructive text-destructive-foreground'
-          : 'bg-slate-500 text-white';
-      return (
-        <span className={`size-6 rounded-full flex items-center justify-center font-sans text-xs font-bold shrink-0 ${dotColor}`}>
-          D
-        </span>
-      );
+      return <AssetMapTypeIcon kind="DEVICES" />;
     }
-    return null;
+    return <AssetMapTypeIcon kind="EVENT" />;
   };
 
   const getSecondaryLine = (feature: AssetMapFeature): string | null => {
@@ -569,27 +535,36 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
           </div>
         ) : (
           <>
-            {/* Pinned Sticky Group Header (visible when scrolled past a group header) */}
+            {/* Pinned Sticky Group Header (ONLY shown after header scrolls past top edge per W4) */}
             {activeStickyHeaderRow && (
-              <button
-                type="button"
-                onClick={() => toggleGroup(activeStickyHeaderRow.groupKey)}
-                aria-expanded={!collapsedGroups[activeStickyHeaderRow.groupKey]}
-                className="w-full h-9 px-3 flex items-center justify-between text-xs font-semibold text-foreground bg-card border-b border-border shrink-0 z-10 cursor-pointer hover:bg-muted transition-colors"
-              >
-                <span className="flex items-center gap-2">
-                  {collapsedGroups[activeStickyHeaderRow.groupKey] ? (
-                    <ChevronRight className="size-3.5 text-muted-foreground shrink-0" />
-                  ) : (
-                    <ChevronDown className="size-3.5 text-muted-foreground shrink-0" />
-                  )}
-                  {renderGroupIcon(activeStickyHeaderRow.groupKey)}
-                  <span>{activeStickyHeaderRow.label}</span>
-                </span>
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  {activeStickyHeaderRow.count}
-                </span>
-              </button>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(activeStickyHeaderRow.groupKey)}
+                      aria-expanded={!collapsedGroups[activeStickyHeaderRow.groupKey]}
+                      className="w-full h-10 px-3 flex items-center justify-between text-sm font-semibold text-foreground bg-card border-b border-border shrink-0 z-10 cursor-pointer hover:bg-muted transition-colors"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        {collapsedGroups[activeStickyHeaderRow.groupKey] ? (
+                          <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                        ) : (
+                          <ChevronDown className="size-4 text-muted-foreground shrink-0" />
+                        )}
+                        {renderGroupIcon(activeStickyHeaderRow.groupKey)}
+                        <span className="leading-5 truncate">{activeStickyHeaderRow.label}</span>
+                      </span>
+                      <span className="font-mono text-xs text-muted-foreground leading-4 tabular-nums shrink-0">
+                        {activeStickyHeaderRow.count}
+                      </span>
+                    </button>
+                  }
+                />
+                <TooltipContent side="right" className="text-xs bg-popover text-popover-foreground border border-border">
+                  {getGroupFullName(activeStickyHeaderRow.groupKey)}
+                </TooltipContent>
+              </Tooltip>
             )}
 
             {/* Virtualized Scroll Viewport */}
@@ -627,25 +602,34 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
                           transform: `translateY(${vItem.start}px)`,
                         }}
                       >
-                        <button
-                          type="button"
-                          onClick={() => toggleGroup(row.groupKey)}
-                          aria-expanded={!isCollapsed}
-                          className="w-full h-9 px-3 flex items-center justify-between text-xs font-semibold text-foreground bg-card border-y border-border hover:bg-muted transition-colors cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2">
-                            {isCollapsed ? (
-                              <ChevronRight className="size-3.5 text-muted-foreground shrink-0" />
-                            ) : (
-                              <ChevronDown className="size-3.5 text-muted-foreground shrink-0" />
-                            )}
-                            {renderGroupIcon(row.groupKey)}
-                            <span>{row.label}</span>
-                          </span>
-                          <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                            {row.count}
-                          </span>
-                        </button>
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <button
+                                type="button"
+                                onClick={() => toggleGroup(row.groupKey)}
+                                aria-expanded={!isCollapsed}
+                                className="w-full h-10 px-3 flex items-center justify-between text-sm font-semibold text-foreground bg-card border-b border-border hover:bg-muted transition-colors cursor-pointer"
+                              >
+                                <span className="flex items-center gap-2 min-w-0">
+                                  {isCollapsed ? (
+                                    <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                                  ) : (
+                                    <ChevronDown className="size-4 text-muted-foreground shrink-0" />
+                                  )}
+                                  {renderGroupIcon(row.groupKey)}
+                                  <span className="leading-5 truncate">{row.label}</span>
+                                </span>
+                                <span className="font-mono text-xs text-muted-foreground leading-4 tabular-nums shrink-0">
+                                  {row.count}
+                                </span>
+                              </button>
+                            }
+                          />
+                          <TooltipContent side="right" className="text-xs bg-popover text-popover-foreground border border-border">
+                            {getGroupFullName(row.groupKey)}
+                          </TooltipContent>
+                        </Tooltip>
                       </div>
                     );
                   }
@@ -669,29 +653,28 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
                         height: `${vItem.size}px`,
                         transform: `translateY(${vItem.start}px)`,
                       }}
-                      className="px-1.5 py-0.5"
                     >
                       <button
                         type="button"
                         onClick={() => onSelectFeature(feature)}
                         onMouseEnter={() => onHoverFeature(feature.id)}
                         onMouseLeave={() => onHoverFeature(null)}
-                        className={`w-full h-10 px-2.5 rounded-lg flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
+                        className={`w-full h-11 px-3 border-b border-border flex items-center justify-between gap-2 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
                           isSelected
-                            ? 'bg-muted ring-1 ring-primary text-foreground'
+                            ? 'bg-muted ring-2 ring-inset ring-primary text-foreground'
                             : isHovered || isKbFocused
                             ? 'bg-muted text-foreground'
-                            : 'hover:bg-muted text-foreground'
+                            : 'bg-popover hover:bg-muted text-foreground'
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           {renderRowLeadingIcon(feature)}
                           <span className="flex flex-col min-w-0">
-                            <span className="font-mono text-xs font-medium text-foreground truncate leading-tight">
+                            <span className="font-mono text-sm font-medium text-foreground truncate leading-5">
                               {highlightMatch(feature.code, searchQuery)}
                             </span>
                             {secondary && (
-                              <span className="text-xs text-muted-foreground truncate leading-tight">
+                              <span className="text-xs text-muted-foreground truncate leading-4">
                                 {highlightMatch(secondary, searchQuery)}
                               </span>
                             )}

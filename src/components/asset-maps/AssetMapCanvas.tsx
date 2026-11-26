@@ -2,7 +2,16 @@ import React, { useEffect, useRef, useState, memo } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { AlertTriangle, Maximize2, RefreshCw } from 'lucide-react';
+import {
+  AlertTriangle,
+  Compass,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  RefreshCw,
+  Scan,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { ensureMapLibreWorker } from '@/components/map/initMapLibre';
@@ -218,6 +227,8 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
   const [tileWarning, setTileWarning] = useState(false);
   const tileErrorTimestampsRef = useRef<number[]>([]);
   const basemapTilesLoadedRef = useRef(false);
+  const [bearing, setBearing] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [hoverTooltip, setHoverTooltip] = useState<HoverTooltipState | null>(null);
   const hoverOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -725,10 +736,6 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
           attributionControl: false,
         });
         mapInstance.addControl(
-          new mapboxgl.NavigationControl({ showZoom: true, showCompass: true }),
-          'bottom-right'
-        );
-        mapInstance.addControl(
           new mapboxgl.ScaleControl({ maxWidth: 100, unit: 'metric' }),
           'bottom-right'
         );
@@ -746,10 +753,6 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
           maxZoom: 20,
           attributionControl: false,
         });
-        mapInstance.addControl(
-          new maplibregl.NavigationControl({ showZoom: true, showCompass: true }),
-          'bottom-right'
-        );
         mapInstance.addControl(
           new maplibregl.ScaleControl({ maxWidth: 100, unit: 'metric' }),
           'bottom-right'
@@ -920,9 +923,13 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
       });
 
       const handleMove = () => emitSelectedAnchor();
+      const handleRotate = () => {
+        emitSelectedAnchor();
+        setBearing(mapInstance.getBearing?.() || 0);
+      };
       mapInstance.on('move', handleMove);
       mapInstance.on('zoom', handleMove);
-      mapInstance.on('rotate', handleMove);
+      mapInstance.on('rotate', handleRotate);
       mapInstance.on('resize', handleMove);
 
       const updateSize = () => {
@@ -1037,9 +1044,46 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
     }
   };
 
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const handleToggleFullscreen = () => {
+    const el = containerRef.current?.parentElement;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    } else {
+      el.requestFullscreen?.().catch(() => {});
+    }
+  };
+
+  const handleResetNorth = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.easeTo({ bearing: 0, pitch: 0, duration: prefersReducedMotion() ? 0 : 300 });
+  };
+
+  const handleZoomIn = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.zoomIn({ duration: prefersReducedMotion() ? 0 : 200 });
+  };
+
+  const handleZoomOut = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.zoomOut({ duration: prefersReducedMotion() ? 0 : 200 });
+  };
+
+  const rightControlOffsetPx = rightInspectorOpen ? 392 : 16;
+
   return (
     <div
-      className="falcon-gis-container relative w-full h-full overflow-hidden bg-background"
+      className="falcon-gis-container falcon-asset-map-canvas relative w-full h-full overflow-hidden bg-background"
+      style={{ ['--asset-map-right-offset' as any]: `${rightControlOffsetPx}px` }}
       role="region"
       aria-label="Asset Maps interactive network map"
       data-testid="asset-map-canvas"
@@ -1070,30 +1114,114 @@ const AssetMapCanvasInner: React.FC<AssetMapCanvasProps> = ({
         </div>
       )}
 
-      {/* Fit to features control positioned cleanly in bottom-right control stack */}
+      {/* Single unobstructed bottom-right control stack (Section 5.4 / W12):
+          Fullscreen -> Fit to features -> Compass (only when rotated) -> Zoom in / Zoom out.
+          Stays cleanly above the dedicated attribution + scale row and shifts left when Inspector opens. */}
       <div
-        style={{ zIndex: MAP_Z_INDEX.toolbarAndLegend }}
-        className="absolute right-3 bottom-[152px] pointer-events-auto"
+        style={{
+          zIndex: MAP_Z_INDEX.toolbarAndLegend,
+          right: `${rightControlOffsetPx}px`,
+        }}
+        className="pointer-events-auto absolute bottom-12 flex flex-col items-center gap-2 transition-[right] duration-200"
+        data-testid="asset-map-controls-stack"
       >
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                onClick={onFitToFeaturesClick}
-                aria-label="Fit to features"
-                className="size-8 rounded-lg bg-popover border border-border text-foreground hover:bg-muted cursor-pointer"
-              >
-                <Maximize2 className="size-3.5" />
-              </Button>
-            }
-          />
-          <TooltipContent side="left" className="text-xs">
-            Fit to features
-          </TooltipContent>
-        </Tooltip>
+        <div className="flex flex-col rounded-lg border border-border bg-popover overflow-hidden divide-y divide-border">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={handleToggleFullscreen}
+                  aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                  className="size-8 flex items-center justify-center text-foreground hover:bg-muted transition-colors cursor-pointer"
+                >
+                  {isFullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+                </button>
+              }
+            />
+            <TooltipContent side="left" className="text-xs bg-popover text-popover-foreground border border-border">
+              {isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+            </TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={onFitToFeaturesClick}
+                  aria-label="Fit to features"
+                  className="size-8 flex items-center justify-center text-foreground hover:bg-muted transition-colors cursor-pointer"
+                >
+                  <Scan className="size-3.5" />
+                </button>
+              }
+            />
+            <TooltipContent side="left" className="text-xs bg-popover text-popover-foreground border border-border">
+              Fit to features
+            </TooltipContent>
+          </Tooltip>
+        </div>
+
+        {Math.abs(bearing) > 0.5 && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={handleResetNorth}
+                  aria-label="Reset map north"
+                  className="size-8 rounded-lg border border-border bg-popover flex items-center justify-center text-foreground hover:bg-muted transition-colors cursor-pointer"
+                >
+                  <Compass
+                    className="size-4"
+                    style={{ transform: `rotate(${-bearing}deg)` }}
+                  />
+                </button>
+              }
+            />
+            <TooltipContent side="left" className="text-xs bg-popover text-popover-foreground border border-border">
+              Reset north
+            </TooltipContent>
+          </Tooltip>
+        )}
+
+        <div className="flex flex-col rounded-lg border border-border bg-popover overflow-hidden divide-y divide-border">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={handleZoomIn}
+                  aria-label="Zoom in"
+                  className="size-8 flex items-center justify-center text-foreground hover:bg-muted transition-colors cursor-pointer"
+                >
+                  <Plus className="size-4" />
+                </button>
+              }
+            />
+            <TooltipContent side="left" className="text-xs bg-popover text-popover-foreground border border-border">
+              Zoom in
+            </TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={handleZoomOut}
+                  aria-label="Zoom out"
+                  className="size-8 flex items-center justify-center text-foreground hover:bg-muted transition-colors cursor-pointer"
+                >
+                  <Minus className="size-4" />
+                </button>
+              }
+            />
+            <TooltipContent side="left" className="text-xs bg-popover text-popover-foreground border border-border">
+              Zoom out
+            </TooltipContent>
+          </Tooltip>
+        </div>
       </div>
 
       {/* Code-only hover tooltip (no popup, pointer-events: none, zIndex below overlays) */}

@@ -11,7 +11,6 @@ import {
   Cpu,
   Video,
   Clock,
-  AlertTriangle,
   Maximize2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -30,7 +29,7 @@ import {
   MAP_Z_INDEX,
   POINT_ASSET_META,
 } from '@/components/map/mapConfig';
-import { renderPointAssetGlyph } from './AssetMapLayersPopover';
+import { AssetMapTypeIcon } from './AssetMapTypeIcon';
 import { useUiMode } from '@/hooks/useUiMode';
 import { useToast } from '@/contexts/ToastContext';
 import { formatCoordinates } from '@/lib/geo';
@@ -114,17 +113,13 @@ export const AssetMapInspector: React.FC<AssetMapInspectorProps> = ({
   const findFeatureByCode = (code: string): AssetMapFeature | undefined =>
     allFeatures.find((f) => f.id === code || f.code === code);
 
-  // Header icon container (24px) + type chip (Section 5.3)
+  // Header icon container (unified 24px AssetMapTypeIcon) + type chip (Section 5.2 & 5.3)
   const renderHeaderTypeIndicator = () => {
     if (feature.kind === 'asset') {
       const meta = POINT_ASSET_META[feature.assetType];
       return (
         <span className="inline-flex items-center gap-1.5 shrink-0">
-          <span
-            className={`size-6 rounded-full border flex items-center justify-center shrink-0 ${meta.badgeClass}`}
-          >
-            {renderPointAssetGlyph(feature.assetType, 'size-3.5')}
-          </span>
+          <AssetMapTypeIcon kind={feature.assetType} />
           <span
             className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold border ${meta.badgeClass}`}
           >
@@ -137,11 +132,7 @@ export const AssetMapInspector: React.FC<AssetMapInspectorProps> = ({
       const meta = CABLE_TYPE_META[feature.cableType];
       return (
         <span className="inline-flex items-center gap-1.5 shrink-0">
-          <span
-            className={`size-6 rounded-full border flex items-center justify-center shrink-0 ${meta.badgeClass}`}
-          >
-            <Cable className="size-3.5 shrink-0" />
-          </span>
+          <AssetMapTypeIcon kind={feature.cableType} />
           <span
             className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold border ${meta.badgeClass}`}
           >
@@ -153,9 +144,7 @@ export const AssetMapInspector: React.FC<AssetMapInspectorProps> = ({
     if (feature.kind === 'device') {
       return (
         <span className="inline-flex items-center gap-1.5 shrink-0">
-          <span className="size-6 rounded-full border border-border bg-muted text-foreground flex items-center justify-center shrink-0">
-            <Cpu className="size-3.5 shrink-0" />
-          </span>
+          <AssetMapTypeIcon kind="DEVICES" />
           <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold border border-border bg-muted text-foreground">
             Device
           </span>
@@ -164,10 +153,8 @@ export const AssetMapInspector: React.FC<AssetMapInspectorProps> = ({
     }
     return (
       <span className="inline-flex items-center gap-1.5 shrink-0">
-        <span className="size-6 rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
-          <AlertTriangle className="size-3.5 shrink-0" />
-        </span>
-        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold border border-amber-500/30 bg-amber-500/15 text-amber-500">
+        <AssetMapTypeIcon kind="EVENT" />
+        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold border border-primary/45 bg-primary/15 text-primary">
           Event
         </span>
       </span>
