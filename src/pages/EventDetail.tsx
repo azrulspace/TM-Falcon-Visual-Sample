@@ -6,6 +6,12 @@ import { LocationCard } from '@/components/events/detail/LocationCard';
 import { KeyFactsCard } from '@/components/events/detail/KeyFactsCard';
 import { DetectionSpecificationCard } from '@/components/events/detail/DetectionSpecificationCard';
 import { RiskAssessmentCard } from '@/components/events/detail/RiskAssessmentCard';
+import {
+  RiskAdjustmentForm,
+  type RiskConflictDetails,
+} from '@/components/events/detail/RiskAdjustmentForm';
+import { RiskConfirmDialog } from '@/components/events/detail/RiskConfirmDialog';
+import { RiskUnsavedDialog } from '@/components/events/detail/RiskUnsavedDialog';
 import { VendorDataCard } from '@/components/events/detail/VendorDataCard';
 import { AlertHistoryCard } from '@/components/events/detail/AlertHistoryCard';
 import { LightboxModal } from '@/components/events/dialogs/LightboxModal';
@@ -25,7 +31,11 @@ import { Briefcase, ArrowLeft, Video, AlertTriangle } from 'lucide-react';
 import { formatEventDate } from '@/lib/dateTime';
 import { formatId } from '@/lib/utils';
 import { useUiMode } from '@/hooks/useUiMode';
-import type { EventDetailViewModel } from '@/types/eventDetail';
+import {
+  computeRiskAdjustmentDiff,
+  validateRiskAdjustment,
+} from '@/lib/riskAssessment';
+import type { EventDetailViewModel, RiskLevel, UserRiskAdjustment } from '@/types/eventDetail';
 
 export default function EventDetail() {
   const { id } = useParams<{ id: string }>();
@@ -86,6 +96,149 @@ export default function EventDetail() {
   const [isAcknowledging, setIsAcknowledging] = useState(false);
   const [isReviewing, setIsReviewing] = useState(false);
 
+  // Risk adjustment state (Phase 4 inline edit + confirmation + error/conflict/unsaved guard)
+  const riskTitleRef = useRef<HTMLHeadingElement>(null);
+  const [riskAdjustment, setRiskAdjustment] = useState<UserRiskAdjustment | null>(null);
+  const [isEditingRisk, setIsEditingRisk] = useState(false);
+  const [draftRiskLevel, setDraftRiskLevel] = useState<RiskLevel>('Low');
+  const [draftRiskNote, setDraftRiskNote] = useState('');
+  const [draftRiskReason, setDraftRiskReason] = useState('');
+  const [confirmRiskOpen, setConfirmRiskOpen] = useState(false);
+  const [unsavedRiskOpen, setUnsavedRiskOpen] = useState(false);
+  const [pendingNavAction, setPendingNavAction] = useState<(() => void) | null>(null);
+  const [isSavingRisk, setIsSavingRisk] = useState(false);
+  const [riskSaveError, setRiskSaveError] = useState<string | null>(null);
+  const [riskConflict, setRiskConflict] = useState<RiskConflictDetails | null>(null);
+  const [riskLiveAnnouncement, setRiskLiveAnnouncement] = useState('');
+
+  const baselineRiskLevel: RiskLevel | null =
+    riskAdjustment?.riskLevel ?? viewModel?.aiRisk?.riskLevel ?? null;
+  const baselineRiskNote: string =
+    riskAdjustment?.note ?? viewModel?.aiRisk?.summary ?? '';
+
+  const draftValidation = useMemo(
+    () =>
+      validateRiskAdjustment({
+        selectedLevel: draftRiskLevel,
+        baselineLevel: baselineRiskLevel,
+        note: draftRiskNote,
+        baselineNote: baselineRiskNote,
+        reason: draftRiskReason,
+      }),
+    [draftRiskLevel, baselineRiskLevel, draftRiskNote, baselineRiskNote, draftRiskReason]
+  );
+
+  // Browser unload protection when editing with unsaved changes
+  useEffect(() => {
+    if (!isEditingRisk || !draftValidation.isDirty) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isEditingRisk, draftValidation.isDirty]);
+
+  const handleStartAdjustRisk = useCallback(() => {
+    const startLevel: RiskLevel = baselineRiskLevel || 'Low';
+    setDraftRiskLevel(startLevel);
+    setDraftRiskNote(baselineRiskNote);
+    setDraftRiskReason('');
+    setRiskSaveError(null);
+    setRiskConflict(null);
+    setIsEditingRisk(true);
+  }, [baselineRiskLevel, baselineRiskNote]);
+
+  const handleRequestCancelRisk = useCallback(() => {
+    if (draftValidation.isDirty) {
+      setPendingNavAction(null);
+      setUnsavedRiskOpen(true);
+    } else {
+      setIsEditingRisk(false);
+      setRiskSaveError(null);
+      setRiskConflict(null);
+    }
+  }, [draftValidation.isDirty]);
+
+  const handleDiscardRiskEdits = useCallback(() => {
+    setUnsavedRiskOpen(false);
+    setIsEditingRisk(false);
+    setRiskSaveError(null);
+    setRiskConflict(null);
+    if (pendingNavAction) {
+      const fn = pendingNavAction;
+      setPendingNavAction(null);
+      fn();
+    }
+  }, [pendingNavAction]);
+
+  const handleConfirmSaveRisk = useCallback(async () => {
+    if (!event || isSavingRisk) return;
+    setIsSavingRisk(true);
+    setRiskSaveError(null);
+    setRiskConflict(null);
+    try {
+      const params = new URLSearchParams(location.search);
+      const simMode = params.get('riskSim');
+      await new Promise((r) => setTimeout(r, 180));
+      if (simMode === 'error') {
+        throw new Error('The risk service did not respond. Your input has been kept.');
+      }
+      if (simMode === 'forbidden') {
+        throw new Error('Permission denied: your account cannot adjust risk assessments.');
+      }
+      if (simMode === 'conflict') {
+        setRiskConflict({
+          actor: 'Nurul Huda',
+          timestamp: new Date().toISOString(),
+          riskLevel: 'Medium',
+          note: 'Two pedestrians stopped briefly under the overhead span before moving on.',
+          reason: 'Verified via live camera feed.',
+          version: (riskAdjustment?.version ?? 0) + 1,
+        });
+        setConfirmRiskOpen(false);
+        return;
+      }
+
+      const actorName = (accountLabel || 'Ahmad Syukri').replace(/\s*\(sample\)\s*/i, '').trim();
+      const saved: UserRiskAdjustment = {
+        riskLevel: draftRiskLevel,
+        note: draftRiskNote.trim(),
+        reason: draftRiskReason.trim(),
+        adjustedBy: actorName || 'Ahmad Syukri',
+        adjustedAt: new Date().toISOString(),
+        version: (riskAdjustment?.version ?? 0) + 1,
+        previousLevel: baselineRiskLevel || 'Low',
+        isPreview: isPreviewMode,
+      };
+      setRiskAdjustment(saved);
+      setConfirmRiskOpen(false);
+      setIsEditingRisk(false);
+      setRiskLiveAnnouncement(
+        `Risk assessment saved as ${saved.riskLevel} by ${saved.adjustedBy}.`
+      );
+      addToast('success', 'Risk assessment saved');
+      setTimeout(() => riskTitleRef.current?.focus(), 40);
+    } catch (err: unknown) {
+      setConfirmRiskOpen(false);
+      setRiskSaveError(err instanceof Error ? err.message : 'Unable to save risk assessment.');
+    } finally {
+      setIsSavingRisk(false);
+    }
+  }, [
+    event,
+    isSavingRisk,
+    location.search,
+    riskAdjustment?.version,
+    accountLabel,
+    draftRiskLevel,
+    draftRiskNote,
+    draftRiskReason,
+    baselineRiskLevel,
+    isPreviewMode,
+    addToast,
+  ]);
+
   // Live update and conflict handling
   const [updatedNotice, setUpdatedNotice] = useState<{ time: string; changes: string[] } | null>(null);
   const [conflictNotice, setConflictNotice] = useState<string | null>(null);
@@ -130,18 +283,30 @@ export default function EventDetail() {
     };
   }, [event]);
 
-  // Position control navigation
+  // Position control navigation (guarded if unsaved risk edits exist)
   const handlePrev = useCallback(() => {
     if (neighbors.hasPrev && neighbors.prevId) {
-      navigate(`/events/${neighbors.prevId}`, { state: location.state });
+      const target = neighbors.prevId;
+      if (isEditingRisk && draftValidation.isDirty) {
+        setPendingNavAction(() => () => navigate(`/events/${target}`, { state: location.state }));
+        setUnsavedRiskOpen(true);
+        return;
+      }
+      navigate(`/events/${target}`, { state: location.state });
     }
-  }, [neighbors.hasPrev, neighbors.prevId, navigate, location.state]);
+  }, [neighbors.hasPrev, neighbors.prevId, navigate, location.state, isEditingRisk, draftValidation.isDirty]);
 
   const handleNext = useCallback(() => {
     if (neighbors.hasNext && neighbors.nextId) {
-      navigate(`/events/${neighbors.nextId}`, { state: location.state });
+      const target = neighbors.nextId;
+      if (isEditingRisk && draftValidation.isDirty) {
+        setPendingNavAction(() => () => navigate(`/events/${target}`, { state: location.state }));
+        setUnsavedRiskOpen(true);
+        return;
+      }
+      navigate(`/events/${target}`, { state: location.state });
     }
-  }, [neighbors.hasNext, neighbors.nextId, navigate, location.state]);
+  }, [neighbors.hasNext, neighbors.nextId, navigate, location.state, isEditingRisk, draftValidation.isDirty]);
 
   // Review action (staging header)
   const handleReview = useCallback(async () => {
@@ -320,6 +485,8 @@ export default function EventDetail() {
         {/* 1. Header */}
         <EventDetailHeader
           event={event}
+          effectivePriority={riskAdjustment?.riskLevel ?? event.priority}
+          isRiskAdjusted={Boolean(riskAdjustment)}
           isReviewing={isReviewing}
           isAcknowledging={isAcknowledging}
           onReview={handleReview}
@@ -384,8 +551,47 @@ export default function EventDetail() {
 
             <RiskAssessmentCard
               aiRisk={vm?.aiRisk ?? null}
+              adjustment={riskAdjustment}
               permissions={riskPermissions}
               isPreviewMode={isPreviewMode}
+              isEditing={isEditingRisk}
+              onStartAdjust={handleStartAdjustRisk}
+              titleRef={riskTitleRef}
+              liveAnnouncement={riskLiveAnnouncement}
+              editorSlot={
+                <RiskAdjustmentForm
+                  aiRisk={vm?.aiRisk ?? null}
+                  baselineLevel={baselineRiskLevel}
+                  baselineNote={baselineRiskNote}
+                  selectedLevel={draftRiskLevel}
+                  note={draftRiskNote}
+                  reason={draftRiskReason}
+                  onChangeLevel={setDraftRiskLevel}
+                  onChangeNote={setDraftRiskNote}
+                  onChangeReason={setDraftRiskReason}
+                  onCancel={handleRequestCancelRisk}
+                  onReviewAndSave={() => setConfirmRiskOpen(true)}
+                  saveError={riskSaveError}
+                  onRetrySave={handleConfirmSaveRisk}
+                  conflict={riskConflict}
+                  onReloadConflict={() => {
+                    if (riskConflict) {
+                      setRiskAdjustment({
+                        riskLevel: riskConflict.riskLevel,
+                        note: riskConflict.note,
+                        reason: riskConflict.reason || '',
+                        adjustedBy: riskConflict.actor,
+                        adjustedAt: riskConflict.timestamp,
+                        version: riskConflict.version,
+                        previousLevel: baselineRiskLevel || 'Low',
+                        isPreview: isPreviewMode,
+                      });
+                    }
+                    setRiskConflict(null);
+                  }}
+                  isSubmitting={isSavingRisk}
+                />
+              }
             />
 
             {/* Single-column mobile/tablet inline operational context (<1280px) */}
@@ -493,6 +699,31 @@ export default function EventDetail() {
         onOpenChange={setLightboxOpen}
         event={event as unknown as Parameters<typeof LightboxModal>[0]['event']}
         initialFrameIndex={lightboxFrame}
+      />
+
+      <RiskConfirmDialog
+        open={confirmRiskOpen}
+        onOpenChange={setConfirmRiskOpen}
+        diff={computeRiskAdjustmentDiff({
+          fromLevel: baselineRiskLevel,
+          toLevel: draftRiskLevel,
+          fromNote: baselineRiskNote,
+          toNote: draftRiskNote,
+          reason: draftRiskReason,
+        })}
+        caseId={event.caseId}
+        isPreviewMode={isPreviewMode}
+        isSaving={isSavingRisk}
+        onConfirm={handleConfirmSaveRisk}
+      />
+
+      <RiskUnsavedDialog
+        open={unsavedRiskOpen}
+        onKeepEditing={() => {
+          setUnsavedRiskOpen(false);
+          setPendingNavAction(null);
+        }}
+        onDiscard={handleDiscardRiskEdits}
       />
     </div>
   );
