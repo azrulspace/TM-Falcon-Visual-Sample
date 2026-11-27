@@ -270,6 +270,25 @@ test('RiskAssessmentAdapter: Default adapter is active & persists adjust (2 logs
   assert.equal(localReloaded.adjustment?.riskLevel, 'High');
   assert.equal(localReloaded.history.length, 2);
 
+  // AC-17: Adding an assessment to an event with NO AI risk records previousLevel: null & 1 history entry
+  const noAiAdded = await localA.adjustRisk({
+    eventId: 'EVT-0258',
+    aiRisk: null,
+    capturedAt: '2026-10-20T16:28:00+08:00',
+    riskLevel: 'High',
+    note: 'Monkeys directly on pole hardware verified by patrol.',
+    reason: '',
+    actor: 'Admin',
+    actorRole: 'Admin',
+    expectedVersion: 0,
+  });
+  assert.equal(noAiAdded.ok, true);
+  if (!noAiAdded.ok) return;
+  assert.equal(noAiAdded.adjustment.previousLevel, null);
+  assert.equal(noAiAdded.history.length, 1);
+  assert.equal(noAiAdded.history[0].previousLevel, null);
+  assert.equal(noAiAdded.history[0].kind, 'user_adjusted');
+
   // Preview adapter still isolates preview records with isPreview: true
   const storage = createTestStorage();
   const previewA = new PreviewRiskAssessmentAdapter({ storage, delayMs: 0 });

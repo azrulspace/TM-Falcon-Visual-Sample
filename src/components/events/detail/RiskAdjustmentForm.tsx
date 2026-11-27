@@ -32,6 +32,11 @@ export const RISK_REASON_PRESETS: ReadonlyArray<{ id: string; label: string; tex
     text: 'Verified on site by field team; actual condition differs from AI assessment.',
   },
   {
+    id: 'false_positive',
+    label: 'False positive / camera angle',
+    text: 'False positive due to camera angle; no actual threat to infrastructure.',
+  },
+  {
     id: 'authorized_crew',
     label: 'Authorized TM crew',
     text: 'Confirmed authorized TM personnel performing scheduled work near the line.',
@@ -40,11 +45,6 @@ export const RISK_REASON_PRESETS: ReadonlyArray<{ id: string; label: string; tex
     id: 'active_hazard',
     label: 'Active hazard near line',
     text: 'Active hazard observed near power line or pole requiring immediate attention.',
-  },
-  {
-    id: 'false_positive',
-    label: 'False positive / camera angle',
-    text: 'False positive due to camera angle; no actual threat to infrastructure.',
   },
 ];
 
@@ -135,15 +135,17 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
     }
   };
 
+  const hasAiPanel = Boolean(aiRisk && aiRisk.status === 'done');
   const showNoteError =
     (hasSubmitted || note.length > RISK_ADJUSTMENT_CONFIG.maxNoteLength) &&
     Boolean(validation.errors.note);
   const showReasonError =
     (hasSubmitted ||
       reason.length > RISK_ADJUSTMENT_CONFIG.maxReasonLength ||
-      (validation.levelChanged && reason.length > 0)) &&
+      (validation.levelChanged && reason.trim().length > 0)) &&
     Boolean(validation.errors.reason);
   const differsFromAi = Boolean(aiRisk?.riskLevel && selectedLevel !== aiRisk.riskLevel);
+  const canSubmit = validation.isDirty && validation.isValid && !isSubmitting;
 
   return (
     <form
@@ -265,9 +267,9 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
         </div>
       )}
 
-      {/* Main Editor Grid: 60/40 split on desktop (>=1280px), stacked below 1280px */}
+      {/* Main Editor Grid: 60/40 split when AI panel exists, clean full-width in Add mode */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <div className="xl:col-span-7 flex flex-col gap-4">
+        <div className={cn(hasAiPanel ? 'xl:col-span-7' : 'xl:col-span-12', 'flex flex-col gap-4')}>
           {/* 1. Risk Level Segmented Radio Group with severity dots, AI tag & primary ring */}
           <div className="flex flex-col gap-2">
             <span id="risk-level-group-label" className="text-xs font-semibold text-foreground">
@@ -346,14 +348,19 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              This note is shown as the current summary. The AI summary is kept.
+              {hasAiPanel
+                ? 'This note is shown as the current summary. The AI summary is kept.'
+                : 'This note is shown as the current summary.'}
             </p>
             <textarea
               ref={noteRef}
               id="risk-site-note"
               rows={3}
+              maxLength={RISK_ADJUSTMENT_CONFIG.maxNoteLength}
               value={note}
-              onChange={(e) => onChangeNote(e.target.value)}
+              onChange={(e) =>
+                onChangeNote(e.target.value.slice(0, RISK_ADJUSTMENT_CONFIG.maxNoteLength))
+              }
               disabled={isSubmitting}
               aria-invalid={showNoteError}
               aria-describedby={showNoteError ? 'risk-site-note-error' : undefined}
@@ -402,6 +409,8 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
             <p className="text-xs text-muted-foreground">
               {validation.levelChanged
                 ? `Required when changing the risk level (at least ${RISK_ADJUSTMENT_CONFIG.minReasonLength} characters).`
+                : !hasAiPanel && baselineLevel === null
+                ? 'Optional context for this manual assessment.'
                 : 'Optional when keeping the same risk level.'}
             </p>
             <div
@@ -437,13 +446,20 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
               ref={reasonRef}
               id="risk-change-reason"
               rows={2}
+              maxLength={RISK_ADJUSTMENT_CONFIG.maxReasonLength}
               value={reason}
-              onChange={(e) => onChangeReason(e.target.value)}
+              onChange={(e) =>
+                onChangeReason(e.target.value.slice(0, RISK_ADJUSTMENT_CONFIG.maxReasonLength))
+              }
               disabled={isSubmitting}
               aria-invalid={showReasonError}
               aria-describedby={showReasonError ? 'risk-change-reason-error' : undefined}
               data-testid="risk-reason-textarea"
-              placeholder="Explain why the AI assessment should be adjusted..."
+              placeholder={
+                !hasAiPanel && baselineLevel === null
+                  ? 'Add optional context for this assessment...'
+                  : 'Explain why the AI assessment should be adjusted...'
+              }
               className={cn(
                 'w-full p-2.5 rounded-lg border bg-background text-foreground text-xs leading-5 resize-y focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60',
                 showReasonError ? 'border-red-500' : 'border-border'
@@ -517,9 +533,9 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={!validation.isDirty || isSubmitting}
+                  disabled={!canSubmit}
                   data-testid="risk-review-save-btn"
-                  aria-description={!validation.isDirty ? validation.disabledReason : undefined}
+                  aria-description={!canSubmit ? validation.disabledReason : undefined}
                   className={cn(
                     isTablet ? 'h-11 px-4 text-sm' : 'h-9 px-4 text-xs',
                     'bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-lg cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed'
@@ -530,9 +546,9 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
               </span>
             }
           />
-          {!validation.isDirty && (
+          {!canSubmit && !isSubmitting && (
             <TooltipContent side="top" className="text-xs font-sans">
-              {validation.disabledReason || 'Change the level or the note first.'}
+              {validation.disabledReason || 'Complete the required fields first.'}
             </TooltipContent>
           )}
         </Tooltip>

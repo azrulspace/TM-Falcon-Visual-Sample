@@ -247,7 +247,7 @@ export default function EventDetail() {
       setRiskVersion(state.version);
       if (state.adjustment) {
         updateEventRiskOverride(event.id, state.adjustment.riskLevel, true, {
-          fromLevel: state.adjustment.previousLevel,
+          fromLevel: state.adjustment.previousLevel ?? state.adjustment.riskLevel,
           toLevel: state.adjustment.riskLevel,
           aiLevel: aiRiskRef.current?.riskLevel || 'Low',
           aiConfidence: aiRiskRef.current?.confidence ?? null,
@@ -423,7 +423,7 @@ export default function EventDetail() {
       setNewerAiUnapplied(result.newerAiUnapplied);
       setRiskVersion(result.adjustment.version);
       updateEventRiskOverride(event.id, result.adjustment.riskLevel, true, {
-        fromLevel: result.adjustment.previousLevel,
+        fromLevel: result.adjustment.previousLevel ?? result.adjustment.riskLevel,
         toLevel: result.adjustment.riskLevel,
         aiLevel: effectiveAiRisk?.riskLevel || 'Low',
         aiConfidence: effectiveAiRisk?.confidence ?? null,
@@ -433,7 +433,7 @@ export default function EventDetail() {
       if (effectiveLinkedCase) {
         recordSourceEventRiskAdjustment(effectiveLinkedCase.id, {
           eventId: formatId(event.id),
-          fromLevel: result.adjustment.previousLevel,
+          fromLevel: result.adjustment.previousLevel ?? 'None',
           toLevel: result.adjustment.riskLevel,
           actor: result.adjustment.adjustedBy,
           timestamp: result.adjustment.adjustedAt,
@@ -1010,6 +1010,7 @@ export default function EventDetail() {
           toNote: draftRiskNote,
           reason: draftRiskReason,
         })}
+        hasAiAssessment={Boolean(effectiveAiRisk && effectiveAiRisk.status === 'done')}
         caseId={effectiveLinkedCase?.id ?? event.caseId}
         isPreviewMode={isPreviewMode}
         isSaving={isSavingRisk}

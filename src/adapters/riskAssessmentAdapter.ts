@@ -425,8 +425,8 @@ export class LocalPersistentRiskAdapter implements RiskAssessmentAdapter {
 
     const nowIso = new Date().toISOString();
     const nextVersion = current.version + 1;
-    const previousLevel: RiskLevel =
-      current.adjustment?.riskLevel ?? params.aiRisk?.riskLevel ?? 'Low';
+    const previousLevel: RiskLevel | null =
+      current.adjustment?.riskLevel ?? params.aiRisk?.riskLevel ?? null;
     const previousNote = current.adjustment?.note ?? params.aiRisk?.summary ?? '';
 
     const adjustment: UserRiskAdjustment = {
@@ -447,7 +447,7 @@ export class LocalPersistentRiskAdapter implements RiskAssessmentAdapter {
       riskLevel: adjustment.riskLevel,
       previousLevel,
       summaryOrNote: adjustment.note,
-      previousNote,
+      previousNote: previousNote || null,
       reason: adjustment.reason || null,
       actor: adjustment.adjustedBy,
       actorRole: adjustment.adjustedByRole,
@@ -827,8 +827,8 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
 
     const nowIso = new Date().toISOString();
     const nextVersion = current.version + 1;
-    const previousLevel: RiskLevel =
-      current.adjustment?.riskLevel ?? params.aiRisk?.riskLevel ?? 'Low';
+    const previousLevel: RiskLevel | null =
+      current.adjustment?.riskLevel ?? params.aiRisk?.riskLevel ?? null;
     const previousNote = current.adjustment?.note ?? params.aiRisk?.summary ?? '';
 
     const adjustment: UserRiskAdjustment = {
@@ -849,7 +849,7 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
       riskLevel: adjustment.riskLevel,
       previousLevel,
       summaryOrNote: adjustment.note,
-      previousNote,
+      previousNote: previousNote || null,
       reason: adjustment.reason || null,
       actor: adjustment.adjustedBy,
       actorRole: adjustment.adjustedByRole,

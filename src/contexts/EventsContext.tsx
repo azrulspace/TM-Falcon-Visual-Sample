@@ -112,7 +112,7 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const map: Record<string, EventRiskOverrideMeta | undefined> = {};
     for (const p of initialPersisted) {
       map[p.eventId.toUpperCase()] = {
-        fromLevel: p.adjustment.previousLevel,
+        fromLevel: p.adjustment.previousLevel ?? p.adjustment.riskLevel,
         toLevel: p.adjustment.riskLevel,
         aiLevel: p.aiLevel,
         aiConfidence: p.aiConfidence,

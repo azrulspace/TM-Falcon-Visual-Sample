@@ -337,6 +337,8 @@ export const RiskHistorySheet: React.FC<RiskHistorySheetProps> = ({
                                     ? 'AI reassessed'
                                     : entry.kind === 'restored_ai'
                                     ? `AI assessment restored by ${entry.actor}`
+                                    : entry.previousLevel === null
+                                    ? `Added by ${entry.actor}`
                                     : `Adjusted by ${entry.actor}`}
                                 </h3>
 

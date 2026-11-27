@@ -102,6 +102,11 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
     permissions.isAdjustConnected;
 
   const showOverflow = !isEditing && (status === 'done' || isAdjusted);
+  const showHistoryButton =
+    !isEditing &&
+    permissions.canViewRiskHistory &&
+    Boolean(onOpenHistory) &&
+    (status === 'done' || isAdjusted || aiRisk === null);
 
   return (
     <section
@@ -127,13 +132,13 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
             Risk assessment
           </h2>
 
-          {/* State Chip */}
+          {/* State Chip (FR-1: AI generated, No AI assessment, Adjusted by user) */}
           {isEditing ? (
             <span
               data-testid="risk-state-chip"
               className="h-6 px-2 rounded-md text-xs font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 inline-flex items-center"
             >
-              Editing
+              {!isAdjusted && aiRisk === null ? 'Adding' : 'Editing'}
             </span>
           ) : isAdjusted ? (
             <span
@@ -163,7 +168,14 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
             >
               Failed
             </span>
-          ) : null}
+          ) : (
+            <span
+              data-testid="risk-state-chip"
+              className="h-6 px-2 rounded-md text-xs font-medium bg-muted text-muted-foreground border border-border inline-flex items-center"
+            >
+              No AI assessment
+            </span>
+          )}
 
           {isPreviewMode && (
             <span
@@ -230,7 +242,7 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
             </Button>
           )}
 
-          {showOverflow && onOpenHistory && (
+          {showHistoryButton && onOpenHistory && (
             <Button
               ref={historyTriggerRef}
               type="button"
@@ -244,7 +256,7 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
               )}
             >
               <History className="size-3.5 stroke-[1.5]" />
-              <span>History{historyCount > 0 ? ` (${historyCount})` : ''}</span>
+              <span>History ({historyCount})</span>
             </Button>
           )}
 
@@ -335,7 +347,8 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
                   data-testid="risk-adjusted-meta"
                   className="text-xs text-muted-foreground tabular-nums"
                 >
-                  Adjusted by {adjustment.adjustedBy}, {formatEventDate(adjustment.adjustedAt)} MYT
+                  {adjustment.previousLevel === null ? 'Added by' : 'Adjusted by'}{' '}
+                  {adjustment.adjustedBy}, {formatEventDate(adjustment.adjustedAt)} MYT
                 </span>
               </div>
 

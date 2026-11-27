@@ -46,7 +46,7 @@ export interface UserRiskAdjustment {
   adjustedByRole?: string;
   adjustedAt: string; // ISO string in MYT (+08:00)
   version: number;
-  previousLevel: RiskLevel;
+  previousLevel: RiskLevel | null;
   isPreview?: boolean;
 }
 

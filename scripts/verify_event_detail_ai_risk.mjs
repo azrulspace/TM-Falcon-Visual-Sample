@@ -243,6 +243,93 @@ async function run() {
     report.screenshots.push(await cdp.screenshot('00_prod_active_adjust_history_2_logs'));
     await cdp.eval(`localStorage.clear(); sessionStorage.clear();`);
 
+    // Screen 1 & Screen 2 (AC-2 & AC-17): No AI assessment event (/events/EVT-0258) -> Add assessment flow
+    await cdp.navigate(`${PROD_URL}/events/EVT-0258`, 1800);
+    await cdp.setTheme('dark');
+    const noAiAudit = await cdp.eval(`(() => {
+      const chip = document.querySelector('[data-testid="risk-state-chip"]')?.textContent?.trim() || '';
+      const noneState = document.querySelector('[data-testid="risk-none-state"]')?.textContent || '';
+      const hasAddBtn = Boolean(document.querySelector('[data-testid="risk-add-btn"]'));
+      const historyText = document.querySelector('[data-testid="risk-history-btn"]')?.textContent?.trim() || '';
+      return { chip, noneState, hasAddBtn, historyText };
+    })()`);
+    assertCheck(
+      'Screen 1 / AC-2: Event with no AI shows "No AI assessment", Add assessment, and History (0)',
+      noAiAudit.chip === 'No AI assessment' &&
+        noAiAudit.noneState.includes('No AI assessment for this event') &&
+        noAiAudit.hasAddBtn &&
+        noAiAudit.historyText === 'History (0)',
+      JSON.stringify(noAiAudit)
+    );
+    await cdp.eval(`document.querySelector('[data-testid="risk-assessment-card"]')?.scrollIntoView({ block: 'start' })`);
+    await sleep(200);
+    report.screenshots.push(await cdp.screenshot('17_screen1_no_ai_risk'));
+
+    await cdp.eval(`document.querySelector('[data-testid="risk-add-btn"]')?.click()`);
+    await sleep(250);
+    const addFormAudit = await cdp.eval(`(() => {
+      const hasAiRef = Boolean(document.querySelector('[data-testid="risk-editor-ai-reference"]'));
+      const noteVal = document.querySelector('[data-testid="risk-note-textarea"]')?.value ?? 'x';
+      const saveDisabled = Boolean(document.querySelector('[data-testid="risk-review-save-btn"]')?.disabled);
+      return { hasAiRef, noteVal, saveDisabled };
+    })()`);
+    assertCheck(
+      'Screen 2 / FR-6: Add form has no AI panel, empty note, and Review & save disabled initially',
+      !addFormAudit.hasAiRef && addFormAudit.noteVal === '' && addFormAudit.saveDisabled,
+      JSON.stringify(addFormAudit)
+    );
+    report.screenshots.push(await cdp.screenshot('18_screen2_no_ai_add_form'));
+
+    await cdp.eval(`document.querySelector('[data-testid="risk-level-option-high"]')?.click()`);
+    await cdp.eval(`(() => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+      const noteEl = document.querySelector('[data-testid="risk-note-textarea"]');
+      setter.call(noteEl, 'Confirmed monkeys climbing on energized pole hardware.');
+      noteEl.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(200);
+    await cdp.eval(`document.querySelector('[data-testid="risk-review-save-btn"]')?.click()`);
+    await sleep(250);
+    const addConfirmText = await cdp.eval(`document.querySelector('[data-testid="risk-confirm-dialog"]')?.textContent || ''`);
+    assertCheck(
+      'Add Confirm Dialog: Shows clean level without (unchanged) and omits AI-kept line',
+      addConfirmText.includes('Save this risk assessment?') &&
+        !addConfirmText.includes('(unchanged)') &&
+        !addConfirmText.includes('The AI assessment is kept.'),
+      ''
+    );
+    await cdp.eval(`document.querySelector('[data-testid="risk-confirm-save-btn"]')?.click()`);
+    await sleep(400);
+    const afterNoAiAdd = await cdp.eval(`(() => {
+      const chip = document.querySelector('[data-testid="risk-state-chip"]')?.textContent?.trim() || '';
+      const historyText = document.querySelector('[data-testid="risk-history-btn"]')?.textContent?.trim() || '';
+      const hasOriginalAi = Boolean(document.querySelector('[data-testid="risk-original-ai-block"]'));
+      return { chip, historyText, hasOriginalAi };
+    })()`);
+    assertCheck(
+      'AC-17: Added assessment saves with "Adjusted by user", History (1), and no fake AI block',
+      afterNoAiAdd.chip === 'Adjusted by user' &&
+        afterNoAiAdd.historyText === 'History (1)' &&
+        !afterNoAiAdd.hasOriginalAi,
+      JSON.stringify(afterNoAiAdd)
+    );
+
+    // AC-16: Unauthorised Viewer role sees assessment + History, but Add/Adjust/Restore are hidden
+    await cdp.navigate(`${PROD_URL}/events/EVT-0440?role=Viewer`, 1500);
+    const viewerAudit = await cdp.eval(`(() => {
+      const hasCard = Boolean(document.querySelector('[data-testid="risk-assessment-card"]'));
+      const hasHistory = Boolean(document.querySelector('[data-testid="risk-history-btn"]'));
+      const hasAdjust = Boolean(document.querySelector('[data-testid="risk-adjust-btn"]'));
+      const hasAdd = Boolean(document.querySelector('[data-testid="risk-add-btn"]'));
+      return { hasCard, hasHistory, hasAdjust, hasAdd };
+    })()`);
+    assertCheck(
+      'AC-16 / FR-19: Viewer sees assessment & History; Add/Adjust are hidden',
+      viewerAudit.hasCard && viewerAudit.hasHistory && !viewerAudit.hasAdjust && !viewerAudit.hasAdd,
+      JSON.stringify(viewerAudit)
+    );
+    await cdp.eval(`localStorage.clear(); sessionStorage.clear();`);
+
     // =========================================================================
     // PART B: DEV SERVER FULL V2 AUDIT (R1-R12 + PREVIEW LAB + ALL SCENARIOS)
     // =========================================================================
@@ -335,23 +422,48 @@ async function run() {
     const diffHint = await cdp.eval(`document.querySelector('[data-testid="risk-differs-from-ai-hint"]')?.textContent?.trim() || ''`);
     assertCheck('Edit Form: Shows "Different from the AI assessment (Low)" hint', diffHint === 'Different from the AI assessment (Low)', diffHint);
 
-    // Invalid input 1: missing reason -> focus moves to reason
-    await cdp.eval(`document.querySelector('[data-testid="risk-review-save-btn"]')?.click()`);
-    await sleep(200);
-    const invalid1 = await cdp.eval(`({ err: document.querySelector('[data-testid="risk-reason-error"]')?.textContent?.trim(), focus: document.activeElement?.id })`);
-    assertCheck('Edit Form: Missing reason triggers error & focuses reason field', Boolean(invalid1.err) && invalid1.focus === 'risk-change-reason');
+    // AC-6 & FR-10: Level changed with missing or <10 char reason -> Review and save stays DISABLED
+    const disabledWhenMissingReason = await cdp.eval(`Boolean(document.querySelector('[data-testid="risk-review-save-btn"]')?.disabled)`);
+    assertCheck('AC-6 / FR-10: Review and save stays disabled when reason is empty after level change', disabledWhenMissingReason === true);
+
+    await cdp.eval(`(() => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+      const reasonEl = document.querySelector('[data-testid="risk-reason-textarea"]');
+      setter.call(reasonEl, 'Too short');
+      reasonEl.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(150);
+    const shortReasonCheck = await cdp.eval(`({
+      disabled: Boolean(document.querySelector('[data-testid="risk-review-save-btn"]')?.disabled),
+      err: document.querySelector('[data-testid="risk-reason-error"]')?.textContent?.trim() || ''
+    })`);
+    assertCheck('AC-6: Reason under 10 chars keeps Review and save disabled with inline error', shortReasonCheck.disabled && shortReasonCheck.err.includes('10'));
     report.screenshots.push(await cdp.screenshot('04_1440_dark_edit_form'));
 
-    // Invalid input 2: too-long note (>500 chars)
+    // AC-8: Note limited to 500 chars & Reason limited to 300 chars with live counters
     await cdp.eval(`(() => {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
       const noteEl = document.querySelector('[data-testid="risk-note-textarea"]');
-      setter.call(noteEl, 'A'.repeat(510));
+      const reasonEl = document.querySelector('[data-testid="risk-reason-textarea"]');
+      setter.call(noteEl, 'A'.repeat(550));
       noteEl.dispatchEvent(new Event('input', { bubbles: true }));
+      setter.call(reasonEl, 'B'.repeat(350));
+      reasonEl.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
     await sleep(200);
-    const tooLongErr = await cdp.eval(`document.querySelector('[data-testid="risk-note-error"]')?.textContent?.trim() || ''`);
-    assertCheck('Edit Form: Too-long note (>500) triggers inline error', tooLongErr.includes('500'), tooLongErr);
+    const maxLenAudit = await cdp.eval(`({
+      noteLen: document.querySelector('[data-testid="risk-note-textarea"]')?.value?.length || 0,
+      reasonLen: document.querySelector('[data-testid="risk-reason-textarea"]')?.value?.length || 0,
+      formText: document.querySelector('[data-testid="risk-adjustment-form"]')?.textContent || ''
+    })`);
+    assertCheck(
+      'AC-8: Note capped at 500 chars & Reason capped at 300 chars with counters',
+      maxLenAudit.noteLen === 500 &&
+        maxLenAudit.reasonLen === 300 &&
+        maxLenAudit.formText.includes('500/500') &&
+        maxLenAudit.formText.includes('300/300'),
+      `note=${maxLenAudit.noteLen}, reason=${maxLenAudit.reasonLen}`
+    );
 
     // Enter valid note + valid reason -> open Confirm -> show Before/After -> Cancel preserves input
     await cdp.eval(`(() => {

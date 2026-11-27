@@ -26,6 +26,7 @@ export interface RiskConfirmDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   diff: RiskAdjustmentDiff;
+  hasAiAssessment?: boolean;
   caseId?: string | null;
   isPreviewMode?: boolean;
   isSaving?: boolean;
@@ -36,6 +37,7 @@ export const RiskConfirmDialog: React.FC<RiskConfirmDialogProps> = ({
   open,
   onOpenChange,
   diff,
+  hasAiAssessment = true,
   caseId = null,
   isPreviewMode = false,
   isSaving = false,
@@ -43,6 +45,10 @@ export const RiskConfirmDialog: React.FC<RiskConfirmDialogProps> = ({
 }) => {
   const { isTablet } = useUiMode();
   const [showNoteDiff, setShowNoteDiff] = useState(false);
+  const isAddingNew = diff.fromLevel === null;
+  const dialogTitle = isAddingNew
+    ? 'Save this risk assessment?'
+    : 'Save the adjusted risk assessment?';
 
   const body = (
     <div className="flex flex-col gap-4 text-xs font-sans">
@@ -55,7 +61,9 @@ export const RiskConfirmDialog: React.FC<RiskConfirmDialogProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">Risk level</span>
           <div className="flex items-center gap-1.5">
-            {diff.levelChanged && diff.fromLevel ? (
+            {isAddingNew ? (
+              <PriorityBadge priority={diff.toLevel} size="sm" />
+            ) : diff.levelChanged && diff.fromLevel ? (
               <>
                 <PriorityBadge priority={diff.fromLevel} size="sm" />
                 <ChevronRight className="size-3.5 text-muted-foreground stroke-[1.5]" />
@@ -74,9 +82,9 @@ export const RiskConfirmDialog: React.FC<RiskConfirmDialogProps> = ({
         <div className="flex flex-col gap-2 pt-2.5 border-t border-border">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">
-              {diff.noteChanged ? 'Note: changed' : 'Note: unchanged'}
+              {isAddingNew ? 'Note' : diff.noteChanged ? 'Note: changed' : 'Note: unchanged'}
             </span>
-            {diff.noteChanged && (
+            {!isAddingNew && diff.noteChanged && (
               <button
                 type="button"
                 onClick={() => setShowNoteDiff((v) => !v)}
@@ -94,7 +102,11 @@ export const RiskConfirmDialog: React.FC<RiskConfirmDialogProps> = ({
             )}
           </div>
 
-          {diff.noteChanged && showNoteDiff && (
+          {isAddingNew && diff.toNote && (
+            <p className="text-xs text-foreground leading-5">{diff.toNote}</p>
+          )}
+
+          {!isAddingNew && diff.noteChanged && showNoteDiff && (
             <div
               data-testid="risk-confirm-note-diff"
               className="p-2.5 rounded-md bg-card border border-border flex flex-col gap-2"
@@ -122,16 +134,21 @@ export const RiskConfirmDialog: React.FC<RiskConfirmDialogProps> = ({
         )}
       </div>
 
-      {/* True Consequences (exact Section 4.3 wording) */}
+      {/* True Consequences */}
       <div className="flex flex-col gap-1.5 text-xs text-muted-foreground leading-5">
         <span className="font-semibold text-foreground">What happens next</span>
         <ul className="list-disc pl-4 space-y-1">
           <li>Recorded in the audit log with your name and the time.</li>
-          <li>The AI assessment is kept.</li>
-          {diff.levelChanged && diff.fromLevel && (
-            <li>
-              Event priority changes from {diff.fromLevel} to {diff.toLevel}.
-            </li>
+          {hasAiAssessment && <li>The AI assessment is kept.</li>}
+          {isAddingNew ? (
+            <li>Event priority is set to {diff.toLevel}.</li>
+          ) : (
+            diff.levelChanged &&
+            diff.fromLevel && (
+              <li>
+                Event priority changes from {diff.fromLevel} to {diff.toLevel}.
+              </li>
+            )
           )}
           {caseId && (
             <li data-testid="risk-confirm-linked-case-consequence">
@@ -191,7 +208,7 @@ export const RiskConfirmDialog: React.FC<RiskConfirmDialogProps> = ({
             <div className="flex items-center gap-2">
               <ShieldCheck className="size-4 text-primary shrink-0 stroke-[1.5]" />
               <SheetTitle className="text-sm font-semibold text-foreground">
-                Save the adjusted risk assessment?
+                {dialogTitle}
               </SheetTitle>
             </div>
             <SheetDescription className="text-xs text-muted-foreground">
@@ -215,7 +232,7 @@ export const RiskConfirmDialog: React.FC<RiskConfirmDialogProps> = ({
           <div className="flex items-center gap-2">
             <ShieldCheck className="size-4 text-primary shrink-0 stroke-[1.5]" />
             <DialogTitle className="text-sm font-semibold text-foreground">
-              Save the adjusted risk assessment?
+              {dialogTitle}
             </DialogTitle>
           </div>
           <DialogDescription className="text-xs text-muted-foreground">
