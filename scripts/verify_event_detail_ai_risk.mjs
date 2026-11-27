@@ -168,20 +168,22 @@ async function run() {
     await cdp.setViewport(1440, 900);
 
     // =========================================================================
-    // PART A: PRODUCTION BUILD EXCLUSION CHECK (vite preview -> dist/)
+    // PART A: PRODUCTION BUILD EXCLUSION + DEFAULT ACTIVE ADJUST FLOW (vite preview -> dist/)
     // =========================================================================
     await cdp.navigate(`${PROD_URL}/events/EVT-0440?preview=1`, 1800);
+    await cdp.eval(`sessionStorage.clear(); localStorage.clear();`);
     await cdp.setTheme('dark');
+    await cdp.navigate(`${PROD_URL}/events/EVT-0440?preview=1`, 1800);
     const prodAudit = await cdp.eval(`(() => {
       const labBtn = document.querySelector('[data-testid="event-risk-preview-lab-trigger"]');
       const previewChip = document.querySelector('[data-testid="risk-preview-chip"]');
       const adjustBtn = document.querySelector('[data-testid="risk-adjust-btn"]');
-      const adjustDesc = adjustBtn?.getAttribute('aria-description') || '';
+      const historyBtn = document.querySelector('[data-testid="risk-history-btn"]');
       return {
         hasLabBtn: Boolean(labBtn),
         hasPreviewChip: Boolean(previewChip),
-        adjustDisabled: Boolean(adjustBtn?.disabled),
-        adjustDesc,
+        adjustEnabled: Boolean(adjustBtn && !adjustBtn.disabled),
+        historyBtnText: historyBtn?.textContent?.trim() || '',
       };
     })()`);
     report.metrics.prodExclusion = prodAudit;
@@ -190,10 +192,56 @@ async function run() {
       !prodAudit.hasLabBtn && !prodAudit.hasPreviewChip
     );
     assertCheck(
-      'Prod Build: Adjust disabled with accessible reason "Adjusting is not available yet."',
-      prodAudit.adjustDisabled && prodAudit.adjustDesc === 'Adjusting is not available yet.',
-      prodAudit.adjustDesc
+      'Prod Build: Adjust button is ACTIVE by default alongside History (1)',
+      prodAudit.adjustEnabled && prodAudit.historyBtnText === 'History (1)',
+      prodAudit.historyBtnText
     );
+
+    // Direct default-mode Adjust flow in prod build (Quick reason chip -> Confirm -> History (2) with 2 logs)
+    await cdp.eval(`document.querySelector('[data-testid="risk-adjust-btn"]')?.click()`);
+    await sleep(250);
+    await cdp.eval(`document.querySelector('[data-testid="risk-level-option-high"]')?.click()`);
+    await sleep(150);
+    await cdp.eval(`document.querySelector('[data-testid="risk-reason-preset-verified_on_site"]')?.click()`);
+    await sleep(150);
+    await cdp.eval(`document.querySelector('[data-testid="risk-review-save-btn"]')?.click()`);
+    await sleep(250);
+    await cdp.eval(`document.querySelector('[data-testid="risk-confirm-save-btn"]')?.click()`);
+    await sleep(450);
+
+    const afterDefaultAdjust = await cdp.eval(`(() => {
+      const stateChip = document.querySelector('[data-testid="risk-state-chip"]')?.textContent?.trim() || '';
+      const historyBtnText = document.querySelector('[data-testid="risk-history-btn"]')?.textContent?.trim() || '';
+      return { stateChip, historyBtnText };
+    })()`);
+    assertCheck(
+      'Default Mode Adjust: Saves cleanly with "Adjusted by user" & History (2)',
+      afterDefaultAdjust.stateChip === 'Adjusted by user' &&
+        afterDefaultAdjust.historyBtnText === 'History (2)',
+      `${afterDefaultAdjust.stateChip} / ${afterDefaultAdjust.historyBtnText}`
+    );
+
+    await cdp.eval(`document.querySelector('[data-testid="risk-history-btn"]')?.click()`);
+    await sleep(350);
+    const twoLogsAudit = await cdp.eval(`(() => {
+      const sheet = document.querySelector('[data-testid="risk-history-sheet"]');
+      const entries = Array.from(sheet?.querySelectorAll('[data-testid^="risk-history-entry-"]') || []);
+      const kinds = entries.map((e) => e.getAttribute('data-testid'));
+      const currentCount = sheet?.querySelectorAll('[data-testid="risk-history-current-chip"]').length || 0;
+      const hasPreviewTag = Boolean(sheet?.textContent?.includes('Preview data'));
+      return { kinds, currentCount, hasPreviewTag };
+    })()`);
+    assertCheck(
+      'Default Mode History Sheet: 2 logs (user_adjusted Current + ai_generated) with zero preview tags',
+      twoLogsAudit.kinds.length === 2 &&
+        twoLogsAudit.kinds[0] === 'risk-history-entry-user_adjusted' &&
+        twoLogsAudit.kinds[1] === 'risk-history-entry-ai_generated' &&
+        twoLogsAudit.currentCount === 1 &&
+        !twoLogsAudit.hasPreviewTag,
+      JSON.stringify(twoLogsAudit)
+    );
+    report.screenshots.push(await cdp.screenshot('00_prod_active_adjust_history_2_logs'));
+    await cdp.eval(`localStorage.clear(); sessionStorage.clear();`);
 
     // =========================================================================
     // PART B: DEV SERVER FULL V2 AUDIT (R1-R12 + PREVIEW LAB + ALL SCENARIOS)

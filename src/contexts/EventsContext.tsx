@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { events as initialEventsData, type FalconEvent, type EventTimelineEntry } from '@/data/events';
 import { STAGING_EVT_0440_FALCON_EVENT } from '@/data/fixtures/evt_0440.fixture';
+import { readAllPersistedRiskAdjustments } from '@/adapters/riskAssessmentAdapter';
 import { useToast } from './ToastContext';
 import { useOverview } from './OverviewContext';
 
@@ -87,14 +88,40 @@ const EventsContext = createContext<EventsContextType | undefined>(undefined);
 const LOCAL_STORAGE_SAVED_VIEWS = 'falcon_events_saved_views';
 
 export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [events, setEvents] = useState<FalconEvent[]>(() => [
-    STAGING_EVT_0440_FALCON_EVENT,
-    ...initialEventsData,
-  ]);
-  const [riskAdjustedEventIds, setRiskAdjustedEventIds] = useState<Record<string, boolean>>({});
+  const initialPersisted = useMemo(() => readAllPersistedRiskAdjustments(), []);
+
+  const [events, setEvents] = useState<FalconEvent[]>(() => {
+    const base = [STAGING_EVT_0440_FALCON_EVENT, ...initialEventsData];
+    if (initialPersisted.length === 0) return base;
+    const byUpper = new Map(initialPersisted.map((p) => [p.eventId.toUpperCase(), p.adjustment.riskLevel]));
+    return base.map((e) => {
+      const override = byUpper.get(e.id.toUpperCase());
+      return override ? { ...e, priority: override } : e;
+    });
+  });
+  const [riskAdjustedEventIds, setRiskAdjustedEventIds] = useState<Record<string, boolean>>(() => {
+    const map: Record<string, boolean> = {};
+    for (const p of initialPersisted) {
+      map[p.eventId.toUpperCase()] = true;
+    }
+    return map;
+  });
   const [riskAdjustmentsByEvent, setRiskAdjustmentsByEvent] = useState<
     Record<string, EventRiskOverrideMeta | undefined>
-  >({});
+  >(() => {
+    const map: Record<string, EventRiskOverrideMeta | undefined> = {};
+    for (const p of initialPersisted) {
+      map[p.eventId.toUpperCase()] = {
+        fromLevel: p.adjustment.previousLevel,
+        toLevel: p.adjustment.riskLevel,
+        aiLevel: p.aiLevel,
+        aiConfidence: p.aiConfidence,
+        actor: p.adjustment.adjustedBy,
+        timestamp: p.adjustment.adjustedAt,
+      };
+    }
+    return map;
+  });
   const [activeEventId, setActiveEventId] = useState<string | null>(null);
   const [undoStack, setUndoStack] = useState<UndoSnapshot[]>([]);
   const [incomingNewEventsCount, setIncomingNewEventsCount] = useState<number>(0);

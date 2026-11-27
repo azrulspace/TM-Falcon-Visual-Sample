@@ -18,8 +18,10 @@ import {
   getRoleFromAccountLabel,
 } from '../lib/permissions.ts';
 import {
+  LocalPersistentRiskAdapter,
   PreviewRiskAssessmentAdapter,
   RealRiskAssessmentAdapter,
+  createRiskAssessmentAdapter,
   findNewerUnappliedAi,
   getCurrentHistoryEntryId,
   type StorageLike,
@@ -219,16 +221,56 @@ test('Risk Adjustment Diff & Permissions', () => {
   assert.equal(viewer.canRestoreAiRisk, false);
 });
 
-test('RiskAssessmentAdapter: Real adapter disabled & Preview adapter persists adjust, conflict, and restore without overwriting AI', async () => {
+test('RiskAssessmentAdapter: Default adapter is active & persists adjust (2 logs: user + AI), conflict, and restore without overwriting AI', async () => {
   const vm = adaptEventDetailDtoToViewModel(EVT_0440_FIXTURE);
   assert.ok(vm.aiRisk);
 
-  const realAdapter = new RealRiskAssessmentAdapter();
-  assert.equal(realAdapter.capabilities.canAdjust, false);
-  const realAttempt = await realAdapter.adjustRisk();
-  assert.equal(realAttempt.ok, false);
-  assert.equal(realAttempt.code, 'NOT_IMPLEMENTED');
+  // Default factory adapter has Adjust + Restore active
+  const defaultAdapter = createRiskAssessmentAdapter(false);
+  assert.equal(defaultAdapter.mode, 'real');
+  assert.equal(defaultAdapter.capabilities.canAdjust, true);
+  assert.equal(defaultAdapter.capabilities.canRestore, true);
 
+  // Disconnected placeholder stub remains truthfully disabled when explicitly instantiated
+  const stubAdapter = new RealRiskAssessmentAdapter();
+  assert.equal(stubAdapter.capabilities.canAdjust, false);
+  const stubAttempt = await stubAdapter.adjustRisk();
+  assert.equal(stubAttempt.ok, false);
+  assert.equal(stubAttempt.code, 'NOT_IMPLEMENTED');
+
+  // LocalPersistentRiskAdapter persists 2 logs (user_adjusted + ai_generated) without isPreview flag
+  const localStorageStub = createTestStorage();
+  const localA = new LocalPersistentRiskAdapter({ storage: localStorageStub, delayMs: 0 });
+  const initialLocal = await localA.getState('EVT-0440', vm.aiRisk, vm.captured);
+  assert.equal(initialLocal.history.length, 1);
+  assert.equal(initialLocal.history[0].kind, 'ai_generated');
+
+  const localSaved = await localA.adjustRisk({
+    eventId: 'EVT-0440',
+    aiRisk: vm.aiRisk,
+    capturedAt: vm.captured,
+    riskLevel: 'High',
+    note: 'Field crew confirmed ladder leaning near power line.',
+    reason: 'Verified on site by field team; actual condition differs from AI assessment.',
+    actor: 'Admin',
+    actorRole: 'Admin',
+    expectedVersion: 0,
+  });
+  assert.equal(localSaved.ok, true);
+  if (!localSaved.ok) return;
+  assert.equal(localSaved.adjustment.isPreview, false);
+  assert.equal(localSaved.history.length, 2);
+  assert.equal(localSaved.history[0].kind, 'user_adjusted');
+  assert.equal(localSaved.history[0].isPreview, false);
+  assert.equal(localSaved.history[1].kind, 'ai_generated');
+
+  // Reload in fresh LocalPersistentRiskAdapter instance
+  const localB = new LocalPersistentRiskAdapter({ storage: localStorageStub, delayMs: 0 });
+  const localReloaded = await localB.getState('EVT-0440', vm.aiRisk, vm.captured);
+  assert.equal(localReloaded.adjustment?.riskLevel, 'High');
+  assert.equal(localReloaded.history.length, 2);
+
+  // Preview adapter still isolates preview records with isPreview: true
   const storage = createTestStorage();
   const previewA = new PreviewRiskAssessmentAdapter({ storage, delayMs: 0 });
   const saved = await previewA.adjustRisk({

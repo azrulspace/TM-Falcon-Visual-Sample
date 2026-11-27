@@ -25,6 +25,29 @@ export interface RiskConflictDetails {
   version: number;
 }
 
+export const RISK_REASON_PRESETS: ReadonlyArray<{ id: string; label: string; text: string }> = [
+  {
+    id: 'verified_on_site',
+    label: 'Verified on site',
+    text: 'Verified on site by field team; actual condition differs from AI assessment.',
+  },
+  {
+    id: 'authorized_crew',
+    label: 'Authorized TM crew',
+    text: 'Confirmed authorized TM personnel performing scheduled work near the line.',
+  },
+  {
+    id: 'active_hazard',
+    label: 'Active hazard near line',
+    text: 'Active hazard observed near power line or pole requiring immediate attention.',
+  },
+  {
+    id: 'false_positive',
+    label: 'False positive / camera angle',
+    text: 'False positive due to camera angle; no actual threat to infrastructure.',
+  },
+];
+
 export interface RiskAdjustmentFormProps {
   aiRisk: AiRiskAssessment | null;
   baselineLevel: RiskLevel | null;
@@ -381,6 +404,35 @@ export const RiskAdjustmentForm: React.FC<RiskAdjustmentFormProps> = ({
                 ? `Required when changing the risk level (at least ${RISK_ADJUSTMENT_CONFIG.minReasonLength} characters).`
                 : 'Optional when keeping the same risk level.'}
             </p>
+            <div
+              role="group"
+              aria-label="Quick reason presets"
+              data-testid="risk-reason-presets"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {RISK_REASON_PRESETS.map((preset) => {
+                const isActive = reason.trim() === preset.text;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => onChangeReason(preset.text)}
+                    data-testid={`risk-reason-preset-${preset.id}`}
+                    aria-pressed={isActive}
+                    className={cn(
+                      isTablet ? 'h-9 px-3 text-xs' : 'h-7 px-2.5 text-xs',
+                      'rounded-md border font-medium transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                      isActive
+                        ? 'border-primary bg-primary/10 text-foreground'
+                        : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
+                    )}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
             <textarea
               ref={reasonRef}
               id="risk-change-reason"

@@ -40,6 +40,7 @@ export interface RiskAssessmentCardProps {
   adjustment?: UserRiskAdjustment | null;
   newerAiUnapplied?: NewerAiAssessmentNotice | null;
   linkedCase?: LinkedCaseReference | null;
+  historyCount?: number;
   permissions: EventRiskPermissions;
   isPreviewMode?: boolean;
   isEditing?: boolean;
@@ -62,6 +63,7 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
   adjustment = null,
   newerAiUnapplied = null,
   linkedCase = null,
+  historyCount = 0,
   permissions,
   isPreviewMode = false,
   isEditing = false,
@@ -228,12 +230,29 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({
             </Button>
           )}
 
+          {showOverflow && onOpenHistory && (
+            <Button
+              ref={historyTriggerRef}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onOpenHistory()}
+              data-testid="risk-history-btn"
+              className={cn(
+                isTablet ? 'h-11 px-3.5 text-xs' : 'h-8 px-3 text-xs',
+                'gap-1.5 border-border hover:bg-muted text-muted-foreground hover:text-foreground font-medium rounded-lg cursor-pointer tabular-nums'
+              )}
+            >
+              <History className="size-3.5 stroke-[1.5]" />
+              <span>History{historyCount > 0 ? ` (${historyCount})` : ''}</span>
+            </Button>
+          )}
+
           {showOverflow && (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
                   <button
-                    ref={historyTriggerRef}
                     type="button"
                     data-testid="risk-overflow-btn"
                     className={cn(

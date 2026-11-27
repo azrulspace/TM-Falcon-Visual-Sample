@@ -390,7 +390,7 @@ export default function EventDetail() {
           ? rawSim
           : labSim;
 
-      const actorName = (accountLabel || 'Session reviewer')
+      const actorName = (accountLabel || 'Operator')
         .replace(/\s*\(sample\)\s*/i, '')
         .trim();
       const result = await riskAdapter.adjustRisk({
@@ -400,7 +400,7 @@ export default function EventDetail() {
         riskLevel: draftRiskLevel,
         note: draftRiskNote,
         reason: draftRiskReason,
-        actor: actorName || 'Session reviewer',
+        actor: actorName || 'Operator',
         actorRole: getRoleFromAccountLabel(roleOverride),
         expectedVersion: riskVersion,
         simMode,
@@ -458,14 +458,19 @@ export default function EventDetail() {
     location.search,
     accountLabel,
     riskAdapter,
-    viewModel?.aiRisk,
+    effectiveAiRisk,
+    effectiveLinkedCase,
+    isPreviewMode,
+    previewSession.saveBehavior,
+    previewSession.slowNetwork,
     viewModel?.captured,
     draftRiskLevel,
     draftRiskNote,
     draftRiskReason,
     roleOverride,
-    riskAdjustment?.version,
+    riskVersion,
     updateEventRiskOverride,
+    recordSourceEventRiskAdjustment,
     addToast,
   ]);
 
@@ -473,14 +478,14 @@ export default function EventDetail() {
     if (!event || isRestoringRisk) return;
     setIsRestoringRisk(true);
     try {
-      const actorName = (accountLabel || 'Session reviewer')
+      const actorName = (accountLabel || 'Operator')
         .replace(/\s*\(sample\)\s*/i, '')
         .trim();
       const result = await riskAdapter.restoreAiRisk({
         eventId: event.id,
         aiRisk: effectiveAiRisk,
         capturedAt: viewModel?.captured ?? null,
-        actor: actorName || 'Session reviewer',
+        actor: actorName || 'Operator',
         actorRole: getRoleFromAccountLabel(roleOverride),
         restoreNote,
         delayMsOverride: isPreviewMode && previewSession.slowNetwork ? 1400 : undefined,
@@ -839,6 +844,7 @@ export default function EventDetail() {
               adjustment={riskAdjustment}
               newerAiUnapplied={newerAiUnapplied}
               linkedCase={effectiveLinkedCase}
+              historyCount={riskHistory.length}
               permissions={riskPermissions}
               isPreviewMode={isPreviewMode}
               isEditing={isEditingRisk}

@@ -236,6 +236,7 @@ export class RealRiskAssessmentAdapter implements RiskAssessmentAdapter {
   }
 }
 
+const LOCAL_PERSISTENT_STORAGE_PREFIX = 'falcon_event_risk_v1:';
 const PREVIEW_STORAGE_PREFIX = 'falcon_preview_risk_v2:';
 
 function createMemoryStorage(): StorageLike {
@@ -251,6 +252,13 @@ function createMemoryStorage(): StorageLike {
   };
 }
 
+function getDefaultLocalStorage(): StorageLike {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    return window.localStorage;
+  }
+  return createMemoryStorage();
+}
+
 function getDefaultSessionStorage(): StorageLike {
   if (typeof window !== 'undefined' && window.sessionStorage) {
     return window.sessionStorage;
@@ -262,6 +270,252 @@ interface StoredPreviewRecord {
   adjustment: UserRiskAdjustment | null;
   history: RiskHistoryEntry[];
   version: number;
+}
+
+export interface PersistedEventRiskSummary {
+  eventId: string;
+  adjustment: UserRiskAdjustment;
+  aiLevel: RiskLevel;
+  aiConfidence: number | null;
+}
+
+/**
+ * Reads all persisted user risk adjustments from localStorage so EventsContext
+ * (Event Inbox & Case Detail) stays synchronized immediately on page reload.
+ */
+export function readAllPersistedRiskAdjustments(): PersistedEventRiskSummary[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  const results: PersistedEventRiskSummary[] = [];
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (!key || !key.startsWith(LOCAL_PERSISTENT_STORAGE_PREFIX)) continue;
+      const raw = window.localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as StoredPreviewRecord;
+      if (!parsed?.adjustment) continue;
+      const eventId = key.slice(LOCAL_PERSISTENT_STORAGE_PREFIX.length);
+      const aiEntry = Array.isArray(parsed.history)
+        ? parsed.history.find((h) => h.kind === 'ai_generated')
+        : undefined;
+      results.push({
+        eventId,
+        adjustment: parsed.adjustment,
+        aiLevel: aiEntry?.riskLevel ?? parsed.adjustment.previousLevel ?? 'Low',
+        aiConfidence: aiEntry?.confidence ?? null,
+      });
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return results;
+}
+
+/**
+ * Active client-persisted adapter (default working mode).
+ * Keeps the RiskAssessmentAdapter contract ready for backend HTTP swap while
+ * enabling Adjust, Restore, and append-only History Log persistence in localStorage.
+ */
+export class LocalPersistentRiskAdapter implements RiskAssessmentAdapter {
+  readonly mode = 'real' as const;
+  readonly capabilities: RiskAssessmentCapabilities = {
+    canAdjust: true,
+    canRestore: true,
+    canViewHistory: true,
+  };
+
+  private storage: StorageLike;
+  private memoryCache = new Map<string, StoredPreviewRecord>();
+  private delayMs: number;
+
+  constructor(options?: { storage?: StorageLike; delayMs?: number }) {
+    this.storage = options?.storage ?? getDefaultLocalStorage();
+    this.delayMs = options?.delayMs ?? 100;
+  }
+
+  private keyFor(eventId: string): string {
+    return `${LOCAL_PERSISTENT_STORAGE_PREFIX}${eventId.toUpperCase()}`;
+  }
+
+  private readRecord(
+    eventId: string,
+    aiRisk: AiRiskAssessment | null,
+    capturedAt?: string | null
+  ): StoredPreviewRecord {
+    const key = this.keyFor(eventId);
+    const cached = this.memoryCache.get(key);
+    if (cached) return cached;
+
+    try {
+      const raw = this.storage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw) as StoredPreviewRecord;
+        if (parsed && Array.isArray(parsed.history)) {
+          const rec: StoredPreviewRecord = {
+            adjustment: parsed.adjustment ?? null,
+            history: parsed.history,
+            version: typeof parsed.version === 'number' ? parsed.version : 0,
+          };
+          this.memoryCache.set(key, rec);
+          return rec;
+        }
+      }
+    } catch {
+      // Fall back to baseline
+    }
+
+    return {
+      adjustment: null,
+      history: buildBaselineHistory(eventId, aiRisk, capturedAt),
+      version: 0,
+    };
+  }
+
+  private writeRecord(eventId: string, record: StoredPreviewRecord): void {
+    const key = this.keyFor(eventId);
+    this.memoryCache.set(key, record);
+    try {
+      this.storage.setItem(key, JSON.stringify(record));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  private async wait(overrideMs?: number): Promise<void> {
+    const ms = overrideMs !== undefined ? overrideMs : this.delayMs;
+    if (ms > 0) {
+      await new Promise((r) => setTimeout(r, ms));
+    }
+  }
+
+  async getState(
+    eventId: string,
+    aiRisk: AiRiskAssessment | null,
+    capturedAt?: string | null
+  ): Promise<RiskAssessmentState> {
+    const rec = this.readRecord(eventId, aiRisk, capturedAt);
+    return {
+      adjustment: rec.adjustment,
+      history: rec.history,
+      newerAiUnapplied: findNewerUnappliedAi(rec.adjustment, rec.history),
+      version: rec.version,
+    };
+  }
+
+  async adjustRisk(params: AdjustRiskParams): Promise<AdjustRiskResult> {
+    await this.wait(params.delayMsOverride);
+
+    const current = this.readRecord(params.eventId, params.aiRisk, params.capturedAt);
+
+    if (params.expectedVersion !== current.version && current.adjustment) {
+      return {
+        ok: false,
+        code: 'CONFLICT',
+        message: 'Another user updated this assessment.',
+        conflict: {
+          actor: current.adjustment.adjustedBy,
+          timestamp: current.adjustment.adjustedAt,
+          riskLevel: current.adjustment.riskLevel,
+          note: current.adjustment.note,
+          reason: current.adjustment.reason,
+          version: current.version,
+        },
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextVersion = current.version + 1;
+    const previousLevel: RiskLevel =
+      current.adjustment?.riskLevel ?? params.aiRisk?.riskLevel ?? 'Low';
+    const previousNote = current.adjustment?.note ?? params.aiRisk?.summary ?? '';
+
+    const adjustment: UserRiskAdjustment = {
+      riskLevel: params.riskLevel,
+      note: params.note.trim(),
+      reason: params.reason.trim(),
+      adjustedBy: params.actor,
+      adjustedByRole: params.actorRole,
+      adjustedAt: nowIso,
+      version: nextVersion,
+      previousLevel,
+      isPreview: false,
+    };
+
+    const entry: RiskHistoryEntry = {
+      id: `adj-${params.eventId.toUpperCase()}-${nextVersion}-${Date.now()}`,
+      kind: 'user_adjusted',
+      riskLevel: adjustment.riskLevel,
+      previousLevel,
+      summaryOrNote: adjustment.note,
+      previousNote,
+      reason: adjustment.reason || null,
+      actor: adjustment.adjustedBy,
+      actorRole: adjustment.adjustedByRole,
+      timestamp: nowIso,
+      version: nextVersion,
+      isPreview: false,
+    };
+
+    const history = [entry, ...current.history];
+    this.writeRecord(params.eventId, {
+      adjustment,
+      history,
+      version: nextVersion,
+    });
+
+    return {
+      ok: true,
+      adjustment,
+      history,
+      newerAiUnapplied: findNewerUnappliedAi(adjustment, history),
+    };
+  }
+
+  async restoreAiRisk(params: RestoreAiRiskParams): Promise<RestoreAiRiskResult> {
+    await this.wait(params.delayMsOverride);
+
+    const current = this.readRecord(params.eventId, params.aiRisk, params.capturedAt);
+    const aiLevel: RiskLevel = params.aiRisk?.riskLevel ?? 'Low';
+    const nowIso = new Date().toISOString();
+    const nextVersion = current.version + 1;
+
+    const entry: RiskHistoryEntry = {
+      id: `restore-${params.eventId.toUpperCase()}-${nextVersion}-${Date.now()}`,
+      kind: 'restored_ai',
+      riskLevel: aiLevel,
+      previousLevel: current.adjustment?.riskLevel ?? null,
+      summaryOrNote: params.aiRisk?.summary || 'Restored original AI assessment.',
+      previousNote: current.adjustment?.note ?? null,
+      reason: params.restoreNote?.trim() || null,
+      actor: params.actor,
+      actorRole: params.actorRole,
+      timestamp: nowIso,
+      version: nextVersion,
+      isPreview: false,
+    };
+
+    const history = [entry, ...current.history];
+    this.writeRecord(params.eventId, {
+      adjustment: null,
+      history,
+      version: nextVersion,
+    });
+
+    return {
+      ok: true,
+      adjustment: null,
+      history,
+      newerAiUnapplied: null,
+    };
+  }
+
+  async getHistory(
+    eventId: string,
+    aiRisk: AiRiskAssessment | null,
+    capturedAt?: string | null
+  ): Promise<RiskHistoryEntry[]> {
+    return this.readRecord(eventId, aiRisk, capturedAt).history;
+  }
 }
 
 /**
@@ -667,5 +921,7 @@ export class PreviewRiskAssessmentAdapter implements RiskAssessmentAdapter {
 }
 
 export function createRiskAssessmentAdapter(isPreviewActive: boolean): RiskAssessmentAdapter {
-  return isPreviewActive ? new PreviewRiskAssessmentAdapter() : new RealRiskAssessmentAdapter();
+  return isPreviewActive
+    ? new PreviewRiskAssessmentAdapter()
+    : new LocalPersistentRiskAdapter();
 }
