@@ -258,6 +258,7 @@ export const navigationConfig: NavSection[] = [
         route: '/planned/admin',
         description: 'User access control, role permissions, and system keys',
         children: [
+          { id: 'admin-sites', label: 'Sites', icon: MapPinned, route: '/administration/sites', permission: 'tag-management' },
           { id: 'admin-tags', label: 'Tag Management', icon: Tags, route: '/administration/tags', permission: 'tag-management' },
           {
             id: 'admin-users',

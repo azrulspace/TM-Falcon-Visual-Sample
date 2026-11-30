@@ -1,3 +1,6 @@
+import AdministrationSites from './pages/AdministrationSites';
+import { PreviewTagBootstrap } from './features/tags/PreviewTagBootstrap';
+import { tagsPreview } from './features/tags/store';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppProvider, useAppContext } from './contexts/AppContext';
 import { UiModeProvider } from './contexts/UiModeContext';
@@ -53,6 +56,7 @@ export default function App() {
           <EventsProvider>
             <CasesProvider>
               <AssetsProvider>
+                {tagsPreview && <PreviewTagBootstrap />}
                 <LiveStreamProvider>
                   <TooltipProvider>
                     <Routes>
@@ -66,6 +70,7 @@ export default function App() {
                       <Route path="/cases" element={<ProtectedRoute><Cases /></ProtectedRoute>} />
                       <Route path="/cases/:id" element={<ProtectedRoute><CaseDetail /></ProtectedRoute>} />
                       <Route path="/planned/cases" element={<Navigate to="/cases" replace />} />
+                      <Route path="/administration/sites" element={<ProtectedRoute><AdministrationSites /></ProtectedRoute>} />
                       <Route path="/administration/tags" element={<ProtectedRoute><TagManagement /></ProtectedRoute>} />
                       <Route path="/risk" element={<ProtectedRoute><Risk /></ProtectedRoute>} />
                       <Route path="/assets" element={<Navigate to="/assets/poles" replace />} />

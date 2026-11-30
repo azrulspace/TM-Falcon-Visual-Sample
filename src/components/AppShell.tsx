@@ -232,6 +232,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
       const deviceId = parts[2];
       return deviceId ? ['Live view', decodeURIComponent(deviceId)] : ['Live view'];
     }
+    if (path === '/administration/sites') return ['Administration','Sites'];
     if (path === '/administration/tags') return ['Administration', 'Tag Management'];
     if (path.startsWith('/planned/admin')) return ['System', 'Administration'];
     return ['Dashboard', path.replace('/', '').toUpperCase()];
@@ -870,13 +871,14 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
 
                                 return (
                                   <div key={child.id} className="flex flex-col">
-                                    <div
+                                    <Link
                                       className={`flex items-center justify-between px-2 py-1.5 text-xs font-medium rounded cursor-pointer transition-colors ${
                                         isChildActive
                                           ? 'bg-primary/15 text-primary font-semibold'
                                           : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
                                       }`}
-                                      onClick={() => navigate(child.route)}
+                                      to={child.route}
+                                      aria-current={isChildActive ? 'page' : undefined}
                                     >
                                       <span className="truncate">{child.label}</span>
                                       {child.badge !== undefined && (
@@ -884,7 +886,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                                           {child.badge}
                                         </span>
                                       )}
-                                    </div>
+                                    </Link>
 
                                     {/* 3rd Level Indentation */}
                                     {hasGrandChildren && (
