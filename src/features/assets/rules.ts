@@ -1,6 +1,7 @@
 /** Pure Assets rules: permissions, validation, filtering, sorting, URL state and audit text. */
 import type { UserRole } from '../../lib/permissions.ts';
 import { ASSET_CFG, ASSET_MESSAGES, CATEGORY_COLOURS, CATEGORY_ICON_KEYS, NEPS_STATE_CODES, NO_STATE, PROTECTION_CABLE_CODE } from './config.ts';
+import { normalizeHex } from '../../lib/colour.ts';
 import type { Asset, AssetAudit, AssetErrorCode, AssetInput, AssetsSnapshot, Cable, Category, FeatureState, PassiveProtection, ProtectionInput } from './types.ts';
 
 export class AssetsError extends Error {
@@ -394,7 +395,7 @@ export function validateCategory(categories: Category[], code: string, change: P
   if (!name) errors.name = ASSET_MESSAGES.categoryName;
   else if (name.length > ASSET_CFG.categoryNameMaxLength) errors.name = ASSET_MESSAGES.categoryNameTooLong;
   else if (categories.some((other) => other.code !== code && other.kind === current?.kind && other.name.toLowerCase() === name.toLowerCase())) errors.name = ASSET_MESSAGES.nameUsed;
-  if (!(CATEGORY_COLOURS as readonly string[]).includes(change.colour)) errors.colour = ASSET_MESSAGES.badColour;
+  if (!(CATEGORY_COLOURS as readonly string[]).includes(change.colour) && !normalizeHex(change.colour)) errors.colour = ASSET_MESSAGES.badColour;
   if (!(CATEGORY_ICON_KEYS as readonly string[]).includes(change.icon)) errors.icon = 'Pick an icon from the list.';
   return errors;
 }

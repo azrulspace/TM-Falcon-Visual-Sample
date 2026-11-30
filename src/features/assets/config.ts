@@ -10,6 +10,8 @@ export const ASSET_CFG = {
   /** Roles that may add, edit, delete and restore assets, cables and passive protection. */
   editorRoles: ['Admin', 'Operator'] as readonly string[],
   categoryNameMaxLength: 40,
+  /** Lowest contrast of a custom colour against the dark card surface before a warning shows. */
+  colourMinContrast: 3,
   stateCodeMaxLength: 10,
   stateNameMaxLength: 60,
   importMaxFiles: 10,
@@ -18,7 +20,7 @@ export const ASSET_CFG = {
   adminRoles: ['Admin'] as readonly string[],
 } as const;
 
-/** Colour keys and icon keys a category may use. */
+/** Preset colour keys and icon keys. A category may also hold a custom hex colour. */
 export const CATEGORY_COLOURS = ['purple', 'blue', 'teal', 'aqua', 'orange', 'amber', 'slate', 'green', 'red'] as const;
 export const CATEGORY_ICON_KEYS = ['server', 'archive', 'circleDot', 'cable', 'gitMerge', 'route', 'cylinder', 'box', 'antenna', 'shield', 'mapPin'] as const;
 export const CATEGORY_ORDER = ['RT', 'FDC', 'FDP', 'FCBL', 'FDCBL', 'JNT', 'TRUNK', 'ROL'] as const;
@@ -69,7 +71,8 @@ export const ASSET_MESSAGES = {
   categoryName: 'Enter a name.',
   categoryNameTooLong: `Category names can have up to ${ASSET_CFG.categoryNameMaxLength} characters.`,
   nameUsed: 'This name is already used.',
-  badColour: 'Pick a colour from the list.',
+  badColour: 'Enter a colour like #2F6FED.',
+  faintColour: 'This colour is hard to see on the dark background.',
   stateCodeTooLong: `Codes can have up to ${ASSET_CFG.stateCodeMaxLength} characters.`,
   stateNameTooLong: `Names can have up to ${ASSET_CFG.stateNameMaxLength} characters.`,
   stateOrder: 'Enter a whole number of 1 or more.',

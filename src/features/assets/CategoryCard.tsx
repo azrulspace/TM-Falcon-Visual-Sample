@@ -1,17 +1,17 @@
-import { createElement, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { createElement, useState, type CSSProperties } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { TextField } from '@/components/common/FormFields';
 import { SaveErrorNotice, type SaveError } from '@/components/common/SaveErrorNotice';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToast } from '@/contexts/ToastContext';
-import { cn } from '@/lib/utils';
 import { CategoryAvatar } from './CategoryBadge';
-import { ASSET_CFG, CATEGORY_COLOURS, CATEGORY_ICON_KEYS } from './config';
+import { ColourField } from './ColourField';
+import { categoryVariables } from './colours';
+import { ASSET_CFG, CATEGORY_ICON_KEYS } from './config';
 import { assetsApi, useCategories } from './hooks';
-import { CATEGORY_ICONS, categoryIcon, colourClasses } from './palette';
+import { CATEGORY_ICONS, categoryIcon, readCategoryColour } from './palette';
 import { toAssetSaveError, validateCategory } from './rules';
 import type { Category } from './types';
 
@@ -25,7 +25,7 @@ export function CategoryCard({ category, editable }: { category: Category; edita
   const [draft, setDraft] = useState<Partial<Pick<Category, 'name' | 'colour' | 'icon'>>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<SaveError | null>(null);
-  const [colourOpen, setColourOpen] = useState(false);
+  const [preview, setPreview] = useState<string>();
   const value = { name: category.name, colour: category.colour, icon: category.icon, ...draft };
   const dirty = value.name !== category.name || value.colour !== category.colour || value.icon !== category.icon;
   const errors = validateCategory(categories, category.code, value);
@@ -53,7 +53,7 @@ export function CategoryCard({ category, editable }: { category: Category; edita
   return (
     <section aria-label={`Category ${category.code}`} className="space-y-3 rounded-xl border border-border bg-card p-4 text-xs shadow-xs">
       <div className="flex items-center gap-2">
-        <CategoryAvatar code={category.code} />
+        <CategoryAvatar code={category.code} colour={preview ?? value.colour} icon={value.icon} />
         <h2 className="font-mono text-sm font-semibold text-foreground">{category.code}</h2>
         <Badge variant="outline" className="rounded-[6px] text-muted-foreground">
           {category.kind}
@@ -62,39 +62,11 @@ export function CategoryCard({ category, editable }: { category: Category; edita
       {editable ? (
         <form noValidate onSubmit={save} className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
           <TextField label="Name" value={value.name} onChange={(name) => set({ name })} error={dirty ? errors.name : undefined} counter={`${value.name.trim().length} of ${ASSET_CFG.categoryNameMaxLength}`} />
-          <div className="space-y-1.5">
-            <span className="block font-semibold text-foreground">Colour</span>
-            <Popover open={colourOpen} onOpenChange={setColourOpen}>
-              <PopoverTrigger render={<button type="button" aria-label={`Colour of ${category.code}: ${value.colour}`} className={cn(trigger, 'w-24')} />}>
-                <span className={cn('h-4 flex-1 rounded', colourClasses(value.colour).swatch)} />
-                <ChevronDown className="size-3.5 text-muted-foreground" />
-              </PopoverTrigger>
-              <PopoverContent className="w-52 border border-border">
-                <div role="radiogroup" aria-label="Colour" className="grid grid-cols-5 gap-2">
-                  {CATEGORY_COLOURS.map((colour) => (
-                    <button
-                      key={colour}
-                      type="button"
-                      role="radio"
-                      aria-checked={value.colour === colour}
-                      aria-label={colour}
-                      onClick={() => {
-                        set({ colour });
-                        setColourOpen(false);
-                      }}
-                      className={cn('flex size-8 items-center justify-center rounded-md text-background outline-none focus-visible:ring-2 focus-visible:ring-ring', colourClasses(colour).swatch)}
-                    >
-                      {value.colour === colour && <Check className="size-4" />}
-                    </button>
-                  ))}
-                </div>
-              </PopoverContent>
-            </Popover>
-          </div>
+          <ColourField code={category.code} value={value.colour} onPreview={setPreview} onApply={(colour) => set({ colour })} />
           <div className="space-y-1.5">
             <span className="block font-semibold text-foreground">Icon</span>
             <DropdownMenu>
-              <DropdownMenuTrigger render={<button type="button" aria-label={`Icon of ${category.code}: ${CATEGORY_ICONS[value.icon]?.label ?? value.icon}`} className={cn(trigger, 'w-36')} />}>
+              <DropdownMenuTrigger render={<button type="button" aria-label={`Icon of ${category.code}: ${CATEGORY_ICONS[value.icon]?.label ?? value.icon}`} className={`${trigger} w-36`} />}>
                 <span className="flex items-center gap-2">
                   {createElement(categoryIcon(value.icon), { className: 'size-3.5' })}
                   {CATEGORY_ICONS[value.icon]?.label ?? value.icon}
@@ -126,8 +98,8 @@ export function CategoryCard({ category, editable }: { category: Category; edita
           <div>
             <dt className="text-muted-foreground">Colour</dt>
             <dd className="flex items-center gap-2 text-foreground">
-              <span className={cn('size-3 rounded', colourClasses(category.colour).swatch)} aria-hidden="true" />
-              {category.colour}
+              <span className="category_swatch size-3 rounded" style={categoryVariables(category.colour) as CSSProperties} aria-hidden="true" />
+              <span className="font-mono">{readCategoryColour(category.colour)}</span>
             </dd>
           </div>
           <div>

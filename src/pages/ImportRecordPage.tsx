@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, SearchX } from 'lucide-react';
 import { PlainHeader, TableEmpty, TableError, TableLoading } from '@/components/common/TableParts';
+import { LayerBadge } from '@/features/assets/LayerBadge';
 import { ASSET_MESSAGES } from '@/features/assets/config';
 import { useAssetsLoad, useImports } from '@/features/assets/hooks';
 import { ImportStatusBadge } from '@/features/assets/ImportStatusBadge';
@@ -52,7 +53,10 @@ function Detail({ job }: { job: ImportJob }) {
             <tbody className="divide-y divide-border">
               {files.map((file) => (
                 <tr key={file.name}>
-                  <td className="break-all px-2 py-2 pl-4 font-mono">{file.name}</td>
+                  <td className="break-all px-2 py-2 pl-4 font-mono">
+                    <span className="mr-2">{file.name}</span>
+                    <LayerBadge name={file.name} />
+                  </td>
                   {COUNTS.map(([key]) => (
                     <td key={key} className="px-2 py-2 font-mono tabular-nums">
                       {formatNumber(file[key])}

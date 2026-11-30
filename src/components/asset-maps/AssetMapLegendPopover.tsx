@@ -75,14 +75,10 @@ export const AssetMapLegendContent: React.FC<AssetMapLegendContentProps> = ({
           <div className="space-y-2">
             {cableCodes.map((code) => {
               const meta = CABLE_TYPE_META[code];
-              const lineStyle =
-                code === 'FDCBL'
-                  ? 'border-t-2 border-dashed border-pink-500'
-                  : code === 'JNT'
-                  ? 'border-t-2 border-dotted border-violet-500'
-                  : code === 'FCBL'
-                  ? 'border-t-2 border-solid border-teal-500'
-                  : 'border-t-2 border-solid border-slate-400';
+              const dash = code === 'FDCBL' ? 'border-dashed' : code === 'JNT' ? 'border-dotted' : 'border-solid';
+              // The category colour once the register has set it, the symbol default before that.
+              const colour = meta.lineClass ?? (code === 'FDCBL' ? 'border-pink-500' : code === 'JNT' ? 'border-violet-500' : code === 'FCBL' ? 'border-teal-500' : 'border-slate-400');
+              const lineStyle = `border-t-2 ${dash} ${colour}`;
 
               return (
                 <div key={code} className="flex items-center gap-2.5">

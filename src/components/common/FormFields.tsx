@@ -9,9 +9,11 @@ interface FieldProps {
   error?: string;
   hint?: ReactNode;
   counter?: string;
+  /** Something shown at the end of the label row, such as the badge of the chosen option. */
+  adornment?: ReactNode;
 }
 
-function FieldFrame({ id, label, error, hint, counter, children }: FieldProps & { id: string; children: ReactNode }) {
+function FieldFrame({ id, label, error, hint, counter, adornment, children }: FieldProps & { id: string; children: ReactNode }) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
@@ -19,6 +21,7 @@ function FieldFrame({ id, label, error, hint, counter, children }: FieldProps & 
           {label}
         </label>
         {counter && <span className="font-mono tabular-nums text-muted-foreground">{counter}</span>}
+        {adornment}
       </div>
       {children}
       {hint && (
@@ -90,10 +93,11 @@ export function SelectInput({
   onChange,
   options,
   disabled,
+  adornment,
 }: FieldProps & { value: string; onChange: (value: string) => void; options: Array<{ value: string; label: string }>; disabled?: boolean }) {
   const id = useId();
   return (
-    <FieldFrame id={id} label={label} error={error} hint={hint}>
+    <FieldFrame id={id} label={label} error={error} hint={hint} adornment={adornment}>
       <select
         id={id}
         value={value}

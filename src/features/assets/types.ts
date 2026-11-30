@@ -7,7 +7,7 @@ export interface Category {
   code: string;
   kind: CategoryKind;
   name: string;
-  /** Palette key, mapped to the category colour tokens. */
+  /** A preset palette key (follows the theme) or a custom six digit hex colour. */
   colour: string;
   /** Icon key from the category icon list. */
   icon: string;

@@ -7,6 +7,7 @@ import { createMemoryTextStorage, type TextStorage } from '../../lib/jsonStorage
 import type { UserRole } from '../../lib/permissions.ts';
 import { buildSitesSeed } from '../sites/seed.ts';
 import { ASSETS_SCHEMA_VERSION, ASSETS_STORAGE_KEY, ASSET_CATEGORY_CODES, ASSET_CFG, ASSET_MESSAGES } from './config.ts';
+import { normalizeHex } from '../../lib/colour.ts';
 import { parseZipName, reviewFile, siteCodesOf } from './importRules.ts';
 import { cableLine, lineLengthM, lineMidpoint } from './geometry.ts';
 import { SEED_CATEGORIES, SEED_FEATURE_STATES, generateAssets, generateCables, seedImports, seedProtections, hashText, protectionCode, seededId, seededRandom } from './mockData.ts';
@@ -470,7 +471,7 @@ export function createLocalAssetsAdapter(options: LocalAssetsOptions): AssetsApi
         if (!category) throw new AssetsError('not_found', ASSET_MESSAGES.noCategory);
         const first = Object.values(validateCategory(view.categories, code, change))[0];
         if (first) throw new AssetsError(first === ASSET_MESSAGES.nameUsed ? 'duplicate' : 'validation', first);
-        const next: Category = { ...category, name: normalizeText(change.name), colour: change.colour, icon: change.icon };
+        const next: Category = { ...category, name: normalizeText(change.name), colour: normalizeHex(change.colour) ?? change.colour, icon: change.icon };
         const fields = (item: Category) => ({ Name: item.name, Colour: item.colour, Icon: item.icon });
         const changes = changedFields(fields(category), fields(next));
         if (!changes) return category;

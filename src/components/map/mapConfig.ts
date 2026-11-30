@@ -295,6 +295,8 @@ export interface CableSymbolMeta {
   dashArray?: number[];
   lineWidth: number;
   swatchClass: string;
+  /** Border colour of the legend line, set from the category records. */
+  lineClass?: string;
   badgeClass: string;
   icon?: ComponentType<{ className?: string }>;
 }

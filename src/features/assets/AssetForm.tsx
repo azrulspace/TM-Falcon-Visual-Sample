@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { CategoryBadge } from './CategoryBadge';
 import { DiscardChangesDialog } from '@/components/common/DiscardChangesDialog';
 import { SelectInput, TextAreaField, TextField } from '@/components/common/FormFields';
 import { SaveErrorNotice, type SaveError } from '@/components/common/SaveErrorNotice';
@@ -108,6 +109,7 @@ export function AssetForm({ asset, submitLabel, savingLabel, onSubmit, onCancel 
         <TextField label="Name" value={values.name} onChange={(name) => set({ name })} error={show('name')} counter={`${normalizeText(values.name).length} of ${ASSET_CFG.nameMaxLength}`} />
         <SelectInput
           label="Category"
+          adornment={values.categoryCode && <CategoryBadge code={values.categoryCode} />}
           value={values.categoryCode}
           onChange={(categoryCode) => set({ categoryCode })}
           error={show('categoryCode')}

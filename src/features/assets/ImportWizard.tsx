@@ -7,6 +7,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { useToast } from '@/contexts/ToastContext';
 import { useSites } from '@/features/sites/hooks';
 import { ASSET_CFG, ASSET_MESSAGES } from './config';
+import { LayerBadge } from './LayerBadge';
 import { assetsApi } from './hooks';
 import { reviewFile, siteCodesOf } from './importRules';
 import { countLabel, toAssetSaveError } from './rules';
@@ -148,7 +149,10 @@ export function ImportWizard({ files, onRemove, onClose }: { files: ChosenZip[];
           {reviews.map((review) => (
             <div key={review.name} className="rounded-lg border border-border">
               <div className="space-y-1 px-3 py-2">
-                <p className="font-mono font-semibold text-foreground">{review.name}</p>
+                <p className="flex flex-wrap items-center gap-2 font-mono font-semibold text-foreground">
+                  {review.name}
+                  <LayerBadge name={review.name} />
+                </p>
                 <p className="tabular-nums text-muted-foreground">
                   Added {review.added}, Updated {review.updated}, Unchanged {review.unchanged}, Rejected {review.rejected}
                 </p>

@@ -1,5 +1,5 @@
 /**
- * "Run asset checks" (assets file A3, section 4). Rows 1 to 9 run on isolated in memory copies of
+ * "Run asset checks" (assets file A3, section 4). Rows 1 to 10 run on isolated in memory copies of
  * the assets, tags and sites stores, so the data in this browser is never changed.
  */
 import { getStagingAssetMapFeatures } from '../../data/assetMapData.ts';
@@ -13,6 +13,7 @@ import { DEFAULT_SITE_ID, SITES_STORAGE_KEY } from '../sites/config.ts';
 import { createLocalTagsAdapter } from '../tags/localAdapter.ts';
 import { assetLinksOf, getAssetDirectory, setAssetDirectory, tagUsage, taggedAssetIds } from '../tags/rules.ts';
 import { createMemoryStorage } from '../tags/storage.ts';
+import { INK, categoryStyleSheet, categoryVariables } from './colours.ts';
 import { reviewFile } from './importRules.ts';
 import { createMemoryAssetsAdapter } from './localAdapter.ts';
 import { withRegisterFeatures } from './mapFeatures.ts';
@@ -212,6 +213,23 @@ const ROWS: Array<{ id: string; title: string; run: (w: World) => Promise<string
       expect(searchRegister(snapshot, 'bra_c001a_dp0002').assets[0]?.code === 'BRA_C001A_DP0002', 'asset not found');
       expect(searchRegister(snapshot, 'KLG 144C').cables.length === 1, 'cable not found');
       return 'Assets and cables are found, and the entries Assets, Import NEPS files and Tag Management are listed.';
+    },
+  },
+  {
+    id: 'A10',
+    title: 'A custom category colour is stored as typed and reaches the badges and the map',
+    run: async (w) => {
+      const fdc = w.assets.getSnapshot().categories.find((category) => category.code === 'FDC')!;
+      await w.assets.saveCategory('FDC', { name: fdc.name, colour: ' #2f6 ', icon: fdc.icon });
+      const saved = w.assets.getSnapshot().categories.find((category) => category.code === 'FDC')!;
+      expect(saved.colour === '#22FF66', `stored as ${saved.colour}`);
+      expect(categoryVariables(saved.colour)[INK] === '#22FF66', 'badges read another colour');
+      expect(categoryStyleSheet(w.assets.getSnapshot().categories).includes(`.cat_FDC{${INK}:#22FF66`), 'the map rule keeps the old colour');
+      await w.assets.saveCategory('FDC', { name: fdc.name, colour: 'not a colour', icon: fdc.icon }).then(
+        () => expect(false, 'an invalid colour was saved'),
+        () => undefined,
+      );
+      return 'Saved as #22FF66, read by the badges and map rules, and an invalid value is refused.';
     },
   },
 ];

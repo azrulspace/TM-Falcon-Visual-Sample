@@ -247,6 +247,6 @@ test('seeded tag ids belong to assets, so tags and risk stay attached', () => {
 
 test('every asset check passes on isolated copies', async () => {
   const rows = await runAssetChecks();
-  assert.equal(rows.length, 9);
+  assert.equal(rows.length, 10);
   assert.deepEqual(rows.filter((row) => row.status !== 'PASS').map((row) => `${row.id} ${row.reason}`), []);
 });
