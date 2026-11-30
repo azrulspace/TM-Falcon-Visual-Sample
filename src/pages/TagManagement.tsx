@@ -28,12 +28,12 @@ import {
 } from '@/components/ui/dialog';
 import {
   mergeImpact,
-  historicalTagName,
+  describeTag,
   tagPermissions,
   TAG_CONFIG,
   type Tag,
 } from '@/features/tags/model';
-import { tagStore, tagsPreview, useTagState } from '@/features/tags/store';
+import { tagsApi, tagsPreview, useTagState } from '@/features/tags/store';
 
 type Action = 'create' | 'rename' | 'deactivate' | 'delete' | 'merge' | null;
 const selectClass =
@@ -41,7 +41,6 @@ const selectClass =
 export default function TagManagement() {
   const { accountLabel } = useAppContext();
   const { isLoading, errorMessage, retryLoad } = useAssets();
-  const actor = accountLabel || 'Admin';
   const capabilities = tagPermissions(getRoleFromAccountLabel(accountLabel));
   const allowed = capabilities.canViewManagement;
   const state = useTagState();
@@ -57,9 +56,7 @@ export default function TagManagement() {
   const search = params.get('q') || '';
   const source = params.get('source') || '';
   const status = params.get('status') || '';
-  const types = [
-    ...new Set(state.tags.flatMap((t) => (t.type ? [t.type] : []))),
-  ];
+  const types: string[] = [];
   const historyAction = params.get('action') || '';
   const historyUser = params.get('user') || '';
   const from = params.get('from') || '';
@@ -72,10 +69,7 @@ export default function TagManagement() {
       : 'name';
   const direction = params.get('dir') === 'desc' ? 'desc' : 'asc';
   const page = Math.max(1, Number(params.get('page')) || 1);
-  const count = (id: string) =>
-    Object.values(state.assignments).filter((items) =>
-      items.some((a) => a.tagId === id),
-    ).length;
+  const count = (id: string) => tagsApi.getTagUsage(id).assets;
   const update = (changes: Record<string, string>) => {
     const next = new URLSearchParams(params);
     for (const [key, value] of Object.entries(changes)) {
@@ -92,17 +86,17 @@ export default function TagManagement() {
       document.title = title;
     };
   }, []);
-  const tags = tagStore.listTags({
+  const tags = tagsApi.listTags(
     search,
-    source: source as Tag['source'],
-    status: status as Tag['status'],
-    type: params.get('type') || undefined,
-    sort: sort as 'name' | 'assets' | 'status' | 'source',
-    descending: direction === 'desc',
-  }).items;
+    {
+      source: (source || undefined) as Tag['source'] | undefined,
+      status: (status || undefined) as 'Active' | 'Inactive' | 'Pending' | undefined,
+    },
+    { key: sort as 'name' | 'assets' | 'status' | 'source', direction },
+  ).items;
   const history = state.audit.filter(
     (a) =>
-      a.target === 'tag' &&
+      !a.assetId && !a.eventId && a.action.startsWith('tag.') &&
       (!params.get('tag') || a.tagId === params.get('tag')) &&
       (!search ||
         (a.tagName || '')
@@ -111,11 +105,11 @@ export default function TagManagement() {
       (!historyAction || a.action === historyAction) &&
       (!historyUser || a.actor === historyUser) &&
       (!from ||
-        new Date(a.time).toLocaleDateString('en-CA', {
+        new Date(a.at).toLocaleDateString('en-CA', {
           timeZone: 'Asia/Kuala_Lumpur',
         }) >= from) &&
       (!to ||
-        new Date(a.time).toLocaleDateString('en-CA', {
+        new Date(a.at).toLocaleDateString('en-CA', {
           timeZone: 'Asia/Kuala_Lumpur',
         }) <= to),
   );
@@ -123,7 +117,7 @@ export default function TagManagement() {
   const pageCount = Math.max(1, Math.ceil(records / 10));
   const actualPage = Math.min(page, pageCount);
   const selectedTags = state.tags.filter((t) => selected.includes(t.id));
-  const impact = mergeImpact(state.assignments, selected);
+  const impact = mergeImpact(state, selected);
   const openerRef = useRef<HTMLElement | null>(null);
   const createRef = useRef<HTMLButtonElement | null>(null);
   function rememberOpener(tagId?: string) {
@@ -157,16 +151,16 @@ export default function TagManagement() {
       requestAnimationFrame(() => resolve()),
     );
     try {
-      if (action === 'create') tagStore.create(name, actor);
+      if (action === 'create') await tagsApi.createTag(name);
       else if (action === 'rename' && target)
-        tagStore.rename(target.id, name, actor);
+        await tagsApi.renameTag(target.id, name);
       else if (action === 'deactivate' && target)
-        tagStore.status(target.id, actor);
+        await tagsApi.setTagStatus(target.id, target.status === 'Active' ? 'Inactive' : 'Active');
       else if (action === 'delete' && target) {
-        tagStore.removeDefinition(target.id, actor);
+        await tagsApi.deleteTag(target.id);
         setSelected((ids) => ids.filter((id) => id !== target.id));
       } else if (action === 'merge') {
-        tagStore.merge(selected, survivor, actor);
+        await tagsApi.mergeTags(selected, survivor);
         setSelected([]);
       } else return;
       setAction(null);
@@ -301,7 +295,7 @@ export default function TagManagement() {
                   {[
                     ...new Set(
                       state.audit
-                        .filter((a) => a.target === 'tag')
+                        .filter((a) => !a.assetId && !a.eventId && a.action.startsWith('tag.'))
                         .map((a) => a.action),
                     ),
                   ].map((value) => (
@@ -318,7 +312,7 @@ export default function TagManagement() {
                   {[
                     ...new Set(
                       state.audit
-                        .filter((a) => a.target === 'tag')
+                        .filter((a) => !a.assetId && !a.eventId && a.action.startsWith('tag.'))
                         .map((a) => a.actor),
                     ),
                   ].map((value) => (
@@ -499,7 +493,7 @@ export default function TagManagement() {
                           {tag.name}
                         </td>
                         {types.length > 0 && (
-                          <td className="h-11 px-4 py-1">{tag.type || '—'}</td>
+                          <td className="h-11 px-4 py-1">{''}</td>
                         )}
                         <td className="h-11 px-4 py-1">{tag.source}</td>
                         <td className="h-11 px-4 py-1">
@@ -538,11 +532,7 @@ export default function TagManagement() {
                                       <DropdownMenuItem
                                         onClick={() =>
                                           applyDirect(() => {
-                                            tagStore.approve(
-                                              tag.id,
-                                              actor,
-                                              true,
-                                            );
+                                            void tagsApi.approveTag(tag.id);
                                             addToast(
                                               'success',
                                               'Tag approved.',
@@ -555,11 +545,7 @@ export default function TagManagement() {
                                       <DropdownMenuItem
                                         onClick={() =>
                                           applyDirect(() => {
-                                            tagStore.approve(
-                                              tag.id,
-                                              actor,
-                                              false,
-                                            );
+                                            void tagsApi.rejectTag(tag.id);
                                             addToast(
                                               'success',
                                               'Tag rejected.',
@@ -599,7 +585,7 @@ export default function TagManagement() {
                                         begin('deactivate', tag);
                                       else
                                         applyDirect(() => {
-                                          tagStore.status(tag.id, actor);
+                                          void tagsApi.setTagStatus(tag.id, 'Active');
                                           addToast(
                                             'success',
                                             'Tag reactivated.',
@@ -610,17 +596,13 @@ export default function TagManagement() {
                                                 onClick: () =>
                                                   applyDirect(() => {
                                                     if (
-                                                      tagStore
-                                                        .listTags()
+                                                      tagsApi.listTags()
                                                         .items.find(
                                                           (item) =>
                                                             item.id === tag.id,
                                                         )?.status === 'Active'
                                                     )
-                                                      tagStore.status(
-                                                        tag.id,
-                                                        actor,
-                                                      );
+                                                      void tagsApi.setTagStatus(tag.id, 'Inactive');
                                                   }),
                                               },
                                             },
@@ -675,15 +657,15 @@ export default function TagManagement() {
                     .map((a) => (
                       <tr className="border-t border-border" key={a.id}>
                         <td className="h-11 px-4 py-1">
-                          {formatAbsoluteMYT(a.time)}
+                          {formatAbsoluteMYT(a.at)}
                           <div>
-                            <TagRelativeTime date={a.time} />
+                            <TagRelativeTime date={a.at} />
                           </div>
                         </td>
                         <td className="h-11 px-4 py-1">{a.actor}</td>
                         <td className="h-11 px-4 py-1">{a.action}</td>
                         <td className="h-11 px-4 py-1">
-                          {historicalTagName(state, a)}
+                          {describeTag(state, a.tagId, a.tagName)}
                         </td>
                         <td className="h-11 px-4 py-1">{a.before || '—'}</td>
                         <td className="h-11 px-4 py-1">{a.after || '—'}</td>
@@ -829,9 +811,8 @@ export default function TagManagement() {
                 ))}
               </fieldset>
               <p className="text-xs text-muted-foreground">
-                {impact.affected} assets affected; {impact.duplicates} have more
-                than one selected tag. The surviving tag will appear on{' '}
-                {impact.resultingCount} assets.
+                {impact.assets} assets affected; {impact.assetsWithSeveral} have
+                more than one selected tag.
               </p>
             </>
           )}

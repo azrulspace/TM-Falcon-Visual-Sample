@@ -27,6 +27,7 @@ import {
 import { getServerNow } from '@/lib/dateTime';
 import { TAG_CONFIG, matchesTags, tagPermissions } from '@/features/tags/model';
 import { tagsPreview, useTagState } from '@/features/tags/store';
+import { assetLinksOf } from '@/features/tags/rules';
 import { PoleTagFilter, BulkTagsDialog } from '@/features/tags/PoleTagControls';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import type {
@@ -261,8 +262,8 @@ export default function Poles() {
   }, [poles]);
 
   const filteredPoles = useMemo(
-    () => filterPoles(poles, filters, getServerNow()).filter(pole => matchesTags(tagState.assignments[pole.identifier] || [], tagIds, tagMode)),
-    [poles, filters, tagState.assignments, tagIds, tagMode]
+    () => filterPoles(poles, filters, getServerNow()).filter(pole => matchesTags(assetLinksOf(tagState, pole.identifier), tagIds, tagMode)),
+    [poles, filters, tagState, tagIds, tagMode]
   );
 
   const sortedPoles = useMemo(

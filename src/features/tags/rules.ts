@@ -1,0 +1,423 @@
+/**
+ * Pure rules and selectors for tags (shared contract, sections 3.5 and 3.7).
+ * No React, no storage. Used by the adapter, the hooks and the tests.
+ */
+import { TAG_CFG, TAG_MESSAGES } from './config.ts';
+import type { UserRole } from '../../lib/permissions.ts';
+import type {
+  AssetTagLink,
+  AuditEntry,
+  AuditFilter,
+  EventTagLink,
+  RiskReview,
+  Tag,
+  TagErrorCode,
+  TagRow,
+  TagsDocument,
+} from './types.ts';
+
+/** Error thrown by the adapter. `code` maps to the error codes in the backend handoff. */
+export class TagsError extends Error {
+  readonly code: TagErrorCode;
+  readonly details: Record<string, unknown>;
+  constructor(code: TagErrorCode, message: string, details: Record<string, unknown> = {}) {
+    super(message);
+    this.name = 'TagsError';
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export function isTagsError(error: unknown): error is TagsError {
+  return error instanceof Error && error.name === 'TagsError';
+}
+
+/** Readable message for any error coming out of the adapter. */
+export function tagErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  return TAG_MESSAGES.failure;
+}
+
+// Names
+
+export function normalizeTagName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ');
+}
+
+export function tagNameKey(name: string): string {
+  return normalizeTagName(name).toLowerCase();
+}
+
+export function isTombstone(tag: Pick<Tag, 'status'>): boolean {
+  return tag.status === 'Merged' || tag.status === 'Deleted';
+}
+
+/** Finds a live tag (not a tombstone) with the same name ignoring letter case. */
+export function findDuplicate<T extends { id: string; name: string; status?: string }>(
+  tags: T[],
+  name: string,
+  exceptId?: string,
+): T | undefined {
+  const key = tagNameKey(name);
+  if (!key) return undefined;
+  return tags.find(
+    (tag) =>
+      tag.id !== exceptId &&
+      tag.status !== 'Merged' &&
+      tag.status !== 'Deleted' &&
+      tagNameKey(tag.name) === key,
+  );
+}
+
+/** Returns the exact validation message, or undefined when the name is valid. */
+export function validateTagName(
+  tags: Array<{ id: string; name: string; status?: string }>,
+  name: string,
+  exceptId?: string,
+): string | undefined {
+  const normalized = normalizeTagName(name);
+  if (normalized.length < TAG_CFG.nameMinLength) return TAG_MESSAGES.nameEmpty;
+  if (normalized.length > TAG_CFG.nameMaxLength) return TAG_MESSAGES.nameTooLong;
+  if (findDuplicate(tags, normalized, exceptId)) return TAG_MESSAGES.nameDuplicate;
+  return undefined;
+}
+
+// Permissions
+
+export type TagPermission =
+  | 'events.view'
+  | 'events.tag'
+  | 'tags.view'
+  | 'tags.edit'
+  | 'risk.review'
+  | 'tagmanagement.view'
+  | 'tagmanagement.edit';
+
+/** Roles that can tag assets, tag events and review risk. */
+const EDITOR_ROLES: readonly UserRole[] = ['Admin', 'Operator'];
+
+export function can(role: UserRole, permission: TagPermission): boolean {
+  switch (permission) {
+    case 'events.view':
+    case 'tags.view':
+      return true;
+    case 'events.tag':
+    case 'tags.edit':
+    case 'risk.review':
+      return EDITOR_ROLES.includes(role);
+    case 'tagmanagement.view':
+    case 'tagmanagement.edit':
+      return TAG_CFG.tagManagementRoles.includes(role);
+  }
+}
+
+/** Compact capability object kept for pages written before the shared contract. */
+export function tagPermissions(role: UserRole) {
+  return {
+    canViewManagement: can(role, 'tagmanagement.view'),
+    canManage: can(role, 'tagmanagement.edit'),
+    canEditAsset: can(role, 'tags.edit'),
+    canTagEvents: can(role, 'events.tag'),
+    canReviewRisk: can(role, 'risk.review'),
+  };
+}
+
+export const TAG_ROLE_CAPABILITIES: Record<UserRole, ReturnType<typeof tagPermissions>> = {
+  Admin: tagPermissions('Admin'),
+  Operator: tagPermissions('Operator'),
+  System: tagPermissions('System'),
+  Field: tagPermissions('Field'),
+  Viewer: tagPermissions('Viewer'),
+};
+
+// Matching
+
+export function matchesTags(
+  links: Array<{ tagId: string }>,
+  selected: string[],
+  mode: 'any' | 'all',
+): boolean {
+  if (!selected.length) return true;
+  const ids = new Set(links.map((link) => link.tagId));
+  return mode === 'all' ? selected.every((id) => ids.has(id)) : selected.some((id) => ids.has(id));
+}
+
+// Derived indexes, cached per document so every hook reuses the same work.
+
+interface Index {
+  byId: Map<string, Tag>;
+  assetLinksByAsset: Map<string, AssetTagLink[]>;
+  eventLinksByEvent: Map<string, EventTagLink[]>;
+  assetsByTag: Map<string, Set<string>>;
+  eventsByTag: Map<string, Set<string>>;
+  currentReview: Map<string, RiskReview>;
+}
+
+const indexCache = new WeakMap<TagsDocument, Index>();
+
+export function indexOf(doc: TagsDocument): Index {
+  const cached = indexCache.get(doc);
+  if (cached) return cached;
+  const index: Index = {
+    byId: new Map(doc.tags.map((tag) => [tag.id, tag])),
+    assetLinksByAsset: new Map(),
+    eventLinksByEvent: new Map(),
+    assetsByTag: new Map(),
+    eventsByTag: new Map(),
+    currentReview: new Map(),
+  };
+  for (const link of doc.assetLinks) {
+    const list = index.assetLinksByAsset.get(link.assetId) ?? [];
+    list.push(link);
+    index.assetLinksByAsset.set(link.assetId, list);
+    const set = index.assetsByTag.get(link.tagId) ?? new Set();
+    set.add(link.assetId);
+    index.assetsByTag.set(link.tagId, set);
+  }
+  for (const link of doc.eventLinks) {
+    const list = index.eventLinksByEvent.get(link.eventId) ?? [];
+    list.push(link);
+    index.eventLinksByEvent.set(link.eventId, list);
+    const set = index.eventsByTag.get(link.tagId) ?? new Set();
+    set.add(link.eventId);
+    index.eventsByTag.set(link.tagId, set);
+  }
+  for (const review of doc.riskReviews) index.currentReview.set(review.assetId, review);
+  indexCache.set(doc, index);
+  return index;
+}
+
+export function getTagById(doc: TagsDocument, id: string): Tag | undefined {
+  return indexOf(doc).byId.get(id);
+}
+
+/** Tags shown in lists and filters: everything except tombstones. */
+export function visibleTags(doc: TagsDocument): Tag[] {
+  return doc.tags.filter((tag) => !isTombstone(tag));
+}
+
+/** Tags offered in suggestions and pickers. */
+export function activeTags(doc: TagsDocument): Tag[] {
+  return doc.tags.filter((tag) => tag.status === 'Active');
+}
+
+export function tagUsage(doc: TagsDocument, tagId: string) {
+  const index = indexOf(doc);
+  return {
+    assets: index.assetsByTag.get(tagId)?.size ?? 0,
+    events: index.eventsByTag.get(tagId)?.size ?? 0,
+  };
+}
+
+export function toRow(doc: TagsDocument, tag: Tag): TagRow {
+  const usage = tagUsage(doc, tag.id);
+  return { ...tag, assetCount: usage.assets, eventCount: usage.events };
+}
+
+export function assetLinksOf(doc: TagsDocument, assetId: string): AssetTagLink[] {
+  return indexOf(doc).assetLinksByAsset.get(assetId) ?? [];
+}
+
+export function eventLinksOf(doc: TagsDocument, eventId: string): EventTagLink[] {
+  return indexOf(doc).eventLinksByEvent.get(eventId) ?? [];
+}
+
+export function taggedAssetIds(doc: TagsDocument, tagIds: string[], match: 'any' | 'all'): string[] {
+  if (!tagIds.length) return [];
+  const index = indexOf(doc);
+  const sets = tagIds.map((id) => index.assetsByTag.get(id) ?? new Set<string>());
+  if (match === 'all') {
+    const [first, ...rest] = sets;
+    return [...first].filter((assetId) => rest.every((set) => set.has(assetId)));
+  }
+  const union = new Set<string>();
+  for (const set of sets) for (const assetId of set) union.add(assetId);
+  return [...union];
+}
+
+export function taggedEventIds(doc: TagsDocument, tagIds: string[]): string[] {
+  const index = indexOf(doc);
+  const union = new Set<string>();
+  for (const id of tagIds) for (const eventId of index.eventsByTag.get(id) ?? []) union.add(eventId);
+  return [...union];
+}
+
+export function currentReviewOf(doc: TagsDocument, assetId: string): RiskReview | undefined {
+  return indexOf(doc).currentReview.get(assetId);
+}
+
+export function riskHistoryOf(doc: TagsDocument, assetId: string): RiskReview[] {
+  return doc.riskReviews.filter((review) => review.assetId === assetId).reverse();
+}
+
+/** Follows merge tombstones to the tag that survives today. */
+export function resolveSurvivor(doc: TagsDocument, tagId: string): Tag | undefined {
+  let tag = getTagById(doc, tagId);
+  const seen = new Set<string>();
+  while (tag && tag.status === 'Merged' && tag.mergedIntoId && !seen.has(tag.id)) {
+    seen.add(tag.id);
+    tag = getTagById(doc, tag.mergedIntoId);
+  }
+  return tag;
+}
+
+/**
+ * Label for a tag in history lines. Live tags show their current name (so a rename reaches old lines).
+ * Merged tags read "A, merged into B". Deleted tags show their last name with "(deleted)".
+ */
+export function describeTag(doc: TagsDocument, tagId: string | undefined, nameAtTime?: string): string {
+  if (!tagId) return nameAtTime ?? '';
+  const tag = getTagById(doc, tagId);
+  if (!tag) return nameAtTime ?? 'Unknown tag';
+  if (tag.status === 'Merged') {
+    const survivor = resolveSurvivor(doc, tag.id);
+    return survivor && survivor.id !== tag.id ? `${tag.name}, merged into ${survivor.name}` : tag.name;
+  }
+  if (tag.status === 'Deleted') return `${tag.name} (deleted)`;
+  return tag.name;
+}
+
+/**
+ * Splits tag ids taken from a URL into ids that can be used and ids that must be ignored.
+ * A merged id resolves to its survivor. Unknown and deleted ids are ignored.
+ */
+export function resolveUrlTagIds(doc: TagsDocument, ids: string[]) {
+  const valid: string[] = [];
+  const ignored: string[] = [];
+  for (const id of ids) {
+    const tag = getTagById(doc, id);
+    if (!tag || tag.status === 'Deleted') {
+      ignored.push(id);
+      continue;
+    }
+    const survivor = tag.status === 'Merged' ? resolveSurvivor(doc, id) : tag;
+    if (!survivor || isTombstone(survivor)) {
+      ignored.push(id);
+      continue;
+    }
+    if (tag.status === 'Merged') ignored.push(id);
+    if (!valid.includes(survivor.id)) valid.push(survivor.id);
+  }
+  return { valid, ignored };
+}
+
+/** Parses the comma separated `tags` URL parameter. */
+export function parseTagParam(value: string | null | undefined): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/** Calendar date of an ISO time in Malaysia time, in YYYY MM DD order joined for input[type=date]. */
+export function mytDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
+}
+
+const TAG_ACTIONS = new Set(['tag.created', 'tag.renamed', 'tag.merged', 'tag.deactivated', 'tag.reactivated', 'tag.deleted', 'tag.approved', 'tag.rejected']);
+
+/**
+ * Audit projection. Asset and event history are views of the same audit trail.
+ * Asset and event views also include renames of tags they carry today.
+ */
+export function filterAudit(doc: TagsDocument, filter: AuditFilter = {}): AuditEntry[] {
+  const search = filter.search ? tagNameKey(filter.search) : '';
+  const linkedTagIds = filter.assetId
+    ? new Set(assetLinksOf(doc, filter.assetId).map((link) => link.tagId))
+    : filter.eventId
+      ? new Set(eventLinksOf(doc, filter.eventId).map((link) => link.tagId))
+      : undefined;
+  return doc.audit.filter((entry) => {
+    if (filter.scope === 'tag' && (!TAG_ACTIONS.has(entry.action) || entry.assetId || entry.eventId)) return false;
+    if (filter.scope === 'asset' && !entry.assetId) return false;
+    if (filter.scope === 'event' && !entry.eventId) return false;
+    if (filter.tagId && entry.tagId !== filter.tagId) return false;
+    if (filter.assetId) {
+      const renameOfLinkedTag = entry.action === 'tag.renamed' && !entry.assetId && !entry.eventId && entry.tagId && linkedTagIds?.has(entry.tagId);
+      if (entry.assetId !== filter.assetId && !renameOfLinkedTag) return false;
+    }
+    if (filter.eventId) {
+      const renameOfLinkedTag = entry.action === 'tag.renamed' && !entry.assetId && !entry.eventId && entry.tagId && linkedTagIds?.has(entry.tagId);
+      if (entry.eventId !== filter.eventId && !renameOfLinkedTag) return false;
+    }
+    if (filter.actions?.length && !filter.actions.includes(entry.action)) return false;
+    if (filter.actor && entry.actor !== filter.actor) return false;
+    if (filter.from && mytDate(entry.at) < filter.from) return false;
+    if (filter.to && mytDate(entry.at) > filter.to) return false;
+    if (search) {
+      const names = [entry.tagName, describeTag(doc, entry.tagId), entry.before, entry.after]
+        .filter(Boolean)
+        .map((value) => tagNameKey(String(value)));
+      if (!names.some((name) => name.includes(search))) return false;
+    }
+    return true;
+  });
+}
+
+/** Plain sentence for an audit entry, used by every history list. */
+export function describeAudit(doc: TagsDocument, entry: AuditEntry): string {
+  const tag = describeTag(doc, entry.tagId, entry.tagName);
+  switch (entry.action) {
+    case 'tag.created':
+      return `Tag created: ${tag}`;
+    case 'tag.renamed':
+      return `Tag renamed from ${entry.before} to ${entry.after}`;
+    case 'tag.merged':
+      return `${entry.before}, merged into ${entry.after}`;
+    case 'tag.deactivated':
+      return `Tag deactivated: ${tag}`;
+    case 'tag.reactivated':
+      return `Tag reactivated: ${tag}`;
+    case 'tag.deleted':
+      return `Tag deleted: ${entry.before ?? tag}`;
+    case 'tag.approved':
+      return `Tag approved: ${tag}`;
+    case 'tag.rejected':
+      return `Tag rejected: ${entry.before ?? tag}`;
+    case 'asset.tag.added':
+    case 'event.tag.added':
+      return `Tag added: ${tag}`;
+    case 'asset.tag.removed':
+    case 'event.tag.removed':
+      return `Tag removed: ${tag}`;
+    case 'risk.reviewed':
+      return entry.before && entry.before !== entry.after
+        ? `Risk level changed from ${entry.before} to ${entry.after}`
+        : `Risk reviewed: ${entry.after}`;
+    case 'bulk.applied':
+      return entry.after ?? 'Bulk action';
+  }
+}
+
+/** Readable label of an audit action for filters and tables. */
+export const AUDIT_ACTION_LABELS: Record<AuditEntry['action'], string> = {
+  'tag.created': 'Created',
+  'tag.renamed': 'Renamed',
+  'tag.merged': 'Merged',
+  'tag.deactivated': 'Deactivated',
+  'tag.reactivated': 'Reactivated',
+  'tag.deleted': 'Deleted',
+  'tag.approved': 'Approved',
+  'tag.rejected': 'Rejected',
+  'asset.tag.added': 'Tag added',
+  'asset.tag.removed': 'Tag removed',
+  'event.tag.added': 'Tag added',
+  'event.tag.removed': 'Tag removed',
+  'risk.reviewed': 'Risk reviewed',
+  'bulk.applied': 'Bulk action',
+};
+
+/** Merge impact shown before merging: how many assets and events will carry the survivor. */
+export function mergeImpact(doc: TagsDocument, tagIds: string[]) {
+  const ids = new Set(tagIds);
+  const assets = new Map<string, number>();
+  const events = new Map<string, number>();
+  for (const link of doc.assetLinks) if (ids.has(link.tagId)) assets.set(link.assetId, (assets.get(link.assetId) ?? 0) + 1);
+  for (const link of doc.eventLinks) if (ids.has(link.tagId)) events.set(link.eventId, (events.get(link.eventId) ?? 0) + 1);
+  return {
+    assets: assets.size,
+    events: events.size,
+    assetsWithSeveral: [...assets.values()].filter((count) => count > 1).length,
+    eventsWithSeveral: [...events.values()].filter((count) => count > 1).length,
+  };
+}

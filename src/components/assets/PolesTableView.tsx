@@ -35,6 +35,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { StatusBadge, SeverityBadge } from '@/components/common/StatusBadge';
 import { useTagState, tagsPreview } from '@/features/tags/store';
+import { currentReviewOf } from '@/features/tags/rules';
 import { RelativeTime } from '@/components/common/RelativeTime';
 import { useToast } from '@/contexts/ToastContext';
 import { useUiMode } from '@/hooks/useUiMode';
@@ -494,7 +495,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
                   <div onClick={(e) => e.stopPropagation()}>{renderRowMenu(pole)}</div>
                 </div>
 
-                {tagsPreview && <div className="flex flex-wrap items-center gap-2 text-xs"><PoleTagSummary state={tagState} asset={pole.identifier}/>{tagState.reviews[pole.identifier] ? <SeverityBadge severity={tagState.reviews[pole.identifier].level}/> : <span>Not reviewed</span>}</div>}
+                {tagsPreview && <div className="flex flex-wrap items-center gap-2 text-xs"><PoleTagSummary state={tagState} asset={pole.identifier}/>{currentReviewOf(tagState, pole.identifier) ? <SeverityBadge severity={currentReviewOf(tagState, pole.identifier)!.level}/> : <span>Not reviewed</span>}</div>}
                 <div className="flex items-center justify-between gap-2 text-xs flex-wrap">
                   {pole.location ? (
                     <span className="font-mono text-foreground">{formatCoordinates(pole.location)}</span>
@@ -768,7 +769,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
                       <RelativeTime date={pole.lastUpdatedAt} />
                     </td>
 
-                    {tagsPreview && <><td className="py-2 px-2" onClick={e => e.stopPropagation()}><PoleTagSummary state={tagState} asset={pole.identifier}/></td><td className="py-2 px-2">{tagState.reviews[pole.identifier] ? <SeverityBadge severity={tagState.reviews[pole.identifier].level} size="sm" /> : <span className="text-muted-foreground">Not reviewed</span>}</td></>}
+                    {tagsPreview && <><td className="py-2 px-2" onClick={e => e.stopPropagation()}><PoleTagSummary state={tagState} asset={pole.identifier}/></td><td className="py-2 px-2">{currentReviewOf(tagState, pole.identifier) ? <SeverityBadge severity={currentReviewOf(tagState, pole.identifier)!.level} size="sm" /> : <span className="text-muted-foreground">Not reviewed</span>}</td></>}
                     {/* Actions */}
                     <td
                       className="py-2 px-2 text-right whitespace-nowrap"

@@ -19,7 +19,7 @@ function walk(target, out) {
 const files = [];
 for (const item of process.argv.length > 2 ? process.argv.slice(2) : defaults) walk(item, files);
 
-const dataId = /\b[A-Z]{2,}(?:_[A-Z0-9]+)?-\d+\b/g;
+const dataId = /\b[A-Z]{2,}(?:_[A-Z0-9]+)?-\d+\b|\b[a-z]{2}-[A-Z]{2}\b/g;
 const codeToken = /^[!a-z0-9@:[\]()/._%#&>=*,'"+~?-]+$/;
 const proseHyphen = /[A-Za-z]-[A-Za-z]|\s-\s|\s-$|^-\s/;
 

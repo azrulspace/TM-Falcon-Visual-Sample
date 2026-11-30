@@ -31,7 +31,8 @@ import {
   type RiskLevel,
 } from './model';
 import type { UserRole } from '@/lib/permissions';
-import { tagTransaction, tagStore, tagsPreview, useTagState } from './store';
+import { tagsApi, tagsPreview, useTagState } from './store';
+import { assetLinksOf, currentReviewOf } from './rules';
 
 export function AssetTags({
   asset,
@@ -61,8 +62,8 @@ export function AssetTags({
   const tagsHeadingRef = useRef<HTMLHeadingElement>(null);
   const levelRef = useRef<HTMLInputElement>(null);
   const ackRef = useRef<HTMLInputElement>(null);
-  const assignments = state.assignments[asset] || [];
-  const review = state.reviews[asset];
+  const assignments = assetLinksOf(state, asset);
+  const review = currentReviewOf(state, asset);
   const canEdit = tagPermissions(role).canEditAsset;
   const normalized = normalizeTagName(search);
   const duplicate = findDuplicate(state.tags, normalized);
@@ -73,9 +74,9 @@ export function AssetTags({
   );
   const limit = TAG_CONFIG.maxTagsPerAsset;
   const atLimit = limit !== null && assignments.length >= limit;
-  const remove = (a: Assignment) => {
+  const remove = async (a: Assignment) => {
     try {
-      tagStore.remove(asset, a.tagId, actor);
+      await tagsApi.removeAssetTag(asset, a.tagId);
     } catch {
       if (a.source === 'Device detected')
         setRemoveError('Unable to remove tag. Please retry.');
@@ -87,7 +88,7 @@ export function AssetTags({
         label: 'Undo',
         onClick: () => {
           try {
-            tagStore.restore(asset, a, actor);
+            void tagsApi.restoreAssetTag(a);
           } catch {
             addToast('error', 'Unable to restore tag.');
           }
@@ -154,14 +155,11 @@ export function AssetTags({
                   limit
               )
                 throw new Error('Tag limit reached.');
-              const created = tagTransaction(() => {
-                const created = includeNew
-                  ? tagStore.create(normalized, actor, true)
-                  : null;
-                const ids = [...selected, ...(created ? [created.id] : [])];
-                if (ids.length) tagStore.add(asset, ids, actor);
-                return created;
-              });
+              const result = await tagsApi.addAssetTags(asset, [
+                ...selected,
+                ...(includeNew ? [normalized] : []),
+              ]);
+              const created = result.created[0];
               setPicker(false);
               addToast(
                 'success',
@@ -324,7 +322,7 @@ export function AssetTags({
           </p>
           <p className="text-muted-foreground">
             {review
-              ? `Reviewed ${formatAbsoluteMYT(review.reviewedAt)} by ${review.reviewer}`
+              ? `Reviewed ${formatAbsoluteMYT(review.reviewedAt)} by ${review.reviewedBy}`
               : tagsPreview
                 ? 'No risk level has been recorded for this asset.'
                 : 'Risk reviews are not available yet.'}
@@ -376,7 +374,7 @@ export function AssetTags({
                   await new Promise<void>((resolve) =>
                     requestAnimationFrame(() => resolve()),
                   );
-                  remove(detected);
+                  await remove(detected);
                 } finally {
                   setSaving(false);
                 }
@@ -476,7 +474,7 @@ export function AssetTags({
                   await new Promise<void>((resolve) =>
                     requestAnimationFrame(() => resolve()),
                   );
-                  tagStore.review(asset, level, actor, ack);
+                  await tagsApi.saveRiskReview(asset, level, undefined, ack);
                   setReviewOpen(false);
                   addToast('success', 'Risk review saved.');
                 } catch (e) {

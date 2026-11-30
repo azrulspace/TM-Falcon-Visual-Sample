@@ -40,12 +40,6 @@ export function AssignmentChip({
           <span>
             Added by {assignment.addedBy} ·{' '}
             {formatAbsoluteMYT(assignment.addedAt)}
-            {assignment.device && (
-              <>
-                <br />
-                Detected by {assignment.device}
-              </>
-            )}
             {assignment.lastDetectedAt && (
               <>
                 <br />

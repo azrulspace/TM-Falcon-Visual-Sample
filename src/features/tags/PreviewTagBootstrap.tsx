@@ -1,15 +1,15 @@
 import { useEffect } from 'react';
-import { useAssets } from '@/contexts/AssetsContext';
-import { tagStore } from './store';
+import { useTagSession } from './hooks';
+import { tagsApi } from './store';
 
+/**
+ * Keeps the adapter in step with the signed in role and name, so the local adapter
+ * refuses writes the role is not allowed to make, like a server would.
+ */
 export function PreviewTagBootstrap() {
-  const { poles } = useAssets();
+  const { role, actor } = useTagSession();
   useEffect(() => {
-    tagStore.seedDetections(
-      poles
-        .filter((pole) => pole.lifecycle !== 'Deleted')
-        .map((pole) => pole.identifier),
-    );
-  }, [poles]);
+    tagsApi.setRole(role, actor);
+  }, [role, actor]);
   return null;
 }

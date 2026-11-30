@@ -16,9 +16,10 @@ import {
 } from '@/components/ui/popover';
 import { useToast } from '@/contexts/ToastContext';
 import { TAG_CONFIG, findDuplicate } from './model';
-import { tagTransaction, tagStore, useTagState } from './store';
+import { tagsApi, useTagState } from './store';
+import { assetLinksOf } from './rules';
+import type { BulkAction } from './types';
 
-type Result = import('./model').BulkResult;
 export function PoleTagFilter({
   selected,
   mode,
@@ -28,7 +29,8 @@ export function PoleTagFilter({
   mode: 'any' | 'all';
   onChange: (ids: string[], mode: 'any' | 'all') => void;
 }) {
-  const { tags } = useTagState();
+  const { tags: allTags } = useTagState();
+  const tags = allTags.filter((t) => t.status !== 'Merged' && t.status !== 'Deleted');
   const [query, setQuery] = useState('');
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -98,7 +100,6 @@ export function BulkTagsDialog({
   open,
   operation,
   assets,
-  actor,
   onClose,
 }: {
   open: boolean;
@@ -110,7 +111,7 @@ export function BulkTagsDialog({
   const state = useTagState();
   const { addToast } = useToast();
   const [selected, setSelected] = useState<string[]>([]);
-  const [result, setResult] = useState<Result[] | null>(null);
+  const [result, setResult] = useState<BulkAction | null>(null);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
@@ -119,7 +120,7 @@ export function BulkTagsDialog({
     operation === 'add'
       ? tag.status === 'Active'
       : assets.some((id) =>
-          (state.assignments[id] || []).some((a) => a.tagId === tag.id),
+          assetLinksOf(state, id).some((a) => a.tagId === tag.id),
         ),
   );
   const close = () => {
@@ -152,28 +153,7 @@ export function BulkTagsDialog({
         </DialogHeader>
         {result ? (
           <div role="status" aria-live="polite" className="text-sm space-y-2">
-            <p>
-              {operation === 'add' ? 'Added' : 'Removed'}:{' '}
-              {result.filter((r) => r.status === 'changed').length}
-            </p>
-            <p>
-              Already {operation === 'add' ? 'tagged' : 'absent'}:{' '}
-              {result.filter((r) => r.status === 'already').length}
-            </p>
-            <p>
-              Skipped: {result.filter((r) => r.status === 'skipped').length}
-            </p>
-            <p>Failed: {result.filter((r) => r.status === 'failed').length}</p>
-            <details>
-              <summary>View details</summary>
-              <ul className="mt-2 max-h-48 overflow-auto">
-                {result.map((r) => (
-                  <li key={r.asset}>
-                    {r.asset}: {r.reason}
-                  </li>
-                ))}
-              </ul>
-            </details>
+            <p>{result.summary}</p>
           </div>
         ) : (
           <>
@@ -196,7 +176,7 @@ export function BulkTagsDialog({
                 operation === 'remove'
                   ? (tag) =>
                       assets.filter((id) =>
-                        state.assignments[id]?.some((a) => a.tagId === tag.id),
+                        assetLinksOf(state, id).some((a) => a.tagId === tag.id),
                       ).length + ' assets'
                   : undefined
               }
@@ -208,7 +188,7 @@ export function BulkTagsDialog({
             />
             {operation === 'remove' &&
               assets.some((id) =>
-                state.assignments[id]?.some(
+                assetLinksOf(state, id).some(
                   (a) =>
                     a.source === 'Device detected' &&
                     selected.includes(a.tagId),
@@ -240,25 +220,10 @@ export function BulkTagsDialog({
                   requestAnimationFrame(() => resolve()),
                 );
                 try {
-                  const next = tagTransaction(() => {
-                    const created = createNew
-                      ? tagStore.create(search, actor, true)
-                      : null;
-                    const ids = [...selected, ...(created ? [created.id] : [])];
-                    return ids.length
-                      ? tagStore.bulk(assets, ids, operation, actor)
-                      : null;
-                  });
-                  if (!next) {
-                    addToast('success', 'Tag submitted for approval.');
-                    close();
-                    return;
-                  }
+                  const tagRef = createNew ? search : selected[0];
+                  const next = await tagsApi.bulkAssetTags(operation, assets, tagRef);
                   setResult(next);
-                  addToast(
-                    'success',
-                    `Updated ${next.filter((r) => r.status === 'changed').length} assets.`,
-                  );
+                  addToast('success', next.summary);
                 } catch (e) {
                   setError(
                     e instanceof Error ? e.message : 'Unable to apply tags.',
