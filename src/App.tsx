@@ -3,6 +3,7 @@ import { assetsPreview } from './features/assets/store';
 import AssetFormPage from './pages/AssetFormPage';
 import AssetRecordPage from './pages/AssetRecordPage';
 import AssetRegister from './pages/AssetRegister';
+import CableRecordPage from './pages/CableRecordPage';
 import CableRegister from './pages/CableRegister';
 import RegisterPlaceholder from './pages/RegisterPlaceholder';
 import Sites from './pages/Sites';
@@ -102,6 +103,7 @@ export default function App() {
                       <Route path="/assets/:id" element={<ProtectedRoute><AssetRecordPage /></ProtectedRoute>} />
                       <Route path="/assets/:id/edit" element={<ProtectedRoute><AssetFormPage /></ProtectedRoute>} />
                       <Route path="/cables" element={<ProtectedRoute><CableRegister /></ProtectedRoute>} />
+                      <Route path="/cables/:id" element={<ProtectedRoute><CableRecordPage /></ProtectedRoute>} />
                       <Route path="/assets/rollers" element={<ProtectedRoute><RegisterPlaceholder tab="rollers" /></ProtectedRoute>} />
                       <Route path="/assets/categories" element={<ProtectedRoute><RegisterPlaceholder tab="categories" /></ProtectedRoute>} />
                       <Route path="/assets/feature_states" element={<ProtectedRoute><RegisterPlaceholder tab="feature_states" /></ProtectedRoute>} />

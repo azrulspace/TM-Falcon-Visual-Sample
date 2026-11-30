@@ -131,6 +131,11 @@ export function getSharedMapStyle(
     };
   }
 
+  return getSatelliteRasterStyle();
+}
+
+/** The keyless satellite style with road and place names, for MapLibre maps. */
+export function getSatelliteRasterStyle(): Record<string, any> {
   return {
     version: 8,
     sources: {
