@@ -1,3 +1,4 @@
+import { PoleTagSummary } from '@/features/tags/PoleTagSummary';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -493,6 +494,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
                   <div onClick={(e) => e.stopPropagation()}>{renderRowMenu(pole)}</div>
                 </div>
 
+                {tagsPreview && <div className="flex flex-wrap items-center gap-2 text-xs"><PoleTagSummary state={tagState} asset={pole.identifier}/>{tagState.reviews[pole.identifier] ? <SeverityBadge severity={tagState.reviews[pole.identifier].level}/> : <span>Not reviewed</span>}</div>}
                 <div className="flex items-center justify-between gap-2 text-xs flex-wrap">
                   {pole.location ? (
                     <span className="font-mono text-foreground">{formatCoordinates(pole.location)}</span>
@@ -766,7 +768,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
                       <RelativeTime date={pole.lastUpdatedAt} />
                     </td>
 
-                    {tagsPreview && <><td className="py-2 px-2" onClick={e => e.stopPropagation()}>{(() => {const assigned = (tagState.assignments[pole.identifier] || []).map(a=>tagState.tags.find(t=>t.id===a.tagId)).filter(t=>t !== undefined); return assigned.length ? <div className="flex gap-1 items-center">{assigned.slice(0,2).map(t=><span key={t.id} className="border border-border rounded-md px-2 py-1">{t.name}</span>)}{assigned.length > 2 && <Popover><PopoverTrigger render={<Button variant="outline" size="sm" />}>+{assigned.length-2}</PopoverTrigger><PopoverContent className="bg-popover text-xs">{assigned.map(t=><p key={t.id}>{t.name}</p>)}</PopoverContent></Popover>}</div> : <span className="text-muted-foreground">—</span>;})()}</td><td className="py-2 px-2">{tagState.reviews[pole.identifier] ? <SeverityBadge severity={tagState.reviews[pole.identifier].level} size="sm" /> : <span className="text-muted-foreground">Not reviewed</span>}</td></>}
+                    {tagsPreview && <><td className="py-2 px-2" onClick={e => e.stopPropagation()}><PoleTagSummary state={tagState} asset={pole.identifier}/></td><td className="py-2 px-2">{tagState.reviews[pole.identifier] ? <SeverityBadge severity={tagState.reviews[pole.identifier].level} size="sm" /> : <span className="text-muted-foreground">Not reviewed</span>}</td></>}
                     {/* Actions */}
                     <td
                       className="py-2 px-2 text-right whitespace-nowrap"

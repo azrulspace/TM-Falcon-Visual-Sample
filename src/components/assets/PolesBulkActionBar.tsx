@@ -13,6 +13,7 @@ export interface PolesBulkActionBarProps {
   onSelectAllResults: () => void;
   onExportSelected: () => void;
   onBulkDelete?: () => void;
+  tagActionsAvailable?: boolean;
   onAddTags?: () => void;
   onRemoveTags?: () => void;
   onClear: () => void;
@@ -26,6 +27,7 @@ export const PolesBulkActionBar: React.FC<PolesBulkActionBarProps> = ({
   onSelectAllResults,
   onExportSelected,
   onBulkDelete,
+  tagActionsAvailable = true,
   onAddTags,
   onRemoveTags,
   onClear,
@@ -40,13 +42,13 @@ export const PolesBulkActionBar: React.FC<PolesBulkActionBarProps> = ({
       role="region"
       aria-label="Bulk actions toolbar"
       className={cn(
-        'fixed left-1/2 -translate-x-1/2 z-40 animate-in fade-in slide-in-from-bottom-4 duration-200',
+        'fixed w-max max-w-[96vw] left-1/2 -translate-x-1/2 z-40 animate-in fade-in slide-in-from-bottom-4 duration-200',
         isTablet ? 'bottom-8' : 'bottom-6'
       )}
     >
       <div
         className={cn(
-          'flex flex-wrap items-center gap-2 sm:gap-3 rounded-full bg-card border border-border shadow-2xl text-card-foreground',
+          'flex flex-wrap items-center justify-center gap-2 sm:gap-3 rounded-full bg-card border border-border shadow-2xl text-card-foreground',
           isTablet ? 'px-5 py-3' : 'px-4 py-2.5'
         )}
       >
@@ -62,14 +64,14 @@ export const PolesBulkActionBar: React.FC<PolesBulkActionBarProps> = ({
               onClick={onSelectAllResults}
               className="text-xs text-primary hover:underline font-medium whitespace-nowrap ml-1 cursor-pointer"
             >
-              Select all {totalCount}
+              Select all {totalCount} matching
             </button>
           )}
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          {onAddTags && <Button variant="outline" size="sm" onClick={onAddTags}>Add tags</Button>}
-          {onRemoveTags && <Button variant="outline" size="sm" onClick={onRemoveTags}>Remove tags</Button>}
+          {onAddTags && <span title={tagActionsAvailable ? undefined : 'Not available yet'}><Button variant="outline" size="sm" disabled={!tagActionsAvailable} onClick={onAddTags}>Add tags</Button></span>}
+          {onRemoveTags && <span title={tagActionsAvailable ? undefined : 'Not available yet'}><Button variant="outline" size="sm" disabled={!tagActionsAvailable} onClick={onRemoveTags}>Remove tags</Button></span>}
           <Button
             variant="outline"
             size="sm"

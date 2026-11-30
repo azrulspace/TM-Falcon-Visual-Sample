@@ -55,6 +55,8 @@ export interface PolesToolbarProps {
   sortDir: PoleSortDir;
   onSortChange: (key: PoleSortKey, dir?: PoleSortDir) => void;
   statusCounts: PoleStatusTabCounts;
+  tagFilter?: React.ReactNode;
+  onClearTagFilter?: () => void;
   filteredCount: number;
   sites: SiteRecord[];
   availableProtections: string[];
@@ -85,7 +87,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
   sortDir,
   onSortChange,
   statusCounts,
-  filteredCount,
+  tagFilter, onClearTagFilter, filteredCount,
   sites,
   availableProtections,
   hasTestFlag,
@@ -161,6 +163,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
   };
 
   const clearAllFilters = () => {
+    onClearTagFilter?.();
     onClearKpi();
     setLocalSearch('');
     setFilters((prev) => ({
@@ -698,6 +701,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
             <span>Filter:</span>
           </span>
 
+          {tagFilter}
           {/* 1. Lifecycle Status Popover */}
           {filters.statusTab === 'active' && (
             <Popover>
@@ -1041,6 +1045,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
         </span>
       </div>
 
+      {isPortrait && tagFilter}
       {/* Row 3: Active Removable Filter Chips + Clear All */}
       {activeChips.length > 0 && (
         <div className="flex items-center gap-2 flex-wrap text-xs">

@@ -25,8 +25,8 @@ import {
   exportPolesToCsv,
 } from '@/data/poleSelectors';
 import { getServerNow } from '@/lib/dateTime';
-import { matchesTags, tagPermissions } from '@/features/tags/model';
-import { tagStore, tagsPreview, useTagState } from '@/features/tags/store';
+import { TAG_CONFIG, matchesTags, tagPermissions } from '@/features/tags/model';
+import { tagsPreview, useTagState } from '@/features/tags/store';
 import { PoleTagFilter, BulkTagsDialog } from '@/features/tags/PoleTagControls';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import type {
@@ -41,9 +41,9 @@ export default function Poles() {
   const navigate = useNavigate();
   const { selectedSite, accountLabel } = useAppContext();
   const tagState = useTagState();
-  const [tagIds, setTagIds] = useState<string[]>(() => searchParams.getAll('tag'));
-  const [tagMode, setTagMode] = useState<'any' | 'all'>(() => searchParams.get('tagMatch') === 'all' ? 'all' : 'any');
-  const [bulkTags, setBulkTags] = useState<'add' | 'remove' | null>(null);
+  const [tagIds, setTagIds] = useState<string[]>(() => tagsPreview ? searchParams.getAll('tag') : []);
+  const [tagMode, setTagMode] = useState<'any' | 'all'>(() => searchParams.get('tagMatch') === 'all' ? 'all' : searchParams.get('tagMatch') === 'any' ? 'any' : TAG_CONFIG.defaultMatch);
+  const [bulkTags, setBulkTags] = useState<{operation:'add'|'remove';assets:string[]} | null>(null);
   const {
     sites,
     poles,
@@ -82,7 +82,6 @@ export default function Poles() {
   const [editTargetPole, setEditTargetPole] = useState<PoleWithRelations | null>(null);
   const [deleteTargetPole, setDeleteTargetPole] = useState<PoleWithRelations | null>(null);
 
-  useEffect(() => { tagStore.seedDetections(poles.filter(item => item.lifecycle !== 'Deleted').map(item => item.identifier)); }, [poles]);
 
   // Sync site filter when header site dropdown changes
   const prevHeaderSiteRef = useRef(selectedSite);
@@ -107,8 +106,8 @@ export default function Poles() {
       defaultSite: selectedSite,
     });
     tagIds.forEach(id => params.append('tag', id));
-    if (tagIds.length && tagMode === 'all') params.set('tagMatch', 'all');
-    setSearchParams(params, { replace: true });
+    if (tagIds.length && tagMode !== TAG_CONFIG.defaultMatch) params.set('tagMatch', tagMode);
+    if (params.toString() !== window.location.search.slice(1)) setSearchParams(params, { replace: true });
     const fullUrl =
       window.location.pathname + (params.toString() ? `?${params.toString()}` : '');
     sessionStorage.setItem('last_poles_url', fullUrl);
@@ -271,6 +270,7 @@ export default function Poles() {
     [filteredPoles, sortKey, sortDir]
   );
 
+  const selectedMatches = useMemo(() => sortedPoles.filter(p=>selectedIds.has(p.identifier)).map(p=>p.identifier), [sortedPoles,selectedIds]);
   const activeTotalCount = useMemo(
     () => poles.filter((p) => p.lifecycle !== 'Deleted').length,
     [poles]
@@ -389,6 +389,8 @@ export default function Poles() {
       />
 
       <PolesToolbar
+        tagFilter={tagsPreview && <PoleTagFilter selected={tagIds} mode={tagMode} onChange={(ids, mode) => {setTagIds(ids); setTagMode(mode); setCurrentPage(1); setSelectedIds(new Set());}} />}
+        onClearTagFilter={()=>setTagIds([])}
         filters={filters}
         setFilters={handleSetFilters}
         sortKey={sortKey}
@@ -404,7 +406,7 @@ export default function Poles() {
         defaultSite={selectedSite}
       />
 
-      {tagsPreview && <PoleTagFilter selected={tagIds} mode={tagMode} onChange={(ids, mode) => {setTagIds(ids); setTagMode(mode); setCurrentPage(1); setSelectedIds(new Set());}} />}
+
 
       {filters.statusTab === 'deleted' ? (
         <PolesDeletedView
@@ -463,20 +465,21 @@ export default function Poles() {
       )}
 
       <PolesBulkActionBar
-        selectedCount={selectedIds.size}
+        selectedCount={selectedMatches.length}
         totalCount={sortedPoles.length}
         isAllResultsSelected={
-          sortedPoles.length > 0 && selectedIds.size >= sortedPoles.length
+          sortedPoles.length > 0 && selectedMatches.length === sortedPoles.length
         }
         onSelectAllResults={handleSelectAllResults}
         onExportSelected={handleExportSelected}
-        onAddTags={tagsPreview && tagPermissions(getRoleFromAccountLabel(accountLabel)).canEditAsset ? () => setBulkTags('add') : undefined}
-        onRemoveTags={tagsPreview && tagPermissions(getRoleFromAccountLabel(accountLabel)).canEditAsset ? () => setBulkTags('remove') : undefined}
+        tagActionsAvailable={tagsPreview}
+        onAddTags={tagPermissions(getRoleFromAccountLabel(accountLabel)).canEditAsset ? () => setBulkTags({operation:'add',assets:selectedMatches}) : undefined}
+        onRemoveTags={tagPermissions(getRoleFromAccountLabel(accountLabel)).canEditAsset ? () => setBulkTags({operation:'remove',assets:selectedMatches}) : undefined}
         onClear={() => setSelectedIds(new Set())}
         permissions={permissions}
       />
 
-      <BulkTagsDialog open={bulkTags !== null} operation={bulkTags || 'add'} assets={[...selectedIds]} actor={accountLabel || 'Admin'} onClose={() => setBulkTags(null)} />
+      <BulkTagsDialog open={bulkTags !== null} operation={bulkTags?.operation ?? 'add'} assets={bulkTags?.assets ?? []} actor={accountLabel || 'Admin'} onClose={() => setBulkTags(null)} />
 
       <RegisterPoleDialog
         open={isRegisterOpen}

@@ -1,20 +1,285 @@
+import { PreviewNotice } from '@/features/tags/PreviewNotice';
+import { TagPicker } from './TagPicker';
+import { TagDialogContent as DialogContent } from '@/features/tags/TagDialogContent';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import {
+  Dialog,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import { useToast } from '@/contexts/ToastContext';
-import { TAG_CONFIG, findDuplicate, normalizeTagName } from './model';
-import { tagStore, useTagState } from './store';
+import { TAG_CONFIG, findDuplicate } from './model';
+import { tagTransaction, tagStore, useTagState } from './store';
 
-type Result = { asset: string; status: 'changed' | 'already' | 'skipped'; reason: string };
-export function PoleTagFilter({selected, mode, onChange}: {selected:string[]; mode:'any'|'all'; onChange:(ids:string[],mode:'any'|'all')=>void}) {
-  const {tags} = useTagState();
-  return <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3 text-xs"><span className="text-muted-foreground">Preview data · Saving is not connected yet</span><Popover><PopoverTrigger render={<Button size="sm" variant="outline" />}>Tags {selected.length > 0 && `(${selected.length})`}</PopoverTrigger><PopoverContent className="w-64 bg-popover p-3"><div className="space-y-2 max-h-60 overflow-auto">{tags.map(tag => <label className="flex items-center gap-2 min-h-10" key={tag.id}><input type="checkbox" checked={selected.includes(tag.id)} onChange={e => onChange(e.target.checked ? [...selected,tag.id] : selected.filter(id=>id!==tag.id),mode)}/>{tag.name} {tag.status === 'Inactive' && <span className="text-muted-foreground">Inactive</span>}</label>)}</div></PopoverContent></Popover>{selected.length > 0 && <><div role="group" aria-label="Tag matching" className="flex border border-border rounded-md overflow-hidden">{(['any','all'] as const).map(item => <button key={item} aria-pressed={mode===item} className={`px-3 min-h-10 ${mode===item ? 'bg-muted font-semibold' : ''}`} onClick={() => onChange(selected,item)}>Match {item}</button>)}</div>{selected.map(id => {const tag=tags.find(t=>t.id===id); return <button className="rounded-md border border-border px-2 py-1" key={id} onClick={() => onChange(selected.filter(item=>item!==id),mode)} aria-label={`Remove ${tag?.name || id} filter`}>{tag?.name || id} ×</button>;})}<button className="text-primary" onClick={() => onChange([],mode)}>Clear tags</button></>}</div>;
+type Result = import('./model').BulkResult;
+export function PoleTagFilter({
+  selected,
+  mode,
+  onChange,
+}: {
+  selected: string[];
+  mode: 'any' | 'all';
+  onChange: (ids: string[], mode: 'any' | 'all') => void;
+}) {
+  const { tags } = useTagState();
+  const [query, setQuery] = useState('');
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <span className="text-muted-foreground">
+        <PreviewNotice />
+      </span>
+      <Popover>
+        <PopoverTrigger render={<Button size="sm" variant="outline" />}>
+          Tags {selected.length > 0 && `(${selected.length})`}
+        </PopoverTrigger>
+        <PopoverContent className="w-64 bg-popover p-3">
+          <TagPicker
+            tags={tags.filter((t) => t.status !== 'Pending')}
+            selected={selected}
+            search={query}
+            onSearch={setQuery}
+            onChange={(ids) => onChange(ids, mode)}
+            describe={(tag) => tag.status}
+          />
+        </PopoverContent>
+      </Popover>
+      {selected.length > 0 && (
+        <>
+          <div
+            role="group"
+            aria-label="Tag matching"
+            className="flex border border-border rounded-md overflow-hidden"
+          >
+            {(['any', 'all'] as const).map((item) => (
+              <button
+                key={item}
+                aria-pressed={mode === item}
+                className={`px-3 min-h-10 ${mode === item ? 'bg-muted font-semibold' : ''}`}
+                onClick={() => onChange(selected, item)}
+              >
+                Match {item}
+              </button>
+            ))}
+          </div>
+          {selected.map((id) => {
+            const tag = tags.find((t) => t.id === id);
+            return (
+              <button
+                className="rounded-md border border-border px-2 py-1"
+                key={id}
+                onClick={() =>
+                  onChange(
+                    selected.filter((item) => item !== id),
+                    mode,
+                  )
+                }
+                aria-label={`Remove ${tag?.name || id} filter`}
+              >
+                {tag?.name || id} ×
+              </button>
+            );
+          })}
+          <button className="text-primary" onClick={() => onChange([], mode)}>
+            Clear tags
+          </button>
+        </>
+      )}
+    </div>
+  );
 }
-export function BulkTagsDialog({open, operation, assets, actor, onClose}: {open:boolean; operation:'add'|'remove'; assets:string[]; actor:string; onClose:()=>void}) {
-  const state = useTagState(); const {addToast}=useToast(); const [selected,setSelected]=useState<string[]>([]); const [result,setResult]=useState<Result[] | null>(null); const [error,setError]=useState(''); const [search,setSearch]=useState(''); const [createNew,setCreateNew]=useState(false);
-  const available=state.tags.filter(tag=>operation==='add' ? tag.status==='Active' : assets.some(id=>(state.assignments[id]||[]).some(a=>a.tagId===tag.id)));
-  const close=()=>{setSelected([]);setResult(null);setError('');setSearch('');setCreateNew(false);onClose();};
-  const overLimit=TAG_CONFIG.maxBulkAssets !== null && assets.length>TAG_CONFIG.maxBulkAssets;
-  return <Dialog open={open} onOpenChange={value=>{if(!value)close();}}><DialogContent><DialogHeader><DialogTitle>{result ? 'Bulk action results' : operation==='add' ? 'Add tags' : 'Remove tags'}</DialogTitle></DialogHeader>{result ? <div role="status" aria-live="polite" className="text-sm space-y-2"><p>{operation==='add' ? 'Added' : 'Removed'}: {result.filter(r=>r.status==='changed').length}</p><p>Already {operation==='add' ? 'tagged' : 'absent'}: {result.filter(r=>r.status==='already').length}</p><p>Skipped: {result.filter(r=>r.status==='skipped').length}</p><p>Failed: 0</p><details><summary>View details</summary><ul className="mt-2 max-h-48 overflow-auto">{result.map(r=><li key={r.asset}>{r.asset}: {r.reason}</li>)}</ul></details></div> : <><p className="text-sm">{assets.length} assets selected</p>{overLimit && <p role="alert" className="text-sm text-destructive">Select no more than {TAG_CONFIG.maxBulkAssets} assets.</p>}<label className="text-sm">Search tags<input className="mt-2 w-full h-10 rounded-md border border-border bg-background px-3" value={search} onChange={e=>{setSearch(e.target.value);setCreateNew(false);}} /></label><div className="max-h-60 overflow-auto">{available.filter(tag=>tag.name.toLocaleLowerCase().includes(normalizeTagName(search).toLocaleLowerCase())).map(tag => <label key={tag.id} className="flex items-center gap-2 min-h-11 text-sm"><input type="checkbox" checked={selected.includes(tag.id)} onChange={e=>setSelected(e.target.checked?[...selected,tag.id]:selected.filter(id=>id!==tag.id))}/>{tag.name}{operation==='remove' && <span className="text-xs text-muted-foreground">({assets.filter(id=>(state.assignments[id]||[]).some(a=>a.tagId===tag.id)).length} assets)</span>}</label>)}{operation === 'add' && normalizeTagName(search) && !findDuplicate(state.tags,search) && <label className="flex items-center gap-2 min-h-11 text-sm"><input type="checkbox" checked={createNew} onChange={e=>setCreateNew(e.target.checked)}/>Add “{normalizeTagName(search)}” as a new tag</label>}{!available.length && !search && <p className="text-sm text-muted-foreground">No tags available.</p>}</div>{error && <p role="alert" className="text-destructive text-sm">{error}</p>}</>}<DialogFooter><Button variant="outline" onClick={close}>{result ? 'Done' : 'Cancel'}</Button>{!result && <Button disabled={(!selected.length && !createNew) || overLimit} onClick={()=>{try {const created=createNew ? tagStore.create(search,actor,true) : null; const ids=[...selected,...(created?.status === 'Active' ? [created.id] : [])]; if (!ids.length) {addToast('success','Tag submitted for approval.');close();return;} const next=tagStore.bulk(assets,ids,operation,actor);setResult(next);addToast('success',`Updated ${next.filter(r=>r.status==='changed').length} assets.`);} catch(e){setError(e instanceof Error?e.message:'Unable to apply tags.');}}}>{operation==='add' ? 'Add to' : 'Remove from'} {assets.length} assets</Button>}</DialogFooter></DialogContent></Dialog>;
+export function BulkTagsDialog({
+  open,
+  operation,
+  assets,
+  actor,
+  onClose,
+}: {
+  open: boolean;
+  operation: 'add' | 'remove';
+  assets: string[];
+  actor: string;
+  onClose: () => void;
+}) {
+  const state = useTagState();
+  const { addToast } = useToast();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [result, setResult] = useState<Result[] | null>(null);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [createNew, setCreateNew] = useState(false);
+  const available = state.tags.filter((tag) =>
+    operation === 'add'
+      ? tag.status === 'Active'
+      : assets.some((id) =>
+          (state.assignments[id] || []).some((a) => a.tagId === tag.id),
+        ),
+  );
+  const close = () => {
+    setSelected([]);
+    setResult(null);
+    setError('');
+    setSearch('');
+    setCreateNew(false);
+    onClose();
+  };
+  const overLimit =
+    TAG_CONFIG.maxBulkAssets !== null &&
+    assets.length > TAG_CONFIG.maxBulkAssets;
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        if (!value) close();
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {result
+              ? 'Bulk action results'
+              : operation === 'add'
+                ? 'Add tags'
+                : 'Remove tags'}
+          </DialogTitle>
+        </DialogHeader>
+        {result ? (
+          <div role="status" aria-live="polite" className="text-sm space-y-2">
+            <p>
+              {operation === 'add' ? 'Added' : 'Removed'}:{' '}
+              {result.filter((r) => r.status === 'changed').length}
+            </p>
+            <p>
+              Already {operation === 'add' ? 'tagged' : 'absent'}:{' '}
+              {result.filter((r) => r.status === 'already').length}
+            </p>
+            <p>
+              Skipped: {result.filter((r) => r.status === 'skipped').length}
+            </p>
+            <p>Failed: {result.filter((r) => r.status === 'failed').length}</p>
+            <details>
+              <summary>View details</summary>
+              <ul className="mt-2 max-h-48 overflow-auto">
+                {result.map((r) => (
+                  <li key={r.asset}>
+                    {r.asset}: {r.reason}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </div>
+        ) : (
+          <>
+            <p className="text-sm">{assets.length} assets selected</p>
+            {overLimit && (
+              <p role="alert" className="text-sm text-destructive">
+                Select no more than {TAG_CONFIG.maxBulkAssets} assets.
+              </p>
+            )}
+            <TagPicker
+              tags={available}
+              selected={selected}
+              search={search}
+              onSearch={(text) => {
+                setSearch(text);
+                setCreateNew(false);
+              }}
+              onChange={setSelected}
+              describe={
+                operation === 'remove'
+                  ? (tag) =>
+                      assets.filter((id) =>
+                        state.assignments[id]?.some((a) => a.tagId === tag.id),
+                      ).length + ' assets'
+                  : undefined
+              }
+              newName={
+                operation === 'add' && !findDuplicate(state.tags, search)
+                  ? { selected: createNew, onChange: setCreateNew }
+                  : undefined
+              }
+            />
+            {operation === 'remove' &&
+              assets.some((id) =>
+                state.assignments[id]?.some(
+                  (a) =>
+                    a.source === 'Device detected' &&
+                    selected.includes(a.tagId),
+                ),
+              ) && (
+                <p className="text-sm">
+                  Device detected tags may be added again if the device detects
+                  them again.
+                </p>
+              )}
+            {error && (
+              <p role="alert" className="text-destructive text-sm">
+                {error}
+              </p>
+            )}
+          </>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={close}>
+            {result ? 'Done' : 'Cancel'}
+          </Button>
+          {!result && (
+            <Button
+              disabled={saving || (!selected.length && !createNew) || overLimit}
+              onClick={async () => {
+                if (saving) return;
+                setSaving(true);
+                await new Promise<void>((resolve) =>
+                  requestAnimationFrame(() => resolve()),
+                );
+                try {
+                  const next = tagTransaction(() => {
+                    const created = createNew
+                      ? tagStore.create(search, actor, true)
+                      : null;
+                    const ids = [...selected, ...(created ? [created.id] : [])];
+                    return ids.length
+                      ? tagStore.bulk(assets, ids, operation, actor)
+                      : null;
+                  });
+                  if (!next) {
+                    addToast('success', 'Tag submitted for approval.');
+                    close();
+                    return;
+                  }
+                  setResult(next);
+                  addToast(
+                    'success',
+                    `Updated ${next.filter((r) => r.status === 'changed').length} assets.`,
+                  );
+                } catch (e) {
+                  setError(
+                    e instanceof Error ? e.message : 'Unable to apply tags.',
+                  );
+                } finally {
+                  setSaving(false);
+                }
+              }}
+            >
+              {saving
+                ? 'Saving…'
+                : error
+                  ? 'Retry'
+                  : operation === 'add'
+                    ? 'Add to'
+                    : 'Remove from'}{' '}
+              {assets.length} assets
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 }
