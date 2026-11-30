@@ -40,6 +40,7 @@ import { navigationConfig, type NavItem } from '@/config/navigation';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { canSeeNavItem } from '@/config/navAccess';
 import { useSites } from '@/features/sites/hooks';
+import { useAssets } from '@/contexts/AssetsContext';
 import { sitesPreview } from '@/features/sites/store';
 import { tagsPreview } from '@/features/tags/store';
 import { PrototypeToolsSheet } from '@/features/tags/PrototypeToolsSheet';
@@ -63,18 +64,9 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
 
   const visibleNavigation = useMemo(() => navigationConfig.map(section => ({ ...section, items: section.items.map(item => ({ ...item, children: item.children?.filter(child => canSeeNavItem(child.permission, getRoleFromAccountLabel(accountLabel))) })) })), [accountLabel]);
 
-  const locations = useMemo(
-    () => [
-      ...(previewDataMode ? ['Jalan Bandar Lama'] : []),
-      'Teluk Panglima Garang',
-      'Kuching Central',
-      'Kuching North',
-      'Samarahan',
-      'Shah Alam',
-      'Petaling Jaya',
-    ],
-    [previewDataMode]
-  );
+  // The header picker lists the same sites as the asset screens, so renames show at once.
+  const { sites: assetSites } = useAssets();
+  const locations = useMemo(() => assetSites.map((site) => site.name), [assetSites]);
 
   const isOverview = location.pathname === '/overview';
   const isAssetMaps = location.pathname === '/assets/maps';

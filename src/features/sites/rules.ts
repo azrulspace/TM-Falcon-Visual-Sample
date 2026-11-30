@@ -190,6 +190,24 @@ export function applyRegister<T>(
   });
 }
 
+/**
+ * Site list for the asset screens and pickers: the register (without the system site, default site
+ * first) followed by older mock sites that are not part of the register.
+ */
+export function toSiteRecords<T extends { id: string; name: string }>(
+  doc: SitesDocument,
+  legacy: T[],
+  seededIds: string[],
+  defaultSiteId: string,
+): Array<T | { id: string; name: string; centrePoint: { lat: number; lng: number }; boundary: null }> {
+  const registered = sortSites(doc.sites.filter((site) => !site.isSystem), 'name', 'asc')
+    .sort((a, b) => Number(b.id === defaultSiteId) - Number(a.id === defaultSiteId))
+    .map((site) => ({ id: site.id, name: site.name, centrePoint: { lat: site.lat, lng: site.lng }, boundary: null }));
+  const known = new Set([...seededIds, ...registered.map((site) => site.id)]);
+  const names = new Set(registered.map((site) => site.name.toLowerCase()));
+  return [...registered, ...legacy.filter((site) => !known.has(site.id) && !names.has(site.name.toLowerCase()))];
+}
+
 /** Mean position of the sites, used as the first map view for a new site. */
 export function averageCentre(sites: Pick<Site, 'lat' | 'lng'>[], fallback = { lat: 2.92239, lng: 101.45717 }) {
   if (!sites.length) return fallback;

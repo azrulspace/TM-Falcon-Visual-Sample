@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAssets } from '@/contexts/AssetsContext';
 import { useAppContext } from '@/contexts/AppContext';
+import { useSiteIdFilter } from '@/features/sites/useSiteIdFilter';
+import { SiteScopeNote, UnknownSiteNotice } from '@/features/sites/SiteNotices';
 import { useToast } from '@/contexts/ToastContext';
 import { AssetsModuleTabs } from '@/components/assets/AssetsModuleTabs';
 import { DevicesPageHeader } from '@/components/assets/devices/DevicesPageHeader';
@@ -69,6 +71,11 @@ export default function Inventory() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [installTarget, setInstallTarget] = useState<DeviceWithRelations | null>(null);
 
+  const siteFilter = useSiteIdFilter(filters.site, (site) => {
+    setFilters((prev) => ({ ...prev, site }));
+    setCurrentPage(1);
+  });
+
   // Keep selected site in sync when header dropdown changes
   const prevSiteRef = useRef(selectedSite);
   useEffect(() => {
@@ -91,6 +98,7 @@ export default function Inventory() {
       activeKpi,
       defaultSite: selectedSite,
     });
+    siteFilter.write(params);
     setSearchParams(params, { replace: true });
     const fullUrl = window.location.pathname + (params.toString() ? `?${params.toString()}` : '');
     sessionStorage.setItem('last_devices_url', fullUrl);
@@ -104,6 +112,7 @@ export default function Inventory() {
     activeKpi,
     selectedSite,
     setSearchParams,
+    siteFilter.siteId,
   ]);
 
   const handleSetFilters: React.Dispatch<React.SetStateAction<DeviceFilterState>> = useCallback(
@@ -322,6 +331,11 @@ export default function Inventory() {
         cableSpansCount={cableSpans.length}
         devicesCount={richDevices.length}
       />
+
+      <div className="flex flex-col gap-2 empty:hidden">
+        <UnknownSiteNotice show={siteFilter.missing} />
+        <SiteScopeNote siteId={siteFilter.siteId} stat="devices" />
+      </div>
 
       <DevicesKpiStrip
         kpis={kpis}

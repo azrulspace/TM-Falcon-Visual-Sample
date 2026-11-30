@@ -4,6 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { formatAbsoluteMYT } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { useUiMode } from '@/hooks/useUiMode';
+import { useTagSites } from '@/features/sites/hooks';
 import { useCan, useTagUsage, useTags } from './hooks';
 import { TagStatusBadge } from './TagStatusBadge';
 import { TagUsageLink } from './TagUsageLink';
@@ -29,6 +30,7 @@ export function TagChip({
 }) {
   const { getTag } = useTags();
   const usage = useTagUsage(tagId);
+  const usedIn = useTagSites(tagId);
   const canManage = useCan('tagmanagement.view');
   const { isTablet } = useUiMode();
   const tag = getTag(tagId);
@@ -96,6 +98,7 @@ export function TagChip({
               <TagUsageLink kind="events" tagId={tag.id} tagName={tag.name} count={usage.events} />
             </dd>
           </dl>
+          {usedIn.length > 0 && <p className="text-muted-foreground">Used in: {usedIn.map((site) => `${site.name} ${site.count}`).join(', ')}</p>}
           {tag.status === 'Inactive' && <p className="text-muted-foreground">This tag is deactivated. It is no longer suggested.</p>}
           {canManage && (
             <Link to={`/settings/tags?q=${encodeURIComponent(tag.name)}`} className="text-link hover:text-link-hover hover:underline">

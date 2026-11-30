@@ -10,6 +10,9 @@ import { formatAbsoluteMYT } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { TAG_CFG } from '../config';
 import { useCan, useTagState } from '../hooks';
+import { useSiteTagIds, useSites } from '@/features/sites/hooks';
+import { SiteFilterSelect } from '@/features/sites/SiteFilter';
+import { UnknownSiteNotice } from '@/features/sites/SiteNotices';
 import { tagErrorMessage } from '../rules';
 import { tagsApi } from '../store';
 import { TagRelativeTime } from '../TagRelativeTime';
@@ -24,6 +27,8 @@ export interface CatalogQuery {
   q: string;
   source: TagSource | '';
   status: TagStatus | '';
+  /** Site register id (optional filter, tags used on that site). */
+  site: string;
   sort: TagSortKey;
   dir: 'asc' | 'desc';
   page: number;
@@ -106,12 +111,17 @@ export function TagCatalogTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [doc, query.q, query.source, query.status, query.sort, query.dir],
   );
-  const pages = Math.max(1, Math.ceil(result.total / query.size));
+  const { sites } = useSites();
+  const siteMissing = Boolean(query.site) && !sites.some((site) => site.id === query.site);
+  const siteTagIds = useSiteTagIds(siteMissing ? undefined : query.site || undefined);
+  const matching = siteTagIds ? result.items.filter((row) => siteTagIds.has(row.id)) : result.items;
+  const total = matching.length;
+  const pages = Math.max(1, Math.ceil(total / query.size));
   const page = Math.min(query.page, pages);
-  const rows = result.items.slice((page - 1) * query.size, page * query.size);
-  const liveIds = new Set(result.items.map((row) => row.id));
+  const rows = matching.slice((page - 1) * query.size, page * query.size);
+  const liveIds = new Set(matching.map((row) => row.id));
   const selection = selected.filter((id) => liveIds.has(id));
-  const filtered = Boolean(query.q || query.source || query.status);
+  const filtered = Boolean(query.q || query.source || query.status || siteTagIds);
   const showPending = TAG_CFG.approvalRequiredForNewFreeTextTags || doc.tags.some((tag) => tag.status === 'Pending');
 
   const sortBy = (field: TagSortKey) =>
@@ -155,16 +165,19 @@ export function TagCatalogTable({
           <option>Inactive</option>
           {showPending && <option>Pending</option>}
         </select>
+        <SiteFilterSelect value={siteMissing ? undefined : query.site || undefined} onChange={(id) => onQuery({ site: id ?? '' })} className="w-auto" />
         {filtered && (
-          <Button variant="ghost" size="sm" className="h-8 px-2.5 text-xs" onClick={() => onQuery({ q: '', source: '', status: '' })}>
+          <Button variant="ghost" size="sm" className="h-8 px-2.5 text-xs" onClick={() => onQuery({ q: '', source: '', status: '', site: '' })}>
             Clear filters
           </Button>
         )}
       </div>
 
+      <UnknownSiteNotice show={siteMissing} />
+
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground" role="status" aria-live="polite">
-          {filtered ? `${result.total} of ${result.totalAll} tags` : `${result.totalAll} ${result.totalAll === 1 ? 'tag' : 'tags'}`}
+          {filtered ? `${total} of ${result.totalAll} tags` : `${result.totalAll} ${result.totalAll === 1 ? 'tag' : 'tags'}`}
         </p>
         {canManage && selection.length > 0 && (
           <div role="region" aria-label="Selected tags" className="flex items-center gap-2 text-xs">
@@ -199,12 +212,12 @@ export function TagCatalogTable({
               )
             }
           />
-        ) : result.total === 0 ? (
+        ) : total === 0 ? (
           <TableEmpty
             icon={<SearchX className="size-5" />}
             title="No tags match your search."
             action={
-              <Button size="sm" variant="outline" className="h-8 px-3 text-xs" onClick={() => onQuery({ q: '', source: '', status: '' })}>
+              <Button size="sm" variant="outline" className="h-8 px-3 text-xs" onClick={() => onQuery({ q: '', source: '', status: '', site: '' })}>
                 Clear filters
               </Button>
             }
@@ -320,7 +333,7 @@ export function TagCatalogTable({
             <TablePagination
               page={page}
               pageSize={query.size}
-              total={result.total}
+              total={total}
               noun={['tag', 'tags']}
               onPage={(next) => onQuery({ page: String(next) })}
               onPageSize={(size) => onQuery({ size: String(size), page: '1' })}

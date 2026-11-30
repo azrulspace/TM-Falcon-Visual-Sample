@@ -51,6 +51,10 @@ import { getConfigSchemaForDevice, getChangedConfigKeys, getDefaultConfigValuesF
 import { enrichPoleWithRelations } from '@/data/poleSelectors';
 import { useEvents } from './EventsContext';
 import { useAppContext } from './AppContext';
+import { useSitesState } from '@/features/sites/store';
+import { applyRegister, toSiteRecords } from '@/features/sites/rules';
+import { buildSitesSeed } from '@/features/sites/seed';
+import { DEFAULT_SITE_ID } from '@/features/sites/config';
 import { useToast } from './ToastContext';
 import { getServerNow } from '@/lib/dateTime';
 import {
@@ -215,6 +219,7 @@ export interface AssetsContextType {
 }
 
 const AssetsContext = createContext<AssetsContextType | undefined>(undefined);
+const SEEDED_SITE_IDS = buildSitesSeed().sites.map((site) => site.id);
 const SAVED_VIEWS_KEY = 'falcon_poles_saved_views';
 const DEVICE_SAVED_VIEWS_KEY = 'falcon_devices_saved_views';
 
@@ -241,11 +246,14 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const previewScenario = useMemo(() => buildJalanBandarLamaPreviewDataset(), []);
   const previewDevicesScenario = useMemo(() => buildJalanBandarLamaPreviewDevices(), []);
 
+  // The site register names and places every record that carries one of its site ids.
+  const sitesDoc = useSitesState();
   const sites = useMemo<SiteRecord[]>(() => {
-    return previewDataMode ? [previewScenario.site, ...SITES] : SITES;
-  }, [previewDataMode, previewScenario.site]);
+    const registered = toSiteRecords(sitesDoc, SITES, SEEDED_SITE_IDS, DEFAULT_SITE_ID);
+    return previewDataMode ? [previewScenario.site, ...registered] : registered;
+  }, [sitesDoc, previewDataMode, previewScenario.site]);
 
-  const rawPoles = useMemo<PoleRecord[]>(() => {
+  const storedPoles = useMemo<PoleRecord[]>(() => {
     if (!previewDataMode) return basePoles;
     const baseIds = new Set(basePoles.map((p) => p.identifier.toLowerCase()));
     const previewOnly = previewScenario.poles.filter(
@@ -254,11 +262,22 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return [...previewOnly, ...basePoles];
   }, [basePoles, previewDataMode, previewScenario.poles]);
 
-  const cableSpans = useMemo<CableSpanRecord[]>(() => {
-    return previewDataMode ? [...previewScenario.spans, ...baseSpans] : baseSpans;
-  }, [baseSpans, previewDataMode, previewScenario.spans]);
+  const rawPoles = useMemo<PoleRecord[]>(
+    () =>
+      applyRegister(storedPoles, sitesDoc, 'asset', (pole) => ({ id: pole.identifier, siteId: pole.siteId }), (pole, site) =>
+        pole.siteId === site.id && pole.siteName === site.name ? pole : { ...pole, siteId: site.id, siteName: site.name },
+      ),
+    [storedPoles, sitesDoc],
+  );
 
-  const rawDevices = useMemo<DeviceRecord[]>(() => {
+  const cableSpans = useMemo<CableSpanRecord[]>(() => {
+    const spans = previewDataMode ? [...previewScenario.spans, ...baseSpans] : baseSpans;
+    return applyRegister(spans, sitesDoc, 'cable', (span) => ({ id: span.identifier, siteId: span.siteId }), (span, site) =>
+      span.siteId === site.id && span.siteName === site.name ? span : { ...span, siteId: site.id, siteName: site.name },
+    );
+  }, [baseSpans, previewDataMode, previewScenario.spans, sitesDoc]);
+
+  const storedDevices = useMemo<DeviceRecord[]>(() => {
     if (!previewDataMode) return baseRichDevices;
     const baseIds = new Set(baseRichDevices.map((d) => d.identifier.toLowerCase()));
     const previewOnly = previewDevicesScenario.devices.filter(
@@ -266,6 +285,16 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     );
     return [...previewOnly, ...baseRichDevices];
   }, [baseRichDevices, previewDataMode, previewDevicesScenario.devices]);
+
+  const rawDevices = useMemo<DeviceRecord[]>(
+    () =>
+      applyRegister(storedDevices, sitesDoc, 'device', (device) => ({ id: device.identifier, siteId: device.siteId }), (device, site) => {
+        // The system site is shown the way unassigned devices always were: without a site.
+        const next = site.isSystem ? { siteId: null, siteName: null } : { siteId: site.id, siteName: site.name };
+        return device.siteId === next.siteId && device.siteName === next.siteName ? device : { ...device, ...next };
+      }),
+    [storedDevices, sitesDoc],
+  );
 
   const vendorRecords = useMemo<VendorDiscoveryRecord[]>(() => {
     if (!previewDataMode) return baseVendorRecords;
@@ -1743,7 +1772,7 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const regRes = await registerDevice({
         identifier: newId,
         name: resolution.newName?.trim() || vr.vendorName,
-        siteName: 'Teluk Panglima Garang',
+        siteName: sites.find((site) => site.id === DEFAULT_SITE_ID)?.name ?? 'Teluk Panglima Garang',
         type: 'Camera',
         manufacturer: vr.manufacturer,
         library: vr.library,

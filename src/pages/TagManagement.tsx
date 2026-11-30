@@ -39,6 +39,7 @@ export default function TagManagement() {
     q: params.get('q') ?? '',
     source: (params.get('source') ?? '') as CatalogQuery['source'],
     status: (params.get('status') ?? '') as CatalogQuery['status'],
+    site: params.get('siteId') ?? '',
     sort: rawSort && SORT_KEYS.includes(rawSort) ? rawSort : 'name',
     dir: params.get('dir') === 'desc' ? 'desc' : 'asc',
     page: Math.max(1, Number(params.get('page')) || 1),
@@ -57,6 +58,8 @@ export default function TagManagement() {
 
   const update = useCallback(
     (changes: Record<string, string>) => {
+      // The site filter is written as siteId, the same parameter every list page uses.
+      if ('site' in changes) changes = Object.fromEntries(Object.entries(changes).map(([key, value]) => [key === 'site' ? 'siteId' : key, value]));
       setParams(
         (current) => {
           const next = new URLSearchParams(current);

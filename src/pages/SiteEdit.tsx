@@ -11,6 +11,7 @@ import { EventGroupingCard } from '@/features/sites/EventGroupingCard';
 import { sitesApi, useCanManageSites, useSiteAudit, useSites, useSitesLoad } from '@/features/sites/hooks';
 import { SiteForm } from '@/features/sites/SiteForm';
 import { SiteHistoryDialog } from '@/features/sites/SiteHistoryDialog';
+import { TaggedAssetsRow } from '@/features/sites/TaggedAssetsRow';
 import { sitesPreview } from '@/features/sites/store';
 
 /** Edit site (section 5.3). The system site opens read only. */
@@ -96,6 +97,7 @@ export default function SiteEdit() {
             }}
             onCancel={() => navigate('/settings/sites')}
           />
+          <TaggedAssetsRow site={site} />
           <EventGroupingCard key={`${site.id}:${site.groupingDistanceM}:${site.relatedWindowMin}`} site={site} disabled={disabled} />
         </>
       )}

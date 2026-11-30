@@ -4,7 +4,9 @@ import { useAppContext } from '@/contexts/AppContext';
 import { useSimulatedLoad } from '@/hooks/useSimulatedLoad';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { useTagState } from '@/features/tags/store';
+import { buildRecordIndex } from './records';
 import { canManageSites, sortSites } from './rules';
+import { tagIdsOfSite, tagUsageBySite } from './tagSites';
 import { sitesApi, useSitesState } from './store';
 
 export function useSites() {
@@ -47,6 +49,23 @@ const readSites = () => sitesApi.simulateRead();
 
 export function useSitesLoad() {
   return useSimulatedLoad(readSites, 'Unable to load sites. Try again.');
+}
+
+let recordIndex: ReturnType<typeof buildRecordIndex> | undefined;
+const records = () => (recordIndex ??= buildRecordIndex());
+
+/** "Used in" line of a tag: items using it per site (S5). */
+export function useTagSites(tagId: string) {
+  const sites = useSitesState();
+  const tags = useTagState();
+  return useMemo(() => tagUsageBySite(sites, records(), tags, tagId), [sites, tags, tagId]);
+}
+
+/** Tag ids used on a site, or undefined when no site is chosen (S6). */
+export function useSiteTagIds(siteId: string | undefined) {
+  const sites = useSitesState();
+  const tags = useTagState();
+  return useMemo(() => (siteId ? tagIdsOfSite(sites, records(), tags, siteId) : undefined), [sites, tags, siteId]);
 }
 
 export { sitesApi, useSitesState };

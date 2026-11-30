@@ -25,6 +25,9 @@ import { PreviewNotice } from '@/features/tags/PreviewNotice';
 import { parseTagParam, resolveUrlTagIds, taggedEventIds } from '@/features/tags/rules';
 import { tagsPreview, useTagState } from '@/features/tags/store';
 import { UnknownTagsNotice } from '@/features/tags/TagFilter';
+import { useSites } from '@/features/sites/hooks';
+import { resolveSiteParam } from '@/features/sites/rules';
+import { UnknownSiteNotice } from '@/features/sites/SiteNotices';
 
 export default function Events() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -53,6 +56,7 @@ export default function Events() {
     capturedBefore: searchParams.get('captured_before') || undefined,
     fromEventId: searchParams.get('from') || undefined,
     tags: searchParams.get('tags') || undefined,
+    siteId: searchParams.get('siteId') || undefined,
   }));
 
   // 2. View Mode (Table and Gallery ONLY)
@@ -136,6 +140,9 @@ export default function Events() {
       if (filters.tags) next.set('tags', filters.tags);
       else next.delete('tags');
 
+      if (filters.siteId) next.set('siteId', filters.siteId);
+      else next.delete('siteId');
+
       if (viewMode === 'gallery') next.set('view', 'gallery');
       else next.delete('view');
 
@@ -170,6 +177,7 @@ export default function Events() {
     const urlCapturedBefore = searchParams.get('captured_before') || undefined;
     const urlFromEventId = searchParams.get('from') || undefined;
     const urlTagFilter = searchParams.get('tags') || undefined;
+    const urlSiteId = searchParams.get('siteId') || undefined;
 
     setFilters((prev) => {
       if (
@@ -185,7 +193,8 @@ export default function Events() {
         prev.source === urlSource &&
         prev.capturedBefore === urlCapturedBefore &&
         prev.fromEventId === urlFromEventId &&
-        prev.tags === urlTagFilter
+        prev.tags === urlTagFilter &&
+        prev.siteId === urlSiteId
       ) {
         return prev;
       }
@@ -203,6 +212,7 @@ export default function Events() {
         capturedBefore: urlCapturedBefore,
         fromEventId: urlFromEventId,
         tags: urlTagFilter,
+        siteId: urlSiteId,
       };
     });
   }, [searchParams]);
@@ -270,9 +280,14 @@ export default function Events() {
     return events.slice(0, TAG_CFG.eventInboxTagScanCap).flatMap((event) => (tagged.has(event.id) ? [event.id] : []));
   }, [tagDoc, urlTags, events]);
 
+  // Site filter (S2). An unknown or deleted site id falls back to every site, with a notice.
+  const { sites } = useSites();
+  const siteParam = resolveSiteParam(sites, filters.siteId);
+
   const filterState: EventFilterState = useMemo(() => {
     return {
       tagEventIds,
+      siteId: siteParam.site?.id,
       tab: filters.tab,
       search: filters.search,
       priority: filters.priority ? filters.priority.split(',') : undefined,
@@ -286,7 +301,7 @@ export default function Events() {
       capturedBefore: filters.capturedBefore || searchParams.get('captured_before') || undefined,
       fromEventId: filters.fromEventId || searchParams.get('from') || undefined,
     };
-  }, [filters, poleScopeEventIds, searchParams, tagEventIds]);
+  }, [filters, poleScopeEventIds, searchParams, tagEventIds, siteParam.site?.id]);
 
   // Alert History or Pole Scoped Context Evaluation
   const isContextScoped = Boolean(
@@ -493,7 +508,10 @@ export default function Events() {
           filteredCount={filteredEvents.length}
           tagFilterIds={urlTags.valid}
           tagEventIds={tagEventIds}
+          siteId={siteParam.site?.id}
         />
+
+        <UnknownSiteNotice show={siteParam.missing} />
 
         {tagsPreview && (
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -540,6 +558,7 @@ export default function Events() {
                     type: undefined,
                     source: undefined,
                     tags: undefined,
+                    siteId: undefined,
                   })
                 }
                 className="text-xs border-border mt-2"

@@ -29,10 +29,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { CableSpanRecord } from '@/types/assets';
+import { useSiteIdFilter } from '@/features/sites/useSiteIdFilter';
+import { SiteScopeNote, UnknownSiteNotice } from '@/features/sites/SiteNotices';
 
 export default function CableSpans() {
   const { selectedSite } = useAppContext();
-  const { poles, cableSpans, richDevices, permissions, isRefreshing, refreshAssets } = useAssets();
+  const { sites, poles, cableSpans, richDevices, permissions, isRefreshing, refreshAssets } = useAssets();
   const { addToast } = useToast();
   const [search, setSearch] = useState('');
   const [siteFilter, setSiteFilter] = useState<string>(selectedSite);
@@ -41,6 +43,9 @@ export default function CableSpans() {
   // Pagination state (default: 10 rows per page, matching user request for 10-15 rows)
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [rowsPerPage, setRowsPerPage] = useState<number>(10);
+
+  // A siteId in the address selects that site (from the Sites register).
+  const siteParam = useSiteIdFilter(siteFilter, setSiteFilter);
 
   // Reset to first page when search or site filter changes
   useEffect(() => {
@@ -142,9 +147,10 @@ export default function CableSpans() {
     addToast('success', `Exported ${filteredSpans.length} cable spans to CSV.`);
   };
 
+  // Every registered site can be chosen, including one that has no spans yet.
   const uniqueSites = useMemo(
-    () => Array.from(new Set(cableSpans.map((s) => s.siteName))).sort(),
-    [cableSpans]
+    () => Array.from(new Set([...sites.map((s) => s.name), ...cableSpans.map((s) => s.siteName)])).sort(),
+    [sites, cableSpans]
   );
 
   // Selected Span Details
@@ -226,6 +232,11 @@ export default function CableSpans() {
             {spanStats.avgLengthM} <span className="text-sm font-normal text-muted-foreground">m</span>
           </div>
         </div>
+      </div>
+
+      <div className="flex flex-col gap-2 empty:hidden">
+        <UnknownSiteNotice show={siteParam.missing} />
+        <SiteScopeNote siteId={siteParam.siteId} stat="cables" />
       </div>
 
       {/* Spans Table Container */}

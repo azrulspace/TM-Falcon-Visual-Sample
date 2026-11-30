@@ -36,6 +36,8 @@ import { useEvents, type SavedView } from '@/contexts/EventsContext';
 import { cn, formatId } from '@/lib/utils';
 import { filterEvents, getStatusCounts } from '@/data/eventSelectors';
 import { TagFilter, TagFilterPanel } from '@/features/tags/TagFilter';
+import { useSites } from '@/features/sites/hooks';
+import { SiteFilterPill, SiteFilterSelect } from '@/features/sites/SiteFilter';
 import { useTags } from '@/features/tags/hooks';
 import { tagsPreview, useTagState } from '@/features/tags/store';
 import { useUiMode } from '@/hooks/useUiMode';
@@ -57,6 +59,8 @@ export interface InboxFilters {
   fromEventId?: string;
   /** Comma separated tag ids (any of match). */
   tags?: string;
+  /** Site register id. */
+  siteId?: string;
 }
 
 export interface InboxToolbarProps {
@@ -69,6 +73,8 @@ export interface InboxToolbarProps {
   tagFilterIds?: string[];
   /** Event ids matching the tag filter, so status counts follow it like other filters. */
   tagEventIds?: string[];
+  /** The site id from the URL when that site still exists. */
+  siteId?: string;
 }
 
 export const InboxToolbar: React.FC<InboxToolbarProps> = ({
@@ -79,7 +85,10 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
   filteredCount,
   tagFilterIds = [],
   tagEventIds,
+  siteId,
 }) => {
+  const { sites } = useSites();
+  const siteName = sites.find((site) => site.id === siteId)?.name;
   const { getTag } = useTags();
   // The command palette opens the inbox with the tag filter expanded.
   const location = useLocation();
@@ -147,8 +156,9 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
       capturedBefore: filters.capturedBefore,
       fromEventId: filters.fromEventId,
       tagEventIds,
+      siteId,
     });
-  }, [events, filters, tagEventIds]);
+  }, [events, filters, tagEventIds, siteId]);
 
   // Events per tag within the other filters, shown next to each option.
   const tagDoc = useTagState();
@@ -165,12 +175,13 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
         asset: filters.asset,
         source: filters.source ? filters.source.split(',') : undefined,
         capturedBefore: filters.capturedBefore,
+        siteId,
       }).map((event) => event.id),
     );
     const counts = new Map<string, number>();
     for (const link of tagDoc.eventLinks) if (scope.has(link.eventId)) counts.set(link.tagId, (counts.get(link.tagId) ?? 0) + 1);
     return counts;
-  }, [events, filters, tagDoc]);
+  }, [events, filters, tagDoc, siteId]);
 
   // Filter modifiers
   const updateFilter = (key: keyof InboxFilters, val: any) => {
@@ -203,6 +214,7 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
       capturedBefore: undefined,
       fromEventId: undefined,
       tags: undefined,
+      siteId: undefined,
     });
   };
 
@@ -265,13 +277,14 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
     }
     if (filters.timeRange) pills.push({ key: 'timeRange', label: 'Time', value: filters.timeRange });
     if (filters.source) pills.push({ key: 'source', label: 'Source', value: filters.source.replace(/,/g, ', ') });
+    if (siteName) pills.push({ key: 'siteId', label: 'Site', value: siteName });
     if (tagsPreview && tagFilterIds.length)
       pills.push({ key: 'tags', label: 'Tags', value: tagFilterIds.map((id) => getTag(id)?.name ?? id).join(', ') });
     if (filters.device) pills.push({ key: 'device', label: 'Device', value: formatId(filters.device) });
     if (filters.asset) pills.push({ key: 'asset', label: 'Asset', value: formatId(filters.asset) });
     if (filters.capturedBefore) pills.push({ key: 'capturedBefore', label: 'Captured before', value: formatId(filters.capturedBefore) });
     return pills;
-  }, [filters, tagFilterIds, getTag]);
+  }, [filters, tagFilterIds, getTag, siteName]);
 
   // Saved View Apply
   const handleApplySavedView = (view: SavedView) => {
@@ -889,6 +902,8 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
           </PopoverContent>
         </Popover>
 
+        <SiteFilterPill value={siteId} onChange={(id) => updateFilter('siteId', id)} />
+
         {tagsPreview && (
           <TagFilter
             key={tagFilterKey ?? 'tag-filter'}
@@ -1130,6 +1145,11 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
                   );
                 })}
               </div>
+            </div>
+
+            <div>
+              <h4 className="font-semibold text-foreground mb-2">Site</h4>
+              <SiteFilterSelect value={siteId} onChange={(id) => updateFilter('siteId', id)} />
             </div>
 
             {tagsPreview && (

@@ -1,3 +1,4 @@
+import { RelatedEvents } from '@/features/sites/RelatedEvents';
 import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
 import { tagsPreview } from '@/features/tags/store';
 import React from 'react';
@@ -102,15 +103,8 @@ export const EventPopupContent: React.FC<EventPopupContentProps> = ({
         onOpenDetail={handleOpenEventDetail}
       />
 
-      {/* 4. Related Events Section (0 related events) */}
-      <div className="p-2.5 rounded-lg bg-muted/30 border border-border/60 text-xs space-y-1">
-        <div className="flex items-center justify-between text-muted-foreground">
-          <span className="font-semibold text-foreground text-[11px]">Related events (0)</span>
-        </div>
-        <p className="text-[10.5px] text-muted-foreground">
-          No related events within 100 m and 15 min.
-        </p>
-      </div>
+      {/* 4. Related events, driven by the site settings */}
+      <RelatedEvents eventId={formatId(entity.id)} onOpen={onClose} />
     </div>
   );
 };

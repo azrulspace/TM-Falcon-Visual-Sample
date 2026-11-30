@@ -24,7 +24,7 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet';
 import type { PeriodPreset, ReportParameters } from '@/types/reports';
-import { SITES } from '@/data/poles';
+import { useAssets } from '@/contexts/AssetsContext';
 
 export interface ReportParameterBarProps {
   parameters: ReportParameters;
@@ -51,6 +51,7 @@ export const ReportParameterBar: React.FC<ReportParameterBarProps> = ({
   onResetDefaults,
   className = '',
 }) => {
+  const { sites } = useAssets();
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
   const handlePeriodChange = (val: string) => {
@@ -135,7 +136,7 @@ export const ReportParameterBar: React.FC<ReportParameterBarProps> = ({
                 <SelectItem value="All sites" className="text-xs">
                   All sites (Network wide)
                 </SelectItem>
-                {SITES.map((site) => (
+                {sites.map((site) => (
                   <SelectItem key={site.name} value={site.name} className="text-xs">
                     {site.name}
                   </SelectItem>
@@ -290,7 +291,7 @@ export const ReportParameterBar: React.FC<ReportParameterBarProps> = ({
                   <SelectItem value="All sites" className="text-xs">
                     All sites (Network wide)
                   </SelectItem>
-                  {SITES.map((site) => (
+                  {sites.map((site) => (
                     <SelectItem key={site.name} value={site.name} className="text-xs">
                       {site.name}
                     </SelectItem>
