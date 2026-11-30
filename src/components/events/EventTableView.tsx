@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
   MoreHorizontal,
+  Tags,
   Check,
   Briefcase,
   ExternalLink,
@@ -29,7 +30,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
 import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
-import { tagsPreview } from '@/features/tags/store';
+import { EventTagsDialog } from '@/features/tags/event/EventTagsCard';
+import { useCan } from '@/features/tags/hooks';
+import { tagsApi, tagsPreview } from '@/features/tags/store';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { DeviceChip } from '@/components/common/DeviceChip';
 import { AssetChip } from '@/components/common/AssetChip';
@@ -44,6 +47,7 @@ export interface ColumnVisibility {
   event?: boolean;
   captured?: boolean;
   type?: boolean;
+  tags?: boolean;
   device?: boolean;
   asset?: boolean;
   priority?: boolean;
@@ -57,6 +61,7 @@ export const defaultColumnVisibility: ColumnVisibility = {
   event: true,
   captured: true,
   type: true,
+  tags: true,
   device: true,
   asset: true,
   priority: true,
@@ -164,6 +169,14 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
     addToast('success', `Copied link to ${id}`);
   };
 
+  const canTag = useCan('events.tag') && tagsApi.available;
+  const [tagEventId, setTagEventId] = useState<string | null>(null);
+  const showTagsColumn = tagsPreview && columns.tags !== false;
+  // The Tags column takes the room of the separate Asset column, so that column starts on wider screens
+  const assetColumnFrom = showTagsColumn
+    ? { show: 'min-[1600px]:table-cell', merged: 'min-[1600px]:hidden block' }
+    : { show: '2xl:table-cell', merged: '2xl:hidden block' };
+
   const rowHeightClass = isTablet ? 'h-16' : density === 'comfortable' ? 'h-14' : 'h-11';
 
   // Pagination calculation
@@ -235,6 +248,13 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                 />
               )}
 
+              {/* Tags: fixed width, so adding a tag never moves the other columns */}
+              {showTagsColumn && (
+                <th scope="col" className={cn('text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-3 w-[210px] min-w-[210px]', isTablet ? 'table-cell' : 'hidden xl:table-cell')}>
+                  Tags
+                </th>
+              )}
+
               {/* Device & Asset combined in tablet mode (160px) or separate Device (120px) */}
               {columns.device && (
                 <th scope="col" className="text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-3 w-[140px]">
@@ -244,7 +264,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
 
               {/* Asset (120px) - hidden on tablet mode and screens below 1440px */}
               {columns.asset && !isTablet && (
-                <th scope="col" className="text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-3 w-[120px] hidden 2xl:table-cell">
+                <th scope="col" className={cn('text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-3 w-[120px] hidden', assetColumnFrom.show)}>
                   Asset
                 </th>
               )}
@@ -402,17 +422,22 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                           <Activity className="size-2.5" />
                           <span>{formatEventSourceLabel(event.source)}</span>
                         </span>
-                        {tagsPreview && <EventTagSummary eventId={event.id} className="mt-1" />}
                       </div>
+                    </td>
+                  )}
+
+                  {showTagsColumn && (
+                    <td className={cn('py-2 px-3 w-[210px] min-w-[210px] max-w-[210px]', isTablet ? 'table-cell' : 'hidden xl:table-cell')}>
+                      <EventTagSummary eventId={event.id} emptyLabel="No tags" />
                     </td>
                   )}
 
                   {/* Device (120px) - with merged Asset chip on tablet & below 1440px */}
                   {columns.device && (
-                    <td className="py-2 px-3">
+                    <td className="py-2 px-3 whitespace-nowrap">
                       <div className="flex flex-col gap-1">
                         <DeviceChip deviceId={event.device} status={event.deviceStatus} />
-                        <div className={isTablet ? 'block' : '2xl:hidden block'}>
+                        <div className={isTablet ? 'block' : assetColumnFrom.merged}>
                           <AssetChip assetId={event.asset} type={event.assetType} />
                         </div>
                       </div>
@@ -421,7 +446,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
 
                   {/* Asset (120px) - hidden on tablet mode and below 1440px */}
                   {columns.asset && !isTablet && (
-                    <td className="py-2 px-3 hidden 2xl:table-cell">
+                    <td className={cn('py-2 px-3 hidden', assetColumnFrom.show)}>
                       <AssetChip assetId={event.asset} type={event.assetType} />
                     </td>
                   )}
@@ -565,6 +590,13 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               <Briefcase className="size-3.5 text-amber-500" />
                               <span>Create case</span>
                             </DropdownMenuItem>
+
+                            {canTag && (
+                              <DropdownMenuItem onClick={() => setTagEventId(event.id)} className={cn('cursor-pointer gap-2', isTablet && 'min-h-[48px]')}>
+                                <Tags className="size-3.5 text-muted-foreground" />
+                                <span>Add tags</span>
+                              </DropdownMenuItem>
+                            )}
 
                             <DropdownMenuItem
                               onClick={() => handleCopyLink(event.id)}
@@ -756,6 +788,13 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                             <span>Create case</span>
                           </DropdownMenuItem>
 
+                          {canTag && (
+                            <DropdownMenuItem onClick={() => setTagEventId(event.id)} className="cursor-pointer gap-2 min-h-[48px]">
+                              <Tags className="size-3.5 text-muted-foreground" />
+                              <span>Add tags</span>
+                            </DropdownMenuItem>
+                          )}
+
                           {event.caseId && (
                             <DropdownMenuItem
                               onClick={() => navigate(`/cases/${event.caseId}`)}
@@ -895,6 +934,8 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
           </div>
         </div>
       )}
+
+      <EventTagsDialog eventId={tagEventId} onClose={() => setTagEventId(null)} />
     </div>
   );
 };

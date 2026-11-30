@@ -37,6 +37,7 @@ export function TagPicker(
         onPick: (pick: TagPick) => Promise<boolean | void>;
         atLimit: boolean;
         disabled?: boolean;
+        autoFocus?: boolean;
       },
 ) {
   if (props.mode === 'event') {
@@ -49,6 +50,7 @@ export function TagPicker(
         onPick={props.onPick}
         limitMessage={props.atLimit ? TAG_MESSAGES.eventLimit : undefined}
         disabled={props.disabled}
+        autoFocus={props.autoFocus}
       />
     );
   }

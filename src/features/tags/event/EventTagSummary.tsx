@@ -5,11 +5,12 @@ import { TagChip } from '../TagChip';
 
 /**
  * Up to two tag chips and a "+N" popover for event rows, cards and popups (same style as the assets list).
- * Renders nothing when the event has no tags, so dense rows stay quiet.
+ * Renders nothing when the event has no tags, so dense rows stay quiet, unless a table column
+ * passes an empty label.
  */
-export function EventTagSummary({ eventId, max = 2, className }: { eventId: string; max?: number; className?: string }) {
+export function EventTagSummary({ eventId, max = 2, className, emptyLabel }: { eventId: string; max?: number; className?: string; emptyLabel?: string }) {
   const { items } = useEventTags(eventId);
-  if (!items.length) return null;
+  if (!items.length) return emptyLabel ? <span className="text-muted-foreground">{emptyLabel}</span> : null;
   return (
     <span className={cn('flex items-center gap-1 whitespace-nowrap', className)} onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
       {items.slice(0, max).map(({ link, tag }) => (

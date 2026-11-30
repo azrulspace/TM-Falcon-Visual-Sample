@@ -1,9 +1,13 @@
 import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
+import { EventTagsDialog } from '@/features/tags/event/EventTagsCard';
+import { useCan } from '@/features/tags/hooks';
+import { tagsApi } from '@/features/tags/store';
 import { tagsPreview } from '@/features/tags/store';
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   MoreHorizontal,
+  Tags,
   Check,
   Briefcase,
   ExternalLink,
@@ -61,6 +65,9 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
   const isTablet = resolvedMode === 'tablet';
   const isTabletPortrait = isTablet && orientation === 'portrait';
   const isTabletLandscape = isTablet && orientation === 'landscape';
+
+  const canTag = useCan('events.tag') && tagsApi.available;
+  const [tagEventId, setTagEventId] = useState<string | null>(null);
 
   const handleCopyLink = (e: React.MouseEvent, eventId: string) => {
     e.stopPropagation();
@@ -257,6 +264,12 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
                         <UserCheck className="size-3.5 mr-1" />
                         <span>Assign analyst</span>
                       </DropdownMenuItem>
+                      {canTag && (
+                        <DropdownMenuItem onClick={() => setTagEventId(evt.id)} className={cn('cursor-pointer gap-2', isTablet && 'min-h-[48px]')}>
+                          <Tags className="size-3.5 mr-1" />
+                          <span>Add tags</span>
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem
                         onClick={() => onOpenDismissDialog(evt.id)}
                         className={cn("cursor-pointer gap-2", isTablet && "min-h-[48px]")}
@@ -293,6 +306,8 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
           </div>
         );
       })}
+
+      <EventTagsDialog eventId={tagEventId} onClose={() => setTagEventId(null)} />
     </div>
   );
 };
