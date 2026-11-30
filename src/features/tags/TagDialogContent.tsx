@@ -1,12 +1,19 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, ComponentProps } from 'react';
 import { DialogContent } from '@/components/ui/dialog';
 import { SheetContent } from '@/components/ui/sheet';
 import { useUiMode } from '@/hooks/useUiMode';
 
-export function TagDialogContent({ children }: { children: ReactNode }) {
+export function TagDialogContent({
+  children,
+  finalFocus,
+}: {
+  children: ReactNode;
+  finalFocus?: ComponentProps<typeof DialogContent>['finalFocus'];
+}) {
   const { isTablet } = useUiMode();
   return isTablet ? (
     <SheetContent
+      finalFocus={finalFocus}
       side="bottom"
       className="max-h-[90dvh] overflow-auto gap-4 p-5 text-sm [&_[data-slot=dialog-title]]:text-sm"
     >
@@ -14,6 +21,7 @@ export function TagDialogContent({ children }: { children: ReactNode }) {
     </SheetContent>
   ) : (
     <DialogContent
+      finalFocus={finalFocus}
       flatOverlay
       className="max-h-[90dvh] overflow-auto border border-border [&_[data-slot=dialog-title]]:text-sm"
     >

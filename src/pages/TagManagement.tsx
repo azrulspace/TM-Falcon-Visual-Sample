@@ -124,13 +124,26 @@ export default function TagManagement() {
   const actualPage = Math.min(page, pageCount);
   const selectedTags = state.tags.filter((t) => selected.includes(t.id));
   const impact = mergeImpact(state.assignments, selected);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const createRef = useRef<HTMLButtonElement | null>(null);
+  function rememberOpener(tagId?: string) {
+    if (action) return;
+    openerRef.current =
+      (tagId ? document.getElementById('tag-actions-' + tagId) : null) ||
+      (document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : createRef.current);
+  }
   const begin = (next: Action, tag?: Tag) => {
+    rememberOpener(tag?.id);
+
     setTarget(tag || null);
     setName(tag?.name || '');
     setError('');
     setAction(next);
   };
   const startMerge = (ids: string[]) => {
+    rememberOpener(ids.length === 1 ? ids[0] : undefined);
     setSelected(ids);
     setSurvivor(ids[0] || '');
     setError('');
@@ -201,6 +214,7 @@ export default function TagManagement() {
         </div>
         <span title={!tagsPreview ? 'Not available yet' : undefined}>
           <Button
+            ref={createRef}
             disabled={!tagsPreview || !capabilities.canManage}
             onClick={() => begin('create')}
           >
@@ -509,6 +523,7 @@ export default function TagManagement() {
                                 <Button
                                   variant="ghost"
                                   size="icon-sm"
+                                  id={'tag-actions-' + tag.id}
                                   aria-label={`Actions for ${tag.name}`}
                                 />
                               }
@@ -716,7 +731,14 @@ export default function TagManagement() {
           if (!open) setAction(null);
         }}
       >
-        <DialogContent>
+        <DialogContent
+          finalFocus={() =>
+            openerRef.current?.isConnected &&
+            openerRef.current !== document.body
+              ? openerRef.current
+              : createRef.current
+          }
+        >
           <DialogHeader>
             <DialogTitle>
               {action === 'create'

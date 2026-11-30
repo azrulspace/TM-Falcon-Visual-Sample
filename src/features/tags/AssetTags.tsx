@@ -57,6 +57,8 @@ export function AssetTags({
   const [error, setError] = useState('');
   const [removeError, setRemoveError] = useState('');
   const [detected, setDetected] = useState<Assignment | null>(null);
+  const reviewButtonRef = useRef<HTMLButtonElement>(null);
+  const tagsHeadingRef = useRef<HTMLHeadingElement>(null);
   const levelRef = useRef<HTMLInputElement>(null);
   const ackRef = useRef<HTMLInputElement>(null);
   const assignments = state.assignments[asset] || [];
@@ -187,7 +189,11 @@ export function AssetTags({
     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
       <section className="rounded-xl border border-border bg-card overflow-hidden">
         <header className="px-5 min-h-12 border-b border-border flex items-center justify-between">
-          <h2 className="text-sm font-semibold">
+          <h2
+            ref={tagsHeadingRef}
+            tabIndex={-1}
+            className="text-sm font-semibold"
+          >
             Tags{' '}
             <span className="text-muted-foreground">
               ({assignments.length}
@@ -289,6 +295,7 @@ export function AssetTags({
               <Button
                 size="sm"
                 variant="outline"
+                ref={reviewButtonRef}
                 disabled={!tagsPreview}
                 onClick={() => {
                   setLevel(review?.level || '');
@@ -337,7 +344,7 @@ export function AssetTags({
           }
         }}
       >
-        <DialogContent>
+        <DialogContent finalFocus={tagsHeadingRef}>
           <DialogHeader>
             <DialogTitle>Remove device detected tag</DialogTitle>
           </DialogHeader>
@@ -381,7 +388,7 @@ export function AssetTags({
         </DialogContent>
       </Dialog>
       <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
-        <DialogContent>
+        <DialogContent finalFocus={reviewButtonRef}>
           <DialogHeader>
             <DialogTitle>Review risk level</DialogTitle>
           </DialogHeader>

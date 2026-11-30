@@ -23,6 +23,7 @@ export function AssignmentChip({
         <TooltipTrigger
           render={
             <span
+              role="group"
               tabIndex={0}
               className="inline-flex gap-1 items-center"
               aria-label={tag.name + ', ' + assignment.source.toLowerCase()}
