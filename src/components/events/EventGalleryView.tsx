@@ -1,3 +1,5 @@
+import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
+import { tagsPreview } from '@/features/tags/store';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -170,6 +172,7 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
               <div className="font-medium text-sm text-foreground line-clamp-1" title={evt.type}>
                 {evt.type}
               </div>
+              {tagsPreview && <EventTagSummary eventId={evt.id} />}
 
               {/* Device and Asset Chips */}
               <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>

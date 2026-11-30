@@ -20,6 +20,11 @@ import { formatId } from '@/lib/utils';
 import type { FalconEvent } from '@/data/events';
 import { filterEvents, sortEvents, exportEventsToCsv, type EventFilterState } from '@/data/eventSelectors';
 import { getEventsForPole } from '@/data/poleSelectors';
+import { TAG_CFG } from '@/features/tags/config';
+import { PreviewNotice } from '@/features/tags/PreviewNotice';
+import { parseTagParam, resolveUrlTagIds, taggedEventIds } from '@/features/tags/rules';
+import { tagsPreview, useTagState } from '@/features/tags/store';
+import { UnknownTagsNotice } from '@/features/tags/TagFilter';
 
 export default function Events() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -47,6 +52,7 @@ export default function Events() {
     source: searchParams.get('source') || undefined,
     capturedBefore: searchParams.get('captured_before') || undefined,
     fromEventId: searchParams.get('from') || undefined,
+    tags: searchParams.get('tags') || undefined,
   }));
 
   // 2. View Mode (Table and Gallery ONLY)
@@ -127,6 +133,9 @@ export default function Events() {
       if (filters.fromEventId) next.set('from', filters.fromEventId);
       else next.delete('from');
 
+      if (filters.tags) next.set('tags', filters.tags);
+      else next.delete('tags');
+
       if (viewMode === 'gallery') next.set('view', 'gallery');
       else next.delete('view');
 
@@ -160,6 +169,7 @@ export default function Events() {
     const urlSource = searchParams.get('source') || undefined;
     const urlCapturedBefore = searchParams.get('captured_before') || undefined;
     const urlFromEventId = searchParams.get('from') || undefined;
+    const urlTagFilter = searchParams.get('tags') || undefined;
 
     setFilters((prev) => {
       if (
@@ -174,7 +184,8 @@ export default function Events() {
         prev.type === urlType &&
         prev.source === urlSource &&
         prev.capturedBefore === urlCapturedBefore &&
-        prev.fromEventId === urlFromEventId
+        prev.fromEventId === urlFromEventId &&
+        prev.tags === urlTagFilter
       ) {
         return prev;
       }
@@ -191,6 +202,7 @@ export default function Events() {
         source: urlSource,
         capturedBefore: urlCapturedBefore,
         fromEventId: urlFromEventId,
+        tags: urlTagFilter,
       };
     });
   }, [searchParams]);
@@ -247,8 +259,20 @@ export default function Events() {
     ).allEvents.map((ev) => ev.id);
   }, [scopedPoleId, getPoleById, events]);
 
+  // Tag filter (Run 3). Unknown and deleted ids are ignored, merged ids follow the survivor.
+  const tagDoc = useTagState();
+  const urlTags = useMemo(() => resolveUrlTagIds(tagDoc, tagsPreview ? parseTagParam(filters.tags) : []), [tagDoc, filters.tags]);
+  const scanCapped = urlTags.valid.length > 0 && events.length > TAG_CFG.eventInboxTagScanCap;
+  const tagEventIds = useMemo(() => {
+    if (!urlTags.valid.length) return undefined;
+    const tagged = new Set(taggedEventIds(tagDoc, urlTags.valid));
+    // Events are newest first, so the cap keeps the latest ones.
+    return events.slice(0, TAG_CFG.eventInboxTagScanCap).flatMap((event) => (tagged.has(event.id) ? [event.id] : []));
+  }, [tagDoc, urlTags, events]);
+
   const filterState: EventFilterState = useMemo(() => {
     return {
+      tagEventIds,
       tab: filters.tab,
       search: filters.search,
       priority: filters.priority ? filters.priority.split(',') : undefined,
@@ -262,7 +286,7 @@ export default function Events() {
       capturedBefore: filters.capturedBefore || searchParams.get('captured_before') || undefined,
       fromEventId: filters.fromEventId || searchParams.get('from') || undefined,
     };
-  }, [filters, poleScopeEventIds, searchParams]);
+  }, [filters, poleScopeEventIds, searchParams, tagEventIds]);
 
   // Alert History or Pole Scoped Context Evaluation
   const isContextScoped = Boolean(
@@ -467,7 +491,23 @@ export default function Events() {
           viewMode={viewMode}
           setViewMode={setViewMode}
           filteredCount={filteredEvents.length}
+          tagFilterIds={urlTags.valid}
+          tagEventIds={tagEventIds}
         />
+
+        {tagsPreview && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-col gap-2">
+              <UnknownTagsNotice show={urlTags.ignored.length > 0} />
+              {scanCapped && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  Showing tag matches from the latest {TAG_CFG.eventInboxTagScanCap} events.
+                </p>
+              )}
+            </div>
+            <PreviewNotice className="ml-auto" />
+          </div>
+        )}
 
         {/* Content Area (Table or Gallery) */}
         <div className="flex-1 flex flex-col min-h-[500px]">
@@ -478,7 +518,7 @@ export default function Events() {
               </div>
               <div className="flex flex-col gap-1">
                 <h3 className="font-semibold text-base text-foreground">
-                  No matching events found
+                  {urlTags.valid.length ? 'No events have the selected tags.' : 'No matching events found'}
                 </h3>
                 <p className="text-xs text-muted-foreground max-w-sm">
                   No telemetry alerts match your current filter selection or search query.
@@ -499,6 +539,7 @@ export default function Events() {
                     asset: undefined,
                     type: undefined,
                     source: undefined,
+                    tags: undefined,
                   })
                 }
                 className="text-xs border-border mt-2"

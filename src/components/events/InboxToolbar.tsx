@@ -33,7 +33,10 @@ import {
 } from '@/components/ui/sheet';
 import { useEvents, type SavedView } from '@/contexts/EventsContext';
 import { cn, formatId } from '@/lib/utils';
-import { getStatusCounts } from '@/data/eventSelectors';
+import { filterEvents, getStatusCounts } from '@/data/eventSelectors';
+import { TagFilter, TagFilterPanel } from '@/features/tags/TagFilter';
+import { useTags } from '@/features/tags/hooks';
+import { tagsPreview, useTagState } from '@/features/tags/store';
 import { useUiMode } from '@/hooks/useUiMode';
 
 export interface InboxFilters {
@@ -51,6 +54,8 @@ export interface InboxFilters {
   source?: string;
   capturedBefore?: string;
   fromEventId?: string;
+  /** Comma separated tag ids (any of match). */
+  tags?: string;
 }
 
 export interface InboxToolbarProps {
@@ -59,6 +64,10 @@ export interface InboxToolbarProps {
   viewMode: 'table' | 'gallery';
   setViewMode: (m: 'table' | 'gallery') => void;
   filteredCount: number;
+  /** Tag ids from the URL that still exist. */
+  tagFilterIds?: string[];
+  /** Event ids matching the tag filter, so status counts follow it like other filters. */
+  tagEventIds?: string[];
 }
 
 export const InboxToolbar: React.FC<InboxToolbarProps> = ({
@@ -67,7 +76,11 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
   viewMode,
   setViewMode,
   filteredCount,
+  tagFilterIds = [],
+  tagEventIds,
 }) => {
+  const { getTag } = useTags();
+  const setTagFilter = (ids: string[]) => setFilters((prev) => ({ ...prev, tags: ids.length ? ids.join(',') : undefined }));
   const { events, savedViews, saveView, renameSavedView, deleteSavedView, setDefaultView } = useEvents();
   const { resolvedMode, orientation } = useUiMode();
   const isTablet = resolvedMode === 'tablet';
@@ -126,8 +139,31 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
       source: filters.source ? filters.source.split(',') : undefined,
       capturedBefore: filters.capturedBefore,
       fromEventId: filters.fromEventId,
+      tagEventIds,
     });
-  }, [events, filters]);
+  }, [events, filters, tagEventIds]);
+
+  // Events per tag within the other filters, shown next to each option.
+  const tagDoc = useTagState();
+  const tagCounts = React.useMemo(() => {
+    const scope = new Set(
+      filterEvents(events, {
+        tab: filters.tab,
+        search: filters.search,
+        priority: filters.priority ? filters.priority.split(',') : undefined,
+        status: filters.status ? filters.status.split(',') : undefined,
+        caseFilter: filters.caseFilter,
+        timeRange: filters.timeRange,
+        device: filters.device,
+        asset: filters.asset,
+        source: filters.source ? filters.source.split(',') : undefined,
+        capturedBefore: filters.capturedBefore,
+      }).map((event) => event.id),
+    );
+    const counts = new Map<string, number>();
+    for (const link of tagDoc.eventLinks) if (scope.has(link.eventId)) counts.set(link.tagId, (counts.get(link.tagId) ?? 0) + 1);
+    return counts;
+  }, [events, filters, tagDoc]);
 
   // Filter modifiers
   const updateFilter = (key: keyof InboxFilters, val: any) => {
@@ -159,6 +195,7 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
       source: undefined,
       capturedBefore: undefined,
       fromEventId: undefined,
+      tags: undefined,
     });
   };
 
@@ -221,11 +258,13 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
     }
     if (filters.timeRange) pills.push({ key: 'timeRange', label: 'Time', value: filters.timeRange });
     if (filters.source) pills.push({ key: 'source', label: 'Source', value: filters.source.replace(/,/g, ', ') });
+    if (tagsPreview && tagFilterIds.length)
+      pills.push({ key: 'tags', label: 'Tags', value: tagFilterIds.map((id) => getTag(id)?.name ?? id).join(', ') });
     if (filters.device) pills.push({ key: 'device', label: 'Device', value: formatId(filters.device) });
     if (filters.asset) pills.push({ key: 'asset', label: 'Asset', value: formatId(filters.asset) });
     if (filters.capturedBefore) pills.push({ key: 'capturedBefore', label: 'Captured before', value: formatId(filters.capturedBefore) });
     return pills;
-  }, [filters]);
+  }, [filters, tagFilterIds, getTag]);
 
   // Saved View Apply
   const handleApplySavedView = (view: SavedView) => {
@@ -843,6 +882,8 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
           </PopoverContent>
         </Popover>
 
+        {tagsPreview && <TagFilter selected={tagFilterIds} onChange={setTagFilter} counts={tagCounts} />}
+
         {/* Active Removable Chips (Priority, Status, Case, Time, Source, Device, Asset, CapturedBefore) */}
         {activePills.map((pill) => (
           <span
@@ -1075,6 +1116,13 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
                 })}
               </div>
             </div>
+
+            {tagsPreview && (
+              <div>
+                <h4 className="font-semibold text-foreground mb-2">Tags</h4>
+                <TagFilterPanel selected={tagFilterIds} onChange={setTagFilter} counts={tagCounts} />
+              </div>
+            )}
           </div>
 
           <SheetFooter className="p-4 border-t border-border">

@@ -28,6 +28,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
+import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
+import { tagsPreview } from '@/features/tags/store';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { DeviceChip } from '@/components/common/DeviceChip';
 import { AssetChip } from '@/components/common/AssetChip';
@@ -377,6 +379,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               <Activity className="size-2.5" />
                               <span>{formatEventSourceLabel(event.source)}</span>
                             </span>
+                            {tagsPreview && !isTablet && <EventTagSummary eventId={event.id} className="mt-1" />}
                           </div>
                         </div>
                       </div>
@@ -399,6 +402,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                           <Activity className="size-2.5" />
                           <span>{formatEventSourceLabel(event.source)}</span>
                         </span>
+                        {tagsPreview && <EventTagSummary eventId={event.id} className="mt-1" />}
                       </div>
                     </td>
                   )}
@@ -778,6 +782,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                 <div className="text-xs font-medium text-foreground truncate mt-0.5">
                   {event.type}
                 </div>
+                {tagsPreview && <EventTagSummary eventId={event.id} className="mt-1" />}
 
                 <div className="flex items-center gap-1.5 flex-wrap mt-2">
                   <PriorityBadge priority={event.priority} size="sm" />
