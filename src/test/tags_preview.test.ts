@@ -14,7 +14,7 @@ test('preview mutations preserve risk, deduplicate merges, and audit bulk action
     tagStore.seedDetections(['asset-a','asset-b']);
     const seeded = JSON.parse(storage.get('falcon-tags-preview-v1')!);
     assert.equal(seeded.assignments['asset-a'].length, 2);
-    tagStore.review('asset-a', 'High', 'Operator');
+    tagStore.review('asset-a', 'High', 'Operator', true);
     const custom = tagStore.create('Road work', 'Admin');
     tagStore.add('asset-a', [custom.id, custom.id], 'Operator');
     tagStore.merge(['starting-0', custom.id], 'starting-0', 'Admin');
