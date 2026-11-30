@@ -16,6 +16,8 @@ import { RiskRestoreDialog } from '@/components/events/detail/RiskRestoreDialog'
 import { RiskHistorySheet } from '@/components/events/detail/RiskHistorySheet';
 import { VendorDataCard } from '@/components/events/detail/VendorDataCard';
 import { AlertHistoryCard } from '@/components/events/detail/AlertHistoryCard';
+import { EventTagsCard } from '@/features/tags/event/EventTagsCard';
+import { tagsPreview } from '@/features/tags/store';
 import { LightboxModal } from '@/components/events/dialogs/LightboxModal';
 import { CreateCaseDialog } from '@/components/events/dialogs/CreateCaseDialog';
 import { DismissEventDialog } from '@/components/events/dialogs/DismissEventDialog';
@@ -892,6 +894,9 @@ export default function EventDetail() {
                 />
               }
             />
+
+            {/* Tags sit beside risk and status information, outside the AI risk card. */}
+            {tagsPreview && <EventTagsCard key={event.id} eventId={event.id} />}
 
             {/* Single-column mobile/tablet inline operational context (<1280px) */}
             <div className="flex flex-col gap-4 xl:hidden">

@@ -71,6 +71,7 @@ export function TagCombobox({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [notice, setNotice] = useState('');
+  const [navigated, setNavigated] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const normalized = normalizeTagName(text);
   const key = tagNameKey(text);
@@ -128,16 +129,22 @@ export function TagCombobox({
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       setOpen(true);
+      setNavigated(true);
       setActive((index) => (options.length ? (index + 1) % options.length : 0));
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       setOpen(true);
+      setNavigated(true);
       setActive((index) => (options.length ? (index - 1 + options.length) % options.length : 0));
     } else if (event.key === 'Enter') {
       event.preventDefault();
       if (!normalized && !open) return;
-      const exactOption = exact ? options.find((option) => option.id === exact.id) : undefined;
-      void choose(open && options[activeIndex] ? options[activeIndex] : exactOption ?? options.find((option) => option.pick.kind === 'create'));
+      if (exact && !navigated) {
+        // A typed name that matches an existing tag picks that tag, or explains why nothing is added.
+        void choose(options.find((option) => option.id === exact.id));
+        return;
+      }
+      void choose(open && options[activeIndex] ? options[activeIndex] : options.find((option) => option.pick.kind === 'create'));
     } else if (event.key === 'Escape') {
       if (open) {
         event.preventDefault();
@@ -168,6 +175,7 @@ export function TagCombobox({
           setOpen(true);
           setActive(0);
           setNotice('');
+          setNavigated(false);
         }}
         onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)}
