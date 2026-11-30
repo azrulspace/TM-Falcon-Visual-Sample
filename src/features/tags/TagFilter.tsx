@@ -9,33 +9,85 @@ import { useTags } from './hooks';
 import { tagNameKey } from './rules';
 import type { Tag } from './types';
 
-/**
- * Multi select tag filter shared by the Poles list and the Event inbox (section 3.2 item 7).
- * Lists active and inactive tags, because items keep deactivated tags.
- * Pass `match` and `onMatchChange` to offer "Match any" or "Match all" (assets only).
- */
-export function TagFilter({
-  selected,
-  onChange,
-  match,
-  onMatchChange,
-  counts,
-}: {
+interface TagFilterProps {
   selected: string[];
   onChange: (ids: string[]) => void;
   match?: 'any' | 'all';
   onMatchChange?: (match: 'any' | 'all') => void;
   /** Optional number of items per tag in the current scope. */
   counts?: Map<string, number>;
-}) {
+}
+
+/** The searchable checkbox list. Used inside the popover, or inline inside another panel. */
+export function TagFilterPanel({ selected, onChange, match, onMatchChange, counts }: TagFilterProps) {
   const { tags } = useTags();
   const { isTablet } = useUiMode();
   const [search, setSearch] = useState('');
   const options = tags
     .filter((tag) => tag.status !== 'Pending' && tag.nameKey.includes(tagNameKey(search)))
     .sort((a, b) => Number(a.status === 'Inactive') - Number(b.status === 'Inactive') || a.nameKey.localeCompare(b.nameKey));
-  const names = selected.flatMap((id) => tags.filter((tag) => tag.id === id).map((tag) => tag.name));
   const toggle = (tag: Tag) => onChange(selected.includes(tag.id) ? selected.filter((id) => id !== tag.id) : [...selected, tag.id]);
+
+  return (
+    <div className="flex flex-col gap-2 text-xs">
+      <div className="flex items-center justify-between border-b border-border pb-1.5 font-semibold">
+        <span>Filter by tag</span>
+        {selected.length > 0 && (
+          <button type="button" onClick={() => onChange([])} className="font-medium text-link hover:text-link-hover hover:underline">
+            Clear
+          </button>
+        )}
+      </div>
+      <input
+        type="search"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        aria-label="Search tags to filter by"
+        placeholder="Search tags"
+        className="h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+      />
+      {match && onMatchChange && (
+        <div role="radiogroup" aria-label="Tag matching" className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted p-0.5">
+          {(['any', 'all'] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              role="radio"
+              aria-checked={match === mode}
+              onClick={() => onMatchChange(mode)}
+              className={cn('h-7 rounded-md font-medium', match === mode ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+            >
+              Match {mode}
+            </button>
+          ))}
+        </div>
+      )}
+      <ul aria-label="Tags" className="max-h-60 overflow-auto">
+        {options.map((tag) => (
+          <li key={tag.id}>
+            <label className={cn('flex cursor-pointer items-center gap-2 rounded px-2 hover:bg-muted', isTablet ? 'min-h-11' : 'min-h-8')}>
+              <Checkbox checked={selected.includes(tag.id)} onCheckedChange={() => toggle(tag)} className="size-3.5" />
+              <span className={cn('truncate', tag.status === 'Inactive' && 'text-muted-foreground')}>{tag.name}</span>
+              {tag.status === 'Inactive' && <span className="text-muted-foreground">Inactive</span>}
+              {counts && <span className="ml-auto font-mono tabular-nums text-muted-foreground">{counts.get(tag.id) ?? 0}</span>}
+            </label>
+          </li>
+        ))}
+        {!options.length && <li className="px-2 py-2 text-muted-foreground">No tags found.</li>}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Multi select tag filter shared by the Poles list and the Event inbox (section 3.2 item 7).
+ * Lists active and inactive tags, because items keep deactivated tags.
+ * Pass `match` and `onMatchChange` to offer "Match any" or "Match all" (assets only).
+ */
+export function TagFilter({ selected, onChange, match, onMatchChange, counts }: TagFilterProps) {
+  const { tags } = useTags();
+  const { isTablet } = useUiMode();
+  const names = selected.flatMap((id) => tags.filter((tag) => tag.id === id).map((tag) => tag.name));
   const label = names.length === 0 ? 'Tags' : names.length === 1 ? `Tags: ${names[0]}` : `Tags: ${names.length} selected`;
 
   return (
@@ -56,51 +108,7 @@ export function TagFilter({
         <ChevronDown className="size-3 opacity-60" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 border border-border bg-popover p-2 text-xs">
-        <div className="flex items-center justify-between border-b border-border pb-1.5 font-semibold">
-          <span>Filter by tag</span>
-          {selected.length > 0 && (
-            <button type="button" onClick={() => onChange([])} className="font-medium text-link hover:text-link-hover hover:underline">
-              Clear
-            </button>
-          )}
-        </div>
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          aria-label="Search tags to filter by"
-          placeholder="Search tags"
-          className="h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-        />
-        {match && onMatchChange && (
-          <div role="radiogroup" aria-label="Tag matching" className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted p-0.5">
-            {(['any', 'all'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                role="radio"
-                aria-checked={match === mode}
-                onClick={() => onMatchChange(mode)}
-                className={cn('h-7 rounded-md font-medium', match === mode ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}
-              >
-                Match {mode}
-              </button>
-            ))}
-          </div>
-        )}
-        <ul aria-label="Tags" className="max-h-60 overflow-auto">
-          {options.map((tag) => (
-            <li key={tag.id}>
-              <label className={cn('flex cursor-pointer items-center gap-2 rounded px-2 hover:bg-muted', isTablet ? 'min-h-11' : 'min-h-8')}>
-                <Checkbox checked={selected.includes(tag.id)} onCheckedChange={() => toggle(tag)} className="size-3.5" />
-                <span className={cn('truncate', tag.status === 'Inactive' && 'text-muted-foreground')}>{tag.name}</span>
-                {tag.status === 'Inactive' && <span className="text-muted-foreground">Inactive</span>}
-                {counts && <span className="ml-auto font-mono tabular-nums text-muted-foreground">{counts.get(tag.id) ?? 0}</span>}
-              </label>
-            </li>
-          ))}
-          {!options.length && <li className="px-2 py-2 text-muted-foreground">No tags found.</li>}
-        </ul>
+        <TagFilterPanel selected={selected} onChange={onChange} match={match} onMatchChange={onMatchChange} counts={counts} />
       </PopoverContent>
     </Popover>
   );

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/contexts/ToastContext';
+import { getServerNow } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { TAG_CFG, TAG_MESSAGES, type RiskLevel } from '../config';
 import { useCan, useRiskReview, useTagSession, useTagsLoad } from '../hooks';
@@ -39,6 +40,7 @@ function ReviewForm({
   const [acknowledged, setAcknowledged] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<SaveError | null>(null);
+  const [today] = useState(() => formatDayMYT(getServerNow().toISOString()));
   const noteId = useId();
   const ackId = useId();
   const dirty = level !== (initialLevel ?? '') || note.trim() !== '' || acknowledged;
@@ -108,7 +110,7 @@ function ReviewForm({
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
         <dt className="text-muted-foreground">Review date</dt>
-        <dd className="text-foreground">{formatDayMYT(new Date().toISOString())}</dd>
+        <dd className="text-foreground">{today}</dd>
         <dt className="text-muted-foreground">Reviewer</dt>
         <dd className="text-foreground">{actor}</dd>
       </dl>

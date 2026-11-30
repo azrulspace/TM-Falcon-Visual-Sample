@@ -15,7 +15,7 @@ export const UI_INTEGRATIONS: Record<string, UiIntegration> = {
   C17: { status: 'PASS', reason: 'TagChip opens a popover with status, source, counts and, for Admin, Open in Tag Management.' },
   C18: { status: 'SKIPPED', reason: 'Overview event popup chips arrive with Run 3.' },
   C19: { status: 'SKIPPED', reason: 'Case detail source event chips arrive with Run 3.' },
-  C20: { status: 'SKIPPED', reason: 'Asset Maps tags arrive with Run 2.' },
+  C20: { status: 'PASS', reason: 'The Asset Maps inspector shows the shared Tags card for point assets, and the Layers panel filters assets with the shared TagFilter.' },
   C21: { status: 'SKIPPED', reason: 'Pole Events tab chips arrive with Run 3.' },
   C22: { status: 'PASS', reason: 'Prototype tools write through the adapter, and every page subscribes through hooks.' },
   C23: { status: 'PASS', reason: 'Saving, error with Retry and conflict with Reload states are shown in every tag dialog.' },

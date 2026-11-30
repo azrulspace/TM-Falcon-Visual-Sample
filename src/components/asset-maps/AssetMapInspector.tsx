@@ -36,6 +36,8 @@ import { formatCoordinates } from '@/lib/geo';
 import { formatOverviewPopupMYT, formatOverviewRelativeMYT } from '@/lib/dateTime';
 import { getLastContactFreshness } from '@/data/deviceSelectors';
 import type { AssetMapFeature } from '@/data/assetMapData';
+import { AssetTagsCard } from '@/features/tags/asset/AssetTagsCard';
+import { tagsPreview } from '@/features/tags/store';
 
 export interface AssetMapInspectorProps {
   feature: AssetMapFeature | null;
@@ -688,6 +690,11 @@ export const AssetMapInspector: React.FC<AssetMapInspectorProps> = ({
       {/* Content-sized scrollable body */}
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-1">
         {feature.kind === 'asset' && renderPointAssetBody()}
+        {feature.kind === 'asset' && tagsPreview && (
+          <div className="py-3">
+            <AssetTagsCard key={feature.code} assetId={feature.code} />
+          </div>
+        )}
         {feature.kind === 'cable' && renderCableBody()}
         {feature.kind === 'device' && renderDeviceBody()}
         {feature.kind === 'event' && renderEventBody()}

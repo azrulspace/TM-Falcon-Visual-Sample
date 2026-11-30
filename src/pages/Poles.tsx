@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useAssets } from '@/contexts/AssetsContext';
 import { useAppContext } from '@/contexts/AppContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -27,7 +27,7 @@ import {
 import { getServerNow } from '@/lib/dateTime';
 import { TAG_CFG } from '@/features/tags/config';
 import { tagsPreview, useTagState } from '@/features/tags/store';
-import { assetLinksOf, matchesTags, parseTagParam, resolveUrlTagIds, tagPermissions } from '@/features/tags/rules';
+import { assetLinksOf, matchesTags, parseTagParam, resolveUrlTagIds, tagPermissions, taggedAssetIds } from '@/features/tags/rules';
 import { BulkTagsDialog } from '@/features/tags/asset/BulkTagsDialog';
 import { TagFilter, TagFilterChips, UnknownTagsNotice } from '@/features/tags/TagFilter';
 import { PreviewNotice } from '@/features/tags/PreviewNotice';
@@ -377,6 +377,12 @@ export default function Poles() {
     setSelectedIds(new Set());
   };
 
+  const taggedNonPoles = useMemo(() => {
+    if (!urlTags.valid.length) return 0;
+    const poleIds = new Set(poles.map((pole) => pole.identifier));
+    return taggedAssetIds(tagState, urlTags.valid, tagMode).filter((id) => !poleIds.has(id)).length;
+  }, [poles, tagState, urlTags, tagMode]);
+
   // Action handlers
   const handleRegisterOpen = useCallback(() => {
     setIsRegisterOpen(true);
@@ -467,6 +473,15 @@ export default function Poles() {
             <PreviewNotice className="ml-auto" />
           </div>
           <UnknownTagsNotice show={urlTags.ignored.length > 0} />
+          {taggedNonPoles > 0 && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {taggedNonPoles} tagged {taggedNonPoles === 1 ? 'asset is not a pole and appears' : 'assets are not poles and appear'} in{' '}
+              <Link to="/assets/maps" className="text-link hover:underline">
+                Asset Maps
+              </Link>
+              .
+            </p>
+          )}
         </div>
       )}
 

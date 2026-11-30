@@ -26,9 +26,7 @@ import { RelocatePoleDialog } from '@/components/assets/dialogs/RelocatePoleDial
 import { EditPoleDialog } from '@/components/assets/dialogs/EditPoleDialog';
 import { DeletePoleDialog } from '@/components/assets/dialogs/DeletePoleDialog';
 import { cn } from '@/lib/utils';
-import { describeAudit, filterAudit } from '@/features/tags/rules';
 import { AssetTags } from '@/features/tags/AssetTags';
-import { useTagState } from '@/features/tags/store';
 
 const VALID_TABS: PoleDetailTabKey[] = ['history', 'devices', 'events', 'spans'];
 
@@ -37,7 +35,6 @@ export default function PoleDetail() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { addToast } = useToast();
-  const tagState = useTagState();
   const {
     poles,
     permissions,
@@ -48,14 +45,6 @@ export default function PoleDetail() {
 
   const decodedId = id ? decodeURIComponent(id) : '';
   const pole = decodedId ? getPoleById(decodedId) : undefined;
-  const poleWithTagHistory = useMemo(() => {
-    if (!pole) return pole;
-    const entries = filterAudit(tagState, { assetId: pole.identifier }).map(entry => {
-      const bulkAssets = entry.bulkId ? tagState.bulkActions.find(bulk => bulk.id === entry.bulkId)?.appliedAssetIds : undefined;
-      return {bulkAssets, id:entry.id, kind:'Change' as const, message: describeAudit(tagState, entry), actor:entry.actor, timestamp:entry.at, fromValue:entry.before, toValue:entry.after};
-    });
-    return {...pole, timeline:[...pole.timeline, ...entries]};
-  }, [pole, tagState]);
   const [isRelocateOpen, setIsRelocateOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -85,7 +74,7 @@ export default function PoleDetail() {
       {
         key: 'history' as const,
         label: 'History',
-        count: poleWithTagHistory?.timeline.length || 0,
+        count: pole.timeline.length,
         icon: <History className="size-3.5 shrink-0" />,
       },
       {
@@ -107,7 +96,7 @@ export default function PoleDetail() {
         icon: <Layers className="size-3.5 shrink-0" />,
       },
     ];
-  }, [pole, poleWithTagHistory]);
+  }, [pole]);
 
   const handleRelocateOpen = () => {
     if (!pole) return;
@@ -219,7 +208,7 @@ export default function PoleDetail() {
             </div>
 
             <div className="p-5">
-              {activeTab === 'history' && <PoleHistoryTab pole={poleWithTagHistory || pole} />}
+              {activeTab === 'history' && <PoleHistoryTab pole={pole} />}
               {activeTab === 'devices' && (
                 <PoleDevicesTab pole={pole} capabilities={capabilities} />
               )}

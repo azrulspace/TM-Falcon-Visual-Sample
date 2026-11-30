@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import React, { useState, useMemo } from 'react';
 import {
   MapPin,
@@ -377,11 +376,7 @@ export const PoleHistoryTab: React.FC<PoleHistoryTabProps> = ({ pole }) => {
                                   </span>
                                 </span>
                               ) : (
-                                <><span className="font-medium text-foreground">{entry.message}</span>
-                                {entry.bulkAssets && <details className="mt-2 text-xs">
-                                  <summary className="cursor-pointer text-primary">Part of a bulk action ({entry.bulkAssets.length} assets)</summary>
-                                  <ul className="mt-2 space-y-1">{entry.bulkAssets.map(id => <li key={id}><Link className="underline" to={`/assets/poles/${encodeURIComponent(id)}`}>{id}</Link></li>)}</ul>
-                                </details>}</>
+                                <span className="font-medium text-foreground">{entry.message}</span>
                               )}
 
                               {entry.coordinates && (

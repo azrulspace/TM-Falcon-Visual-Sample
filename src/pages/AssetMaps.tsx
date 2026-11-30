@@ -40,6 +40,9 @@ import { AssetMapCanvas } from '@/components/asset-maps/AssetMapCanvas';
 import { AssetMapToolbar } from '@/components/asset-maps/AssetMapToolbar';
 import { AssetMapFeaturesPanel } from '@/components/asset-maps/AssetMapFeaturesPanel';
 import { AssetMapInspector } from '@/components/asset-maps/AssetMapInspector';
+import { TagFilterPanel } from '@/features/tags/TagFilter';
+import { taggedAssetIds } from '@/features/tags/rules';
+import { tagsPreview, useTagState } from '@/features/tags/store';
 
 function getRequiredLayerPatch(feature: AssetMapFeature): Partial<AssetMapLayerState> {
   if (feature.kind === 'asset') {
@@ -221,17 +224,26 @@ export default function AssetMaps() {
     };
   }, []);
 
+  // Tag filter (shared tags hook). When tags are chosen, only tagged point assets remain.
+  const tagDoc = useTagState();
+  const [mapTagIds, setMapTagIds] = useState<string[]>([]);
+  const tagFilteredFeatures = useMemo(() => {
+    if (!mapTagIds.length) return allFeatures;
+    const tagged = new Set(taggedAssetIds(tagDoc, mapTagIds, 'any'));
+    return allFeatures.filter((f) => f.kind === 'asset' && tagged.has(f.code));
+  }, [allFeatures, mapTagIds, tagDoc]);
+
   // Reconciled selector output
   const { visibleInventory, visibleEvents, groups, counts } = useMemo(
     () =>
-      selectAssetMapData(allFeatures, {
+      selectAssetMapData(tagFilteredFeatures, {
         siteScope,
         layers,
         search: searchQuery,
         withoutLocationOnly,
         allowSimulatedEvents: isPreviewMode,
       }),
-    [allFeatures, siteScope, layers, searchQuery, withoutLocationOnly, isPreviewMode]
+    [tagFilteredFeatures, siteScope, layers, searchQuery, withoutLocationOnly, isPreviewMode]
   );
 
   // Resolve currently selected feature
@@ -671,6 +683,14 @@ export default function AssetMaps() {
         )}
 
         <AssetMapToolbar
+          layersFooter={
+            tagsPreview ? (
+              <div className="flex flex-col gap-2">
+                <TagFilterPanel selected={mapTagIds} onChange={setMapTagIds} />
+                {mapTagIds.length > 0 && <p className="text-xs text-muted-foreground">Showing only assets with these tags.</p>}
+              </div>
+            ) : undefined
+          }
           layers={layers}
           layerCounts={counts.layerCounts}
           hiddenLayerKeys={counts.hiddenLayerKeys}
