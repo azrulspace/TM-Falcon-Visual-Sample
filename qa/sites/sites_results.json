@@ -1,0 +1,256 @@
+{
+  "results": [
+    {
+      "id": "5.1 seed rows",
+      "status": "PASS",
+      "note": "Unassigned System 2.92239, 101.45717 1 0 0 100 Bukit Raja 3.08740, 101.43330 0 7,052 15,658 100 Teluk Panglima Garang 2.92239, 101.45717 2 2,597 5,542 100 "
+    },
+    {
+      "id": "5.1 default order",
+      "status": "PASS",
+      "note": "System site first, then by name."
+    },
+    {
+      "id": "5.1 sorting",
+      "status": "PASS",
+      "note": "By assets: Unassigned, Teluk Panglima Garang, Bukit Raja."
+    },
+    {
+      "id": "5.1 system actions disabled",
+      "status": "PASS",
+      "note": "Edit and delete disabled."
+    },
+    {
+      "id": "S7 Sites first, Tag Management directly below",
+      "status": "PASS",
+      "note": "Settings SYSTEM & GOVERNANCE › Settings ; Sites SYSTEM & GOVERNANCE › Settings › Sites ; Tag Management SYSTEM & GOVERNANCE › Settings › Tag Management ; User management SYSTEM & GOVERNANCE › Settings › User management ; Role permissions SYSTEM & GOVERNANCE › Settings › Role permissions"
+    },
+    {
+      "id": "5.2 keyboard opens New site with Name focused",
+      "status": "PASS",
+      "note": "http://localhost:4190/settings/sites/new"
+    },
+    {
+      "id": "5.2 empty messages",
+      "status": "PASS",
+      "note": "Enter a site name. / Pick a location on the map or enter coordinates."
+    },
+    {
+      "id": "5.2 duplicate and range messages",
+      "status": "PASS",
+      "note": "A site with this name already exists. / Enter a latitude between negative 90 and 90. / Enter a longitude between negative 180 and 180."
+    },
+    {
+      "id": "5.2 long name",
+      "status": "PASS",
+      "note": "Site names can have up to 80 characters. / Enter a latitude between negative 90 and 90. / Enter a longitude between negative 180 and 180."
+    },
+    {
+      "id": "5.2 click places and drag moves the marker",
+      "status": "PASS",
+      "note": "clicked 2.97627, 101.45144, dragged 2.97834, 101.45608"
+    },
+    {
+      "id": "5.2 discard prompt",
+      "status": "PASS",
+      "note": "Keep editing and Discard offered."
+    },
+    {
+      "id": "5.2 create",
+      "status": "PASS",
+      "note": "Toast and highlighted row."
+    },
+    {
+      "id": "5.3 save buttons disabled until changes",
+      "status": "PASS",
+      "note": "Both disabled."
+    },
+    {
+      "id": "5.3 moved point notice",
+      "status": "PASS",
+      "note": "Notice under the map."
+    },
+    {
+      "id": "5.3 distance message",
+      "status": "PASS",
+      "note": "Enter a whole number from 1 to 10000."
+    },
+    {
+      "id": "5.3 window message",
+      "status": "PASS",
+      "note": "Enter a whole number from 1 to 1440."
+    },
+    {
+      "id": "5.3 grouping saves alone",
+      "status": "PASS",
+      "note": "Point edits kept."
+    },
+    {
+      "id": "5.3 site saves",
+      "status": "PASS",
+      "note": "Toast shown."
+    },
+    {
+      "id": "5.3 history",
+      "status": "PASS",
+      "note": "Who, when, before and after."
+    },
+    {
+      "id": "Keyboard: history closes with Escape and focus returns",
+      "status": "PASS",
+      "note": "Focus on History."
+    },
+    {
+      "id": "Screen reader names on Edit site",
+      "status": "PASS",
+      "note": "Every control has a name."
+    },
+    {
+      "id": "5.5 delete blocked in use",
+      "status": "PASS",
+      "note": "This site cannot be deleted  Bukit Raja holds 7,052 assets and 15,658 cables. Move or remove them first.  Close View assets Close"
+    },
+    {
+      "id": "Keyboard: delete dialog focus returns",
+      "status": "PASS",
+      "note": "Focus on the delete button."
+    },
+    {
+      "id": "5.5 confirm text",
+      "status": "PASS",
+      "note": "Confirm dialog."
+    },
+    {
+      "id": "5.5 delete empty site",
+      "status": "PASS",
+      "note": "Removed with toast."
+    },
+    {
+      "id": "Deleted site stays in history",
+      "status": "PASS",
+      "note": "Register history lists the delete."
+    },
+    {
+      "id": "Screen reader names on Sites list",
+      "status": "PASS",
+      "note": "Every control has a name."
+    },
+    {
+      "id": "3 unknown id",
+      "status": "PASS",
+      "note": "Not found state with link."
+    },
+    {
+      "id": "5.3 system site read only",
+      "status": "PASS",
+      "note": "Banner and disabled fields."
+    },
+    {
+      "id": "S4 tagged assets row",
+      "status": "PASS",
+      "note": "9 of 2,597, 9 rows."
+    },
+    {
+      "id": "S5 popover sites",
+      "status": "PASS",
+      "note": "Used in: Teluk Panglima Garang 8"
+    },
+    {
+      "id": "S6 Tag Management site filter",
+      "status": "PASS",
+      "note": "Bukit Raja 0 tags, Teluk Panglima Garang listed."
+    },
+    {
+      "id": "S1 site and tag filter on Assets",
+      "status": "PASS",
+      "note": "Default site 5 rows, Bukit Raja none."
+    },
+    {
+      "id": "S2 site filter on Event inbox",
+      "status": "PASS",
+      "note": "Combined filter 2 rows, Bukit Raja none."
+    },
+    {
+      "id": "S9 deleted site id in a URL",
+      "status": "PASS",
+      "note": "/assets/poles 1, /assets/inventory 1, /assets/cable-spans 1, /events 1, /settings/tags 1"
+    },
+    {
+      "id": "5.1 count links filter the lists",
+      "status": "PASS",
+      "note": "http://localhost:4190/assets/inventory?siteId=site-unassigned"
+    },
+    {
+      "id": "S13 grouping and window change the popup",
+      "status": "PASS",
+      "note": "Event groups on this site: 11 then Event groups on this site: 2; related 5 then 1."
+    },
+    {
+      "id": "S10 moving the point keeps counts",
+      "status": "PASS",
+      "note": "9 of 2,597"
+    },
+    {
+      "id": "S8 rename shows everywhere",
+      "status": "PASS",
+      "note": "header true, poles true, devices true, Asset Maps true, report counts kept true"
+    },
+    {
+      "id": "S11 second tab updates",
+      "status": "PASS",
+      "note": "The other tab lists the new site."
+    },
+    {
+      "id": "S12 failure then retry",
+      "status": "PASS",
+      "note": "Inline error, Retry deletes."
+    },
+    {
+      "id": "S12 create conflict",
+      "status": "PASS",
+      "note": "Message shown, values kept."
+    },
+    {
+      "id": "Run site checks",
+      "status": "PASS",
+      "note": "Site checks: 14 passed, 0 failed, 0 skipped."
+    },
+    {
+      "id": "S11 reset updates the open page",
+      "status": "PASS",
+      "note": "Seed names are back."
+    },
+    {
+      "id": "S14 Operator has no access",
+      "status": "PASS",
+      "note": "access denied true, menu entries 0"
+    },
+    {
+      "id": "S14 Viewer has no access",
+      "status": "PASS",
+      "note": "access denied true, menu entries 0"
+    },
+    {
+      "id": "Map fallback keeps the fields usable",
+      "status": "PASS",
+      "note": "Fallback shown, Create enabled."
+    }
+  ],
+  "checks": [
+    "S1 | PASS | DATA | Assets list takes siteId and combines it with the tag filter | Site plus tag returns 5 poles, and a moved pole appears under Bukit Raja with monkey.",
+    "S2 | PASS | DATA | Event inbox takes siteId and combines it with tags, risk level, status and search | 2 events match site, tag, High, New and search together.",
+    "S3 | PASS | DATA | Tagged assets of a site come from the tag links, zero without a tag layer | 9 tagged assets derived from links, zero without the tag layer.",
+    "S4 | PASS | UI | Edit page shows Tagged assets and links to the filtered list | The edit page shows Tagged assets and links to the Assets list filtered by site and any tag.",
+    "S5 | PASS | UI | Tag popover shows the sites a tag is used in | The tag popover shows Used in with each site and its count.",
+    "S6 | PASS | UI | Tag Management filters by site | Tag Management has a Site filter for tags used on that site.",
+    "S7 | PASS | UI | Settings shows Sites first and Tag Management below it, for allowed roles only | The Settings group lists Sites first and Tag Management below it. Operator and Viewer see neither.",
+    "S8 | PASS | DATA | Renaming a site changes its name everywhere at once | Pole records and every subscriber read the new name by site id.",
+    "S9 | PASS | DATA | Deleting an empty site removes it, and its URL id reports that it no longer exists | Removed from every list, and the old URL id resolves as missing.",
+    "S10 | PASS | DATA | Moving the centre point changes no counts, tags or events | Counts, tagged assets and events are unchanged after moving the point.",
+    "S11 | PASS | DATA | A second tab updates after a change, and reset updates every subscriber | The other tab refreshed through the storage event, and reset notified subscribers.",
+    "S12 | PASS | UI | Failure, conflict and slow network states use the existing patterns | Loading, error with Retry and conflict states are shown on the list, forms and delete dialog.",
+    "S13 | PASS | DATA | Changing the grouping distance or window changes groups and related events | Groups 11 to 2, related events 5 to 1.",
+    "S14 | PASS | DATA | Only the allowed role can open, create, edit or delete | Operator and Viewer are refused, Admin is allowed."
+  ],
+  "errors": []
+}

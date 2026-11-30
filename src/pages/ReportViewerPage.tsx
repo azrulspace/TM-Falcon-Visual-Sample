@@ -46,6 +46,9 @@ import { useAppContext } from '@/contexts/AppContext';
 import { getRoleFromAccountLabel, getReportPermissions } from '@/lib/permissions';
 import { segments as initialRiskSegments } from '@/data/segments';
 import { INITIAL_DEVICES_REGISTRY as initialDevices } from '@/data/devicesRegistry';
+import { applyRegister, renameBySeededName } from '@/features/sites/rules';
+import { seededSiteNames } from '@/features/sites/seed';
+import { useSitesState } from '@/features/sites/store';
 import { useToast } from '@/contexts/ToastContext';
 import type {
   PeriodPreset,
@@ -54,6 +57,8 @@ import type {
   ReportSnapshot,
 } from '@/types/reports';
 
+const SEEDED_SITE_NAMES = seededSiteNames();
+
 export const ReportViewerPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -61,10 +66,21 @@ export const ReportViewerPage: React.FC = () => {
   const { addToast } = useToast();
 
   // Context stores
-  const { events } = useEvents();
+  const { events: storedEvents } = useEvents();
   const { cases } = useCases();
   const { poles, cableSpans } = useAssets();
-  const devices = initialDevices;
+  // Report devices follow the site register, so a renamed or moved site keeps its devices.
+  const sitesDoc = useSitesState();
+  const events = useMemo(() => renameBySeededName(storedEvents, sitesDoc, SEEDED_SITE_NAMES), [storedEvents, sitesDoc]);
+  const devices = useMemo(
+    () =>
+      applyRegister(initialDevices, sitesDoc, 'device', (device) => ({ id: device.identifier, siteId: device.siteId }), (device, site) => ({
+        ...device,
+        siteId: site.isSystem ? null : site.id,
+        siteName: site.isSystem ? null : site.name,
+      })),
+    [sitesDoc],
+  );
   const segments = initialRiskSegments;
 
   // Modals & drawers

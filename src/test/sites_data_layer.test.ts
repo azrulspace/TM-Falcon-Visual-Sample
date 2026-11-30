@@ -11,6 +11,7 @@ import {
   getEventGroups,
   isSitesError,
   relatedEvents,
+  renameBySeededName,
   resolveSiteParam,
   sortSites,
   validateCoordinateText,
@@ -173,4 +174,13 @@ test('site checks: every DATA row passes on isolated copies', async () => {
   assert.deepEqual(results.filter((row) => row.status === 'FAIL'), []);
   for (const row of results.filter((item) => item.kind === 'DATA')) assert.equal(row.status, 'PASS', row.id);
   assert.equal(storage.read(), before, 'checks never touch the real data');
+});
+
+test('a rename follows records that only carry the site name', async () => {
+  const api = make();
+  const site = api.getSite(DEFAULT_SITE_ID)!;
+  await api.updateSite(DEFAULT_SITE_ID, { name: 'Panglima Hub', lat: site.lat, lng: site.lng });
+  const names = new Map([['Teluk Panglima Garang', DEFAULT_SITE_ID]]);
+  const renamed = renameBySeededName([{ site: 'Teluk Panglima Garang' }, { site: 'Kuching Central' }, {}], api.getSnapshot(), names);
+  assert.deepEqual(renamed, [{ site: 'Panglima Hub' }, { site: 'Kuching Central' }, {}]);
 });

@@ -5,6 +5,11 @@ import type { Site, SitesDocument } from './types.ts';
 
 export const BUKIT_RAJA_SITE_ID = 'site-bukit-raja';
 
+/** Register ids by the site names the mock data was written with. */
+export function seededSiteNames(): Map<string, string> {
+  return new Map(buildSitesSeed().sites.map((site) => [site.name, site.id]));
+}
+
 export function buildSitesSeed(now: Date = new Date()): SitesDocument {
   const created = '2026-09-01T00:00:00.000Z';
   const site = (id: string, name: string, lat: number, lng: number, devices: number, assets: number, cables: number, isSystem = false): Site => ({

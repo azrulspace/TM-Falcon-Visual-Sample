@@ -208,6 +208,18 @@ export function toSiteRecords<T extends { id: string; name: string }>(
   return [...registered, ...legacy.filter((site) => !known.has(site.id) && !names.has(site.name.toLowerCase()))];
 }
 
+/**
+ * Renames the site of records that only carry a site name (map features, events). `seededNames` maps the
+ * names the mock data was written with to register ids. Unchanged records are returned as is.
+ */
+export function renameBySeededName<T extends { site?: string }>(records: T[], doc: SitesDocument, seededNames: Map<string, string>): T[] {
+  const current = new Map(doc.sites.map((site) => [site.id, site.name]));
+  return records.map((record) => {
+    const name = current.get(seededNames.get(record.site ?? '') ?? '');
+    return name && name !== record.site ? { ...record, site: name } : record;
+  });
+}
+
 /** Mean position of the sites, used as the first map view for a new site. */
 export function averageCentre(sites: Pick<Site, 'lat' | 'lng'>[], fallback = { lat: 2.92239, lng: 101.45717 }) {
   if (!sites.length) return fallback;

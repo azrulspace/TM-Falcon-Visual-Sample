@@ -43,6 +43,9 @@ import { AssetMapInspector } from '@/components/asset-maps/AssetMapInspector';
 import { TagFilterPanel } from '@/features/tags/TagFilter';
 import { taggedAssetIds } from '@/features/tags/rules';
 import { tagsPreview, useTagState } from '@/features/tags/store';
+import { renameBySeededName } from '@/features/sites/rules';
+import { seededSiteNames } from '@/features/sites/seed';
+import { useSitesState } from '@/features/sites/store';
 
 function getRequiredLayerPatch(feature: AssetMapFeature): Partial<AssetMapLayerState> {
   if (feature.kind === 'asset') {
@@ -68,6 +71,8 @@ function detectDocumentTheme(): 'dark' | 'light' {
   if (typeof document === 'undefined') return 'dark';
   return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 }
+
+const SEEDED_SITE_NAMES = seededSiteNames();
 
 export default function AssetMaps() {
   const navigate = useNavigate();
@@ -106,11 +111,14 @@ export default function AssetMaps() {
     return () => observer.disconnect();
   }, []);
 
+  const sitesDoc = useSitesState();
   // Source dataset (real staging by default, benchmark 321 set only in explicit Preview data mode)
   const allFeatures = useMemo(() => {
     if (isForcedEmpty || isErrorState) return [];
-    return isPreviewMode ? getPreviewBenchmarkAssetMapFeatures() : getStagingAssetMapFeatures();
-  }, [isPreviewMode, isForcedEmpty, isErrorState, retryNonce]);
+    const features = isPreviewMode ? getPreviewBenchmarkAssetMapFeatures() : getStagingAssetMapFeatures();
+    // Features follow the site register, so a renamed site keeps its features.
+    return renameBySeededName(features, sitesDoc, SEEDED_SITE_NAMES);
+  }, [isPreviewMode, isForcedEmpty, isErrorState, retryNonce, sitesDoc]);
 
   // Initial URL state parsed once on mount
   const initialUrlRef = useRef(parseAssetMapUrlParams(searchParams.toString()));
