@@ -134,6 +134,26 @@
     --severity-low: #0369A1;
     --severity-low-tint: rgba(3, 105, 161, 0.10);
 
+    /* Category palette (asset categories) */
+    --category-purple: #7E22CE;
+    --category-purple-tint: rgba(126, 34, 206, 0.12);
+    --category-blue: #1D4ED8;
+    --category-blue-tint: rgba(29, 78, 216, 0.12);
+    --category-teal: #0F766E;
+    --category-teal-tint: rgba(15, 118, 110, 0.12);
+    --category-aqua: #0E7490;
+    --category-aqua-tint: rgba(14, 116, 144, 0.12);
+    --category-orange: #C2410C;
+    --category-orange-tint: rgba(194, 65, 12, 0.12);
+    --category-amber: #A16207;
+    --category-amber-tint: rgba(161, 98, 7, 0.12);
+    --category-slate: #475569;
+    --category-slate-tint: rgba(71, 85, 105, 0.12);
+    --category-green: #4D7C0F;
+    --category-green-tint: rgba(77, 124, 15, 0.12);
+    --category-red: #B91C1C;
+    --category-red-tint: rgba(185, 28, 28, 0.12);
+
     /* Density and Radii */
     --radius-panel: 8px;
     --radius-control: 6px;
@@ -253,6 +273,26 @@
     --severity-medium-tint: rgba(245, 179, 1, 0.14);
     --severity-low: #38BDF8;
     --severity-low-tint: rgba(56, 189, 248, 0.14);
+
+    /* Category palette (asset categories) */
+    --category-purple: #C084FC;
+    --category-purple-tint: rgba(192, 132, 252, 0.18);
+    --category-blue: #60A5FA;
+    --category-blue-tint: rgba(96, 165, 250, 0.18);
+    --category-teal: #2DD4BF;
+    --category-teal-tint: rgba(45, 212, 191, 0.18);
+    --category-aqua: #22D3EE;
+    --category-aqua-tint: rgba(34, 211, 238, 0.18);
+    --category-orange: #FB923C;
+    --category-orange-tint: rgba(251, 146, 60, 0.18);
+    --category-amber: #FACC15;
+    --category-amber-tint: rgba(250, 204, 21, 0.18);
+    --category-slate: #94A3B8;
+    --category-slate-tint: rgba(148, 163, 184, 0.18);
+    --category-green: #84CC16;
+    --category-green-tint: rgba(132, 204, 22, 0.18);
+    --category-red: #F87171;
+    --category-red-tint: rgba(248, 113, 113, 0.18);
 
     /* Density and Radii */
     --radius-panel: 8px;

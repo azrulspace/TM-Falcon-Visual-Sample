@@ -41,6 +41,7 @@ import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { canSeeNavItem } from '@/config/navAccess';
 import { useSites } from '@/features/sites/hooks';
 import { useAssets } from '@/contexts/AssetsContext';
+import { isRegisterPath } from '@/features/assets/paths';
 import { assetsPreview } from '@/features/assets/store';
 import { sitesPreview } from '@/features/sites/store';
 import { tagsPreview } from '@/features/tags/store';
@@ -741,7 +742,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                     {sec.items.map((item) => {
                       const isEventsRoute = location.pathname.startsWith('/events') && item.id === 'event-inbox';
                       const isCasesRoute = (location.pathname.startsWith('/cases') || location.pathname.startsWith('/planned/cases')) && item.id === 'cases';
-                      const isAssetsRoute = location.pathname.startsWith('/assets') && item.id === 'assets-devices';
+                      const isAssetsRoute = (location.pathname.startsWith('/assets') || location.pathname.startsWith('/cables')) && item.id === 'assets-devices';
                       const isReportsRoute = (location.pathname.startsWith('/reports') || location.pathname.startsWith('/planned/reports')) && item.id === 'reports';
                       const isLiveRoute = location.pathname.startsWith('/live') && item.id === 'live-view';
                       const isAdminRoute = location.pathname.startsWith('/settings/') && item.id === 'settings';
@@ -1080,7 +1081,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                         location.pathname.startsWith(item.route) ||
                         (location.pathname.startsWith('/events') && item.id === 'event-inbox') ||
                         ((location.pathname.startsWith('/cases') || location.pathname.startsWith('/planned/cases')) && item.id === 'cases') ||
-                        (location.pathname.startsWith('/assets') && item.id === 'assets-devices') ||
+                        ((location.pathname.startsWith('/assets') || location.pathname.startsWith('/cables')) && item.id === 'assets-devices') ||
                         ((location.pathname.startsWith('/reports') || location.pathname.startsWith('/planned/reports')) && item.id === 'reports') ||
                         (location.pathname.startsWith('/live') && item.id === 'live-view') ||
                         (location.pathname.startsWith('/settings/') && item.id === 'settings');
@@ -1160,7 +1161,8 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               !location.pathname.startsWith('/assets/poles') &&
               !location.pathname.startsWith('/assets/cable-spans') &&
               !location.pathname.startsWith('/assets/inventory') &&
-              !location.pathname.startsWith('/assets/devices') && (
+              !location.pathname.startsWith('/assets/devices') &&
+              !isRegisterPath(location.pathname) && (
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-4 select-none">
                 <span className="hover:text-foreground cursor-pointer transition-colors" onClick={() => navigate('/overview')}>
                   Falcon

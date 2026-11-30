@@ -16,6 +16,7 @@ import {
   Clock,
   Video,
   Tags,
+  Boxes,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -147,9 +148,16 @@ export const navigationConfig: NavSection[] = [
         id: 'assets-devices',
         label: 'Assets and devices',
         icon: MapPinned,
-        route: '/assets/poles',
+        route: '/assets',
         description: 'Poles, fibre cables, spans, and telemetry IoT devices',
         children: [
+          {
+            id: 'assets-register',
+            label: 'Assets',
+            icon: Boxes,
+            route: '/assets',
+            description: 'Asset, cable and passive protection register',
+          },
           {
             id: 'assets-poles',
             label: 'Poles',

@@ -62,6 +62,7 @@ export function TablePagination({
   noun,
   onPage,
   onPageSize,
+  summary,
 }: {
   page: number;
   pageSize: number;
@@ -69,6 +70,8 @@ export function TablePagination({
   noun: [string, string];
   onPage: (page: number) => void;
   onPageSize: (size: number) => void;
+  /** A record count line such as "7,052 assets". It replaces the range text and shows "Page 1 of N". */
+  summary?: string;
 }) {
   const { isTablet } = useUiMode();
   const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -76,11 +79,17 @@ export function TablePagination({
   const end = Math.min(page * pageSize, total);
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border bg-card p-4 text-xs">
+      {summary ? (
+        <div className="font-medium tabular-nums text-muted-foreground" role="status" aria-live="polite">
+          {summary}
+        </div>
+      ) : (
       <div className="text-muted-foreground">
         Showing <span className="font-semibold tabular-nums text-foreground">{start}</span> to{' '}
         <span className="font-semibold tabular-nums text-foreground">{end}</span> of{' '}
         <span className="font-semibold tabular-nums text-foreground">{total}</span> {total === 1 ? noun[0] : noun[1]}
       </div>
+      )}
       <div className="flex items-center gap-4 sm:gap-6">
         <label className="flex items-center gap-2 text-muted-foreground">
           <span>Rows per page</span>
@@ -99,6 +108,21 @@ export function TablePagination({
             <ChevronDown className="pointer-events-none absolute right-1.5 size-3.5 text-muted-foreground" />
           </span>
         </label>
+        {summary ? (
+          <div className="flex items-center gap-2">
+            <span className="px-1 font-medium tabular-nums text-foreground">
+              Page {page.toLocaleString('en-US')} of {pages.toLocaleString('en-US')}
+            </span>
+            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)} className={cn('gap-1', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
+              <ChevronLeft className="size-3.5" />
+              Previous
+            </Button>
+            <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)} className={cn('gap-1', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
+              Next
+              <ChevronRight className="size-3.5" />
+            </Button>
+          </div>
+        ) : (
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page" className={cn('p-0', isTablet ? 'size-11' : 'size-8')}>
             <ChevronLeft className="size-4" />
@@ -110,6 +134,7 @@ export function TablePagination({
             <ChevronRight className="size-4" />
           </Button>
         </div>
+        )}
       </div>
     </div>
   );

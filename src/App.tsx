@@ -1,5 +1,8 @@
 import { AssetsBootstrap } from './features/assets/AssetsBootstrap';
 import { assetsPreview } from './features/assets/store';
+import AssetRegister from './pages/AssetRegister';
+import CableRegister from './pages/CableRegister';
+import RegisterPlaceholder from './pages/RegisterPlaceholder';
 import Sites from './pages/Sites';
 import SiteNew from './pages/SiteNew';
 import SiteEdit from './pages/SiteEdit';
@@ -92,7 +95,12 @@ export default function App() {
                       <Route path="/administration/sites" element={<MovedRoute to="/settings/sites" />} />
                       <Route path="/administration/tags" element={<MovedRoute to="/settings/tags" />} />
                       <Route path="/risk" element={<ProtectedRoute><Risk /></ProtectedRoute>} />
-                      <Route path="/assets" element={<Navigate to="/assets/poles" replace />} />
+                      <Route path="/assets" element={<ProtectedRoute><AssetRegister /></ProtectedRoute>} />
+                      <Route path="/cables" element={<ProtectedRoute><CableRegister /></ProtectedRoute>} />
+                      <Route path="/assets/rollers" element={<ProtectedRoute><RegisterPlaceholder tab="rollers" /></ProtectedRoute>} />
+                      <Route path="/assets/categories" element={<ProtectedRoute><RegisterPlaceholder tab="categories" /></ProtectedRoute>} />
+                      <Route path="/assets/feature_states" element={<ProtectedRoute><RegisterPlaceholder tab="feature_states" /></ProtectedRoute>} />
+                      <Route path="/assets/import" element={<ProtectedRoute><RegisterPlaceholder tab="import" /></ProtectedRoute>} />
                       <Route path="/assets/poles" element={<ProtectedRoute><Poles /></ProtectedRoute>} />
                       <Route path="/assets/poles/:id" element={<ProtectedRoute><PoleDetail /></ProtectedRoute>} />
                       <Route path="/assets/maps" element={<ProtectedRoute><AssetMaps /></ProtectedRoute>} />
