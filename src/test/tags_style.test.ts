@@ -18,6 +18,7 @@ test('Tag and site screens use the project style contract', () => {
     'src/pages/TagManagement.tsx',
     'src/pages/Sites.tsx',
     'src/pages/SiteNew.tsx',
+    'src/pages/SiteEdit.tsx',
     'src/components/common/ResponsiveDialogContent.tsx',
     'src/components/common/SaveErrorNotice.tsx',
     'src/components/common/TableParts.tsx',
