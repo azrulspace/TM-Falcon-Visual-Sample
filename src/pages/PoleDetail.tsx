@@ -26,8 +26,6 @@ import { RelocatePoleDialog } from '@/components/assets/dialogs/RelocatePoleDial
 import { EditPoleDialog } from '@/components/assets/dialogs/EditPoleDialog';
 import { DeletePoleDialog } from '@/components/assets/dialogs/DeletePoleDialog';
 import { cn } from '@/lib/utils';
-import { useAppContext } from '@/contexts/AppContext';
-import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { describeAudit, filterAudit } from '@/features/tags/rules';
 import { AssetTags } from '@/features/tags/AssetTags';
 import { useTagState } from '@/features/tags/store';
@@ -39,7 +37,6 @@ export default function PoleDetail() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { addToast } = useToast();
-  const { accountLabel } = useAppContext();
   const tagState = useTagState();
   const {
     poles,
@@ -175,7 +172,7 @@ export default function PoleDetail() {
             onAddLocation={handleRelocateOpen}
           />
 
-          <AssetTags asset={pole.identifier} role={getRoleFromAccountLabel(accountLabel)} actor={accountLabel || 'Admin'} />
+          <AssetTags asset={pole.identifier} />
 
           {/* 4 Merged Detail Tabs (with honest item counts) */}
           <div className="rounded-xl border border-border bg-card overflow-hidden">

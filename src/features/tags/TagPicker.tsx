@@ -1,101 +1,129 @@
-import { Combobox } from '@base-ui/react/combobox';
-import { Check } from 'lucide-react';
-import { normalizeTagName, TAG_CONFIG, type Tag } from './model';
+import { X } from 'lucide-react';
+import { TAG_MESSAGES } from './config';
+import { TagCombobox, type TagPick } from './TagCombobox';
 
-interface Props {
-  tags: Tag[];
-  selected: string[];
-  assigned?: string[];
-  search: string;
-  onSearch: (value: string) => void;
-  onChange: (ids: string[]) => void;
-  newName?: { selected: boolean; onChange: (selected: boolean) => void };
-  describe?: (tag: Tag) => string;
+export type { TagPick };
+
+const pickKey = (pick: TagPick) => (pick.kind === 'tag' ? pick.tag.id : `create:${pick.name.toLowerCase()}`);
+const pickLabel = (pick: TagPick) => (pick.kind === 'tag' ? pick.tag.name : `${pick.name} (new)`);
+
+/**
+ * Tag picker (section 3.2 item 7) with three modes.
+ * asset: collect several tags, then the caller saves them in one write.
+ * bulk: one tag at a time for bulk add or remove.
+ * event: every pick is handed to the caller at once (inline field on the event page).
+ */
+export function TagPicker(
+  props:
+    | {
+        mode: 'asset';
+        assignedIds: string[];
+        selected: TagPick[];
+        onChange: (picks: TagPick[]) => void;
+        /** How many more tags the asset can take. */
+        remaining: number;
+      }
+    | {
+        mode: 'bulk';
+        selected: TagPick | null;
+        onChange: (pick: TagPick | null) => void;
+        allowCreate: boolean;
+        /** Only these tags can be chosen (remove mode lists tags on the selection). */
+        onlyIds?: string[];
+      }
+    | {
+        mode: 'event';
+        assignedIds: string[];
+        onPick: (pick: TagPick) => Promise<boolean | void>;
+        atLimit: boolean;
+        disabled?: boolean;
+      },
+) {
+  if (props.mode === 'event') {
+    return (
+      <TagCombobox
+        scope="event"
+        noun="event"
+        label="Add a tag to this event"
+        excludeIds={props.assignedIds}
+        onPick={props.onPick}
+        limitMessage={props.atLimit ? TAG_MESSAGES.eventLimit : undefined}
+        disabled={props.disabled}
+      />
+    );
+  }
+
+  if (props.mode === 'bulk') {
+    const { selected, onChange, allowCreate, onlyIds } = props;
+    return (
+      <div className="space-y-2">
+        {selected ? (
+          <span className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-background pl-2.5 pr-1 text-xs">
+            {pickLabel(selected)}
+            <button type="button" aria-label={`Clear ${pickLabel(selected)}`} onClick={() => onChange(null)} className="flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
+              <X className="size-3" />
+            </button>
+          </span>
+        ) : (
+          <TagComboboxRestricted onlyIds={onlyIds} allowCreate={allowCreate} onPick={(pick) => onChange(pick)} />
+        )}
+      </div>
+    );
+  }
+
+  const { assignedIds, selected, onChange, remaining } = props;
+  const chosenIds = selected.flatMap((pick) => (pick.kind === 'tag' ? [pick.tag.id] : []));
+  return (
+    <div className="space-y-2">
+      <TagCombobox
+        scope="asset"
+        noun="asset"
+        label="Search or create tags"
+        placeholder="Search or create tags"
+        autoFocus
+        excludeIds={[...assignedIds, ...chosenIds]}
+        limitMessage={remaining - selected.length <= 0 ? TAG_MESSAGES.assetLimit : undefined}
+        onPick={(pick) => {
+          if (selected.some((item) => pickKey(item) === pickKey(pick))) return;
+          onChange([...selected, pick]);
+        }}
+      />
+      {selected.length > 0 && (
+        <ul aria-label="Tags to add" className="flex flex-wrap gap-1.5">
+          {selected.map((pick) => (
+            <li key={pickKey(pick)} className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-background pl-2.5 pr-1 text-xs">
+              {pickLabel(pick)}
+              <button
+                type="button"
+                aria-label={`Do not add ${pickLabel(pick)}`}
+                onClick={() => onChange(selected.filter((item) => pickKey(item) !== pickKey(pick)))}
+                className="flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="size-3" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
-export function TagPicker({
-  tags,
-  selected,
-  assigned = [],
-  search,
-  onSearch,
-  onChange,
-  newName,
-  describe,
-}: Props) {
-  const query = normalizeTagName(search);
-  const options = tags.filter((tag) =>
-    tag.name.toLowerCase().includes(query.toLowerCase()),
-  );
-  const newKey = 'new:' + query;
-  const canCreate = Boolean(
-    newName && query && query.length <= TAG_CONFIG.maxNameLength,
-  );
-  const ids = options.map((tag) => tag.id);
-  if (canCreate) ids.push(newKey);
-  const values = [
-    ...assigned,
-    ...selected,
-    ...(newName?.selected ? [newKey] : []),
-  ];
+/** Bulk remove may only offer tags present on the selection. */
+function TagComboboxRestricted({ onlyIds, allowCreate, onPick }: { onlyIds?: string[]; allowCreate: boolean; onPick: (pick: TagPick) => void }) {
   return (
-    <Combobox.Root<string, true>
-      multiple
-      inline
-      open
-      filter={null}
-      filteredItems={ids}
-      value={values}
-      inputValue={search}
-      onValueChange={(next) => {
-        onChange(next.filter((id) => id !== newKey && !assigned.includes(id)));
-        newName?.onChange(next.includes(newKey));
+    <TagCombobox
+      scope="bulk"
+      noun="selection"
+      label="Choose a tag"
+      placeholder={allowCreate ? 'Search or create a tag' : 'Search tags on the selection'}
+      autoFocus
+      allowCreate={allowCreate}
+      excludeIds={[]}
+      restrictToIds={onlyIds}
+      onPick={(pick) => {
+        onPick(pick);
       }}
-    >
-      <Combobox.Input
-        onChange={(event) => onSearch(event.currentTarget.value)}
-        aria-label="Search tags"
-        placeholder="Search tags"
-        className="w-full h-11 rounded-md border border-border bg-background px-3 text-sm"
-      />
-      <Combobox.List
-        aria-label="Available tags"
-        className="max-h-60 overflow-auto"
-      >
-        {ids.map((id) => {
-          const tag = options.find((item) => item.id === id);
-          const description = tag && (describe?.(tag) || tag.source);
-          return (
-            <Combobox.Item
-              key={id}
-              value={id}
-              disabled={assigned.includes(id)}
-              className="flex min-h-11 items-center gap-2 px-2 text-sm cursor-pointer data-highlighted:bg-muted data-disabled:text-muted-foreground"
-            >
-              <span
-                className="inline-flex size-4 items-center justify-center rounded border border-border"
-                aria-hidden="true"
-              >
-                {values.includes(id) && <Check className="size-4" />}
-              </span>
-              <span>{tag ? tag.name : 'Add “' + query + '” as a new tag'}</span>
-              <span className="text-xs text-muted-foreground">
-                {assigned.includes(id) ? 'Already on this asset' : description}
-              </span>
-            </Combobox.Item>
-          );
-        })}
-      </Combobox.List>
-      {!ids.length && (
-        <p className="text-xs text-muted-foreground">
-          {query.length > TAG_CONFIG.maxNameLength
-            ? 'Use ' + TAG_CONFIG.maxNameLength + ' characters or fewer.'
-            : 'No matching tags'}
-        </p>
-      )}
-      <span className="sr-only" aria-live="polite">
-        {selected.length + Number(Boolean(newName?.selected))} tags selected
-      </span>
-    </Combobox.Root>
+    />
   );
 }

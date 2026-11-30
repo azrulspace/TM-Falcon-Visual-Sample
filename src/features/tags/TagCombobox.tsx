@@ -1,0 +1,204 @@
+import { useId, useMemo, useRef, useState } from 'react';
+import { Check, Plus } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { TAG_CFG, TAG_MESSAGES } from './config';
+import { useTags } from './hooks';
+import { normalizeTagName, tagNameKey } from './rules';
+import { tagsApi } from './store';
+import type { Tag, TagScope } from './types';
+
+export type TagPick = { kind: 'tag'; tag: Tag } | { kind: 'create'; name: string };
+
+interface Option {
+  id: string;
+  pick: TagPick;
+  label: string;
+}
+
+/** Highlights the part of a name that matches the typed text. */
+function Highlight({ text, query }: { text: string; query: string }) {
+  const index = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
+  if (index < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, index)}
+      <mark className="rounded-sm bg-primary/15 px-0.5 font-semibold text-foreground">{text.slice(index, index + query.length)}</mark>
+      {text.slice(index + query.length)}
+    </>
+  );
+}
+
+/**
+ * Keyboard combobox for picking a tag (shared by the asset, event and bulk pickers).
+ * Suggests up to the configured number of active tags that contain the text, ignoring case.
+ * Arrow keys move, Enter picks, Escape closes. Backspace on an empty field never removes tags.
+ */
+export function TagCombobox({
+  scope,
+  noun,
+  excludeIds,
+  onPick,
+  label,
+  placeholder = 'Add a tag',
+  allowCreate = true,
+  limitMessage,
+  autoFocus,
+  disabled,
+  inputId,
+  restrictToIds,
+}: {
+  scope: TagScope;
+  noun: 'asset' | 'event' | 'selection';
+  excludeIds: string[];
+  /** Return false to keep the typed text, for example when a save failed. */
+  onPick: (pick: TagPick) => boolean | void | Promise<boolean | void>;
+  label: string;
+  placeholder?: string;
+  allowCreate?: boolean;
+  /** Shown when another pick would go over the limit. */
+  limitMessage?: string;
+  autoFocus?: boolean;
+  disabled?: boolean;
+  inputId?: string;
+  /** Only offer these tags, whatever their status (bulk remove). */
+  restrictToIds?: string[];
+}) {
+  const { doc, tags } = useTags();
+  const generatedId = useId();
+  const id = inputId ?? generatedId;
+  const listId = `${id}-list`;
+  const [text, setText] = useState('');
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [notice, setNotice] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const normalized = normalizeTagName(text);
+  const key = tagNameKey(text);
+  const exact = key ? tags.find((tag) => tag.nameKey === key) : undefined;
+
+  const options = useMemo<Option[]>(() => {
+    const excluded = new Set(excludeIds);
+    // Ask for extra rows so the visible list still holds the limit after excluding chosen tags.
+    const pool = restrictToIds
+      ? tags.filter((tag) => restrictToIds.includes(tag.id) && (!key || tag.nameKey.includes(key)))
+      : tagsApi.suggestTags(normalized, scope, TAG_CFG.suggestionLimit + excluded.size);
+    const suggestions = pool
+      .filter((tag) => !excluded.has(tag.id))
+      .slice(0, TAG_CFG.suggestionLimit)
+      .sort((a, b) => Number(b.nameKey === key) - Number(a.nameKey === key));
+    const list: Option[] = suggestions.map((tag) => ({ id: tag.id, pick: { kind: 'tag', tag }, label: tag.name }));
+    if (allowCreate && !restrictToIds && normalized && !exact && normalized.length <= TAG_CFG.nameMaxLength) {
+      list.push({ id: `create:${key}`, pick: { kind: 'create', name: normalized }, label: `Create "${normalized}"` });
+    }
+    return list;
+    // doc identity changes on every write, so suggestions refresh at once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc, normalized, key, scope, excludeIds.join('|'), (restrictToIds ?? []).join('|'), allowCreate, exact]);
+
+  const passiveNotice = (() => {
+    if (!normalized) return '';
+    if (normalized.length > TAG_CFG.nameMaxLength) return TAG_MESSAGES.nameTooLong;
+    if (exact?.status === 'Inactive' && !restrictToIds) return TAG_MESSAGES.deactivated;
+    if (exact && excludeIds.includes(exact.id)) return noun === 'selection' ? `${exact.name} is already selected.` : `${exact.name} is already on this ${noun}.`;
+    return '';
+  })();
+  const shownNotice = notice || passiveNotice;
+  const activeIndex = Math.min(active, Math.max(0, options.length - 1));
+  const activeOption = open ? options[activeIndex] : undefined;
+
+  const choose = async (option: Option | undefined) => {
+    if (!option) {
+      if (passiveNotice) setNotice(passiveNotice);
+      return;
+    }
+    if (limitMessage) {
+      setNotice(limitMessage);
+      return;
+    }
+    const result = await onPick(option.pick);
+    if (result === false) return;
+    setText('');
+    setNotice('');
+    setActive(0);
+    setOpen(false);
+    inputRef.current?.focus();
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setOpen(true);
+      setActive((index) => (options.length ? (index + 1) % options.length : 0));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setOpen(true);
+      setActive((index) => (options.length ? (index - 1 + options.length) % options.length : 0));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (!normalized && !open) return;
+      const exactOption = exact ? options.find((option) => option.id === exact.id) : undefined;
+      void choose(open && options[activeIndex] ? options[activeIndex] : exactOption ?? options.find((option) => option.pick.kind === 'create'));
+    } else if (event.key === 'Escape') {
+      if (open) {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+      }
+    }
+  };
+
+  return (
+    <div className="relative space-y-1">
+      <input
+        ref={inputRef}
+        id={id}
+        role="combobox"
+        aria-label={label}
+        aria-expanded={open && options.length > 0}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={activeOption ? `${listId}-${activeIndex}` : undefined}
+        aria-describedby={`${id}-notice`}
+        autoFocus={autoFocus}
+        disabled={disabled}
+        value={text}
+        placeholder={placeholder}
+        onChange={(event) => {
+          setText(event.target.value);
+          setOpen(true);
+          setActive(0);
+          setNotice('');
+        }}
+        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={onKeyDown}
+        className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
+      />
+      {open && options.length > 0 && (
+        <ul id={listId} role="listbox" aria-label="Tag suggestions" className="absolute inset-x-0 top-10 z-50 max-h-64 overflow-auto rounded-md border border-border bg-popover p-1 shadow-xs">
+          {!normalized && <li className="px-2 py-1 text-xs text-muted-foreground" aria-hidden="true">Suggested tags</li>}
+          {options.map((option, index) => (
+            <li
+              key={option.id}
+              id={`${listId}-${index}`}
+              role="option"
+              aria-selected={index === activeIndex}
+              onMouseDown={(event) => event.preventDefault()}
+              onMouseEnter={() => setActive(index)}
+              onClick={() => void choose(option)}
+              className={cn('flex min-h-9 cursor-pointer items-center gap-2 rounded px-2 text-xs', index === activeIndex ? 'bg-muted text-foreground' : 'text-foreground')}
+            >
+              {option.pick.kind === 'create' ? <Plus className="size-3.5 text-muted-foreground" /> : <Check className="size-3.5 text-transparent" aria-hidden="true" />}
+              <span className="truncate">{option.pick.kind === 'tag' ? <Highlight text={option.label} query={normalized} /> : option.label}</span>
+              {option.pick.kind === 'tag' && <span className="ml-auto text-muted-foreground">{option.pick.tag.source}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p id={`${id}-notice`} role={shownNotice ? 'status' : undefined} aria-live="polite" className={cn('min-h-4 text-xs', notice ? 'text-destructive' : 'text-muted-foreground')}>
+        {shownNotice}
+      </p>
+    </div>
+  );
+}

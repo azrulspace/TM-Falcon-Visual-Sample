@@ -48,6 +48,16 @@ export function inUseMessage(name: string, assets: number, events: number): stri
   return `${name} is used by ${plural(assets, 'asset')} and ${plural(events, 'event')} and cannot be deleted.`;
 }
 
+/** Error shape used by the inline save error notice. */
+export interface SaveError {
+  message: string;
+  conflict: boolean;
+}
+
+export function toSaveError(error: unknown): SaveError {
+  return { message: tagErrorMessage(error), conflict: isTagsError(error) && error.code === 'conflict' };
+}
+
 // Names
 
 export function normalizeTagName(name: string): string {

@@ -1,5 +1,5 @@
 import { PreviewNotice } from '@/features/tags/PreviewNotice';
-import { TagPicker } from './TagPicker';
+import { LegacyTagPicker as TagPicker } from './LegacyTagPicker';
 import { TagDialogContent as DialogContent } from '@/features/tags/TagDialogContent';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
