@@ -42,7 +42,7 @@ async function addDemoAssets(): Promise<string> {
   const snapshot = assetsApi.getSnapshot();
   const site = sitesApi.getSite(DEFAULT_SITE_ID)!;
   const taken = new Set(snapshot.assets.map((asset) => asset.code));
-  const tags = tagsPreview ? tagsApi.getSnapshot().tags.filter((tag) => tag.status === 'Active') : [];
+  const tags = tagsPreview ? tagsApi.getSnapshot().tags.filter((tag) => tag.status === 'Active' && tag.scopes.includes('Asset')) : [];
   const codes: string[] = [];
   for (let number = 1; codes.length < 5; number += 1) {
     const code = `DEMO_${String(number).padStart(3, '0')}`;

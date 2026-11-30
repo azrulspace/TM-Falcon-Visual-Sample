@@ -13,6 +13,7 @@ import { PreviewNotice } from '../PreviewNotice';
 import { SaveErrorNotice } from '../SaveErrorNotice';
 import { tagsApi } from '../store';
 import { TagChip } from '../TagChip';
+import { pickName, pickReference } from '../TagCombobox';
 import { TagPicker, type TagPick } from '../TagPicker';
 import type { EventTagLink } from '../types';
 
@@ -65,12 +66,10 @@ function EventTagsField({ eventId, autoFocus }: { eventId: string; autoFocus?: b
   const [error, setError] = useState<(SaveError & { retry: () => void }) | null>(null);
 
   const add = async (pick: TagPick): Promise<boolean> => {
-    const reference = pick.kind === 'tag' ? pick.tag.id : pick.name;
-    const name = pick.kind === 'tag' ? pick.tag.name : pick.name;
-    setPendingName(name);
+    setPendingName(pickName(pick));
     setError(null);
     try {
-      await tagsApi.addEventTag(eventId, reference);
+      await tagsApi.addEventTag(eventId, pickReference(pick));
       return true;
     } catch (caught) {
       setError({ ...toSaveError(caught), retry: () => void add(pick) });

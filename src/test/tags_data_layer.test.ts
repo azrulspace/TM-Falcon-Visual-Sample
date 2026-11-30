@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createLocalTagsAdapter } from '../features/tags/localAdapter.ts';
 import { createMemoryStorage, parseDocument } from '../features/tags/storage.ts';
-import { buildSeed, SEED_ASSETS, SEED_EVENTS } from '../features/tags/seed.ts';
+import { buildSeed, SEED_ASSETS, SAMPLE_ASSETS, SEED_EVENTS } from '../features/tags/seed.ts';
 import { TAG_CFG, TAG_MESSAGES, TAGS_STORAGE_KEY } from '../features/tags/config.ts';
 import { can, describeTag, resolveUrlTagIds, validateTagName, isTagsError } from '../features/tags/rules.ts';
 import type { TagsApi } from '../features/tags/types.ts';
@@ -42,7 +42,7 @@ test('seed covers the scenarios in section 3.9', () => {
   assert.equal(seed.assetLinks.filter((link) => link.assetId === SEED_ASSETS.nearLimit).length, TAG_CFG.maxTagsPerAsset - 1);
   assert.equal(seed.eventLinks.filter((link) => link.eventId === SEED_EVENTS.nearLimit).length, TAG_CFG.maxTagsPerEvent - 1);
   assert.equal(seed.tags.find((tag) => tag.name === 'CCTV present')?.status, 'Inactive');
-  assert.equal(seed.riskReviews.length, 3);
+  assert.equal(seed.riskReviews.length, 3 + SAMPLE_ASSETS.filter((sample) => sample.risk).length);
   assert.equal(seed.audit.length, 12);
 });
 
@@ -139,7 +139,7 @@ test('rule 8: limits per asset, per event and per bulk action', async () => {
   const { api } = fresh();
   await api.addAssetTag(SEED_ASSETS.nearLimit, 'fence damage');
   await assert.rejects(api.addAssetTag(SEED_ASSETS.nearLimit, 'monkeys'), { message: TAG_MESSAGES.assetLimit });
-  await api.addEventTag(SEED_EVENTS.nearLimit, 'fence damage');
+  await api.addEventTag(SEED_EVENTS.nearLimit, 'crowd');
   await assert.rejects(api.addEventTag(SEED_EVENTS.nearLimit, 'monkeys'), { message: TAG_MESSAGES.eventLimit });
   const many = Array.from({ length: 101 }, (_, i) => `asset_${i}`);
   await assert.rejects(api.bulkAssetTags('add', many, 'monkey'), { message: TAG_MESSAGES.bulkLimit });
@@ -214,7 +214,7 @@ test('connection checks: every DATA row passes on an isolated copy', async () =>
   const { api, storage } = fresh();
   const before = storage.read();
   const results = await api.runConnectionChecks();
-  assert.equal(results.length, 25);
+  assert.equal(results.length, 30);
   const failures = results.filter((row) => row.status === 'FAIL');
   assert.deepEqual(failures, []);
   for (const row of results.filter((item) => item.kind === 'DATA')) assert.equal(row.status, 'PASS', row.id);

@@ -3,7 +3,7 @@
  * Pages read through hooks and write through TagsApi only.
  * Counts are never stored: they are derived from links.
  */
-import type { RiskLevel } from './config.ts';
+import type { RiskLevel, TagPlace } from './config.ts';
 import type { UserRole } from '../../lib/permissions.ts';
 
 export type TagSource = 'Starting list' | 'User created' | 'Device detected';
@@ -20,6 +20,8 @@ export interface Tag {
   nameKey: string;
   source: TagSource;
   status: TagLifecycle;
+  /** Places this tag can be used. Never empty. */
+  scopes: TagPlace[];
   /** Only for Merged tombstones: the surviving tag. */
   mergedIntoId?: string;
   createdAt: string;
@@ -68,6 +70,7 @@ export type AuditAction =
   | 'tag.deleted'
   | 'tag.approved'
   | 'tag.rejected'
+  | 'tag.scope.changed'
   | 'asset.tag.added'
   | 'asset.tag.removed'
   | 'event.tag.added'
@@ -130,11 +133,13 @@ export interface TagsDocument {
 
 export type TagRow = Tag & { assetCount: number; eventCount: number };
 
-export type TagSortKey = 'name' | 'source' | 'assets' | 'events' | 'status' | 'updated';
+export type TagSortKey = 'name' | 'source' | 'scopes' | 'assets' | 'events' | 'status' | 'updated';
 
 export interface ListTagsFilters {
   source?: TagSource;
   status?: TagStatus;
+  /** Only tags that can be used there. */
+  scope?: TagPlace;
 }
 
 export interface ListTagsSort {
@@ -170,7 +175,11 @@ export interface AuditFilter {
   search?: string;
 }
 
-export type TagScope = 'asset' | 'event' | 'bulk';
+/** Where a picker is used. Bulk pickers work on assets. */
+export type PickerTarget = 'asset' | 'event' | 'bulk';
+
+/** A tag id or typed name. `widen` picks an existing tag and lets it be used in this place too. */
+export type TagReference = string | { widen: string };
 
 export interface AddTagsResult {
   added: Tag[];
@@ -210,13 +219,16 @@ export type TagErrorCode =
   | 'not_found'
   | 'in_use'
   | 'already_present'
+  | 'scope'
   | 'failure';
 
 export interface TagsApi {
   // Catalog
   listTags(query?: string, filters?: ListTagsFilters, sort?: ListTagsSort, page?: ListTagsPage): ListTagsResult;
   getTag(id: string): Tag | undefined;
-  createTag(name: string, source?: TagSource): Promise<Tag>;
+  createTag(name: string, source?: TagSource, scopes?: TagPlace[]): Promise<Tag>;
+  /** Changes where a tag can be used. A place in use cannot be removed. */
+  setTagScopes(id: string, scopes: TagPlace[]): Promise<Tag>;
   renameTag(id: string, name: string): Promise<Tag>;
   mergeTags(sourceIds: string[], survivorId: string): Promise<{ mergeId: string; assets: number; events: number }>;
   setTagStatus(id: string, status: 'Active' | 'Inactive'): Promise<Tag>;
@@ -224,25 +236,25 @@ export interface TagsApi {
   approveTag(id: string): Promise<Tag>;
   rejectTag(id: string): Promise<void>;
   getTagUsage(id: string): { assets: number; events: number };
-  suggestTags(text: string, scope: TagScope, limit?: number): Tag[];
+  suggestTags(text: string, target: PickerTarget, limit?: number): Tag[];
 
   // Asset tags
   listAssetTags(assetId: string): AssetTagLink[];
-  addAssetTag(assetId: string, nameOrId: string): Promise<AddTagsResult>;
+  addAssetTag(assetId: string, reference: TagReference): Promise<AddTagsResult>;
   /** Several tags in one atomic write (multi select picker). */
-  addAssetTags(assetId: string, namesOrIds: string[]): Promise<AddTagsResult>;
+  addAssetTags(assetId: string, references: TagReference[]): Promise<AddTagsResult>;
   removeAssetTag(assetId: string, tagId: string): Promise<AssetTagLink>;
   /** Undo of a removal. Restores the original link and its source. */
   restoreAssetTag(link: AssetTagLink): Promise<void>;
-  bulkAssetTags(kind: 'add' | 'remove', assetIds: string[], tagNameOrId: string): Promise<BulkAction>;
+  bulkAssetTags(kind: 'add' | 'remove', assetIds: string[], reference: TagReference): Promise<BulkAction>;
   /** Same result as bulkAssetTags without writing anything. */
-  previewBulkAssetTags(kind: 'add' | 'remove', assetIds: string[], tagNameOrId: string): BulkAction;
+  previewBulkAssetTags(kind: 'add' | 'remove', assetIds: string[], reference: TagReference): BulkAction;
   getTaggedAssetIds(tagIds: string[], match: 'any' | 'all'): string[];
   getBulkAction(id: string): BulkAction | undefined;
 
   // Event tags
   listEventTags(eventId: string): EventTagLink[];
-  addEventTag(eventId: string, nameOrId: string): Promise<AddTagsResult>;
+  addEventTag(eventId: string, reference: TagReference): Promise<AddTagsResult>;
   removeEventTag(eventId: string, tagId: string): Promise<EventTagLink>;
   restoreEventTag(link: EventTagLink): Promise<void>;
   /** Any of match only (FR 13). */

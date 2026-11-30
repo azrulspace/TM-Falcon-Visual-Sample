@@ -1,13 +1,19 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { Check, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { TAG_CFG, TAG_MESSAGES } from './config';
+import { TAG_CFG, TAG_MESSAGES, TAG_SCOPE_WORDS } from './config';
 import { useTags } from './hooks';
-import { normalizeTagName, tagNameKey } from './rules';
+import { normalizeTagName, placeOf, tagNameKey, usedOn } from './rules';
 import { tagsApi } from './store';
-import type { Tag, TagScope } from './types';
+import type { PickerTarget, Tag, TagReference } from './types';
 
-export type TagPick = { kind: 'tag'; tag: Tag } | { kind: 'create'; name: string };
+/** `widen` is an existing tag that is not used in this place yet. Picking it adds the place. */
+export type TagPick = { kind: 'tag'; tag: Tag } | { kind: 'widen'; tag: Tag } | { kind: 'create'; name: string };
+
+export const pickName = (pick: TagPick) => (pick.kind === 'create' ? pick.name : pick.tag.name);
+
+/** What the adapter is asked to add for a pick. */
+export const pickReference = (pick: TagPick): TagReference => (pick.kind === 'create' ? pick.name : pick.kind === 'widen' ? { widen: pick.tag.id } : pick.tag.id);
 
 interface Option {
   id: string;
@@ -47,7 +53,7 @@ export function TagCombobox({
   inputId,
   restrictToIds,
 }: {
-  scope: TagScope;
+  scope: PickerTarget;
   noun: 'asset' | 'event' | 'selection';
   excludeIds: string[];
   /** Return false to keep the typed text, for example when a save failed. */
@@ -76,6 +82,9 @@ export function TagCombobox({
   const normalized = normalizeTagName(text);
   const key = tagNameKey(text);
   const exact = key ? tags.find((tag) => tag.nameKey === key) : undefined;
+  const place = placeOf(scope);
+  const words = TAG_SCOPE_WORDS[place];
+  const widenable = !restrictToIds && exact && exact.status === 'Active' && !usedOn(exact, place) ? exact : undefined;
 
   const options = useMemo<Option[]>(() => {
     const excluded = new Set(excludeIds);
@@ -88,8 +97,10 @@ export function TagCombobox({
       .slice(0, TAG_CFG.suggestionLimit)
       .sort((a, b) => Number(b.nameKey === key) - Number(a.nameKey === key));
     const list: Option[] = suggestions.map((tag) => ({ id: tag.id, pick: { kind: 'tag', tag }, label: tag.name }));
+    // An exact name that is used elsewhere can be allowed here too. It leads the list.
+    if (widenable) list.unshift({ id: widenable.id, pick: { kind: 'widen', tag: widenable }, label: `Use "${widenable.name}" on ${words.many} too` });
     if (allowCreate && !restrictToIds && normalized && !exact && normalized.length <= TAG_CFG.nameMaxLength) {
-      list.push({ id: `create:${key}`, pick: { kind: 'create', name: normalized }, label: `Create "${normalized}"` });
+      list.push({ id: `create:${key}`, pick: { kind: 'create', name: normalized }, label: `Create "${normalized}" for ${words.many} only` });
     }
     return list;
     // doc identity changes on every write, so suggestions refresh at once.
@@ -198,7 +209,7 @@ export function TagCombobox({
               onClick={() => void choose(option)}
               className={cn('flex min-h-9 cursor-pointer items-center gap-2 rounded px-2 text-xs', index === activeIndex ? 'bg-muted text-foreground' : 'text-foreground')}
             >
-              {option.pick.kind === 'create' ? <Plus className="size-3.5 text-muted-foreground" /> : <Check className="size-3.5 text-transparent" aria-hidden="true" />}
+              {option.pick.kind === 'tag' ? <Check className="size-3.5 text-transparent" aria-hidden="true" /> : <Plus className="size-3.5 text-muted-foreground" />}
               <span className="truncate">{option.pick.kind === 'tag' ? <Highlight text={option.label} query={normalized} /> : option.label}</span>
               {option.pick.kind === 'tag' && <span className="ml-auto text-muted-foreground">{option.pick.tag.source}</span>}
             </li>

@@ -12,6 +12,7 @@ import { tagsApi } from '../store';
 import { PreviewNotice } from '../PreviewNotice';
 import { TagChip } from '../TagChip';
 import { TagDialogContent } from '../TagDialogContent';
+import { pickReference } from '../TagCombobox';
 import { TagPicker, type TagPick } from '../TagPicker';
 import type { AssetTagLink } from '../types';
 
@@ -56,10 +57,7 @@ export function AddAssetTagsDialog({
     setSaving(true);
     setError(null);
     try {
-      const result = await tagsApi.addAssetTags(
-        shownId,
-        picks.map((pick) => (pick.kind === 'tag' ? pick.tag.id : pick.name)),
-      );
+      const result = await tagsApi.addAssetTags(shownId, picks.map(pickReference));
       const added = result.added.length;
       const target = nameAsset ? ` to ${assetLabel(shownId)}` : '';
       addToast('success', added === 1 ? `Added ${result.added[0].name}${target}.` : `Added ${added} tags${target}.`);

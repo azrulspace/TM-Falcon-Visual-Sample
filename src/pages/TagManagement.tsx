@@ -14,7 +14,7 @@ import { TagManagementDialogs } from '@/features/tags/management/TagManagementDi
 import { TagHistoryTable, type HistoryQuery } from '@/features/tags/management/TagHistoryTable';
 import type { AuditAction, TagSortKey } from '@/features/tags/types';
 
-const SORT_KEYS: TagSortKey[] = ['name', 'source', 'assets', 'events', 'status', 'updated'];
+const SORT_KEYS: TagSortKey[] = ['name', 'source', 'scopes', 'assets', 'events', 'status', 'updated'];
 
 /** Tag Management (US 02, TFV 334). Admin only by default (config tagManagementRoles). */
 export default function TagManagement() {
@@ -39,6 +39,7 @@ export default function TagManagement() {
     q: params.get('q') ?? '',
     source: (params.get('source') ?? '') as CatalogQuery['source'],
     status: (params.get('status') ?? '') as CatalogQuery['status'],
+    scope: TAG_CFG.tagScopes.find((place) => place === params.get('scope')) ?? '',
     site: params.get('siteId') ?? '',
     sort: rawSort && SORT_KEYS.includes(rawSort) ? rawSort : 'name',
     dir: params.get('dir') === 'desc' ? 'desc' : 'asc',

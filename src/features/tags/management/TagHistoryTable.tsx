@@ -9,7 +9,7 @@ import { TagRelativeTime } from '../TagRelativeTime';
 import type { AuditAction, AuditEntry } from '../types';
 import { PlainHeader, TableEmpty, TableError, TableLoading, TablePagination, tagFieldClass } from './TableParts';
 
-const CATALOG_ACTIONS: AuditAction[] = ['tag.created', 'tag.renamed', 'tag.merged', 'tag.deactivated', 'tag.reactivated', 'tag.deleted', 'tag.approved', 'tag.rejected'];
+const CATALOG_ACTIONS: AuditAction[] = ['tag.created', 'tag.renamed', 'tag.scope.changed', 'tag.merged', 'tag.deactivated', 'tag.reactivated', 'tag.deleted', 'tag.approved', 'tag.rejected'];
 
 export interface HistoryQuery {
   action: AuditAction | '';

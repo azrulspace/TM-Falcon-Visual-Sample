@@ -9,6 +9,7 @@ import { assetLinksOf, bulkSummaryText, plural, tagErrorMessage, toSaveError, ty
 import { SaveErrorNotice } from '../SaveErrorNotice';
 import { tagsApi } from '../store';
 import { TagDialogContent } from '../TagDialogContent';
+import { pickReference } from '../TagCombobox';
 import { TagPicker, type TagPick } from '../TagPicker';
 import type { BulkAction } from '../types';
 import { BulkSummary } from './BulkSummary';
@@ -22,7 +23,7 @@ function BulkForm({ operation, assets, onClose }: { operation: 'add' | 'remove';
   const [result, setResult] = useState<BulkAction | null>(null);
   const overLimit = assets.length > TAG_CFG.maxBulkAssets;
   const onSelection = [...new Set(assets.flatMap((id) => assetLinksOf(doc, id).map((link) => link.tagId)))];
-  const tagRef = pick ? (pick.kind === 'tag' ? pick.tag.id : pick.name) : '';
+  const tagRef = pick ? pickReference(pick) : '';
 
   let preview: BulkAction | null = null;
   let previewError = '';
@@ -89,7 +90,7 @@ function BulkForm({ operation, assets, onClose }: { operation: 'add' | 'remove';
             This will apply to {plural(assets.length, 'asset')}.
             {preview && operation === 'add' && preview.skippedAssets.length > 0 && ` ${plural(preview.skippedAssets.length, 'asset')} at the tag limit will be skipped.`}
           </p>
-          {operation === 'remove' && pick?.kind === 'tag' && assets.some((id) => assetLinksOf(doc, id).some((link) => link.tagId === pick.tag.id && link.source === 'Device detected')) && (
+          {operation === 'remove' && pick && pick.kind !== 'create' && assets.some((id) => assetLinksOf(doc, id).some((link) => link.tagId === pick.tag.id && link.source === 'Device detected')) && (
             <p className="text-muted-foreground">Device detected tags may be added again if the device detects them.</p>
           )}
           <SaveErrorNotice error={error} onRetry={apply} />

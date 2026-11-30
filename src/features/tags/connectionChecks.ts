@@ -3,7 +3,8 @@
  * Every DATA row runs against an isolated in memory store built from the seed, never the real data.
  * UI rows also run their data path here, and report the screen status from uiIntegrations.
  */
-import { describeTag, isTagsError, resolveUrlTagIds } from './rules.ts';
+import { TAG_CFG } from './config.ts';
+import { describeTag, isTagsError, resolveUrlTagIds, usedOn, visibleTags } from './rules.ts';
 import { createLinkedMemoryStorages, type TagsStorage } from './storage.ts';
 import { SEED_ASSETS, SEED_EVENTS } from './seed.ts';
 import { UI_INTEGRATIONS } from './uiIntegrations.ts';
@@ -54,28 +55,30 @@ const ROWS: Row[] = [
   {
     id: 'C2',
     kind: 'DATA',
-    title: 'Free text tag typed on an asset appears in Tag Management and event suggestions',
+    title: 'Free text tag typed on an asset appears in Tag Management for assets only',
     run: async (fresh) => {
       const api = fresh();
       const { created } = await api.addAssetTag(SEED_ASSETS.drone, 'check from asset');
       expect(created.length === 1, 'tag was not created');
       const row = api.listTags('check from asset').items[0];
       expect(row?.source === 'User created' && row.status === 'Active', 'not listed as User created and Active');
-      expect(api.suggestTags('check from asset', 'event').length === 1, 'missing from event suggestions');
-      return 'Listed as User created and suggested on events.';
+      expect(row.scopes.join() === 'Asset' && !api.suggestTags('check from asset', 'event').length, 'not limited to assets');
+      expect(api.suggestTags('check from asset', 'asset').length === 1, 'missing from asset suggestions');
+      return 'Listed as User created, suggested on assets and not on events.';
     },
   },
   {
     id: 'C3',
     kind: 'DATA',
-    title: 'Free text tag typed on an event appears in Tag Management and asset suggestions',
+    title: 'Free text tag typed on an event appears in Tag Management for events only',
     run: async (fresh) => {
       const api = fresh();
       await api.addEventTag(SEED_EVENTS.person, 'check from event');
       const row = api.listTags('check from event').items[0];
       expect(row?.source === 'User created', 'not listed as User created');
-      expect(api.suggestTags('check from event', 'asset').length === 1, 'missing from asset suggestions');
-      return 'Listed as User created and suggested on assets.';
+      expect(row.scopes.join() === 'Event' && !api.suggestTags('check from event', 'asset').length, 'not limited to events');
+      expect(api.suggestTags('check from event', 'event').length === 1, 'missing from event suggestions');
+      return 'Listed as User created, suggested on events and not on assets.';
     },
   },
   {
@@ -304,8 +307,8 @@ const ROWS: Row[] = [
     optional: true,
     run: async (fresh) => {
       const api = fresh();
-      await api.addEventTag('EVT-0248', 'theft');
-      expect(api.listEventTags('EVT-0248').length === 1, 'popup event has no tag after adding one');
+      await api.addEventTag('EVT-0200', 'theft');
+      expect(api.listEventTags('EVT-0200').length === 1, 'popup event has no tag after adding one');
       return 'An overview event id reads its tags from the shared layer.';
     },
   },
@@ -386,6 +389,91 @@ const ROWS: Row[] = [
     },
   },
   { id: 'C25', kind: 'UI', title: 'Event activity shows tag added and tag removed entries', optional: true },
+  {
+    id: 'C26',
+    kind: 'UI',
+    title: 'Asset pickers and filters never show event only tags',
+    run: async (fresh) => {
+      const api = fresh();
+      const eventOnly = visibleTags(api.getSnapshot()).filter((tag) => !usedOn(tag, 'Asset'));
+      expect(eventOnly.length > 0, 'the seed has no event only tag');
+      for (const tag of eventOnly) {
+        for (const target of ['asset', 'bulk'] as const)
+          expect(!api.suggestTags(tag.name, target, 100).some((item) => item.id === tag.id), `${tag.name} is offered on assets`);
+        expect(!api.listTags('', { scope: 'Asset' }).items.some((item) => item.id === tag.id), `${tag.name} is listed for assets`);
+      }
+      await rejects(api.addAssetTag(SEED_ASSETS.drone, eventOnly[0].name), 'scope');
+      return `${eventOnly.length} event only tags stay out of asset suggestions, and typing one adds nothing without widening.`;
+    },
+  },
+  {
+    id: 'C27',
+    kind: 'UI',
+    title: 'Event pickers and filters never show asset only tags',
+    run: async (fresh) => {
+      const api = fresh();
+      const assetOnly = visibleTags(api.getSnapshot()).filter((tag) => !usedOn(tag, 'Event'));
+      expect(assetOnly.length > 0, 'the seed has no asset only tag');
+      for (const tag of assetOnly) {
+        expect(!api.suggestTags(tag.name, 'event', 100).some((item) => item.id === tag.id), `${tag.name} is offered on events`);
+        expect(!api.listTags('', { scope: 'Event' }).items.some((item) => item.id === tag.id), `${tag.name} is listed for events`);
+      }
+      await rejects(api.addEventTag(SEED_EVENTS.monkey, assetOnly[0].name), 'scope');
+      return `${assetOnly.length} asset only tags stay out of event suggestions, and typing one adds nothing without widening.`;
+    },
+  },
+  {
+    id: 'C28',
+    kind: 'DATA',
+    title: 'Widening a tag from a picker updates Tag Management and the other picker at once',
+    run: async (fresh) => {
+      const api = fresh();
+      const created = await api.createTag('check narrow', 'User created', ['Asset']);
+      let calls = 0;
+      const unsubscribe = api.subscribe(() => {
+        calls += 1;
+      });
+      await api.addEventTag(SEED_EVENTS.monkey, { widen: created.id });
+      unsubscribe();
+      expect(calls > 0, 'open pages were not told');
+      expect(api.listTags('check narrow').items[0]?.scopes.join() === TAG_CFG.tagScopes.join(), 'Tag Management shows the old places');
+      expect(api.suggestTags('check narrow', 'event').length === 1 && api.suggestTags('check narrow', 'asset').length === 1, 'a picker is missing the tag');
+      expect(api.listAudit({ tagId: created.id }).some((entry) => entry.action === 'tag.scope.changed' && entry.before === 'Assets' && entry.after === 'Assets, Events'), 'no history entry');
+      return 'Both places show at once, with one history entry from Assets to Assets, Events.';
+    },
+  },
+  {
+    id: 'C29',
+    kind: 'DATA',
+    title: 'Removing a place is blocked while the tag is in use there',
+    run: async (fresh) => {
+      const api = fresh();
+      const monkey = findByName(api, 'monkey');
+      expect(monkey, 'seed tag monkey is missing');
+      const before = JSON.stringify(api.getSnapshot());
+      const message = await rejects(api.setTagScopes(monkey.id, ['Asset']), 'in_use');
+      expect(message.includes(`on ${api.getTagUsage(monkey.id).events} events`), 'message does not name the events');
+      expect(JSON.stringify(api.getSnapshot()) === before, 'something was written');
+      const unused = await api.createTag('check unused place');
+      const narrowed = await api.setTagScopes(unused.id, ['Event']);
+      expect(narrowed.scopes.join() === 'Event', 'an unused place could not be removed');
+      return `Blocked with "${message}" An unused place can be removed.`;
+    },
+  },
+  {
+    id: 'C30',
+    kind: 'DATA',
+    title: 'Merge gives the survivor every place of the merged tags',
+    run: async (fresh) => {
+      const api = fresh();
+      const keep = await api.createTag('check keep', 'User created', ['Asset']);
+      const other = await api.createTag('check other', 'User created', ['Event']);
+      await api.mergeTags([other.id], keep.id);
+      expect(api.getTag(keep.id)?.scopes.join() === TAG_CFG.tagScopes.join(), 'the survivor kept one place');
+      expect(api.listAudit({ tagId: keep.id }).some((entry) => entry.action === 'tag.scope.changed'), 'no history entry');
+      return 'The survivor can be used on Assets and Events.';
+    },
+  },
 ];
 
 /** Runs every row. `factory` builds an isolated adapter from the snapshot (or on a given storage). */

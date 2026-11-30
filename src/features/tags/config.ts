@@ -17,6 +17,8 @@ export const TAG_CFG = {
   detectionCanCreateNewTags: false,
   assetFilterMatchDefault: 'any' as 'any' | 'all',
   riskLevels: ['Low', 'Medium', 'High'] as const,
+  /** Places a tag can be used. Pickers, filters and Tag Management are built from this list. */
+  tagScopes: ['Asset', 'Event'] as const,
   tagManagementRoles: ['Admin'] as readonly string[],
   eventInboxTagScanCap: 1000,
   simulatedLatencyMs: 150,
@@ -33,13 +35,23 @@ export type RiskLevel = (typeof TAG_CFG.riskLevels)[number];
 
 /** Storage key and schema version of the single JSON document (section 3.2). */
 export const TAGS_STORAGE_KEY = 'falcon.tags.v1';
-export const TAGS_SCHEMA_VERSION = 2;
+export const TAGS_SCHEMA_VERSION = 3;
+
+export type TagPlace = (typeof TAG_CFG.tagScopes)[number];
+
+/** Words for each place. A new place is added to `tagScopes` and here. */
+export const TAG_SCOPE_WORDS: Record<TagPlace, { label: string; one: string; many: string }> = {
+  Asset: { label: 'Assets', one: 'asset', many: 'assets' },
+  Event: { label: 'Events', one: 'event', many: 'events' },
+};
 
 /** Exact user facing messages from the run files. Components import them from here. */
 export const TAG_MESSAGES = {
   nameEmpty: 'Enter a tag name.',
   nameTooLong: `Tag names can have up to ${TAG_CFG.nameMaxLength} characters.`,
   nameDuplicate: 'A tag with this name already exists.',
+  scopeEmpty: 'Choose at least one place.',
+  scopeHelp: 'Choose where this tag can be used. You can change this later.',
   assetLimit: `An asset can have up to ${TAG_CFG.maxTagsPerAsset} tags.`,
   eventLimit: `An event can have up to ${TAG_CFG.maxTagsPerEvent} tags.`,
   bulkLimit: `You can change up to ${TAG_CFG.maxBulkAssets} assets at a time. Narrow your selection.`,

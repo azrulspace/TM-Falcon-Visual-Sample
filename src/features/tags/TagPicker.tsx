@@ -1,11 +1,11 @@
 import { X } from 'lucide-react';
 import { TAG_MESSAGES } from './config';
-import { TagCombobox, type TagPick } from './TagCombobox';
+import { pickName, TagCombobox, type TagPick } from './TagCombobox';
 
 export type { TagPick };
 
-const pickKey = (pick: TagPick) => (pick.kind === 'tag' ? pick.tag.id : `create:${pick.name.toLowerCase()}`);
-const pickLabel = (pick: TagPick) => (pick.kind === 'tag' ? pick.tag.name : `${pick.name} (new)`);
+const pickKey = (pick: TagPick) => (pick.kind === 'create' ? `create:${pick.name.toLowerCase()}` : pick.tag.id);
+const pickLabel = (pick: TagPick) => (pick.kind === 'create' ? `${pick.name} (new)` : pickName(pick));
 
 /**
  * Tag picker (section 3.2 item 7) with three modes.
@@ -74,7 +74,7 @@ export function TagPicker(
   }
 
   const { assignedIds, selected, onChange, remaining } = props;
-  const chosenIds = selected.flatMap((pick) => (pick.kind === 'tag' ? [pick.tag.id] : []));
+  const chosenIds = selected.flatMap((pick) => (pick.kind === 'create' ? [] : [pick.tag.id]));
   return (
     <div className="space-y-2">
       <TagCombobox

@@ -210,10 +210,10 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
             </select>
           </label>
           <label className="block text-xs text-muted-foreground">
-            Tag (active tags only)
+            Tag (active asset tags only)
             <select className={cn(fieldClass, 'mt-1')} value={tagId} onChange={(event) => setTagId(event.target.value)}>
               <option value="">Choose a tag</option>
-              {active.map((tag) => (
+              {active.filter((tag) => tag.scopes.includes('Asset')).map((tag) => (
                 <option key={tag.id} value={tag.id}>
                   {tag.name}
                 </option>

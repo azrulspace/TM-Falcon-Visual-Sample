@@ -1,7 +1,7 @@
 import { Filter, Tag as TagIcon } from 'lucide-react';
 import { CommandGroup, CommandItem, CommandSeparator } from '@/components/ui/command';
 import { useTags } from './hooks';
-import { plural, tagUsage, tagUsageHref } from './rules';
+import { plural, tagUsage, tagUsageHref, usedOn } from './rules';
 
 /**
  * Global search entries for tags (C15 and C16): find a tag, open the assets or events that use it,
@@ -18,7 +18,8 @@ export function TagCommands({ onNavigate, onFilterEvents }: { onNavigate: (route
         </CommandItem>
         {tags.flatMap((tag) => {
           const usage = tagUsage(doc, tag.id);
-          return (['assets', 'events'] as const).map((kind) => (
+          const kinds = (['assets', 'events'] as const).filter((kind) => usedOn(tag, kind === 'assets' ? 'Asset' : 'Event'));
+          return kinds.map((kind) => (
             <CommandItem
               key={`${tag.id}-${kind}`}
               value={`tag ${tag.name} ${kind}`}

@@ -3,7 +3,7 @@
  * The drivers come from lib/jsonStorage: localStorage under falcon.tags.v1 with the storage
  * event for cross tab sync (item 8), and memory drivers for tests and connection checks.
  */
-import { TAGS_SCHEMA_VERSION, TAGS_STORAGE_KEY } from './config.ts';
+import { TAG_CFG, TAGS_SCHEMA_VERSION, TAGS_STORAGE_KEY } from './config.ts';
 import type { TagsDocument } from './types.ts';
 import { createBrowserTextStorage, createLinkedTextStorages, createMemoryTextStorage, type TextStorage } from '../../lib/jsonStorage.ts';
 
@@ -36,14 +36,21 @@ function looksLikeDocument(value: unknown): value is TagsDocument {
   );
 }
 
-/** Parses stored text. Never throws: broken or older data returns a notice and no document. */
+/** Version 2 had no scopes: every tag could be used everywhere, so it keeps every place. */
+function migrate(value: TagsDocument): TagsDocument {
+  if (value.schemaVersion !== 2) return value;
+  return { ...value, schemaVersion: TAGS_SCHEMA_VERSION, tags: value.tags.map((tag) => ({ ...tag, scopes: [...TAG_CFG.tagScopes] })) };
+}
+
+/** Parses stored text. Never throws: broken or unknown data returns a notice and no document. */
 export function parseDocument(text: string | null): LoadResult {
   if (text === null) return { doc: null };
   try {
-    const value = JSON.parse(text) as Partial<TagsDocument>;
-    if (!looksLikeDocument(value)) {
+    const parsed = JSON.parse(text) as Partial<TagsDocument>;
+    if (!looksLikeDocument(parsed)) {
       return { doc: null, notice: 'Stored tag data could not be read, so the seed data was loaded.' };
     }
+    const value = migrate(parsed);
     if (value.schemaVersion !== TAGS_SCHEMA_VERSION) {
       return {
         doc: null,

@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom';
-import { Cpu, Loader2, X } from 'lucide-react';
+import { Cpu, Loader2, Pause, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { formatAbsoluteMYT } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { useUiMode } from '@/hooks/useUiMode';
 import { useTagSites } from '@/features/sites/hooks';
 import { useCan, useTagUsage, useTags } from './hooks';
+import { formatScopes } from './rules';
 import { TagStatusBadge } from './TagStatusBadge';
 import { TagUsageLink } from './TagUsageLink';
 import type { AssetTagLink, EventTagLink } from './types';
@@ -42,6 +43,7 @@ export function TagChip({
     <span
       className={cn(
         'group/chip inline-flex h-6 max-w-full items-center rounded-full border border-border bg-background text-xs text-foreground',
+        tag.status === 'Inactive' && 'bg-muted text-muted-foreground',
         saving && 'opacity-60',
         className,
       )}
@@ -51,7 +53,7 @@ export function TagChip({
           render={
             <button
               type="button"
-              aria-label={`${tag.name}${detected ? ', detected by a device' : ''}. Show tag details.`}
+              aria-label={`${tag.name}${tag.status === 'Inactive' ? ', inactive' : ''}${detected ? ', detected by a device' : ''}. Show tag details.`}
               className={cn('inline-flex h-full min-w-0 items-center gap-1 rounded-full pl-2 outline-none focus-visible:ring-1 focus-visible:ring-primary', onRemove ? 'pr-1' : 'pr-2')}
             />
           }
@@ -61,8 +63,15 @@ export function TagChip({
               <Cpu className="size-3 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
             </span>
           )}
-          <span className="truncate">{tag.name}</span>
-          {tag.status !== 'Active' && <span className="text-muted-foreground">({tag.status.toLowerCase()})</span>}
+          {tag.status === 'Inactive' && (
+            <span title="Inactive" className="inline-flex">
+              <Pause className="size-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            </span>
+          )}
+          <span className="truncate" title={tag.name}>
+            {tag.name}
+          </span>
+          {tag.status === 'Pending' && <span className="text-muted-foreground">(pending)</span>}
           {saving && <Loader2 className="size-3 shrink-0 animate-spin text-muted-foreground" aria-label="Saving" />}
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 border border-border text-xs">
@@ -73,6 +82,8 @@ export function TagChip({
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
             <dt className="text-muted-foreground">Tag source</dt>
             <dd>{tag.source}</dd>
+            <dt className="text-muted-foreground">Used on</dt>
+            <dd>{formatScopes(tag.scopes)}</dd>
             {link && (
               <>
                 <dt className="text-muted-foreground">Source</dt>

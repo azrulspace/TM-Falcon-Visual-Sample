@@ -5,14 +5,21 @@
  * Replace this file with an HTTP adapter later: the UI only knows TagsApi.
  */
 import { TAG_CFG, TAG_MESSAGES } from './config.ts';
-import type { RiskLevel } from './config.ts';
+import type { RiskLevel, TagPlace } from './config.ts';
 import type { UserRole } from '../../lib/permissions.ts';
 import { buildSeed } from './seed.ts';
 import { parseDocument, createMemoryStorage, type TagsStorage } from './storage.ts';
 import { runConnectionChecks } from './connectionChecks.ts';
 import {
   TagsError,
+  blockedScopeRemovals,
   can,
+  formatScopes,
+  notUsedOnMessage,
+  orderScopes,
+  placeOf,
+  scopeInUseMessage,
+  usedOn,
   currentReviewOf,
   eventLinksOf,
   assetLinksOf,
@@ -45,6 +52,7 @@ import type {
   RiskReview,
   Tag,
   TagRow,
+  TagReference,
   TagSource,
   TagsApi,
   TagsDocument,
@@ -176,7 +184,21 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
     return next;
   }
 
-  function newTag(draft: TagsDocument, name: string, source: TagSource, status: Tag['status']): Tag {
+  /** Changes where a tag is used and records it. */
+  function applyScopes(draft: TagsDocument, tag: Tag, scopes: TagPlace[]): Tag {
+    const next = orderScopes(scopes);
+    if (formatScopes(next) === formatScopes(tag.scopes)) return tag;
+    addAudit(draft, { action: 'tag.scope.changed', tagId: tag.id, tagName: tag.name, before: formatScopes(tag.scopes), after: formatScopes(next) });
+    return replaceTag(draft, tag, { scopes: next });
+  }
+
+  function requireScopes(scopes: readonly TagPlace[]): TagPlace[] {
+    const next = orderScopes(scopes);
+    if (!next.length) throw new TagsError('validation', TAG_MESSAGES.scopeEmpty);
+    return next;
+  }
+
+  function newTag(draft: TagsDocument, name: string, source: TagSource, status: Tag['status'], scopes: readonly TagPlace[]): Tag {
     const normalized = normalizeTagName(name);
     const error = validateTagName(draft.tags, normalized);
     if (error) throw new TagsError(error === TAG_MESSAGES.nameDuplicate ? 'duplicate' : 'validation', error);
@@ -187,6 +209,7 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
       nameKey: tagNameKey(normalized),
       source,
       status,
+      scopes: requireScopes(scopes),
       createdAt: at,
       createdBy: actor,
       updatedAt: at,
@@ -198,33 +221,36 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
   }
 
   /**
-   * Resolves an id or a typed name for asset or event tagging.
+   * Resolves a reference for asset or event tagging.
    * Typing an existing name in any letter case uses the existing tag and creates nothing.
+   * A new name creates a tag for this place only. An existing tag that is not used here is
+   * refused, unless the reference asks to widen it.
    */
-  function resolveForTagging(draft: TagsDocument, nameOrId: string): { tag: Tag; created: boolean } {
-    const byId = draft.tags.find((tag) => tag.id === nameOrId);
-    if (byId) {
-      if (isTombstone(byId)) throw new TagsError('not_found', 'This tag no longer exists.');
-      if (byId.status === 'Inactive') throw new TagsError('deactivated', TAG_MESSAGES.deactivated);
-      return { tag: byId, created: false };
-    }
-    const normalized = normalizeTagName(nameOrId);
-    if (!normalized) throw new TagsError('validation', TAG_MESSAGES.nameEmpty);
+  function resolveForTagging(draft: TagsDocument, reference: TagReference, place: TagPlace): { tag: Tag; created: boolean } {
+    const widen = typeof reference !== 'string';
+    const value = typeof reference === 'string' ? reference : reference.widen;
+    const byId = draft.tags.find((tag) => tag.id === value);
+    if (byId && isTombstone(byId)) throw new TagsError('not_found', 'This tag no longer exists.');
+    const normalized = normalizeTagName(value);
+    if (!byId && !normalized) throw new TagsError('validation', TAG_MESSAGES.nameEmpty);
     const key = tagNameKey(normalized);
-    const existing = draft.tags.find((tag) => !isTombstone(tag) && tag.nameKey === key);
+    const existing = byId ?? draft.tags.find((tag) => !isTombstone(tag) && tag.nameKey === key);
     if (existing) {
       if (existing.status === 'Inactive') throw new TagsError('deactivated', TAG_MESSAGES.deactivated);
-      return { tag: existing, created: false };
+      if (usedOn(existing, place)) return { tag: existing, created: false };
+      if (!widen) throw new TagsError('scope', notUsedOnMessage(existing.name, place));
+      return { tag: applyScopes(draft, existing, [...existing.scopes, place]), created: false };
     }
+    if (widen) throw new TagsError('not_found', 'This tag no longer exists.');
     const status = TAG_CFG.approvalRequiredForNewFreeTextTags ? 'Pending' : 'Active';
-    return { tag: newTag(draft, normalized, 'User created', status), created: true };
+    return { tag: newTag(draft, normalized, 'User created', status, [place]), created: true };
   }
 
-  function addToAsset(draft: TagsDocument, assetId: string, namesOrIds: string[]): AddTagsResult {
+  function addToAsset(draft: TagsDocument, assetId: string, references: TagReference[]): AddTagsResult {
     const result: AddTagsResult = { added: [], created: [], alreadyPresent: [] };
     const current = draft.assetLinks.filter((link) => link.assetId === assetId);
-    for (const item of namesOrIds) {
-      const { tag, created } = resolveForTagging(draft, item);
+    for (const item of references) {
+      const { tag, created } = resolveForTagging(draft, item, 'Asset');
       if (created) result.created.push(tag);
       if (current.some((link) => link.tagId === tag.id) || result.added.some((added) => added.id === tag.id)) {
         result.alreadyPresent.push(tag);
@@ -241,24 +267,26 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
     return result;
   }
 
-  function computeBulk(draft: TagsDocument, kind: 'add' | 'remove', assetIds: string[], tagNameOrId: string, write: boolean): BulkAction {
+  function computeBulk(draft: TagsDocument, kind: 'add' | 'remove', assetIds: string[], reference: TagReference, write: boolean): BulkAction {
     const requested = [...new Set(assetIds.map((id) => id.trim()).filter(Boolean))];
     if (!requested.length) throw new TagsError('validation', 'Select at least one asset.');
     if (requested.length > TAG_CFG.maxBulkAssets) throw new TagsError('limit', TAG_MESSAGES.bulkLimit);
     let tag: Tag;
     if (kind === 'add') {
-      if (write) tag = resolveForTagging(draft, tagNameOrId).tag;
+      if (write) tag = resolveForTagging(draft, reference, 'Asset').tag;
       else {
-        const byId = draft.tags.find((item) => item.id === tagNameOrId);
-        const key = tagNameKey(tagNameOrId);
+        const value = typeof reference === 'string' ? reference : reference.widen;
+        const byId = draft.tags.find((item) => item.id === value);
+        const key = tagNameKey(value);
         const found = byId ?? draft.tags.find((item) => !isTombstone(item) && item.nameKey === key);
         if (found && found.status === 'Inactive') throw new TagsError('deactivated', TAG_MESSAGES.deactivated);
-        const error = found ? undefined : validateTagName(draft.tags, tagNameOrId);
+        if (found && !usedOn(found, 'Asset') && typeof reference === 'string') throw new TagsError('scope', notUsedOnMessage(found.name, 'Asset'));
+        const error = found ? undefined : validateTagName(draft.tags, value);
         if (error) throw new TagsError('validation', error);
-        tag = found ?? ({ id: 'preview', name: normalizeTagName(tagNameOrId) } as Tag);
+        tag = found ?? ({ id: 'preview', name: normalizeTagName(value) } as Tag);
       }
     } else {
-      tag = liveTag(draft, tagNameOrId);
+      tag = liveTag(draft, typeof reference === 'string' ? reference : reference.widen);
     }
     const bulk: BulkAction = {
       id: nextId('bulk'),
@@ -307,6 +335,8 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
           return row.assetCount;
         case 'events':
           return row.eventCount;
+        case 'scopes':
+          return row.scopes.length;
         case 'updated':
           return row.updatedAt;
         default:
@@ -328,7 +358,13 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
       const all = visibleTags(doc);
       const key = tagNameKey(query);
       const matching = all
-        .filter((tag) => (!key || tag.nameKey.includes(key)) && (!filters.source || tag.source === filters.source) && (!filters.status || tag.status === filters.status))
+        .filter(
+          (tag) =>
+            (!key || tag.nameKey.includes(key)) &&
+            (!filters.source || tag.source === filters.source) &&
+            (!filters.status || tag.status === filters.status) &&
+            (!filters.scope || usedOn(tag, filters.scope)),
+        )
         .map((tag) => toRow(doc, tag));
       const sorted = sortRows(matching, sort);
       const items = page ? sorted.slice((page.page - 1) * page.pageSize, page.page * page.pageSize) : sorted;
@@ -337,8 +373,18 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
 
     getTag: (id) => getTagById(doc, id),
 
-    createTag(name, source = 'User created') {
-      return mutate('tagmanagement.edit', TAG_MESSAGES.tagConflict, (draft) => newTag(draft, name, source, 'Active'));
+    createTag(name, source = 'User created', scopes = [...TAG_CFG.tagScopes]) {
+      return mutate('tagmanagement.edit', TAG_MESSAGES.tagConflict, (draft) => newTag(draft, name, source, 'Active', scopes));
+    },
+
+    setTagScopes(id, scopes) {
+      return mutate('tagmanagement.edit', TAG_MESSAGES.tagConflict, (draft) => {
+        const tag = liveTag(draft, id);
+        const next = requireScopes(scopes);
+        const [blocked] = blockedScopeRemovals(draft, id, next);
+        if (blocked) throw new TagsError('in_use', scopeInUseMessage(tag.name, blocked.place, blocked.count), { ...blocked });
+        return applyScopes(draft, tag, next);
+      });
     },
 
     renameTag(id, name) {
@@ -393,7 +439,9 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
           addAudit(draft, { action: 'tag.merged', tagId: tag.id, tagName: tag.name, before: tag.name, after: survivor.name, mergeId });
           replaceTag(draft, tag, { status: 'Merged', mergedIntoId: survivorId });
         }
-        replaceTag(draft, survivor, {});
+        // The survivor can be used everywhere any of the merged tags could.
+        const union = orderScopes([survivor, ...merged].flatMap((tag) => tag.scopes));
+        replaceTag(draft, applyScopes(draft, survivor, union), {});
         return { mergeId, assets: assets.affected.size, events: events.affected.size };
       });
     },
@@ -450,10 +498,11 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
 
     getTagUsage: (id) => tagUsage(doc, id),
 
-    suggestTags(text, _scope, limit = TAG_CFG.suggestionLimit) {
+    suggestTags(text, target, limit = TAG_CFG.suggestionLimit) {
       const key = tagNameKey(text);
+      const place = placeOf(target);
       return doc.tags
-        .filter((tag) => tag.status === 'Active' && (!key || tag.nameKey.includes(key)))
+        .filter((tag) => tag.status === 'Active' && usedOn(tag, place) && (!key || tag.nameKey.includes(key)))
         .sort((a, b) => {
           const rank = (tag: Tag) => (key ? (tag.nameKey.startsWith(key) ? 0 : 1) : tag.source === 'Starting list' ? 0 : 1);
           return rank(a) - rank(b) || a.nameKey.localeCompare(b.nameKey);
@@ -463,12 +512,12 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
 
     listAssetTags: (assetId) => assetLinksOf(doc, assetId),
 
-    addAssetTag(assetId, nameOrId) {
-      return mutate('tags.edit', TAG_MESSAGES.tagConflict, (draft) => addToAsset(draft, assetId, [nameOrId]));
+    addAssetTag(assetId, reference) {
+      return mutate('tags.edit', TAG_MESSAGES.tagConflict, (draft) => addToAsset(draft, assetId, [reference]));
     },
 
-    addAssetTags(assetId, namesOrIds) {
-      return mutate('tags.edit', TAG_MESSAGES.tagConflict, (draft) => addToAsset(draft, assetId, namesOrIds));
+    addAssetTags(assetId, references) {
+      return mutate('tags.edit', TAG_MESSAGES.tagConflict, (draft) => addToAsset(draft, assetId, references));
     },
 
     removeAssetTag(assetId, tagId) {
@@ -489,17 +538,19 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
         const tag = liveTag(draft, link.tagId);
         if (draft.assetLinks.filter((item) => item.assetId === link.assetId).length >= TAG_CFG.maxTagsPerAsset)
           throw new TagsError('limit', TAG_MESSAGES.assetLimit);
+        // Undo after the place was removed from the tag brings the place back with the link.
+        applyScopes(draft, tag, [...tag.scopes, 'Asset']);
         draft.assetLinks.push(link);
         addAudit(draft, { action: 'asset.tag.added', tagId: tag.id, tagName: tag.name, assetId: link.assetId });
       });
     },
 
-    bulkAssetTags(kind, assetIds, tagNameOrId) {
-      return mutate('tags.edit', TAG_MESSAGES.tagConflict, (draft) => computeBulk(draft, kind, assetIds, tagNameOrId, true));
+    bulkAssetTags(kind, assetIds, reference) {
+      return mutate('tags.edit', TAG_MESSAGES.tagConflict, (draft) => computeBulk(draft, kind, assetIds, reference, true));
     },
 
-    previewBulkAssetTags(kind, assetIds, tagNameOrId) {
-      return computeBulk(draftOf(doc), kind, assetIds, tagNameOrId, false);
+    previewBulkAssetTags(kind, assetIds, reference) {
+      return computeBulk(draftOf(doc), kind, assetIds, reference, false);
     },
 
     getTaggedAssetIds: (tagIds, match) => taggedAssetIds(doc, tagIds, match),
@@ -508,9 +559,9 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
 
     listEventTags: (eventId) => eventLinksOf(doc, eventId),
 
-    addEventTag(eventId, nameOrId) {
+    addEventTag(eventId, reference) {
       return mutate('events.tag', TAG_MESSAGES.eventConflict, (draft) => {
-        const { tag, created } = resolveForTagging(draft, nameOrId);
+        const { tag, created } = resolveForTagging(draft, reference, 'Event');
         const current = draft.eventLinks.filter((link) => link.eventId === eventId);
         if (current.some((link) => link.tagId === tag.id)) throw new TagsError('already_present', `${tag.name} is already on this event.`);
         if (current.length >= TAG_CFG.maxTagsPerEvent) throw new TagsError('limit', TAG_MESSAGES.eventLimit);
@@ -536,6 +587,7 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
         const tag = liveTag(draft, link.tagId);
         if (draft.eventLinks.filter((item) => item.eventId === link.eventId).length >= TAG_CFG.maxTagsPerEvent)
           throw new TagsError('limit', TAG_MESSAGES.eventLimit);
+        applyScopes(draft, tag, [...tag.scopes, 'Event']);
         draft.eventLinks.push(link);
         addAudit(draft, { action: 'event.tag.added', tagId: tag.id, tagName: tag.name, eventId: link.eventId });
       });
@@ -611,6 +663,7 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
       return mutate(null, TAG_MESSAGES.tagConflict, (draft) => {
         const tag = draft.tags.find((item) => item.id === tagId);
         if (!tag || tag.status !== 'Active') throw new TagsError('validation', 'Detection can only use an existing active tag.');
+        if (!usedOn(tag, 'Asset')) throw new TagsError('validation', notUsedOnMessage(tag.name, 'Asset'));
         const at = iso();
         const existing = draft.assetLinks.find((link) => link.assetId === assetId && link.tagId === tagId);
         if (existing) {

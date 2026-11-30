@@ -717,7 +717,7 @@ export default function AssetMaps() {
           layersFooter={
             tagsPreview ? (
               <div className="flex flex-col gap-2">
-                <TagFilterPanel selected={mapTagIds} onChange={setMapTagIds} />
+                <TagFilterPanel place="Asset" selected={mapTagIds} onChange={setMapTagIds} />
                 {mapTagIds.length > 0 && <p className="text-xs text-muted-foreground">Showing only assets with these tags.</p>}
               </div>
             ) : undefined

@@ -20,4 +20,6 @@ export const UI_INTEGRATIONS: Record<string, UiIntegration> = {
   C22: { status: 'PASS', reason: 'Prototype tools write through the adapter, and every page subscribes through hooks.' },
   C23: { status: 'PASS', reason: 'Saving, error with Retry and conflict with Reload states are shown in every tag dialog.' },
   C25: { status: 'SKIPPED', reason: 'Page section not found: the event page renders no activity timeline. Tag history is shown in the event Tags card.' },
+  C26: { status: 'PASS', reason: 'The asset picker, bulk picker, Asset tab filter and Asset Maps filter ask for asset tags only.' },
+  C27: { status: 'PASS', reason: 'The event picker and the Event inbox filter ask for event tags only.' },
 };

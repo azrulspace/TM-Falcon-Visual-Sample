@@ -29,6 +29,7 @@ export const readOnlyTagsApi: TagsApi = {
   listTags: () => ({ items: [], total: 0, totalAll: 0 }),
   getTag: () => undefined,
   createTag: unavailable,
+  setTagScopes: unavailable,
   renameTag: unavailable,
   mergeTags: unavailable,
   setTagStatus: unavailable,

@@ -26,7 +26,7 @@ test('FR 1 to 4: suggestions, add existing, create new, existing name in any cas
 test('FR 5, 9 and 10: duplicate, limit and deactivated tag add nothing', async () => {
   const api = make();
   await assert.rejects(api.addEventTag(SEED_EVENTS.monkey, 'Monkey'), { message: 'monkey is already on this event.' });
-  await api.addEventTag(SEED_EVENTS.nearLimit, 'fence damage');
+  await api.addEventTag(SEED_EVENTS.nearLimit, 'crowd');
   await assert.rejects(api.addEventTag(SEED_EVENTS.nearLimit, 'monkeys'), { message: TAG_MESSAGES.eventLimit });
   await assert.rejects(api.addEventTag(free, 'cctv PRESENT'), { message: TAG_MESSAGES.deactivated });
   assert.equal(api.listEventTags(free).length, 0);
@@ -65,7 +65,7 @@ test('FR 13 to 16: any of filter, combined filters, deactivated tags, tab counts
   assert.equal(tagged.length, ids.length);
   const combined = filterEvents(events, { tagEventIds: ids, priority: ['High'], tab: 'new' });
   assert.ok(combined.every((event) => event.priority === 'High' && event.state === 'New' && ids.includes(event.id)));
-  assert.deepEqual(api.getTaggedEventIds(['tag_cctv_present']), [SEED_EVENTS.withInactive]);
+  assert.deepEqual(api.getTaggedEventIds(['tag_cctv_present']).sort(), [SEED_EVENTS.withInactive, 'EVT-0256']);
   assert.equal(getStatusCounts(events, { tagEventIds: ids }).all, ids.length);
   assert.deepEqual(filterEvents(events, { tagEventIds: [] }), []);
 });

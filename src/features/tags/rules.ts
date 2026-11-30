@@ -2,7 +2,7 @@
  * Pure rules and selectors for tags (shared contract, sections 3.5 and 3.7).
  * No React, no storage. Used by the adapter, the hooks and the tests.
  */
-import { TAG_CFG, TAG_MESSAGES } from './config.ts';
+import { TAG_CFG, TAG_MESSAGES, TAG_SCOPE_WORDS, type TagPlace } from './config.ts';
 import type { UserRole } from '../../lib/permissions.ts';
 import type {
   AssetTagLink,
@@ -10,6 +10,7 @@ import type {
   AuditFilter,
   BulkAction,
   EventTagLink,
+  PickerTarget,
   RiskReview,
   Tag,
   TagErrorCode,
@@ -101,6 +102,43 @@ export function validateTagName(
   if (normalized.length > TAG_CFG.nameMaxLength) return TAG_MESSAGES.nameTooLong;
   if (findDuplicate(tags, normalized, exceptId)) return TAG_MESSAGES.nameDuplicate;
   return undefined;
+}
+
+// Scopes: where a tag can be used
+
+export const placeOf = (target: PickerTarget): TagPlace => (target === 'event' ? 'Event' : 'Asset');
+
+export const usedOn = (tag: Pick<Tag, 'scopes'>, place: TagPlace) => tag.scopes.includes(place);
+
+/** Known places only, once each, in the configured order. */
+export function orderScopes(scopes: readonly string[]): TagPlace[] {
+  return TAG_CFG.tagScopes.filter((place) => scopes.includes(place));
+}
+
+/** "Assets, Events", or "Assets and Events" with the word joiner. */
+export function formatScopes(scopes: readonly TagPlace[], joiner: 'comma' | 'and' = 'comma'): string {
+  const labels = orderScopes(scopes).map((place) => TAG_SCOPE_WORDS[place].label);
+  if (joiner === 'and' && labels.length > 1) return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+  return labels.join(', ');
+}
+
+/** Why a place cannot be removed from a tag. */
+export function scopeInUseMessage(name: string, place: TagPlace, count: number): string {
+  const word = TAG_SCOPE_WORDS[place];
+  const those = count === 1 ? `that ${word.one}` : `those ${word.many}`;
+  return `${name} is on ${plural(count, word.one)}. Remove it from ${those} first, or keep ${word.label} selected.`;
+}
+
+/** Message when a typed name or an id belongs to a tag that is not used in this place. */
+export const notUsedOnMessage = (name: string, place: TagPlace) => `${name} is not used on ${TAG_SCOPE_WORDS[place].many}.`;
+
+/** Places that would be removed from a tag while items still carry it there. */
+export function blockedScopeRemovals(doc: TagsDocument, tagId: string, next: readonly TagPlace[]) {
+  const tag = getTagById(doc, tagId);
+  if (!tag) return [];
+  const usage = tagUsageAll(doc, tagId);
+  const counts: Record<TagPlace, number> = { Asset: usage.assets, Event: usage.events };
+  return tag.scopes.filter((place) => !next.includes(place) && counts[place] > 0).map((place) => ({ place, count: counts[place] }));
 }
 
 // Permissions
@@ -418,7 +456,7 @@ export function mytDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
 }
 
-const TAG_ACTIONS = new Set(['tag.created', 'tag.renamed', 'tag.merged', 'tag.deactivated', 'tag.reactivated', 'tag.deleted', 'tag.approved', 'tag.rejected']);
+const TAG_ACTIONS = new Set(['tag.created', 'tag.scope.changed', 'tag.renamed', 'tag.merged', 'tag.deactivated', 'tag.reactivated', 'tag.deleted', 'tag.approved', 'tag.rejected']);
 
 /**
  * Audit projection. Asset and event history are views of the same audit trail.
@@ -466,6 +504,8 @@ export function describeAudit(doc: TagsDocument, entry: AuditEntry): string {
       return `Tag created: ${tag}`;
     case 'tag.renamed':
       return `Tag renamed from ${entry.before} to ${entry.after}`;
+    case 'tag.scope.changed':
+      return `Used on changed from ${entry.before} to ${entry.after}`;
     case 'tag.merged':
       return `${entry.before}, merged into ${entry.after}`;
     case 'tag.deactivated':
@@ -503,6 +543,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditEntry['action'], string> = {
   'tag.deleted': 'Deleted',
   'tag.approved': 'Approved',
   'tag.rejected': 'Rejected',
+  'tag.scope.changed': 'Used on changed',
   'asset.tag.added': 'Tag added',
   'asset.tag.removed': 'Tag removed',
   'event.tag.added': 'Tag added',

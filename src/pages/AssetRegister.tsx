@@ -88,6 +88,7 @@ export default function AssetRegister() {
         ? (query: ListQuery, update: (patch: Partial<ListQuery>) => void) => (
             <>
               <TagFilter
+                place="Asset"
                 selected={resolveUrlTagIds(doc, query.tags).valid}
                 onChange={(tags) => update({ tags })}
                 match={query.tagMatch}
