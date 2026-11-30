@@ -1,0 +1,32 @@
+import { check, session, open, go, main, done } from './lib.mjs';
+const p = await session('Admin (sample)');
+await open(p, '/assets/categories');
+let t = await main(p);
+check('order', /RT[\s\S]*FDC[\s\S]*FDP[\s\S]*FCBL[\s\S]*FDCBL[\s\S]*JNT[\s\S]*TRUNK[\s\S]*ROL/.test(t));
+const card = p.locator('section[aria-label="Category FDC"]');
+check('save disabled', await card.getByRole('button', { name: 'Save' }).isDisabled());
+await card.getByLabel('Name').fill('Remote Terminal');
+check('unique name', (await card.innerText()).includes('This name is already used.') && await card.getByRole('button', { name: 'Save' }).isDisabled());
+await card.getByLabel('Name').fill('Street cabinet');
+await card.getByRole('button', { name: /^Colour of FDC/ }).click(); await p.getByRole('radio', { name: 'red' }).click();
+await card.getByRole('button', { name: /^Icon of FDC/ }).click(); await p.getByRole('menuitemradio', { name: 'antenna' }).click(); await p.waitForTimeout(300);
+await p.keyboard.press('Escape');
+await card.getByRole('button', { name: 'Save' }).click(); await p.waitForTimeout(800);
+check('saved', (await p.getByText('Category saved.').count()) === 1);
+await go(p, '/assets?q=BRA_C001');
+const badge = p.locator('tbody tr').first().locator('[data-slot=badge]');
+check('list badge', (await badge.getAttribute('class')).includes('text-category-red') && (await badge.getAttribute('title')) === 'Street cabinet');
+check('filter label', (await p.getByLabel('Category').innerText()).includes('FDC, Street cabinet'));
+await p.locator('tbody tr a').first().click(); await p.waitForTimeout(700);
+check('detail name', (await main(p)).includes('Street cabinet'));
+await go(p, '/assets/maps', 2500);
+await p.getByRole('button', { name: 'Legend' }).click(); await p.waitForTimeout(600);
+const body = await p.locator('body').innerText();
+check('map legend', body.includes('Street cabinet'), body.slice(0, 800));
+await open(p, '/assets/categories'); check('kept after reload', (await p.locator('section[aria-label="Category FDC"]').getByLabel('Name').inputValue()) === 'Street cabinet');
+for (const role of ['Operator (sample)', 'Viewer (sample)']) {
+  const v = await session(role);
+  await open(v, '/assets/categories');
+  check(`read only ${role}`, (await v.getByRole('button', { name: 'Save' }).count()) === 0 && (await v.locator('main input').count()) === 0);
+}
+await done();

@@ -15,7 +15,7 @@ Open the user menu, then **Prototype tools**, to switch role (Admin, Operator, V
 | `config.ts` | `TAG_CFG` (every rule value), `TAG_MESSAGES` (exact copy), storage key and schema version |
 | `types.ts` | `Tag`, `AssetTagLink`, `EventTagLink`, `RiskReview`, `AuditEntry`, `BulkAction`, `TagsDocument`, `TagsApi` |
 | `rules.ts` | Pure rules and selectors: names, permissions (`can`), counts, URL tag ids, history projection |
-| `seed.ts` | Seed tags and links on real pole and event ids |
+| `seed.ts` | Seed tags and links on asset ids (the older pole identifiers, which the asset register keeps) and event ids |
 | `storage.ts` | Browser and memory storage, schema check with quiet fallback |
 | `localAdapter.ts` | `createLocalTagsAdapter`: atomic writes, latency, failure and conflict injection, role checks |
 | `readOnly.ts` | Adapter used when no service exists |
@@ -29,7 +29,7 @@ Open the user menu, then **Prototype tools**, to switch role (Admin, Operator, V
 | --- | --- |
 | `TagChip` | The only tag chip. Current name by id, device marker, popover with counts and an Admin link to Tag Management, optional remove button and saving state |
 | `TagStatusBadge` | Active neutral, Inactive muted, Pending warning, tombstones struck through |
-| `TagUsageLink` | A count that opens the Poles list (`tags`, `site=ALL`) or the Event inbox (`tags`) already filtered |
+| `TagUsageLink` | A count that opens the Asset tab (`tags`) or the Event inbox (`tags`) already filtered |
 | `PreviewNotice` (also `PrototypeChip`) | Honesty chip "Prototype: saved in this browser" |
 | `TagDialogContent` | Dialog on desktop, bottom sheet on tablet |
 | `TagRelativeTime` | Relative time that ticks every minute |
@@ -40,7 +40,7 @@ Open the user menu, then **Prototype tools**, to switch role (Admin, Operator, V
 
 | Page | Parameters |
 | --- | --- |
-| Poles list | `tags` (comma separated tag ids), `tagMatch` (`any` or `all`) |
+| Asset tab (`/assets`) | `tags` (comma separated tag ids), `tagMatch` (`any` or `all`), `risk` (`Low`, `Medium`, `High`, `none`), `tagged=any` |
 | Event inbox | `tags` (comma separated tag ids), any of match only |
 | Tag Management | `tab`, `q`, `source`, `status`, `sort`, `dir`, `page`, `size`; history: `action`, `user`, `from`, `to`, `tag` |
 

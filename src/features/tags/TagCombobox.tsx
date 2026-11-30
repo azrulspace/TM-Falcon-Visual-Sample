@@ -184,7 +184,8 @@ export function TagCombobox({
         className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
       />
       {open && options.length > 0 && (
-        <ul id={listId} role="listbox" aria-label="Tag suggestions" className="absolute inset-x-0 top-10 z-50 max-h-64 overflow-auto rounded-md border border-border bg-popover p-1 shadow-xs">
+        // Arrow keys move through the list from the field, so the scrolling list itself takes no Tab stop.
+        <ul id={listId} role="listbox" tabIndex={-1} aria-label="Tag suggestions" className="absolute inset-x-0 top-10 z-50 max-h-64 overflow-auto rounded-md border border-border bg-popover p-1 shadow-xs">
           {!normalized && <li className="px-2 py-1 text-xs text-muted-foreground" aria-hidden="true">Suggested tags</li>}
           {options.map((option, index) => (
             <li

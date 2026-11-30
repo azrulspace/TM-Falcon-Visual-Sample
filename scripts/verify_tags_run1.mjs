@@ -65,7 +65,7 @@ await page.getByRole('menuitem', { name: 'Rename' }).click();
 await page.fill('[data-slot=dialog-content] input', 'pedestrian');
 await page.click('[data-slot=dialog-content] button[type=submit]');
 await page.waitForTimeout(600);
-await page.goto(base + '/assets/poles/TGP_P007', { waitUntil: 'networkidle' });
+await page.goto(base + '/assets/TGP_P007', { waitUntil: 'networkidle' });
 await page.waitForTimeout(600);
 record('Rename reaches assets', (await page.getByText('pedestrian').count()) > 0, 'Pole TGP_P007 shows pedestrian.');
 
@@ -80,7 +80,7 @@ await page.getByRole('button', { name: 'Merge tags' }).click();
 await page.waitForTimeout(600);
 const monkeyAssets = Number(await page.locator('[data-tag-row=tag_monkey] a').first().innerText());
 record('Merge with no duplicates', preview.includes('will show it once') && monkeyAssets === 6, `${preview} monkey now has ${monkeyAssets} assets.`);
-await page.goto(base + '/assets/poles/TGP_P004', { waitUntil: 'networkidle' });
+await page.goto(base + '/assets/TGP_P004', { waitUntil: 'networkidle' });
 await page.waitForTimeout(600);
 const chips = await page.locator('section', { hasText: 'Tags' }).first().getByText('monkey', { exact: true }).count();
 record('Asset that had both tags shows the survivor once', chips === 1, `TGP_P004 shows monkey ${chips} time(s).`);

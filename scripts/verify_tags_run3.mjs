@@ -238,13 +238,13 @@ await settle(a, 1000);
 record('C16 filter command opens the inbox filter', a.url().includes('/events') && (await a.getByText('Filter by tag').count()) === 1, a.url());
 
 // C21 pole events tab: tag the first listed event, then look for the chip
-await open(a, '/assets/poles/TGP_P005?tab=events');
+await open(a, '/assets/TGP_P005?tab=events');
 const firstHref = await a.locator('table a[href^="/events/"]').first().getAttribute('href');
 await open(a, firstHref);
 await field.fill('on pole');
 await field.press('Enter');
 await settle(a);
-await open(a, '/assets/poles/TGP_P005?tab=events');
+await open(a, '/assets/TGP_P005?tab=events');
 record('C21 pole Events tab chips', (await a.locator('table').getByText('on pole').count()) === 1, `${firstHref} shows its tag in the table.`);
 
 // C18 overview popup

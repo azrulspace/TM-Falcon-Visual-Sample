@@ -200,10 +200,10 @@ await settle(page, 400);
 record('S6 Tag Management site filter', none === 0 && (await page.locator('[data-tag-row]').count()) > 0, `Bukit Raja ${none} tags, Teluk Panglima Garang listed.`);
 
 // S1, S2, S9
-await open(page, '/assets/poles?siteId=site-tpg&tags=tag_monkey');
+await open(page, '/assets?siteId=site-tpg&tags=tag_monkey');
 const siteTagRows = await page.locator('tbody tr').count();
-await open(page, '/assets/poles?siteId=site-bukit-raja&tags=tag_monkey');
-record('S1 site and tag filter on Assets', siteTagRows > 0 && (await page.getByText('No assets match the selected tags.').count()) === 1, `Default site ${siteTagRows} rows, Bukit Raja none.`);
+await open(page, '/assets?siteId=site-bukit-raja&tags=tag_monkey');
+record('S1 site and tag filter on Assets', siteTagRows > 0 && (await page.getByText('No assets match your filters.').count()) === 1, `Default site ${siteTagRows} rows, Bukit Raja none.`);
 await open(page, '/events?siteId=site-tpg&tags=tag_monkey&priority=High&tab=new&q=monkey');
 const eventRows = await page.locator('tbody tr').count();
 await open(page, '/events?siteId=site-bukit-raja');
@@ -242,15 +242,15 @@ await saveButton.click();
 await settle(page, 900);
 record('S10 moving the point keeps counts', (await page.getByRole('link', { name: /of 2,597/ }).innerText()) === usageBefore, usageBefore);
 const header = (await page.locator('header').first().innerText()).includes('Panglima Hub');
-await open(page, '/assets/poles');
+await open(page, '/assets?q=TPG_C001');
 const poles = (await page.locator('tbody').innerText()).includes('Panglima Hub');
 await open(page, '/assets/inventory');
 const devices = (await page.locator('main').first().innerText()).includes('Panglima Hub');
 await open(page, '/assets/maps', 2500);
-const maps = (await page.locator('main').first().innerText()).includes('Scope: Panglima Hub') && (await page.getByText('TPG_F001').count()) > 0;
+const maps = (await page.locator('main').first().innerText()).includes('Scope: Panglima Hub') && (await page.getByText('TPG_RT001', { exact: true }).count()) > 0;
 await open(page, '/reports/executive-summary');
 const report = /Based on 1 events, 0 cases and 15 devices\./.test(await page.locator('main').first().innerText());
-record('S8 rename shows everywhere', header && poles && devices && maps && report, `header ${header}, poles ${poles}, devices ${devices}, Asset Maps ${maps}, report counts kept ${report}`);
+record('S8 rename shows everywhere', header && poles && devices && maps && report, `header ${header}, assets ${poles}, devices ${devices}, Asset Maps ${maps}, report counts kept ${report}`);
 
 // S11 second tab, S12 failure states
 await open(page, '/settings/sites');

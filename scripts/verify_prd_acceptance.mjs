@@ -1,5 +1,5 @@
 // Walks every acceptance criterion of the three PRD stories (docs/US 01 and US 02) in the browser.
-// Start the dev server first, then run:
+// Start the dev server first, then run (asset criteria use the Asset tab and asset detail):
 //   TAGS_URL=http://localhost:5173 PLAYWRIGHT_MODULE=/path/to/playwright-core/index.mjs node scripts/verify_prd_acceptance.mjs
 import { mkdir, writeFile } from 'node:fs/promises';
 
@@ -37,7 +37,16 @@ async function session(account) {
 const dialogOf = (page) => page.locator('[data-slot=dialog-content]');
 const assetCard = (page) => page.locator('section[aria-labelledby^=tags-heading]');
 const riskCard = (page) => page.locator('section[aria-labelledby^=risk-heading]');
-const assetHistory = (page) => page.locator('section[aria-label="Tag and risk history"]');
+const assetHistory = (page) => page.locator('section[aria-label="Timeline"]');
+// Asset codes of the ids that carry the seeded tags
+const { generateAssets } = await import('../src/features/assets/mockData.ts');
+const codeOf = new Map(generateAssets().map((asset) => [asset.id, asset.code]));
+const codes = (...ids) => ids.map((id) => codeOf.get(id)).sort();
+const ASSET = /\b(?:TPG|BRA)_[A-Z0-9_]+/;
+async function historyOf(page, id) {
+  await open(page, `/assets/${id}?tab=timeline`);
+  return assetHistory(page).innerText();
+}
 const eventCard = (page) => page.locator('section[aria-labelledby^=event-tags]');
 const rowIds = async (page, pattern) => (await page.locator('tbody tr').allInnerTexts()).map((text) => text.match(pattern)?.[0]).filter(Boolean);
 async function addAssetTags(page, names) {
@@ -92,7 +101,7 @@ const US2 = 'US 02';
   await dialogOf(page).getByRole('button', { name: 'Create tag' }).click();
   await settle(page);
   const listed = (await page.locator('[data-tag-row]', { hasText: 'ladder' }).count()) === 1;
-  await open(page, '/assets/poles/TGP_P006');
+  await open(page, '/assets/TGP_P006');
   await assetCard(page).getByRole('button', { name: 'Add tags' }).click();
   await dialogOf(page).getByRole('combobox').fill('ladd');
   await settle(page, 300);
@@ -105,7 +114,7 @@ const US2 = 'US 02';
   await settle(page);
   const seen = [];
   for (const asset of ['TGP_P007', 'TGP_P002']) {
-    await open(page, `/assets/poles/${asset}`);
+    await open(page, `/assets/${asset}`);
     const text = await assetCard(page).innerText();
     seen.push(text.includes('pedestrian') && !/\bperson\b/.test(text));
   }
@@ -118,7 +127,7 @@ const US2 = 'US 02';
   await settle(page);
   const once = [];
   for (const asset of ['TGP_P004', 'AST-001']) {
-    await open(page, `/assets/poles/${asset}`);
+    await open(page, `/assets/${asset}`);
     const chips = await assetCard(page).getByRole('button', { name: /^monkey, ?|^monkey\. / }).count();
     const stale = await assetCard(page).getByText('monkeys', { exact: true }).count();
     once.push({ asset, chips, stale });
@@ -130,12 +139,12 @@ const US2 = 'US 02';
   await page.getByRole('menuitem', { name: 'Deactivate' }).click();
   await dialogOf(page).getByRole('button', { name: 'Deactivate', exact: true }).click();
   await settle(page);
-  await open(page, '/assets/poles/TGP_P006');
+  await open(page, '/assets/TGP_P006');
   await assetCard(page).getByRole('button', { name: 'Add tags' }).click();
   await dialogOf(page).getByRole('combobox').fill('theft');
   await settle(page, 300);
   const offered = await page.getByRole('option', { name: /^theft/ }).count();
-  await open(page, '/assets/poles/TGP_P001');
+  await open(page, '/assets/TGP_P001');
   record(US2, 'AC 12', 'Admin deactivates a tag', offered === 0 && (await assetCard(page).innerText()).includes('theft'), 'Not offered, existing assets keep it.');
   await open(page, '/settings/tags');
   await page.click('#tag-actions-tag_construction');
@@ -143,10 +152,8 @@ const US2 = 'US 02';
   const blocked = await dialogOf(page).locator('[data-slot=dialog-description]').innerText();
   record(US2, 'AC 13', 'Admin deletes a tag in use', /cannot be deleted/.test(blocked), `Agreed prototype rule: blocked. "${blocked}"`);
   await page.keyboard.press('Escape');
-  await open(page, '/assets/poles/TGP_P004');
-  const mergedHistory = await assetHistory(page).innerText();
-  await open(page, '/assets/poles/TGP_P007');
-  const renamedHistory = await assetHistory(page).innerText();
+  const mergedHistory = await historyOf(page, 'TGP_P004');
+  const renamedHistory = await historyOf(page, 'TGP_P007');
   record(US2, 'FR history', 'Merges and renames reflected in asset history', mergedHistory.includes('monkeys') && renamedHistory.includes('person'), 'The asset history still names the earlier tag.');
   await open(page, '/settings/tags?tab=history');
   const rows = await page.locator('tbody tr').allInnerTexts();
@@ -175,7 +182,7 @@ for (const role of ['Operator', 'Viewer']) {
 const US1 = 'US 01 assets';
 {
   const { context, page } = await session('Operator (sample)');
-  await open(page, '/assets/poles/TGP_P006');
+  await open(page, '/assets/TGP_P006');
   await addAssetTags(page, ['construction']);
   const popover = await chipPopover(page, assetCard(page), 'construction');
   record(US1, 'AC 1', 'Adds a tag from the starting list', popover.includes('Tag source Starting list') && popover.includes('Source Manual'), 'Shown on the asset, source Manual.');
@@ -197,7 +204,8 @@ const US1 = 'US 01 assets';
   await settle(page);
   const reviewed = await riskCard(page).innerText();
   record(US1, 'AC 11', 'Reviews, selects a level and acknowledges', reviewed.includes('Medium') && /Last reviewed \d+ \w+ \d{4} by Operator \(sample\)/.test(reviewed), 'Saved with date and user.');
-  const historyText = await assetHistory(page).innerText();
+  const historyText = await historyOf(page, 'TGP_P006');
+  await open(page, '/assets/TGP_P006');
   record(US1, 'AC 13', 'A tag or risk level is changed', ['Tag added: owl decoy', 'Tag removed: theft', 'Risk reviewed: Medium', 'Operator (sample)'].every((text) => historyText.includes(text)), 'Who and when in the asset history.');
   // Detection
   const detect = async (asset, tag) => {
@@ -218,20 +226,20 @@ const US1 = 'US 01 assets';
   record(US1, 'AC 9', 'Detected again', (await assetCard(page).getByRole('button', { name: /^fence damage/ }).count()) === 1, 'No duplicate.');
   record(US1, 'AC 10', 'No longer detected', (await chipPopover(page, assetCard(page), 'fence damage')).includes('Last detected'), 'Agreed prototype rule: the tag stays with its last detected date.');
   record(US1, 'AC 12 detection', 'Device tags do not change risk', (await riskCard(page).innerText()).includes('Medium'), 'Still Medium.');
-  record(US1, 'AC 13 System', 'Detection recorded', (await assetHistory(page).innerText()).includes('System'), 'System is the actor.');
-  await open(page, '/assets/poles/TGP_P006');
+  record(US1, 'AC 13 System', 'Detection recorded', (await historyOf(page, 'TGP_P006')).includes('System'), 'System is the actor.');
+  await open(page, '/assets/TGP_P006');
   await assetCard(page).getByRole('button', { name: 'Remove tag fence damage' }).click();
   await settle(page);
   record(US1, 'FR 9', 'Removes a device detected tag', (await assetCard(page).getByRole('button', { name: /^fence damage/ }).count()) === 0, 'Agreed prototype rule: Operator or Admin can remove it.');
   // Filters
-  await open(page, '/assets/poles?site=ALL&tags=tag_theft');
-  const theft = await rowIds(page, /(TGP_P\d+|AST-\d+)/);
-  record(US1, 'AC 6', 'Filters by a tag', theft.sort().join() === ['TGP_P001', 'TGP_P002', 'TGP_P007'].sort().join(), `Rows: ${theft.join(', ')}.`);
-  await open(page, '/assets/poles?site=ALL&tags=tag_theft,tag_drone');
-  const any = (await rowIds(page, /(TGP_P\d+|AST-\d+)/)).sort();
-  await open(page, '/assets/poles?site=ALL&tags=tag_theft,tag_drone&tagMatch=all');
-  const all = (await rowIds(page, /(TGP_P\d+|AST-\d+)/)).sort();
-  record(US1, 'AC 7', 'Filters by several tags', any.length > all.length && all.every((id) => any.includes(id)) && all.join() === 'TGP_P002', `Any: ${any.join(', ')}. All: ${all.join(', ')}.`);
+  await open(page, '/assets?tags=tag_theft');
+  const theft = await rowIds(page, ASSET);
+  record(US1, 'AC 6', 'Filters by a tag', theft.sort().join() === codes('TGP_P001', 'TGP_P002', 'TGP_P007').join(), `Rows: ${theft.join(', ')}.`);
+  await open(page, '/assets?tags=tag_theft,tag_drone');
+  const any = (await rowIds(page, ASSET)).sort();
+  await open(page, '/assets?tags=tag_theft,tag_drone&tagMatch=all');
+  const all = (await rowIds(page, ASSET)).sort();
+  record(US1, 'AC 7', 'Filters by several tags', any.length > all.length && all.every((id) => any.includes(id)) && all.join() === codeOf.get('TGP_P002'), `Any: ${any.join(', ')}. All: ${all.join(', ')}.`);
   // Bulk
   const bar = page.getByRole('region', { name: 'Bulk actions toolbar' });
   const bulk = async (operation, tag) => {
@@ -240,8 +248,8 @@ const US1 = 'US 01 assets';
     await dialogOf(page).getByRole('combobox').press('Enter');
     await settle(page, 300);
   };
-  await open(page, '/assets/poles?site=ALL&tags=tag_theft');
-  await page.getByRole('checkbox', { name: /Select all/ }).first().click();
+  await open(page, '/assets?tags=tag_theft');
+  await page.getByRole('checkbox', { name: 'Select all rows on this page' }).click();
   await bulk('Add tag', 'fence damage');
   await dialogOf(page).getByRole('button', { name: 'Add tag', exact: true }).click();
   await settle(page);
@@ -252,7 +260,7 @@ const US1 = 'US 01 assets';
   await dialogOf(page).getByRole('button', { name: 'Add tag', exact: true }).click();
   await settle(page);
   const summary = (await dialogOf(page).innerText()).replace(/\s+/g, ' ');
-  record(US1, 'AC 18', 'Some assets at the tag limit', /Skipped 1 asset/.test(summary) && summary.includes('TGP_P002 (At the tag limit)') && /Added to 2 assets/.test(summary), `${line} Result: 2 added, TGP_P002 skipped with the reason.`);
+  record(US1, 'AC 18', 'Some assets at the tag limit', /Skipped 1 asset/.test(summary) && summary.includes(`${codeOf.get('TGP_P002')} (At the tag limit)`) && /Added to 2 assets/.test(summary), `${line} Result: 2 added, ${codeOf.get('TGP_P002')} skipped with the reason.`);
   await page.screenshot({ path: `${out}/us01_bulk_limit.png` });
   await dialogOf(page).getByRole('button', { name: 'Done' }).click();
   await settle(page, 300);
@@ -262,24 +270,25 @@ const US1 = 'US 01 assets';
   const already = (await dialogOf(page).innerText()).replace(/\s+/g, ' ');
   record(US1, 'AC 17', 'Some assets already have the tag', /Already tagged \d assets?/.test(already), already.match(/Added to.*?Skipped \d+ assets?\./)?.[0] ?? already.slice(0, 120));
   await dialogOf(page).getByRole('button', { name: 'Done' }).click();
-  await open(page, '/assets/poles/TGP_P007');
+  await open(page, '/assets/TGP_P007');
   const marked = await chipPopover(page, assetCard(page), 'monkey');
   record(US1, 'AC 15', 'Adds a tag to several assets', marked.includes('Source Manual'), 'Added to each, marked Manual.');
+  await historyOf(page, 'TGP_P007');
   await assetHistory(page).getByRole('button', { name: 'Part of a bulk action' }).first().click();
   record(US1, 'AC 21', 'Bulk action is applied', (await dialogOf(page).innerText()).includes('Requested'), 'Each asset history links to one bulk record.');
   await page.keyboard.press('Escape');
-  await open(page, '/assets/poles?site=ALL&tags=tag_theft');
-  await page.getByRole('checkbox', { name: /Select all/ }).first().click();
+  await open(page, '/assets?tags=tag_theft');
+  await page.getByRole('checkbox', { name: 'Select all rows on this page' }).click();
   await bulk('Remove tag', 'drone');
   await dialogOf(page).getByRole('button', { name: 'Remove tag', exact: true }).click();
   await settle(page);
   const removal = (await dialogOf(page).innerText()).replace(/\s+/g, ' ');
   record(US1, 'AC 16', 'Removes a tag from several assets', /Removed from 1 asset/.test(removal) && /2 assets did not have this tag and were not changed/.test(removal), 'Removed where present, others unaffected.');
   await dialogOf(page).getByRole('button', { name: 'Done' }).click();
-  await open(page, '/assets/poles?site=ALL');
-  await page.getByRole('checkbox', { name: /Select all/ }).first().click();
-  await page.getByRole('button', { name: /Select all \d+ matching this filter/ }).click();
-  const selected = (await bar.innerText()).match(/^\s*(\d+)/)?.[1];
+  await open(page, '/assets');
+  await page.getByRole('checkbox', { name: 'Select all rows on this page' }).click();
+  await page.getByRole('button', { name: /Select all [\d,]+ matching this filter/ }).click();
+  const selected = (await bar.innerText()).match(/([\d,]+) selected/)?.[1].replace(/,/g, '');
   await bar.getByRole('button', { name: 'Add tag' }).click();
   record(US1, 'AC 19', 'Selects all assets matching a filter', (await dialogOf(page).getByRole('heading', { name: `Add tag to ${selected} assets` }).count()) === 1, `The dialog names the total (${selected}) before applying.`);
   record(US1, 'AC 20', 'More than the maximum', (await dialogOf(page).getByText('You can change up to 100 assets at a time. Narrow your selection.').count()) === 1, 'Blocked with the message.');
@@ -287,7 +296,7 @@ const US1 = 'US 01 assets';
 }
 {
   const { context, page } = await session('Viewer (sample)');
-  await open(page, '/assets/poles/TGP_P001');
+  await open(page, '/assets/TGP_P001');
   const controls = (await page.getByRole('button', { name: 'Add tags' }).count()) + (await page.getByRole('button', { name: /^Remove tag/ }).count()) + (await page.getByRole('button', { name: 'Review risk' }).count());
   const text = await page.locator('main').first().innerText();
   record(US1, 'AC 5', 'Any other user opens an asset', controls === 0 && text.includes('monkey') && text.includes('High'), 'Sees tags and risk, no controls.');

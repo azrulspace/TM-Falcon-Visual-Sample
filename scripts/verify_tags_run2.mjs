@@ -1,3 +1,5 @@
+// Superseded: asset tags and risk moved from the pole pages to the Asset tab. Use scripts/assets_qa and
+// scripts/verify_prd_acceptance.mjs instead.
 // Browser verification for tags Run 2 (asset tags, risk review, filter and bulk, US 01).
 // Start the dev server first, then run:
 //   TAGS_URL=http://localhost:5173 PLAYWRIGHT_MODULE=/path/to/playwright-core/index.mjs node scripts/verify_tags_run2.mjs

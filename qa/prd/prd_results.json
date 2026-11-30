@@ -222,21 +222,21 @@
       "id": "AC 6",
       "scenario": "Filters by a tag",
       "status": "PASS",
-      "note": "Rows: TGP_P001, TGP_P002, TGP_P007."
+      "note": "Rows: TPG_C001, TPG_C001A, TPG_C001A_DP0005."
     },
     {
       "story": "US 01 assets",
       "id": "AC 7",
       "scenario": "Filters by several tags",
       "status": "PASS",
-      "note": "Any: TGP_P001, TGP_P002, TGP_P006, TGP_P007. All: TGP_P002."
+      "note": "Any: TPG_C001, TPG_C001A, TPG_C001A_DP0004, TPG_C001A_DP0005. All: TPG_C001A."
     },
     {
       "story": "US 01 assets",
       "id": "AC 18",
       "scenario": "Some assets at the tag limit",
       "status": "PASS",
-      "note": "This will apply to 3 assets. 1 asset at the tag limit will be skipped. Result: 2 added, TGP_P002 skipped with the reason."
+      "note": "This will apply to 3 assets. 1 asset at the tag limit will be skipped. Result: 2 added, TPG_C001A skipped with the reason."
     },
     {
       "story": "US 01 assets",
@@ -271,7 +271,7 @@
       "id": "AC 19",
       "scenario": "Selects all assets matching a filter",
       "status": "PASS",
-      "note": "The dialog names the total (133) before applying."
+      "note": "The dialog names the total (9649) before applying."
     },
     {
       "story": "US 01 assets",

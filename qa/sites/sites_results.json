@@ -193,7 +193,7 @@
     {
       "id": "S8 rename shows everywhere",
       "status": "PASS",
-      "note": "header true, poles true, devices true, Asset Maps true, report counts kept true"
+      "note": "header true, assets true, devices true, Asset Maps true, report counts kept true"
     },
     {
       "id": "S11 second tab updates",

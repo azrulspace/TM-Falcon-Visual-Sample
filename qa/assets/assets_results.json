@@ -1,0 +1,74 @@
+[
+  {
+    "walk": "asset_tab",
+    "passed": 22,
+    "failed": [],
+    "completed": true
+  },
+  {
+    "walk": "cable_tab",
+    "passed": 15,
+    "failed": [],
+    "completed": true
+  },
+  {
+    "walk": "second_tab",
+    "passed": 3,
+    "failed": [],
+    "completed": true
+  },
+  {
+    "walk": "protection",
+    "passed": 18,
+    "failed": [],
+    "completed": true
+  },
+  {
+    "walk": "categories",
+    "passed": 12,
+    "failed": [],
+    "completed": true
+  },
+  {
+    "walk": "feature_states",
+    "passed": 16,
+    "failed": [],
+    "completed": true
+  },
+  {
+    "walk": "import",
+    "passed": 16,
+    "failed": [],
+    "completed": true
+  },
+  {
+    "walk": "asset_tags",
+    "passed": 21,
+    "failed": [],
+    "completed": true
+  },
+  {
+    "walk": "asset_detail",
+    "passed": 14,
+    "failed": [],
+    "completed": true
+  },
+  {
+    "walk": "connections",
+    "passed": 19,
+    "failed": [],
+    "completed": true
+  },
+  {
+    "walk": "prototype_tools",
+    "passed": 6,
+    "failed": [],
+    "completed": true
+  },
+  {
+    "walk": "keyboard",
+    "passed": 9,
+    "failed": [],
+    "completed": true
+  }
+]
