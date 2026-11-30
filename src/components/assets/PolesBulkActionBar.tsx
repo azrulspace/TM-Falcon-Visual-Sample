@@ -64,14 +64,14 @@ export const PolesBulkActionBar: React.FC<PolesBulkActionBarProps> = ({
               onClick={onSelectAllResults}
               className="text-xs text-primary hover:underline font-medium whitespace-nowrap ml-1 cursor-pointer"
             >
-              Select all {totalCount} matching
+              Select all {totalCount} matching this filter
             </button>
           )}
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          {onAddTags && <span title={tagActionsAvailable ? undefined : 'Not available yet'}><Button variant="outline" size="sm" disabled={!tagActionsAvailable} onClick={onAddTags}>Add tags</Button></span>}
-          {onRemoveTags && <span title={tagActionsAvailable ? undefined : 'Not available yet'}><Button variant="outline" size="sm" disabled={!tagActionsAvailable} onClick={onRemoveTags}>Remove tags</Button></span>}
+          {onAddTags && <span title={tagActionsAvailable ? undefined : 'Not available yet'}><Button variant="outline" size="sm" disabled={!tagActionsAvailable} onClick={onAddTags}>Add tag</Button></span>}
+          {onRemoveTags && <span title={tagActionsAvailable ? undefined : 'Not available yet'}><Button variant="outline" size="sm" disabled={!tagActionsAvailable} onClick={onRemoveTags}>Remove tag</Button></span>}
           <Button
             variant="outline"
             size="sm"

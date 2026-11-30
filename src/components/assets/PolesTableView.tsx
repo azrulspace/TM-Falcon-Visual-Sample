@@ -33,9 +33,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { StatusBadge, SeverityBadge } from '@/components/common/StatusBadge';
-import { useTagState, tagsPreview } from '@/features/tags/store';
-import { currentReviewOf } from '@/features/tags/rules';
+import { StatusBadge } from '@/components/common/StatusBadge';
+import { tagsPreview } from '@/features/tags/store';
+import { PoleRiskBadge } from '@/features/tags/PoleRiskBadge';
 import { RelativeTime } from '@/components/common/RelativeTime';
 import { useToast } from '@/contexts/ToastContext';
 import { useUiMode } from '@/hooks/useUiMode';
@@ -58,6 +58,8 @@ export interface PolesTableViewProps {
   rowsPerPage: number;
   setRowsPerPage: (r: number) => void;
   hasActiveFilters: boolean;
+  /** Overrides the no match title, for example for the tag filter. */
+  noMatchTitle?: string;
   onClearFilters: () => void;
   onRegisterPole: () => void;
   onViewOnMap: (pole: PoleWithRelations) => void;
@@ -130,6 +132,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
   rowsPerPage,
   setRowsPerPage,
   hasActiveFilters,
+  noMatchTitle,
   onClearFilters,
   onRegisterPole,
   onViewOnMap,
@@ -143,7 +146,6 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
   onRetry,
 }) => {
   const navigate = useNavigate();
-  const tagState = useTagState();
   const { addToast } = useToast();
   const { isTablet, orientation, viewportWidth } = useUiMode();
   const isPortrait = (isTablet && orientation === 'portrait') || viewportWidth < 768;
@@ -154,6 +156,8 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
     site: false,
     protection: false,
     spans: false,
+    tags: true,
+    risk: true,
   });
 
   const totalCount = poles.length;
@@ -244,7 +248,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
           <SearchX className="size-6 text-muted-foreground" />
         </div>
         <h3 className="text-base font-semibold text-foreground mb-1">
-          {hasActiveFilters ? 'No poles match these filters' : 'No poles on this site'}
+          {noMatchTitle ?? (hasActiveFilters ? 'No poles match these filters' : 'No poles on this site')}
         </h3>
         <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">
           {hasActiveFilters
@@ -396,6 +400,8 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
   const showSiteCol = !isCompactDesktop || showExtraCols.site;
   const showProtectionCol = !isCompactDesktop || showExtraCols.protection;
   const showSpansCol = !isCompactDesktop || showExtraCols.spans;
+  const showTagsCol = tagsPreview && (!isCompactDesktop || showExtraCols.tags);
+  const showRiskCol = tagsPreview && (!isCompactDesktop || showExtraCols.risk);
 
   return (
     <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden flex flex-col">
@@ -421,6 +427,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
                   { key: 'site', label: 'Site' },
                   { key: 'protection', label: 'Protection' },
                   { key: 'spans', label: 'Cable spans' },
+                  ...(tagsPreview ? ([{ key: 'tags', label: 'Tags' }, { key: 'risk', label: 'Risk' }] as const) : []),
                 ] as const
               ).map((col) => (
                 <button
@@ -495,7 +502,12 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
                   <div onClick={(e) => e.stopPropagation()}>{renderRowMenu(pole)}</div>
                 </div>
 
-                {tagsPreview && <div className="flex flex-wrap items-center gap-2 text-xs"><PoleTagSummary state={tagState} asset={pole.identifier}/>{currentReviewOf(tagState, pole.identifier) ? <SeverityBadge severity={currentReviewOf(tagState, pole.identifier)!.level}/> : <span>Not reviewed</span>}</div>}
+                {tagsPreview && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <PoleTagSummary asset={pole.identifier} />
+                    <PoleRiskBadge assetId={pole.identifier} />
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2 text-xs flex-wrap">
                   {pole.location ? (
                     <span className="font-mono text-foreground">{formatCoordinates(pole.location)}</span>
@@ -609,7 +621,8 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
                   sortDir={sortDir}
                   onSort={onSort}
                 />
-                {tagsPreview && <><th scope="col" className="text-left py-2.5 px-2">Tags</th><th scope="col" className="text-left py-2.5 px-2">Risk level</th></>}
+                {showTagsCol && <th scope="col" className="text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-2">Tags</th>}
+                {showRiskCol && <th scope="col" className="text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-2">Risk</th>}
                 <th
                   scope="col"
                   className="text-right text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-2 w-12"
@@ -769,7 +782,16 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
                       <RelativeTime date={pole.lastUpdatedAt} />
                     </td>
 
-                    {tagsPreview && <><td className="py-2 px-2" onClick={e => e.stopPropagation()}><PoleTagSummary state={tagState} asset={pole.identifier}/></td><td className="py-2 px-2">{currentReviewOf(tagState, pole.identifier) ? <SeverityBadge severity={currentReviewOf(tagState, pole.identifier)!.level} size="sm" /> : <span className="text-muted-foreground">Not reviewed</span>}</td></>}
+                    {showTagsCol && (
+                      <td className="py-2 px-2" onClick={(e) => e.stopPropagation()}>
+                        <PoleTagSummary asset={pole.identifier} />
+                      </td>
+                    )}
+                    {showRiskCol && (
+                      <td className="py-2 px-2 whitespace-nowrap">
+                        <PoleRiskBadge assetId={pole.identifier} />
+                      </td>
+                    )}
                     {/* Actions */}
                     <td
                       className="py-2 px-2 text-right whitespace-nowrap"
