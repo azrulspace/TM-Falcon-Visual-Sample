@@ -1,16 +1,51 @@
 import { useState } from 'react';
-import { Tags } from 'lucide-react';
+import { Tag as TagIcon, Tags } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/contexts/ToastContext';
+import { formatAbsoluteMYT } from '@/lib/dateTime';
 import { TAG_MESSAGES } from '../config';
-import { useCan, useEventTags, useTagsLoad } from '../hooks';
-import { tagErrorMessage, toSaveError, type SaveError } from '../rules';
+import { useCan, useEventTags, useTagAudit, useTagState, useTagsLoad } from '../hooks';
+import { describeAudit, tagErrorMessage, toSaveError, type SaveError } from '../rules';
 import { PreviewNotice } from '../PreviewNotice';
 import { SaveErrorNotice } from '../SaveErrorNotice';
 import { tagsApi } from '../store';
 import { TagChip } from '../TagChip';
 import { TagPicker, type TagPick } from '../TagPicker';
 import type { EventTagLink } from '../types';
+
+/** Event history projection of the audit trail, shown with the tag icon (Run 3, section 4.4). */
+function EventTagHistory({ eventId }: { eventId: string }) {
+  const doc = useTagState();
+  const entries = useTagAudit({ eventId });
+  const [all, setAll] = useState(false);
+  return (
+    <div className="border-t border-border px-4 py-3">
+      <h4 className="mb-2 text-xs font-semibold text-foreground">Tag history</h4>
+      {entries.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No tag changes yet.</p>
+      ) : (
+        <ol aria-label="Tag history" className="space-y-2">
+          {entries.slice(0, all ? entries.length : 4).map((entry) => (
+            <li key={entry.id} className="flex items-start gap-2 text-xs">
+              <TagIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <div>
+                <p className="text-foreground">{describeAudit(doc, entry)}</p>
+                <p className="text-muted-foreground">
+                  {entry.actor}, {formatAbsoluteMYT(entry.at)}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {entries.length > 4 && (
+        <button type="button" onClick={() => setAll((value) => !value)} className="mt-2 text-xs text-link hover:text-link-hover hover:underline">
+          {all ? 'Show less' : `Show all ${entries.length}`}
+        </button>
+      )}
+    </div>
+  );
+}
 
 /** Tags field on the event detail (Run 3, section 4.3). Information only: it never touches risk. */
 export function EventTagsCard({ eventId }: { eventId: string }) {
@@ -102,6 +137,7 @@ export function EventTagsCard({ eventId }: { eventId: string }) {
           </>
         )}
       </div>
+      <EventTagHistory eventId={eventId} />
       <div className="border-t border-border px-4 py-2.5">
         <PreviewNotice />
       </div>
