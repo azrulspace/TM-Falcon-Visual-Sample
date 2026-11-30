@@ -82,7 +82,10 @@ export default function Poles() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
+  // Queries this page wrote that the router may still be delivering, and the last one it saw.
+  const writtenQueries = useRef(new Set([searchParams.toString()]));
   const lastWrittenQuery = useRef(searchParams.toString());
+  const seenQuery = useRef(searchParams.toString());
 
   const [filters, setFilters] = useState<PoleFilterState>(initial.filters);
   const [sortKey, setSortKey] = useState<PoleSortKey>(initial.sortKey);
@@ -124,9 +127,15 @@ export default function Poles() {
     });
     if (tagIds.length) params.set('tags', tagIds.join(','));
     if (tagIds.length && tagMode !== TAG_CFG.assetFilterMatchDefault) params.set('tagMatch', tagMode);
-    if (searchParams.toString() !== lastWrittenQuery.current) {
+    const current = searchParams.toString();
+    const changed = current !== seenQuery.current;
+    seenQuery.current = current;
+    // Once the router has caught up, older writes no longer need remembering.
+    if (current === lastWrittenQuery.current) writtenQueries.current = new Set([current]);
+    if (changed && !writtenQueries.current.has(current)) {
       // The URL changed from outside this page state (a tag count link, for example): follow it.
-      lastWrittenQuery.current = searchParams.toString();
+      lastWrittenQuery.current = current;
+      writtenQueries.current = new Set([current]);
       const next = parsePolesUrlState(searchParams, selectedSite);
       setFilters(next.filters);
       setCurrentPage(next.page);
@@ -138,6 +147,7 @@ export default function Poles() {
     }
     if (params.toString() !== window.location.search.slice(1)) {
       lastWrittenQuery.current = params.toString();
+      writtenQueries.current.add(params.toString());
       setSearchParams(params, { replace: true });
     }
     const fullUrl =

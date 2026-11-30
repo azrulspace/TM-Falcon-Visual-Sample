@@ -1,5 +1,7 @@
 # Falcon tags and asset risk review
 
+> Out of date. The tags feature was rebuilt; see [docs/tags/FINAL_REPORT.md](docs/tags/FINAL_REPORT.md).
+
 The feature is available on the local `feature/tags` branch. Run `VITE_TAGS_PREVIEW=true npm run dev` and open `/administration/tags` as Admin. An asset count opens the matching poles. Open a pole to manage its assignments, review risk, or read its history. Preview writes survive reloads in the same browser tab. Production has no tag endpoints and displays unavailable states.
 
 ## Integration and component inventory

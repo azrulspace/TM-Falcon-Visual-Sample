@@ -63,7 +63,7 @@
     {
       "id": "Connection checks run from Prototype tools",
       "status": "PASS",
-      "note": "18 passed, 0 failed, 7 skipped."
+      "note": "24 passed, 0 failed, 1 skipped."
     },
     {
       "id": "Operator sees access denied",
@@ -80,23 +80,23 @@
     "C6\nPASS\nDATA\n\nDeactivated tag leaves suggestions, stays on items and in filters\n\nHidden from pickers, kept on items and in filters, typing it adds nothing.",
     "C7\nPASS\nDATA\n\nReactivated tag returns to suggestions and pickers\n\nCCTV present is suggested again on assets and events.",
     "C8\nPASS\nDATA\n\nDelete is blocked for a used tag with the counts, allowed when unused\n\nBlocked with \"monkey is used by 5 assets and 3 events and cannot be deleted.\" Unused tag deleted as a tombstone.",
-    "C9\nPASS\nUI\n\nTag Management counts link to filtered lists with the same number of rows\n\nEvery count equals the size of the filter result used by the linked list. Tag Management count links open the Poles list and the Event inbox with tags=<id>.",
+    "C9\nPASS\nUI\n\nTag Management counts link to filtered lists with the same number of rows\n\nEvery count equals the size of the filter result used by the linked list. Tag Management count links open the Poles list and the Event inbox with tags=<id>, with the same number of rows.",
     "C10\nPASS\nDATA\n\nEvent tag changes touch nothing else\n\nAsset tags and risk reviews are unchanged. The tags store has no write path to event risk or inbox counts.",
-    "C11\nPASS\nDATA\n\nAsset tag changes change no risk or event data, bulk shares one bulkId\n\n3 asset entries share bulkId bulk_mx352eum_14w4i. Risk and event data unchanged.",
+    "C11\nPASS\nDATA\n\nAsset tag changes change no risk or event data, bulk shares one bulkId\n\n3 asset entries share bulkId bulk_mx36dqr7_1wbw3. Risk and event data unchanged.",
     "C12\nPASS\nDATA\n\nSaving a risk review changes only review data and writes one history entry\n\nOne risk.reviewed entry, nothing else changed.",
     "C13\nPASS\nDATA\n\nViewer cannot write, Operator tags but cannot manage, Admin can do everything\n\nViewer refused, Operator tags assets and events only, Admin creates tags.",
     "C14\nPASS\nDATA\n\nReload keeps data and a second tab updates after a change\n\nA new adapter on the same storage keeps the tag, and the other tab refreshed through the storage event.",
-    "C15\nSKIPPED\nUI\n\nGlobal search finds tags and the items using them\n\nGlobal search tags arrive with Run 3.",
-    "C16\nSKIPPED\nUI\n\nCommand palette lists Tag Management and Filter events by tag\n\nCommand palette entries arrive with Run 3.",
+    "C15\nPASS\nUI\n\nGlobal search finds tags and the items using them\n\nThe tag resolves to its assets and events. Global search lists tags and opens the assets or events that use them.",
+    "C16\nPASS\nUI\n\nCommand palette lists Tag Management and Filter events by tag\n\nThe command palette lists Tag Management (Admin) and Filter events by tag.",
     "C17\nPASS\nUI\n\nTag chip popover shows counts and, for Admin, a link to Tag Management\n\nPopover counts come from getTagUsage. TagChip opens a popover with status, source, counts and, for Admin, Open in Tag Management.",
-    "C18\nSKIPPED\nUI\n\nOverview map event popup shows event tags\n\nOverview event popup chips arrive with Run 3.",
-    "C19\nSKIPPED\nUI\n\nCase detail shows the source event tags\n\nCase detail source event chips arrive with Run 3.",
-    "C20\nSKIPPED\nUI\n\nAsset Maps inspector shows asset tags and the Layers panel filters by tag\n\nAsset Maps tags arrive with Run 2.",
-    "C21\nSKIPPED\nUI\n\nPole Events tab shows event tag chips\n\nPole Events tab chips arrive with Run 3.",
+    "C18\nPASS\nUI\n\nOverview map event popup shows event tags\n\nAn overview event id reads its tags from the shared layer. The Overview event popup shows the event tags with the shared chip.",
+    "C19\nPASS\nUI\n\nCase detail shows the source event tags\n\nThe source event of the seeded case has tags. Case detail source event card shows the source event tags.",
+    "C20\nPASS\nUI\n\nAsset Maps inspector shows asset tags and the Layers panel filters by tag\n\nThe Asset Maps inspector shows the shared Tags card for point assets, and the Layers panel filters assets with the shared TagFilter.",
+    "C21\nPASS\nUI\n\nPole Events tab shows event tag chips\n\nEvent chips resolve the current tag name. The pole Events tab shows event tag chips.",
     "C22\nPASS\nUI\n\nPrototype tools actions update every open page immediately\n\nDetection and reset notify every subscriber. Role switching updates through the account label. Prototype tools write through the adapter, and every page subscribes through hooks.",
     "C23\nPASS\nUI\n\nFailure, conflict and slow network show error and loading states with retry\n\nFailure rejects once then retry succeeds, conflict rejects with the reload message, slow network is applied. Saving, error with Retry and conflict with Reload states are shown in every tag dialog.",
     "C24\nPASS\nDATA\n\nURL filters with unknown, merged or deleted ids show a notice and fall back\n\nMerged id resolves to its survivor, unknown and deleted ids are ignored and reported.",
-    "C25\nSKIPPED\nUI\n\nEvent activity shows tag added and tag removed entries\n\nEvent activity entries arrive with Run 3."
+    "C25\nSKIPPED\nUI\n\nEvent activity shows tag added and tag removed entries\n\nPage section not found: the event page renders no activity timeline. Tag history is shown in the event Tags card."
   ],
   "errors": []
 }

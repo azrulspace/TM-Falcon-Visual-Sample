@@ -184,7 +184,7 @@ const viewerControls =
   (await viewer.page.getByRole('button', { name: 'Add tags' }).count()) +
   (await viewer.page.getByRole('button', { name: /^Remove tag/ }).count()) +
   (await viewer.page.getByRole('button', { name: 'Review risk' }).count());
-const viewerText = await viewer.page.locator('main').innerText();
+const viewerText = await viewer.page.locator('main').first().innerText();
 record('4.3 and 4.4 viewer sees tags and risk without controls', viewerControls === 0 && viewerText.includes('monkey') && viewerText.includes('High'), 'No add, remove or review controls.');
 await viewer.page.goto(base + '/assets/poles?site=ALL', { waitUntil: 'networkidle' });
 await settle(viewer.page);
