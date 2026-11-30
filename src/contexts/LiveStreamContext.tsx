@@ -2,7 +2,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { useAppContext } from './AppContext';
-import { getRoleFromAccountLabel, getLivePermissions, type UserRole } from '@/lib/permissions';
+import { getRoleFromAccountLabel, getLivePermissions, type LivePermissions, type UserRole } from '@/lib/permissions';
 import { formatAbsoluteMYT } from '@/lib/dateTime';
 import {
   isLivePreviewEnabled,
@@ -18,11 +18,18 @@ import type {
   LiveSessionAuditRecord,
 } from '@/types/live';
 
+export interface CameraStreamFailure {
+  variant: LiveFailureVariant;
+  message: string;
+}
+
 interface LiveStreamContextValue {
   activeStreamingDeviceId: string | null;
   streamState: LiveStreamState;
   failureVariant: LiveFailureVariant | null;
   failureMessage: string | null;
+  perCameraFailures: Record<string, CameraStreamFailure>;
+  clearCameraFailure: (deviceId: string) => void;
   streamStats: LiveStreamStats;
   connectingStep: string | null;
   connectionElapsedSeconds: number;
@@ -38,6 +45,7 @@ interface LiveStreamContextValue {
   isStillWatchingPromptOpen: boolean;
   inactivityRemainingSeconds: number;
   userRole: UserRole;
+  permissions: LivePermissions;
   startStream: (deviceId: string, cameraName?: string, isAutostart?: boolean) => Promise<void>;
   stopStream: (reason?: LiveSessionAuditRecord['stopReason']) => void;
   retryStream: (deviceId: string) => Promise<void>;
@@ -68,6 +76,14 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const { addToast } = useToast();
   const { accountLabel } = useAppContext();
 
+  // Re-evaluate preview overrides dynamically when Preview Lab changes roles or flags
+  const [, setPreviewTick] = useState(0);
+  useEffect(() => {
+    const onPreviewChange = () => setPreviewTick((t) => t + 1);
+    window.addEventListener('falcon-preview-state-changed', onPreviewChange);
+    return () => window.removeEventListener('falcon-preview-state-changed', onPreviewChange);
+  }, []);
+
   // Preview Lab role simulation or default user role
   const previewEnabled = isLivePreviewEnabled();
   const previewSession = previewEnabled ? getPreviewSessionState() : null;
@@ -79,6 +95,7 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [streamState, setStreamState] = useState<LiveStreamState>('idle');
   const [failureVariant, setFailureVariant] = useState<LiveFailureVariant | null>(null);
   const [failureMessage, setFailureMessage] = useState<string | null>(null);
+  const [perCameraFailures, setPerCameraFailures] = useState<Record<string, CameraStreamFailure>>({});
 
   // Connecting progression state
   const [connectingStep, setConnectingStep] = useState<string | null>(null);
@@ -115,6 +132,8 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   // Refs for tracking active session timers & preview state
   const dev003FailedOnceRef = useRef(false);
+  const streamAttemptIdRef = useRef(0);
+  const pendingTimeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const sessionStartTimeRef = useRef<number | null>(null);
   const streamTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const connectingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -123,6 +142,20 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const promptCountdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const broadcastChannelRef = useRef<BroadcastChannel | null>(null);
+
+  const clearPendingTimeouts = useCallback(() => {
+    pendingTimeoutsRef.current.forEach((id) => clearTimeout(id));
+    pendingTimeoutsRef.current = [];
+  }, []);
+
+  const clearCameraFailure = useCallback((deviceId: string) => {
+    setPerCameraFailures((prev) => {
+      if (!prev[deviceId]) return prev;
+      const next = { ...prev };
+      delete next[deviceId];
+      return next;
+    });
+  }, []);
 
   // Check Talk Preconditions (HTTPS & Microphone)
   const checkTalkPreconditions = useCallback(async (): Promise<TalkPreconditionState> => {
@@ -228,6 +261,8 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // Stop Stream internal implementation
   const stopStream = useCallback(
     (reason: LiveSessionAuditRecord['stopReason'] = 'user_stopped') => {
+      streamAttemptIdRef.current += 1;
+      clearPendingTimeouts();
       if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
       if (connectingStepTimeoutRef.current) clearTimeout(connectingStepTimeoutRef.current);
       if (streamTimerRef.current) clearInterval(streamTimerRef.current);
@@ -240,6 +275,7 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       setActivePtzDirection(null);
       setIsTakingLonger(false);
       setIsPaused(false);
+      setConnectingStep(null);
 
       if (activeStreamingDeviceId && sessionStartTimeRef.current) {
         const elapsed = Math.max(1, Math.round((Date.now() - sessionStartTimeRef.current) / 1000));
@@ -268,8 +304,15 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         // BroadcastChannel optional
       }
     },
-    [activeStreamingDeviceId, activeCameraName, logAuditSession]
+    [activeStreamingDeviceId, activeCameraName, clearPendingTimeouts, logAuditSession]
   );
+
+  // If permissions revoke live watching (e.g. Viewer role activated), stop any active stream immediately
+  useEffect(() => {
+    if (!permissions.canWatchLive && activeStreamingDeviceId) {
+      stopStream('user_stopped');
+    }
+  }, [permissions.canWatchLive, activeStreamingDeviceId, stopStream]);
 
   // Reset inactivity timer on any interaction
   const resetInactivityTimer = useCallback(() => {
@@ -310,21 +353,54 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // Start Stream implementation
   const startStream = useCallback(
     async (deviceId: string, cameraName?: string, isAutostart?: boolean) => {
+      const recordCameraFailure = (variant: LiveFailureVariant, message: string) => {
+        setStreamState('failed');
+        setFailureVariant(variant);
+        setFailureMessage(message);
+        setConnectingStep(null);
+        setPerCameraFailures((prev) => ({
+          ...prev,
+          [deviceId]: { variant, message },
+        }));
+      };
+
       // Rule 4.7: RBAC permission check
       if (!permissions.canWatchLive) {
-        setStreamState('failed');
-        setFailureVariant('no_permission');
-        setFailureMessage('You do not have permission to watch live video.');
+        recordCameraFailure('no_permission', 'You do not have permission to watch live video.');
         return;
       }
 
-      // Rule 4.1 & 4.7: Single stream rule
+      // Rule 4.1 & 4.7: Single stream rule — choosing another camera stops the first cleanly
       if (activeStreamingDeviceId && activeStreamingDeviceId !== deviceId) {
         const previousId = activeStreamingDeviceId;
         stopStream('camera_switched');
         addToast('info', `Switched stream to ${deviceId}`, `Stopped ${previousId}`);
+      } else {
+        clearPendingTimeouts();
+        if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
+        if (connectingStepTimeoutRef.current) clearTimeout(connectingStepTimeoutRef.current);
       }
 
+      const attemptId = streamAttemptIdRef.current + 1;
+      streamAttemptIdRef.current = attemptId;
+
+      const scheduleAttemptTimeout = (fn: () => void, delayMs: number) => {
+        const id = setTimeout(() => {
+          if (streamAttemptIdRef.current !== attemptId) return;
+          fn();
+        }, delayMs);
+        pendingTimeoutsRef.current.push(id);
+        return id;
+      };
+
+      const scheduleFailure = (variant: LiveFailureVariant, message: string, delayMs: number) => {
+        scheduleAttemptTimeout(() => {
+          if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
+          recordCameraFailure(variant, message);
+        }, delayMs);
+      };
+
+      clearCameraFailure(deviceId);
       setActiveStreamingDeviceId(deviceId);
       setActiveCameraName(cameraName || deviceId);
       setFailureVariant(null);
@@ -349,6 +425,7 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       let elapsed = 0;
       if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
       connectingTimerRef.current = setInterval(() => {
+        if (streamAttemptIdRef.current !== attemptId) return;
         elapsed += 1;
         setConnectionElapsedSeconds(elapsed);
         if (elapsed >= DEFAULT_TIMEOUT_SECONDS) {
@@ -360,16 +437,12 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       if (isLivePreviewEnabled()) {
         const session = getPreviewSessionState();
         const fast = session.fastTimers;
+        const failDelay = fast ? 200 : 600;
 
         // 1. Session Camera State Override
         const stateOverride = session.cameraStateOverrides[deviceId];
         if (stateOverride === 'offline') {
-          setTimeout(() => {
-            if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
-            setStreamState('failed');
-            setFailureVariant('camera_offline');
-            setFailureMessage('The camera is offline.');
-          }, fast ? 200 : 600);
+          scheduleFailure('camera_offline', 'The camera is offline.', failDelay);
           return;
         }
 
@@ -384,71 +457,46 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             camera_offline: 'The camera is offline.',
             no_permission: 'You do not have permission to watch live video.',
           };
-          setTimeout(() => {
-            if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
-            setStreamState('failed');
-            setFailureVariant(variant);
-            setFailureMessage(messages[variant] || 'Stream initialization failed.');
-          }, fast ? 200 : 600);
+          scheduleFailure(variant, messages[variant] || 'Stream initialization failed.', failDelay);
           return;
         }
 
         // 3. Deterministic Scenario Matrix
         if (deviceId === 'DEV-008' || deviceId === 'DEV-015') {
-          setTimeout(() => {
-            if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
-            setStreamState('failed');
-            setFailureVariant('camera_offline');
-            setFailureMessage('The camera is offline. Last contact was over 24h ago.');
-          }, fast ? 200 : 600);
+          scheduleFailure('camera_offline', 'The camera is offline. Last contact was over 24h ago.', failDelay);
           return;
         }
 
         if (deviceId === 'DEV-004') {
-          setTimeout(() => {
-            if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
-            setStreamState('failed');
-            setFailureVariant('vendor_unknown');
-            setFailureMessage('The vendor does not know this camera.');
-          }, fast ? 200 : 600);
+          scheduleFailure('vendor_unknown', 'The vendor does not know this camera.', failDelay);
           return;
         }
 
         if (deviceId === 'DEV-006') {
-          setTimeout(() => {
-            if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
-            setStreamState('failed');
-            setFailureVariant('stream_unsupported');
-            setFailureMessage('This camera does not support live video.');
-          }, fast ? 200 : 600);
+          scheduleFailure('stream_unsupported', 'This camera does not support live video.', failDelay);
           return;
         }
 
         if (deviceId === 'DEV-003') {
           if (!dev003FailedOnceRef.current) {
             dev003FailedOnceRef.current = true;
-            setTimeout(() => {
-              if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
-              setStreamState('failed');
-              setFailureVariant('edge_timeout');
-              setFailureMessage('Edge service timeout. Could not reach Edge.');
-            }, fast ? 400 : 1800);
+            scheduleFailure('edge_timeout', 'Edge service timeout. Could not reach Edge.', fast ? 400 : 1800);
             return;
           }
         }
 
         // Progressive connection steps for operational transparency
         const stepDelay = fast ? 200 : 600;
-        connectingStepTimeoutRef.current = setTimeout(() => {
+        connectingStepTimeoutRef.current = scheduleAttemptTimeout(() => {
           setConnectingStep('Edge reached. Requesting RTSP feed...');
 
-          connectingStepTimeoutRef.current = setTimeout(() => {
+          connectingStepTimeoutRef.current = scheduleAttemptTimeout(() => {
             setConnectingStep('Camera answered. Initializing video decoder...');
 
-            connectingStepTimeoutRef.current = setTimeout(() => {
+            connectingStepTimeoutRef.current = scheduleAttemptTimeout(() => {
               setConnectingStep('Video starting...');
 
-              connectingStepTimeoutRef.current = setTimeout(() => {
+              connectingStepTimeoutRef.current = scheduleAttemptTimeout(() => {
                 if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
                 sessionStartTimeRef.current = Date.now();
                 setStreamState('live');
@@ -466,12 +514,12 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
                 // If DEV-005, drop to reconnecting after 20s (or 8s on fastTimers)
                 if (deviceId === 'DEV-005') {
                   const dropDelay = fast ? 8000 : 20000;
-                  setTimeout(() => {
+                  scheduleAttemptTimeout(() => {
                     setActiveStreamingDeviceId((curr) => {
                       if (curr === 'DEV-005') {
                         setStreamState('reconnecting');
                         setFailureMessage('Edge reconnecting to camera... attempt 1 of 3');
-                        setTimeout(() => {
+                        scheduleAttemptTimeout(() => {
                           setActiveStreamingDeviceId((c2) => {
                             if (c2 === 'DEV-005') {
                               setStreamState('live');
@@ -490,6 +538,7 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
                 let streamElapsed = 0;
                 if (streamTimerRef.current) clearInterval(streamTimerRef.current);
                 streamTimerRef.current = setInterval(() => {
+                  if (streamAttemptIdRef.current !== attemptId) return;
                   streamElapsed += 1;
                   const isDev007 = deviceId === 'DEV-007';
                   const bitrate = isDev007 ? 0.4 : DEFAULT_BITRATE_MBPS;
@@ -517,45 +566,30 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       // Production fallback simulation
       // DEV-004 and DEV-011 are offline
       if (deviceId === 'DEV-004' || deviceId === 'DEV-011') {
-        setTimeout(() => {
-          if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
-          setStreamState('failed');
-          setFailureVariant('camera_offline');
-          setFailureMessage('The camera is offline. Last contact Oct 3, 2026, 2:14 PM MYT.');
-        }, 800);
+        scheduleFailure('camera_offline', 'The camera is offline. Last contact Oct 3, 2026, 2:14 PM MYT.', 800);
         return;
       }
 
       // DEV-002, DEV-003: Unregistered with vendor (vendor does not know this camera)
       if (deviceId === 'DEV-002' || deviceId === 'DEV-003') {
-        setTimeout(() => {
-          if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
-          setStreamState('failed');
-          setFailureVariant('vendor_unknown');
-          setFailureMessage('This camera is not registered with the vendor.');
-        }, 1100);
+        scheduleFailure('vendor_unknown', 'This camera is not registered with the vendor.', 1100);
         return;
       }
 
       // DEV-013: Stale / Edge unreachable
       if (deviceId === 'DEV-013') {
-        setTimeout(() => {
-          if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
-          setStreamState('failed');
-          setFailureVariant('edge_timeout');
-          setFailureMessage('Could not reach Edge.');
-        }, 1500);
+        scheduleFailure('edge_timeout', 'Could not reach Edge.', 1500);
         return;
       }
 
       // Progressive connection steps for operational transparency
-      connectingStepTimeoutRef.current = setTimeout(() => {
+      connectingStepTimeoutRef.current = scheduleAttemptTimeout(() => {
         setConnectingStep('Edge reached. Requesting RTSP feed...');
 
-        connectingStepTimeoutRef.current = setTimeout(() => {
+        connectingStepTimeoutRef.current = scheduleAttemptTimeout(() => {
           setConnectingStep('Camera answered. Initializing video decoder...');
 
-          connectingStepTimeoutRef.current = setTimeout(() => {
+          connectingStepTimeoutRef.current = scheduleAttemptTimeout(() => {
             if (connectingTimerRef.current) clearInterval(connectingTimerRef.current);
             sessionStartTimeRef.current = Date.now();
             setStreamState('live');
@@ -574,6 +608,7 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             let streamElapsed = 0;
             if (streamTimerRef.current) clearInterval(streamTimerRef.current);
             streamTimerRef.current = setInterval(() => {
+              if (streamAttemptIdRef.current !== attemptId) return;
               streamElapsed += 1;
               const estimatedMb =
                 (DEFAULT_BITRATE_MBPS * 1000 * 1000 * streamElapsed) / (8 * 1024 * 1024);
@@ -593,7 +628,7 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         }, 400);
       }, 400);
     },
-    [permissions.canWatchLive, activeStreamingDeviceId, stopStream, addToast, resetInactivityTimer]
+    [permissions.canWatchLive, activeStreamingDeviceId, stopStream, addToast, resetInactivityTimer, clearPendingTimeouts, clearCameraFailure]
   );
 
   const retryStream = useCallback(
@@ -831,6 +866,8 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     streamState,
     failureVariant,
     failureMessage,
+    perCameraFailures,
+    clearCameraFailure,
     streamStats,
     connectingStep,
     connectionElapsedSeconds,
@@ -846,6 +883,7 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     isStillWatchingPromptOpen,
     inactivityRemainingSeconds,
     userRole,
+    permissions,
     startStream,
     stopStream,
     retryStream,

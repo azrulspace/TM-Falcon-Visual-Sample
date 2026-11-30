@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { DeviceWithRelations } from '@/types/devices';
 import type { LiveCameraGroup } from '@/lib/liveGroups';
 import {
@@ -7,7 +7,7 @@ import {
   restoreLiveGroup,
   setActiveGroupId,
 } from '@/lib/liveGroups';
-import { MonitorTile, type TilePlaybackState } from './MonitorTile';
+import { MonitorTile } from './MonitorTile';
 import { GroupManageDialog } from './GroupManageDialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -17,7 +17,6 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import {
-  Play,
   Square,
   Maximize2,
   ChevronDown,
@@ -32,12 +31,11 @@ import {
   Square as SingleSquare,
   Info,
   Radio,
-  Sparkles,
   WifiOff,
 } from 'lucide-react';
 import { useToast } from '@/contexts/ToastContext';
+import { useLiveStream } from '@/contexts/LiveStreamContext';
 import { computeUnifiedDeviceState } from '@/lib/liveCameras';
-import { isLivePreviewEnabled } from '@/preview/live/previewConfig';
 
 interface MonitorWallProps {
   currentGroupId: string;
@@ -53,24 +51,39 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
   const { addToast } = useToast();
   const wallContainerRef = useRef<HTMLDivElement>(null);
 
+  const {
+    activeStreamingDeviceId,
+    streamState,
+    streamStats,
+    isPaused,
+    isMuted,
+    perCameraFailures,
+    clearCameraFailure,
+    startStream,
+    stopStream,
+    togglePlayPause,
+    toggleMute,
+  } = useLiveStream();
+
   const [groups, setGroups] = useState<LiveCameraGroup[]>([]);
   const [layout, setLayout] = useState<'1' | '2' | '4' | '6'>('4');
   const [cameraFilter, setCameraFilter] = useState<'all' | 'online' | 'offline'>('all');
-  const [activeStreamingIds, setActiveStreamingIds] = useState<Set<string>>(new Set());
-  const [playbackStates, setPlaybackStates] = useState<Record<string, TilePlaybackState>>({});
-  const [audioCameraId, setAudioCameraId] = useState<string | null>(null);
-  const [spotlightCameraId, setSpotlightCameraId] = useState<string | null>(null);
   const [groupManageOpen, setGroupManageOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<LiveCameraGroup | null>(null);
   const [groupDropdownOpen, setGroupDropdownOpen] = useState(false);
 
-  // Load groups and layout on mount
+  // Load groups and layout on mount (groups filtered dynamically to authorised cameras below)
   useEffect(() => {
     const loaded = getLiveGroups(allCameras);
     setGroups(loaded);
 
-    const storedLayout = localStorage.getItem('falcon_live_wall_layout') as any;
-    if (['1', '2', '4', '6'].includes(storedLayout)) {
+    const storedLayout = localStorage.getItem('falcon_live_wall_layout') as
+      | '1'
+      | '2'
+      | '4'
+      | '6'
+      | null;
+    if (storedLayout && ['1', '2', '4', '6'].includes(storedLayout)) {
       setLayout(storedLayout);
     }
   }, [allCameras]);
@@ -87,7 +100,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
     }
   }, [activeGroup]);
 
-  // Resolve camera records in this group in order
+  // Only cameras present in `allCameras` (already authorised for user) resolve into tiles (FR-7)
   const groupCameras = useMemo(() => {
     if (!activeGroup) return [];
     return activeGroup.cameraIds
@@ -98,17 +111,15 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
   // Online / offline breakdown for current group
   const onlineCameras = useMemo(() => {
     return groupCameras.filter((c) => {
-      const isDev001 = c.identifier === 'DEV-001' && isLivePreviewEnabled();
       const state = computeUnifiedDeviceState(c.lastContactAt, c.connectivityState).state;
-      return state === 'online' || isDev001;
+      return state === 'online';
     });
   }, [groupCameras]);
 
   const offlineCameras = useMemo(() => {
     return groupCameras.filter((c) => {
-      const isDev001 = c.identifier === 'DEV-001' && isLivePreviewEnabled();
       const state = computeUnifiedDeviceState(c.lastContactAt, c.connectivityState).state;
-      return state !== 'online' && !isDev001;
+      return state !== 'online';
     });
   }, [groupCameras]);
 
@@ -119,13 +130,12 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
     return groupCameras;
   }, [cameraFilter, onlineCameras, offlineCameras, groupCameras]);
 
-  // Max visible tiles according to layout
+  // Max visible preview tiles according to layout
   const layoutLimit = parseInt(layout, 10);
   const visibleCameras = useMemo(() => {
     return filteredCameras.slice(0, layoutLimit);
   }, [filteredCameras, layoutLimit]);
 
-  // Check if any visible camera uses mobile data
   const hasMobileDataCamera = useMemo(() => {
     return visibleCameras.some((c) => {
       const model = (c.model || '').toLowerCase();
@@ -134,112 +144,19 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
     });
   }, [visibleCameras]);
 
-  // Number of actively playing streams
-  const playingStreamsCount = useMemo(() => {
-    return Object.entries(playbackStates).filter(([id, state]) => {
-      return activeStreamingIds.has(id) && state === 'playing';
-    }).length;
-  }, [playbackStates, activeStreamingIds]);
+  const hasActiveSingleStream = Boolean(
+    activeStreamingDeviceId &&
+      (streamState === 'live' || streamState === 'connecting' || streamState === 'reconnecting')
+  );
 
   const handleLayoutChange = (newLayout: '1' | '2' | '4' | '6') => {
     setLayout(newLayout);
     localStorage.setItem('falcon_live_wall_layout', newLayout);
   };
 
-  const handlePlaybackStateChange = useCallback((cameraId: string, state: TilePlaybackState) => {
-    setPlaybackStates((prev) => {
-      if (prev[cameraId] === state) return prev;
-      return { ...prev, [cameraId]: state };
-    });
-  }, []);
-
-  const handleToggleStream = useCallback((cameraId: string) => {
-    setActiveStreamingIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(cameraId)) {
-        next.delete(cameraId);
-        setAudioCameraId((cur) => (cur === cameraId ? null : cur));
-        setPlaybackStates((ps) => {
-          if (!ps[cameraId]) return ps;
-          const updated = { ...ps };
-          delete updated[cameraId];
-          return updated;
-        });
-      } else {
-        if (next.size >= 4) {
-          addToast(
-            'warning',
-            'Bandwidth safety policy: Maximum 4 simultaneous streams allowed.',
-            'Stream Limit Reached'
-          );
-          return prev;
-        }
-        next.add(cameraId);
-      }
-      return next;
-    });
-  }, [addToast]);
-
-  const handleToggleAudio = useCallback((cameraId: string) => {
-    setAudioCameraId((prev) => (prev === cameraId ? null : cameraId));
-  }, []);
-
-  const handleToggleSpotlight = useCallback((cameraId: string) => {
-    setSpotlightCameraId((prev) => (prev === cameraId ? null : cameraId));
-  }, []);
-
-  const handleStartAll = () => {
-    // Start only eligible online cameras in current view
-    const eligibleCameras = visibleCameras.filter((c) => {
-      const isDev001 = c.identifier === 'DEV-001' && isLivePreviewEnabled();
-      const state = computeUnifiedDeviceState(c.lastContactAt, c.connectivityState).state;
-      return state === 'online' || isDev001;
-    });
-
-    if (eligibleCameras.length === 0) {
-      addToast(
-        'warning',
-        'No online cameras available to start in current view.',
-        'Unable to Start'
-      );
-      return;
-    }
-
-    const targetCameras = eligibleCameras.slice(0, 4);
-    const newStreaming = new Set(activeStreamingIds);
-    targetCameras.forEach((c) => newStreaming.add(c.identifier));
-    setActiveStreamingIds(newStreaming);
-
-    const skippedOfflineCount = visibleCameras.length - eligibleCameras.length;
-    if (skippedOfflineCount > 0) {
-      addToast(
-        'info',
-        `Started ${targetCameras.length} online stream${targetCameras.length > 1 ? 's' : ''}. ${skippedOfflineCount} offline camera${skippedOfflineCount > 1 ? 's' : ''} skipped.`,
-        'Streams Started'
-      );
-    } else if (eligibleCameras.length > 4) {
-      addToast(
-        'info',
-        'Started 4 streams. Remaining visible cameras kept on standby (stream limit policy).',
-        'Streams Started'
-      );
-    } else {
-      addToast(
-        'success',
-        `Started ${targetCameras.length} camera stream${targetCameras.length > 1 ? 's' : ''}.`,
-        'Streams Active'
-      );
-    }
-  };
-
-  const handleStopAll = () => {
-    const count = activeStreamingIds.size;
-    setActiveStreamingIds(new Set());
-    setAudioCameraId(null);
-    setPlaybackStates({});
-    if (count > 0) {
-      addToast('info', `Stopped ${count} active stream${count > 1 ? 's' : ''}.`, 'Streams Stopped');
-    }
+  const handleStartLive = (camera: DeviceWithRelations) => {
+    // LiveStreamContext.startStream automatically stops any previous stream (FR-3)
+    startStream(camera.identifier, camera.name);
   };
 
   const handleFullscreenWall = () => {
@@ -309,6 +226,10 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
               <div className="space-y-1 pt-1 max-h-60 overflow-y-auto">
                 {groups.map((g) => {
                   const isSelected = g.id === activeGroup?.id;
+                  const authorizedCount = g.cameraIds.filter((id) =>
+                    allCameras.some((c) => c.identifier.toLowerCase() === id.toLowerCase())
+                  ).length;
+
                   return (
                     <div
                       key={g.id}
@@ -323,7 +244,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
                       <div className="flex flex-col min-w-0">
                         <span className="truncate">{g.name}</span>
                         <span className="text-xs text-muted-foreground">
-                          {g.cameraIds.length} cameras {g.isSystem ? '• System' : ''}
+                          {authorizedCount} cameras {g.isSystem ? '• System' : ''}
                         </span>
                       </div>
                       {isSelected && <Check className="size-3.5 text-primary shrink-0" />}
@@ -350,7 +271,6 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
             </PopoverContent>
           </Popover>
 
-          {/* Edit current group button */}
           {activeGroup && (
             <Button
               variant="outline"
@@ -367,7 +287,6 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
             </Button>
           )}
 
-          {/* Delete group button (only non-system) */}
           {activeGroup && !activeGroup.isSystem && (
             <Button
               variant="outline"
@@ -381,9 +300,8 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
           )}
         </div>
 
-        {/* Center: Camera Filter & Layout Controls */}
+        {/* Center: Camera Filter & Preview Grid Size */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Segmented Filter: All / Online / Offline */}
           <div className="flex items-center gap-1 bg-muted/40 p-1 rounded-lg border border-border">
             <Button
               variant={cameraFilter === 'all' ? 'default' : 'ghost'}
@@ -394,7 +312,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
                   ? 'bg-primary text-primary-foreground font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
-              title="Show all cameras in group"
+              title="Show all authorised cameras in group"
             >
               <span>All</span>
               <Badge variant="outline" className="text-xs px-1 py-0 font-mono font-normal">
@@ -412,7 +330,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
               }`}
               title="Show online cameras only"
             >
-              <span className="size-1.5 rounded-full bg-emerald-500 shrink-0" />
+              <span className="size-1.5 rounded-full bg-status-success shrink-0" />
               <span>Online</span>
               <Badge variant="outline" className="text-xs px-1 py-0 font-mono font-normal">
                 {onlineCameras.length}
@@ -437,10 +355,9 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
             </Button>
           </div>
 
-          {/* Layout Selector (1, 2, 4, 6 tiles) */}
           <div className="flex items-center gap-1 bg-muted/40 p-1 rounded-lg border border-border">
             <span className="text-xs font-semibold text-muted-foreground px-1.5 hidden 2xl:inline">
-              Layout:
+              Previews:
             </span>
             <Button
               variant={layout === '1' ? 'default' : 'ghost'}
@@ -449,7 +366,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
               className={`h-7 px-2 text-xs gap-1 cursor-pointer ${
                 layout === '1' ? 'bg-primary text-primary-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'
               }`}
-              title="1 tile layout"
+              title="1 tile view"
             >
               <SingleSquare className="size-3.5" />
               <span>1</span>
@@ -461,7 +378,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
               className={`h-7 px-2 text-xs gap-1 cursor-pointer ${
                 layout === '2' ? 'bg-primary text-primary-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'
               }`}
-              title="2 tiles layout"
+              title="2 preview tiles"
             >
               <Columns2 className="size-3.5" />
               <span>2</span>
@@ -473,7 +390,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
               className={`h-7 px-2 text-xs gap-1 cursor-pointer ${
                 layout === '4' ? 'bg-primary text-primary-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'
               }`}
-              title="4 tiles (2x2) layout"
+              title="4 preview tiles"
             >
               <Grid2X2 className="size-3.5" />
               <span>4</span>
@@ -485,7 +402,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
               className={`h-7 px-2 text-xs gap-1 cursor-pointer ${
                 layout === '6' ? 'bg-primary text-primary-foreground font-semibold' : 'text-muted-foreground hover:text-foreground'
               }`}
-              title="6 tiles (3x2) layout"
+              title="6 preview tiles"
             >
               <Grid3X3 className="size-3.5" />
               <span>6</span>
@@ -493,28 +410,25 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
           </div>
         </div>
 
-        {/* Right: Stream Actions (Start all, Stop all, Fullscreen) */}
+        {/* Right: Single Active Stream Guard & Fullscreen */}
         <div className="flex items-center gap-2">
-          {activeStreamingIds.size === 0 ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleStartAll}
-              className="h-9 px-3 text-xs gap-1.5 font-semibold border-border hover:bg-muted text-foreground cursor-pointer"
-            >
-              <Play className="size-3.5 fill-current" />
-              <span>Start all</span>
-            </Button>
-          ) : (
+          {hasActiveSingleStream ? (
             <Button
               variant="destructive"
               size="sm"
-              onClick={handleStopAll}
+              onClick={() => stopStream('user_stopped')}
               className="h-9 px-3 text-xs gap-1.5 font-semibold cursor-pointer"
             >
               <Square className="size-3.5 fill-current" />
-              <span>Stop all ({activeStreamingIds.size})</span>
+              <span>Stop {activeStreamingDeviceId}</span>
             </Button>
+          ) : (
+            <Badge
+              variant="outline"
+              className="h-9 px-3 text-xs font-medium border-border bg-muted/40 text-muted-foreground"
+            >
+              1 live stream max
+            </Badge>
           )}
 
           <Button
@@ -522,7 +436,8 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
             size="sm"
             onClick={handleFullscreenWall}
             className="size-9 p-0 cursor-pointer"
-            title="Fullscreen wall view"
+            title="Fullscreen grid view"
+            aria-label="Fullscreen grid view"
           >
             <Maximize2 className="size-4" />
           </Button>
@@ -541,20 +456,21 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
           </span>
           <span className="text-border">•</span>
           <span>
-            Showing <strong className="font-medium text-foreground">{visibleCameras.length}</strong> of {filteredCameras.length} slots
+            Showing <strong className="font-medium text-foreground">{visibleCameras.length}</strong> of {filteredCameras.length} previews
           </span>
           <span className="text-border">•</span>
-          <span className="inline-flex items-center gap-1 font-medium text-foreground">
+          <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
             <Video className="size-3 text-primary" />
-            Streaming: {activeStreamingIds.size} / 4 active
-            {playingStreamsCount > 0 && playingStreamsCount !== activeStreamingIds.size && (
-              <span className="text-muted-foreground font-normal">({playingStreamsCount} playing)</span>
+            {hasActiveSingleStream ? (
+              <span>Live: {activeStreamingDeviceId} (1 active)</span>
+            ) : (
+              <span>All tiles in preview (0 live)</span>
             )}
           </span>
           {hasMobileDataCamera && (
             <>
               <span className="text-border">•</span>
-              <span className="inline-flex items-center gap-1 text-amber-500 font-medium">
+              <span className="inline-flex items-center gap-1 text-status-warning font-medium">
                 <Radio className="size-3" />
                 Mobile data included
               </span>
@@ -568,38 +484,15 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
         </div>
       </div>
 
-      {/* 3. Spotlight Mode Notification Banner */}
-      {spotlightCameraId && (
-        <div className="flex items-center justify-between p-2.5 px-3 rounded-xl bg-card border border-primary/30 text-xs">
-          <div className="flex items-center gap-2">
-            <Sparkles className="size-4 text-primary" />
-            <span className="font-medium text-foreground">
-              Spotlight View: <strong className="font-semibold text-primary">{spotlightCameraId}</strong>
-            </span>
-            <span className="text-muted-foreground hidden sm:inline">
-              — Focused inspection with secondary group thumbnails
-            </span>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setSpotlightCameraId(null)}
-            className="h-7 px-2.5 text-xs font-semibold gap-1.5 cursor-pointer border-border bg-card hover:bg-muted text-foreground"
-          >
-            Exit spotlight
-          </Button>
-        </div>
-      )}
-
-      {/* 4. Grid Display or Spotlight View */}
+      {/* 3. Preview Grid */}
       {visibleCameras.length === 0 ? (
         <div className="p-12 text-center rounded-xl border border-border bg-card space-y-3">
           {groupCameras.length === 0 ? (
             <>
               <Video className="size-8 text-muted-foreground/40 mx-auto" />
-              <div className="font-semibold text-foreground text-sm">No cameras in this group</div>
+              <div className="font-semibold text-foreground text-sm">No viewable cameras in this group</div>
               <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                Click "Edit group" to select cameras for this view, or choose another group from the dropdown.
+                Click "Edit group" to select authorised cameras for this view, or choose another group.
               </p>
               <Button
                 size="sm"
@@ -644,51 +537,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
             </>
           )}
         </div>
-      ) : spotlightCameraId ? (
-        /* Spotlight Layout: 2/3 prominent tile + 1/3 vertical stack */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className="lg:col-span-8 flex flex-col gap-2">
-            {(() => {
-              const spotCamera = allCameras.find((c) => c.identifier === spotlightCameraId);
-              if (!spotCamera) return null;
-              return (
-                <MonitorTile
-                  camera={spotCamera}
-                  isStreaming={activeStreamingIds.has(spotCamera.identifier)}
-                  hasAudio={audioCameraId === spotCamera.identifier}
-                  isSpotlight={true}
-                  onToggleStream={handleToggleStream}
-                  onToggleAudio={handleToggleAudio}
-                  onToggleSpotlight={handleToggleSpotlight}
-                  onPlaybackStateChange={handlePlaybackStateChange}
-                />
-              );
-            })()}
-          </div>
-
-          <div className="lg:col-span-4 flex flex-col gap-3 max-h-[720px] overflow-y-auto pr-1">
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-1">
-              Other cameras in group
-            </span>
-            {visibleCameras
-              .filter((c) => c.identifier !== spotlightCameraId)
-              .map((camera) => (
-                <MonitorTile
-                  key={camera.identifier}
-                  camera={camera}
-                  isStreaming={activeStreamingIds.has(camera.identifier)}
-                  hasAudio={audioCameraId === camera.identifier}
-                  isSpotlight={false}
-                  onToggleStream={handleToggleStream}
-                  onToggleAudio={handleToggleAudio}
-                  onToggleSpotlight={handleToggleSpotlight}
-                  onPlaybackStateChange={handlePlaybackStateChange}
-                />
-              ))}
-          </div>
-        </div>
       ) : (
-        /* Standard Grid Layout */
         <div
           className={`grid gap-4 ${
             layout === '1'
@@ -704,13 +553,17 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
             <MonitorTile
               key={camera.identifier}
               camera={camera}
-              isStreaming={activeStreamingIds.has(camera.identifier)}
-              hasAudio={audioCameraId === camera.identifier}
-              isSpotlight={false}
-              onToggleStream={handleToggleStream}
-              onToggleAudio={handleToggleAudio}
-              onToggleSpotlight={handleToggleSpotlight}
-              onPlaybackStateChange={handlePlaybackStateChange}
+              isCurrentStreaming={activeStreamingDeviceId === camera.identifier}
+              streamState={streamState}
+              elapsedSeconds={streamStats.elapsedSeconds}
+              isPaused={isPaused}
+              isMuted={isMuted}
+              tileFailure={perCameraFailures[camera.identifier] || null}
+              onStartLive={handleStartLive}
+              onStopLive={() => stopStream('user_stopped')}
+              onTogglePause={togglePlayPause}
+              onToggleMute={toggleMute}
+              onClearFailure={clearCameraFailure}
             />
           ))}
         </div>

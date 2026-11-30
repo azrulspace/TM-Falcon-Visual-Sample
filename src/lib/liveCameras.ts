@@ -2,6 +2,7 @@ import type { DeviceWithRelations, DeviceConnectivityState } from '../types/devi
 import type { LiveCameraCapabilities } from '../types/live.ts';
 import type { FalconEvent } from '../data/events.ts';
 import type { PoleRecord } from '../types/assets.ts';
+import type { LivePermissions } from './permissions.ts';
 import { parseDate, formatRelativeTime, formatAbsoluteMYT } from './dateTime.ts';
 
 /**
@@ -125,6 +126,101 @@ export function filterCamerasOnly<T extends { type: string }>(devices: T[]): T[]
   return devices.filter((d) => d.type === 'Camera');
 }
 
+export interface LiveCameraAccessFilterOptions {
+  allowedSites?: string[] | null;
+  allowedCameraIds?: string[] | null;
+}
+
+/**
+ * Filters cameras down to only those the current user is authorised to view (FR-7).
+ * - Roles without `canWatchLive` (e.g., Viewer) see zero cameras.
+ * - Excludes soft-deleted cameras if marked.
+ * - Applies optional site and camera ID allowlists when supplied.
+ */
+export function filterAuthorizedCameras<
+  T extends {
+    identifier: string;
+    siteName?: string | null;
+    siteId?: string | null;
+    lifecycle?: string | null;
+  }
+>(
+  cameras: T[],
+  permissions: Pick<LivePermissions, 'canWatchLive'>,
+  accessOptions?: LiveCameraAccessFilterOptions
+): T[] {
+  if (!permissions.canWatchLive) {
+    return [];
+  }
+
+  const allowedSitesNorm = accessOptions?.allowedSites
+    ? new Set(accessOptions.allowedSites.map((s) => s.toLowerCase().trim()).filter(Boolean))
+    : null;
+  const allowedIdsNorm = accessOptions?.allowedCameraIds
+    ? new Set(accessOptions.allowedCameraIds.map((id) => id.toLowerCase().trim()).filter(Boolean))
+    : null;
+
+  return cameras.filter((cam) => {
+    if ((cam.lifecycle || '').toLowerCase() === 'deleted') {
+      return false;
+    }
+
+    if (allowedIdsNorm && !allowedIdsNorm.has(cam.identifier.toLowerCase().trim())) {
+      return false;
+    }
+
+    if (allowedSitesNorm) {
+      const siteName = (cam.siteName || '').toLowerCase().trim();
+      const siteId = (cam.siteId || '').toLowerCase().trim();
+      if (!allowedSitesNorm.has(siteName) && !allowedSitesNorm.has(siteId)) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+}
+
+/**
+ * Evaluates whether a camera can attempt live playback and provides a clear reason if not (FR-6).
+ */
+export function getCameraPlayability(
+  device: Pick<DeviceWithRelations, 'lastContactAt' | 'connectivityState' | 'lifecycle'>,
+  capabilities: Pick<LiveCameraCapabilities, 'supportsVideo'>,
+  thresholds: DeviceStateThresholds = DEFAULT_LIVE_STATE_THRESHOLDS,
+  nowInput?: Date
+): { playable: boolean; reason: string | null } {
+  if (device.lifecycle === 'Retired') {
+    return {
+      playable: false,
+      reason: 'Camera is retired and live video is disabled.',
+    };
+  }
+
+  if (!capabilities.supportsVideo) {
+    return {
+      playable: false,
+      reason: 'This camera does not support live video.',
+    };
+  }
+
+  const unified = computeUnifiedDeviceState(
+    device.lastContactAt,
+    device.connectivityState,
+    thresholds,
+    nowInput
+  );
+
+  if (unified.state === 'offline') {
+    return {
+      playable: false,
+      reason: unified.reason,
+    };
+  }
+
+  return { playable: true, reason: null };
+}
+
 /**
  * Derives camera streaming capabilities from device record.
  */
@@ -145,6 +241,11 @@ export function getCameraCapabilities(device: DeviceWithRelations | null | undef
   const model = (device.model || '').toLowerCase();
   const lib = (device.library || '').toLowerCase();
 
+  const supportsVideo =
+    !lib.includes('legacy_snapshot') &&
+    !lib.includes('snapshot_only') &&
+    (device as { supportsVideo?: boolean }).supportsVideo !== false;
+
   const is4G = model.includes('4g') || comps.some((c: string) => c.includes('4g') || c.includes('solar'));
   const hasPtz =
     comps.some((c: string) => c.includes('ptz') || c.includes('pan') || c.includes('tilt')) ||
@@ -157,7 +258,7 @@ export function getCameraCapabilities(device: DeviceWithRelations | null | undef
     device.identifier === 'DEV-001';
 
   return {
-    supportsVideo: true,
+    supportsVideo,
     supportsAudio: true,
     supportsTalk: hasTalk,
     supportsPtz: hasPtz,

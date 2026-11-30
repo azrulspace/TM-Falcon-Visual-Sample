@@ -141,9 +141,11 @@ export const CameraStrip: React.FC<CameraStripProps> = ({
                     handleNext();
                   }
                 }}
-                className={`group flex-shrink-0 w-44 rounded-xl border text-left p-2.5 transition-all cursor-pointer select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
+                className={`group flex-shrink-0 w-52 rounded-xl border text-left p-2.5 transition-all cursor-pointer select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
                   isSelected
                     ? 'border-primary bg-primary/5 ring-1 ring-primary shadow-xs'
+                    : isStreaming
+                    ? 'border-primary bg-card ring-1 ring-primary'
                     : 'border-border bg-card hover:bg-muted/40 hover:border-border'
                 }`}
               >
@@ -163,18 +165,27 @@ export const CameraStrip: React.FC<CameraStripProps> = ({
                     </div>
                   )}
 
-                  {/* Only a small Live badge while streaming */}
-                  {isStreaming && (
+                  {/* Clear Live vs Preview marker (FR-4) */}
+                  {isStreaming ? (
                     <div className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1 bg-destructive text-destructive-foreground text-xs px-1.5 py-0.5 rounded font-bold animate-pulse">
                       <span className="size-1.5 rounded-full bg-white" />
                       <span>LIVE</span>
                     </div>
+                  ) : (
+                    <div className="absolute top-1.5 right-1.5 z-10 bg-card/90 border border-border text-muted-foreground text-xs px-1.5 py-0.5 rounded font-medium">
+                      Preview
+                    </div>
                   )}
                 </div>
 
-                {/* Caption below image: ID & refined status dot */}
-                <div className="flex items-center justify-between gap-1 mb-1 font-sans">
-                  <span className={`font-mono text-xs font-semibold truncate ${isSelected ? 'text-primary' : 'text-foreground'}`}>
+                {/* Camera Name (FR-2) */}
+                <div className={`text-xs font-semibold truncate mb-0.5 font-sans ${isSelected ? 'text-primary' : 'text-foreground'}`}>
+                  {camera.name || camera.identifier}
+                </div>
+
+                {/* Device ID & connectivity dot */}
+                <div className="flex items-center justify-between gap-1 mb-0.5 font-sans">
+                  <span className="font-mono text-xs text-muted-foreground truncate">
                     {camera.identifier}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0" title={unifiedState.reason}>
@@ -193,9 +204,9 @@ export const CameraStrip: React.FC<CameraStripProps> = ({
                   </div>
                 </div>
 
-                {/* Pole name */}
+                {/* Site (FR-2) */}
                 <div className="text-xs text-muted-foreground truncate mb-0.5 font-sans">
-                  {camera.installedPoleId ? `Pole ${camera.installedPoleId}` : 'Unmounted'}
+                  {camera.siteName || 'Unassigned site'}
                 </div>
 
                 {/* Last event relative time in sans */}

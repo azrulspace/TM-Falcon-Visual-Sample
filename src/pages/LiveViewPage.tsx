@@ -5,6 +5,7 @@ import { useEvents } from '@/contexts/EventsContext';
 import { useLiveStream } from '@/contexts/LiveStreamContext';
 import {
   filterCamerasOnly,
+  filterAuthorizedCameras,
   getDefaultCameraId,
   getCameraCapabilities,
   getRecentEventsForCamera,
@@ -40,6 +41,8 @@ import {
   ChevronRight,
   HardDrive,
   Sparkles,
+  ShieldAlert,
+  VideoOff,
 } from 'lucide-react';
 import { useToast } from '@/contexts/ToastContext';
 import { CameraSwitcherCombobox } from '@/components/live/CameraSwitcherCombobox';
@@ -58,14 +61,17 @@ import { PreviewLabSheet } from '@/preview/live/PreviewLabSheet';
 
 export const LiveViewRedirect: React.FC = () => {
   const { richDevices, poles } = useAssets();
+  const { permissions } = useLiveStream();
   const navigate = useNavigate();
 
   useEffect(() => {
-    const cameras = isLivePreviewEnabled()
+    const rawCameras = isLivePreviewEnabled()
       ? getPreviewCameras(richDevices, poles)
       : filterCamerasOnly(richDevices);
+    const cameras = filterAuthorizedCameras(rawCameras, permissions);
+    const lastMode = getLastLiveMode();
+
     if (cameras.length > 0) {
-      const lastMode = getLastLiveMode();
       if (lastMode === 'monitor') {
         const activeGroupId = getActiveGroupId();
         navigate(`/live/monitor/${encodeURIComponent(activeGroupId)}`, { replace: true });
@@ -74,8 +80,11 @@ export const LiveViewRedirect: React.FC = () => {
         const defaultId = getDefaultCameraId(cameras, storedId);
         navigate(`/live/single/${encodeURIComponent(defaultId)}`, { replace: true });
       }
+    } else if (!permissions.canWatchLive) {
+      const activeGroupId = getActiveGroupId();
+      navigate(`/live/monitor/${encodeURIComponent(activeGroupId)}`, { replace: true });
     }
-  }, [richDevices, poles, navigate]);
+  }, [richDevices, poles, permissions, navigate]);
 
   return (
     <div className="flex items-center justify-center min-h-[400px] text-muted-foreground">
@@ -106,8 +115,8 @@ export const LiveViewPage: React.FC<LiveViewPageProps> = ({ mode: explicitMode }
   const {
     activeStreamingDeviceId,
     streamState,
+    permissions,
     startStream,
-    stopStream,
     isStillWatchingPromptOpen,
     inactivityRemainingSeconds,
     confirmStillWatching,
@@ -128,13 +137,13 @@ export const LiveViewPage: React.FC<LiveViewPageProps> = ({ mode: explicitMode }
     return () => window.removeEventListener('falcon-preview-state-changed', handlePreviewChange);
   }, []);
 
-  // All valid cameras (speakers and sensors excluded; uses dynamic preview fixtures when enabled)
+  // All valid cameras filtered strictly to what this user is authorised to view (FR-7)
   const cameras = useMemo(() => {
-    if (isLivePreviewEnabled()) {
-      return getPreviewCameras(richDevices, poles);
-    }
-    return filterCamerasOnly(richDevices);
-  }, [richDevices, poles, previewTick]);
+    const rawCameras = isLivePreviewEnabled()
+      ? getPreviewCameras(richDevices, poles)
+      : filterCamerasOnly(richDevices);
+    return filterAuthorizedCameras(rawCameras, permissions);
+  }, [richDevices, poles, permissions, previewTick]);
 
   // Handle legacy route redirect: /live/:deviceId -> /live/single/:deviceId or /live/monitor
   useEffect(() => {
@@ -239,23 +248,22 @@ export const LiveViewPage: React.FC<LiveViewPageProps> = ({ mode: explicitMode }
     }
   }, [searchParams, currentCamera, activeStreamingDeviceId, streamState, startStream]);
 
-  // Mode switcher handler with stream safety stop
+  // Mode switcher handler preserving single active live stream across views
   const handleSwitchMode = (targetMode: 'single' | 'monitor') => {
     if (targetMode === effectiveMode) return;
-
-    // Safety: stop running streams before switching mode
-    if (streamState === 'live' || streamState === 'connecting') {
-      stopStream('user_stopped');
-      addToast('info', 'Stopped active live stream before switching mode.', 'Stream Stopped');
-    }
 
     setLastLiveMode(targetMode);
     if (targetMode === 'monitor') {
       const activeGid = getActiveGroupId();
       navigate(`/live/monitor/${encodeURIComponent(activeGid)}`);
     } else {
-      const storedId = localStorage.getItem('falcon_last_live_camera') || currentCamera?.identifier || 'DEV-001';
-      navigate(`/live/single/${encodeURIComponent(storedId)}`);
+      const targetCamId =
+        activeStreamingDeviceId ||
+        localStorage.getItem('falcon_last_live_camera') ||
+        currentCamera?.identifier ||
+        cameras[0]?.identifier ||
+        'DEV-001';
+      navigate(`/live/single/${encodeURIComponent(targetCamId)}`);
     }
   };
 
@@ -264,6 +272,32 @@ export const LiveViewPage: React.FC<LiveViewPageProps> = ({ mode: explicitMode }
     navigator.clipboard.writeText(window.location.href);
     addToast('info', `Copied direct link for ${currentCamera?.identifier || 'camera'} to clipboard.`, 'Link Copied');
   };
+
+  if (cameras.length === 0) {
+    return (
+      <div className="flex flex-col gap-5 w-full max-w-[1720px] mx-auto pb-10">
+        <div className="rounded-xl border border-border bg-card p-10 flex flex-col items-center justify-center text-center min-h-[360px]">
+          <div className="size-12 rounded-full bg-muted border border-border flex items-center justify-center mb-3 text-muted-foreground">
+            {permissions.canWatchLive ? (
+              <VideoOff className="size-6 stroke-[1.5]" />
+            ) : (
+              <ShieldAlert className="size-6 text-destructive stroke-[1.5]" />
+            )}
+          </div>
+          <h1 className="text-sm font-semibold text-foreground">
+            {permissions.canWatchLive ? 'No cameras available to view' : 'Access restricted'}
+          </h1>
+          <p className="text-xs text-muted-foreground max-w-md mt-1">
+            {permissions.canWatchLive
+              ? 'There are no cameras assigned that your account is permitted to view.'
+              : permissions.watchDisabledReason || 'You do not have permission to view live cameras.'}
+          </p>
+        </div>
+
+        {isLivePreviewEnabled() && <PreviewLabSheet />}
+      </div>
+    );
+  }
 
   if (effectiveMode === 'single' && !currentCamera) {
     return (
@@ -358,7 +392,7 @@ export const LiveViewPage: React.FC<LiveViewPageProps> = ({ mode: explicitMode }
                 )}
               </div>
               <div className="text-xs text-muted-foreground">
-                Simultaneous multi-camera grid and group management
+                Browse camera previews and watch one live stream at a time
               </div>
             </>
           )}

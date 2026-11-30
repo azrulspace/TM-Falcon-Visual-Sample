@@ -204,11 +204,12 @@ export const LiveControlBar: React.FC<LiveControlBarProps> = ({
             variant="ghost"
             size="sm"
             onClick={handleFullscreen}
-            className="size-8 p-0 text-muted-foreground hover:text-foreground cursor-pointer rounded-lg"
-            title="Enter fullscreen (F)"
-            aria-label="Enter fullscreen"
+            className="h-8 px-2.5 text-xs gap-1.5 text-muted-foreground hover:text-foreground cursor-pointer rounded-lg"
+            title="Expand fullscreen (F)"
+            aria-label="Expand"
           >
             <Maximize2 className="size-4 stroke-[1.5]" />
+            <span className="hidden sm:inline">Expand</span>
           </Button>
         </div>
       </div>
@@ -558,9 +559,17 @@ export const LiveControlBar: React.FC<LiveControlBarProps> = ({
           <PictureInPicture className="size-4" />
         </Button>
 
-        {/* Fullscreen */}
-        <Button variant="ghost" size="sm" onClick={handleFullscreen} className="size-8 p-0 text-muted-foreground hover:text-foreground cursor-pointer" title="Fullscreen (F)">
+        {/* Expand / Fullscreen */}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={handleFullscreen}
+          className="h-8 px-2.5 text-xs gap-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
+          title="Expand fullscreen (F)"
+          aria-label="Expand"
+        >
           <Maximize2 className="size-4" />
+          <span className="hidden xl:inline">Expand</span>
         </Button>
       </div>
     </div>

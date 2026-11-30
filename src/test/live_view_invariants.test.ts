@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import {
   getDefaultCameraId,
   filterCamerasOnly,
+  filterAuthorizedCameras,
   getCameraCapabilities,
+  getCameraPlayability,
   getRecentEventsForCamera,
   getPoleForCamera,
 } from '../lib/liveCameras.ts';
 import { getLivePermissions } from '../lib/permissions.ts';
+import fs from 'node:fs';
+import path from 'node:path';
 
 test('Live View: getDefaultCameraId resolves stored camera when present in list', () => {
   const sample = [
@@ -248,36 +252,109 @@ test('Live View Phase 9: Telemetry data usage formula boundary invariants', () =
   assert.equal(Number.isNaN(oneHourMb), false);
 });
 
-test('Live View Monitor Wall: Start All filters strictly for online cameras and enforces max 4 streams', () => {
-  const sampleCameras = [
-    { identifier: 'DEV-001', connectivityState: 'online' },
-    { identifier: 'DEV-002', connectivityState: 'offline' },
-    { identifier: 'DEV-003', connectivityState: 'online' },
-    { identifier: 'DEV-004', connectivityState: 'offline' },
-    { identifier: 'DEV-005', connectivityState: 'online' },
-    { identifier: 'DEV-006', connectivityState: 'online' },
-    { identifier: 'DEV-007', connectivityState: 'online' },
+test('Live View PM Story (FR-7): filterAuthorizedCameras hides cameras user is not allowed to view', () => {
+  const fleet = [
+    { identifier: 'DEV-001', siteName: 'Teluk Panglima Garang', siteId: 'site-tgp', lifecycle: 'Active' },
+    { identifier: 'DEV-002', siteName: 'Bukit Raja', siteId: 'site-bra', lifecycle: 'Active' },
+    { identifier: 'DEV-003', siteName: 'Teluk Panglima Garang', siteId: 'site-tgp', lifecycle: 'Deleted' },
   ];
 
-  // Visible slots under layout 4
-  const visible = sampleCameras.slice(0, 4); // DEV-001, 002, 003, 004
-  assert.equal(visible.length, 4);
+  const viewerPerms = getLivePermissions('Viewer');
+  assert.equal(filterAuthorizedCameras(fleet, viewerPerms).length, 0, 'Viewer must see zero cameras');
 
-  // Eligible cameras to start
-  const eligible = visible.filter((c) => c.connectivityState === 'online');
+  const operatorPerms = getLivePermissions('Operator');
+  const opVisible = filterAuthorizedCameras(fleet, operatorPerms);
   assert.deepEqual(
-    eligible.map((c) => c.identifier),
-    ['DEV-001', 'DEV-003']
+    opVisible.map((c) => c.identifier),
+    ['DEV-001', 'DEV-002'],
+    'Deleted cameras are excluded for authorised roles'
   );
 
-  // Offline cameras skipped
-  const skipped = visible.length - eligible.length;
-  assert.equal(skipped, 2);
+  const siteScoped = filterAuthorizedCameras(fleet, operatorPerms, {
+    allowedSites: ['Teluk Panglima Garang'],
+  });
+  assert.deepEqual(siteScoped.map((c) => c.identifier), ['DEV-001']);
 
-  // Bandwidth limit: max 4 streams
-  const allOnline = sampleCameras.filter((c) => c.connectivityState === 'online'); // 5 cameras
-  const toStart = allOnline.slice(0, 4);
-  assert.equal(toStart.length, 4);
+  const idScoped = filterAuthorizedCameras(fleet, operatorPerms, {
+    allowedCameraIds: ['DEV-002'],
+  });
+  assert.deepEqual(idScoped.map((c) => c.identifier), ['DEV-002']);
+});
+
+test('Live View PM Story (FR-6): getCameraPlayability surfaces per-camera reasons without affecting healthy cameras', () => {
+  const now = new Date('2026-11-30T09:00:00.000Z');
+  const onlineTs = new Date(now.getTime() - 2 * 60 * 1000).toISOString();
+  const offlineTs = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString();
+
+  const healthyCam: any = {
+    identifier: 'DEV-001',
+    library: 'HIK_OpenAPI',
+    connectivityState: 'online',
+    lastContactAt: onlineTs,
+    lifecycle: 'Active',
+  };
+  const unsupportedCam: any = {
+    identifier: 'DEV-006',
+    library: 'Legacy_Snapshot_Driver',
+    connectivityState: 'online',
+    lastContactAt: onlineTs,
+    lifecycle: 'Active',
+  };
+  const offlineCam: any = {
+    identifier: 'DEV-008',
+    library: 'HIK_OpenAPI',
+    connectivityState: 'offline',
+    lastContactAt: offlineTs,
+    lifecycle: 'Active',
+  };
+  const retiredCam: any = {
+    identifier: 'DEV-099',
+    library: 'HIK_OpenAPI',
+    connectivityState: 'online',
+    lastContactAt: onlineTs,
+    lifecycle: 'Retired',
+  };
+
+  assert.equal(getCameraPlayability(healthyCam, getCameraCapabilities(healthyCam), undefined, now).playable, true);
+
+  const unsupportedRes = getCameraPlayability(unsupportedCam, getCameraCapabilities(unsupportedCam), undefined, now);
+  assert.equal(unsupportedRes.playable, false);
+  assert.match(unsupportedRes.reason || '', /does not support live video/i);
+
+  const offlineRes = getCameraPlayability(offlineCam, getCameraCapabilities(offlineCam), undefined, now);
+  assert.equal(offlineRes.playable, false);
+  assert.match(offlineRes.reason || '', /offline/i);
+
+  const retiredRes = getCameraPlayability(retiredCam, getCameraCapabilities(retiredCam), undefined, now);
+  assert.equal(retiredRes.playable, false);
+  assert.match(retiredRes.reason || '', /retired/i);
+});
+
+test('Live View PM Story (FR-1..FR-5): MonitorWall & MonitorTile enforce single live stream, preview tiles, metadata, and controls', () => {
+  const wallSrc = fs.readFileSync(path.resolve('src/components/live/MonitorWall.tsx'), 'utf-8');
+  const tileSrc = fs.readFileSync(path.resolve('src/components/live/MonitorTile.tsx'), 'utf-8');
+  const pageSrc = fs.readFileSync(path.resolve('src/pages/LiveViewPage.tsx'), 'utf-8');
+
+  // Multi-camera simultaneous streaming removed from MonitorWall
+  assert.doesNotMatch(wallSrc, /Start all/, 'MonitorWall must not offer Start all');
+  assert.doesNotMatch(wallSrc, /activeStreamingIds/, 'MonitorWall must not manage a Set of concurrent streams');
+  assert.doesNotMatch(wallSrc, /Maximum 4 simultaneous streams/, 'Multi-stream policy copy must be removed');
+  assert.match(wallSrc, /useLiveStream/, 'MonitorWall must share single LiveStreamContext stream');
+
+  // FR-2: Camera name, device ID, and site rendered on tiles
+  assert.match(tileSrc, /camera\.name/, 'Tile must display camera name');
+  assert.match(tileSrc, /camera\.identifier/, 'Tile must display device ID');
+  assert.match(tileSrc, /camera\.siteName/, 'Tile must display site');
+
+  // FR-4 & FR-5: Explicit Preview vs LIVE marker + Start, Stop, Expand controls
+  assert.match(tileSrc, />\s*Preview\s*</, 'Preview tiles must be clearly marked as Preview');
+  assert.match(tileSrc, />\s*LIVE\s*</, 'Live tile must be clearly marked LIVE');
+  assert.match(tileSrc, />\s*Start\s*</, 'Tile must provide Start control');
+  assert.match(tileSrc, />\s*Stop\s*</, 'Tile must provide Stop control');
+  assert.match(tileSrc, />\s*Expand\s*</, 'Tile must provide Expand control');
+
+  // FR-7: Page filters cameras through filterAuthorizedCameras
+  assert.match(pageSrc, /filterAuthorizedCameras/, 'LiveViewPage must filter cameras by authorisation');
 });
 
 test('Live View Monitor Wall: Camera filter partitions group into All, Online, and Offline subsets', () => {
