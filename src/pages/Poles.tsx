@@ -27,7 +27,7 @@ import {
 import { getServerNow } from '@/lib/dateTime';
 import { TAG_CONFIG, matchesTags, tagPermissions } from '@/features/tags/model';
 import { tagsPreview, useTagState } from '@/features/tags/store';
-import { assetLinksOf } from '@/features/tags/rules';
+import { assetLinksOf, parseTagParam } from '@/features/tags/rules';
 import { PoleTagFilter, BulkTagsDialog } from '@/features/tags/PoleTagControls';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import type {
@@ -42,7 +42,7 @@ export default function Poles() {
   const navigate = useNavigate();
   const { selectedSite, accountLabel } = useAppContext();
   const tagState = useTagState();
-  const [tagIds, setTagIds] = useState<string[]>(() => tagsPreview ? searchParams.getAll('tag') : []);
+  const [tagIds, setTagIds] = useState<string[]>(() => tagsPreview ? [...new Set([...parseTagParam(searchParams.get('tags')), ...searchParams.getAll('tag')])] : []);
   const [tagMode, setTagMode] = useState<'any' | 'all'>(() => searchParams.get('tagMatch') === 'all' ? 'all' : searchParams.get('tagMatch') === 'any' ? 'any' : TAG_CONFIG.defaultMatch);
   const [bulkTags, setBulkTags] = useState<{operation:'add'|'remove';assets:string[]} | null>(null);
   const {
@@ -106,7 +106,7 @@ export default function Poles() {
       activeKpi,
       defaultSite: selectedSite,
     });
-    tagIds.forEach(id => params.append('tag', id));
+    if (tagIds.length) params.set('tags', tagIds.join(','));
     if (tagIds.length && tagMode !== TAG_CONFIG.defaultMatch) params.set('tagMatch', tagMode);
     if (params.toString() !== window.location.search.slice(1)) setSearchParams(params, { replace: true });
     const fullUrl =

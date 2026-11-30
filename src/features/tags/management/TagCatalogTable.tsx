@@ -243,7 +243,7 @@ export function TagCatalogTable({
                   {rows.map((row) => {
                     const isSelected = selection.includes(row.id);
                     return (
-                      <tr key={row.id} data-tag-row={row.id} className={cn('h-12 transition-colors', isSelected ? 'bg-primary/10' : 'hover:bg-muted/40')}>
+                      <tr key={row.id} data-tag-row={row.id} className={cn('h-12 transition-colors', isSelected ? 'bg-primary/10' : 'hover:bg-muted')}>
                         {canManage && (
                           <td className="relative px-2 py-2">
                             {isSelected && <div className="absolute inset-y-0 left-0 w-0.5 bg-primary" />}

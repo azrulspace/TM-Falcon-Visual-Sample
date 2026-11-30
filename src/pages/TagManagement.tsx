@@ -10,7 +10,8 @@ import { PreviewNotice } from '@/features/tags/PreviewNotice';
 import { tagsPreview } from '@/features/tags/store';
 import { TagCatalogTable, type CatalogAction, type CatalogQuery } from '@/features/tags/management/TagCatalogTable';
 import { TagManagementDialogs } from '@/features/tags/management/TagManagementDialogs';
-import type { TagSortKey } from '@/features/tags/types';
+import { TagHistoryTable, type HistoryQuery } from '@/features/tags/management/TagHistoryTable';
+import type { AuditAction, TagSortKey } from '@/features/tags/types';
 
 const SORT_KEYS: TagSortKey[] = ['name', 'source', 'assets', 'events', 'status', 'updated'];
 
@@ -61,6 +62,16 @@ export default function TagManagement() {
     dir: params.get('dir') === 'desc' ? 'desc' : 'asc',
     page: Math.max(1, Number(params.get('page')) || 1),
     size: TAG_CFG.pageSizeOptions.includes(Number(params.get('size')) as 10) ? Number(params.get('size')) : TAG_CFG.defaultPageSize,
+  };
+
+  const historyQuery: HistoryQuery = {
+    action: (params.get('action') ?? '') as AuditAction | '',
+    user: params.get('user') ?? '',
+    from: params.get('from') ?? '',
+    to: params.get('to') ?? '',
+    tag: params.get('tag') ?? '',
+    page: query.page,
+    size: query.size,
   };
 
   const update = useCallback(
@@ -149,8 +160,8 @@ export default function TagManagement() {
           />
         </div>
       ) : (
-        <div role="tabpanel" id="tag-panel-history" aria-labelledby="tag-tab-history" className="rounded-xl border border-border bg-card p-5 text-xs text-muted-foreground">
-          History arrives in the next phase.
+        <div role="tabpanel" id="tag-panel-history" aria-labelledby="tag-tab-history">
+          <TagHistoryTable query={historyQuery} onQuery={update} loadState={load} />
         </div>
       )}
 
