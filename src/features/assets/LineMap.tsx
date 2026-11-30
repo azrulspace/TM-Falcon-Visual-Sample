@@ -24,6 +24,7 @@ export function LineMap({
   fitKey,
   marker,
   onPickLine,
+  focus,
   label,
   className,
 }: {
@@ -31,8 +32,10 @@ export function LineMap({
   /** The view fits the lines again when this changes. */
   fitKey: string;
   marker?: { lat: number; lng: number; colour: string } | null;
-  /** Called with the line under the pointer and the clicked point. */
-  onPickLine?: (id: string, point: { lat: number; lng: number }) => void;
+  /** Called with every line under the pointer, topmost first, and the clicked point. */
+  onPickLine?: (ids: string[], point: { lat: number; lng: number }) => void;
+  /** Centres the view here instead of fitting all lines. */
+  focus?: { lat: number; lng: number; zoom: number } | null;
   label: string;
   className?: string;
 }) {
@@ -75,7 +78,11 @@ export function LineMap({
         type: 'line',
         source: 'lines',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': ['get', 'colour'], 'line-width': ['get', 'width'] },
+        paint: {
+          'line-color': ['get', 'colour'],
+          // Thinner when zoomed out, so a whole site stays readable.
+          'line-width': ['interpolate', ['linear'], ['zoom'], 12, ['*', ['get', 'width'], 0.3], 16, ['get', 'width']],
+        },
       });
       setReady(true);
     });
@@ -90,8 +97,8 @@ export function LineMap({
         ],
         { layers: ['lines'] },
       );
-      const id = hit[0]?.properties?.id as string | undefined;
-      if (id) pickRef.current(id, { lat: event.lngLat.lat, lng: event.lngLat.lng });
+      const ids = [...new Set(hit.map((feature) => String(feature.properties?.id)))];
+      if (ids.length) pickRef.current(ids, { lat: event.lngLat.lat, lng: event.lngLat.lng });
     });
     const observer = new ResizeObserver(() => map.resize());
     observer.observe(containerRef.current);
@@ -118,12 +125,19 @@ export function LineMap({
   }, [ready, lines]);
 
   const linesRef = useRef(lines);
+  const focusRef = useRef(focus);
   useEffect(() => {
     linesRef.current = lines;
+    focusRef.current = focus;
   });
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
+    const target = focusRef.current;
+    if (target) {
+      map.jumpTo({ center: [target.lng, target.lat], zoom: target.zoom });
+      return;
+    }
     const points = linesRef.current.flatMap((line) => line.points);
     if (!points.length) return;
     const bounds = points.reduce((box, point) => box.extend(point), new maplibregl.LngLatBounds(points[0], points[0]));

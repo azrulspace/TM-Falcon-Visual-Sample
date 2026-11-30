@@ -3,7 +3,7 @@ import { PlainHeader, SortHeader, TableEmpty, TableError, TableLoading, TablePag
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 
-export interface RecordColumn<T, K extends string> {
+export interface RecordColumn<T, K extends string = never> {
   key: string;
   label: string;
   /** Sortable columns name their sort key. */

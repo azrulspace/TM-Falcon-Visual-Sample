@@ -1,7 +1,7 @@
 /** Pure Assets rules: permissions, validation, filtering, sorting, URL state and audit text. */
 import type { UserRole } from '../../lib/permissions.ts';
-import { ASSET_CFG, ASSET_MESSAGES, NO_STATE } from './config.ts';
-import type { Asset, AssetAudit, AssetErrorCode, AssetInput, AssetsSnapshot, Cable, Category, FeatureState } from './types.ts';
+import { ASSET_CFG, ASSET_MESSAGES, CATEGORY_COLOURS, CATEGORY_ICON_KEYS, NEPS_STATE_CODES, NO_STATE, PROTECTION_CABLE_CODE } from './config.ts';
+import type { Asset, AssetAudit, AssetErrorCode, AssetInput, AssetsSnapshot, Cable, Category, FeatureState, PassiveProtection, ProtectionInput } from './types.ts';
 
 export class AssetsError extends Error {
   code: AssetErrorCode;
@@ -301,4 +301,92 @@ export function editAction(fields: string[]): AssetAudit['action'] {
   if (fields.length === 1 && fields[0] === 'Feature state') return 'state_changed';
   if (fields.includes('Site')) return 'moved';
   return 'updated';
+}
+
+/** Calendar date such as "Nov 19, 2026". It has no time, so no zone shift applies. */
+export function formatCalendarDate(value: string): string {
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? 'Not set' : new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(date);
+}
+
+/** Today in Malaysia as year month day. */
+export const todayMYT = (now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+
+export const formatLength = (metres: number) => `${Number(metres.toFixed(1)).toLocaleString('en-US')} m`;
+
+/** The span caption in the staging form, such as FDCBL, FD6 and its length. */
+export const spanName = (cable: Pick<Cable, 'spanLabel' | 'code'>) => cable.spanLabel ?? cable.code;
+
+export type ProtectionErrors = Partial<Record<'span' | 'lengthM' | 'installedAt' | 'note', string>>;
+
+export function validateProtection(cable: Cable | undefined, input: ProtectionInput, spanLengthM: number, today: string): ProtectionErrors {
+  const errors: ProtectionErrors = {};
+  if (!cable || cable.deleted || cable.siteId !== input.siteId) errors.span = ASSET_MESSAGES.noSpan;
+  else if (cable.categoryCode !== PROTECTION_CABLE_CODE) errors.span = ASSET_MESSAGES.wrongSpan;
+  if (input.lengthM === null || !Number.isFinite(input.lengthM) || input.lengthM <= 0) errors.lengthM = ASSET_MESSAGES.noLength;
+  // Compared to one decimal, the precision the span length is shown with.
+  else if (!errors.span && input.lengthM > Math.round(spanLengthM * 10) / 10) errors.lengthM = ASSET_MESSAGES.longLength;
+  const parsed = new Date(`${input.installedAt}T00:00:00Z`);
+  if (!/^\d{4}\D\d{2}\D\d{2}$/.test(input.installedAt) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== input.installedAt || input.installedAt > today)
+    errors.installedAt = ASSET_MESSAGES.badDate;
+  if (input.note.length > ASSET_CFG.noteMaxLength) errors.note = ASSET_MESSAGES.noteTooLong;
+  return errors;
+}
+
+export function queryProtections(records: PassiveProtection[], query: Pick<ListQuery, 'search' | 'siteId' | 'status'>, cableCode: (id: string) => string): PassiveProtection[] {
+  const needle = query.search.trim().toLowerCase();
+  return sortByCode(
+    records.filter(
+      (record) =>
+        record.deleted === (query.status === 'deleted') &&
+        (!query.siteId || record.siteId === query.siteId) &&
+        (!needle || [record.code, record.spanLabel, cableCode(record.cableId)].some((text) => text.toLowerCase().includes(needle))),
+    ),
+  );
+}
+
+export type CategoryErrors = Partial<Record<'name' | 'colour' | 'icon', string>>;
+
+export function validateCategory(categories: Category[], code: string, change: Pick<Category, 'name' | 'colour' | 'icon'>): CategoryErrors {
+  const errors: CategoryErrors = {};
+  const current = categories.find((category) => category.code === code);
+  const name = normalizeText(change.name);
+  if (!name) errors.name = ASSET_MESSAGES.categoryName;
+  else if (name.length > ASSET_CFG.categoryNameMaxLength) errors.name = ASSET_MESSAGES.categoryNameTooLong;
+  else if (categories.some((other) => other.code !== code && other.kind === current?.kind && other.name.toLowerCase() === name.toLowerCase())) errors.name = ASSET_MESSAGES.nameUsed;
+  if (!(CATEGORY_COLOURS as readonly string[]).includes(change.colour)) errors.colour = ASSET_MESSAGES.badColour;
+  if (!(CATEGORY_ICON_KEYS as readonly string[]).includes(change.icon)) errors.icon = 'Pick an icon from the list.';
+  return errors;
+}
+
+export type StateErrors = Partial<Record<'code' | 'name' | 'order', string>>;
+
+export function validateFeatureState(states: FeatureState[], input: FeatureState, existingCode?: string): StateErrors {
+  const errors: StateErrors = {};
+  const code = input.code.trim().toUpperCase();
+  const name = normalizeText(input.name);
+  if (!existingCode) {
+    if (!code) errors.code = ASSET_MESSAGES.codeEmpty;
+    else if (code.length > ASSET_CFG.stateCodeMaxLength) errors.code = ASSET_MESSAGES.stateCodeTooLong;
+    else if (states.some((state) => state.code.toUpperCase() === code) || code === NO_STATE.toUpperCase()) errors.code = ASSET_MESSAGES.codeDuplicate;
+  }
+  if (!name) errors.name = ASSET_MESSAGES.nameEmpty;
+  else if (name.length > ASSET_CFG.stateNameMaxLength) errors.name = ASSET_MESSAGES.stateNameTooLong;
+  else if (states.some((state) => state.code !== existingCode && state.name.toLowerCase() === name.toLowerCase())) errors.name = ASSET_MESSAGES.nameUsed;
+  if (!Number.isInteger(input.order) || input.order < 1) errors.order = ASSET_MESSAGES.stateOrder;
+  return errors;
+}
+
+/** Why a feature state cannot be deleted, or nothing. Soft deleted records still count as use. */
+export function featureStateBlock(snapshot: Pick<AssetsSnapshot, 'assets' | 'cables'>, state: FeatureState): string | undefined {
+  if (NEPS_STATE_CODES.includes(state.code)) return ASSET_MESSAGES.nepsState;
+  const assets = snapshot.assets.filter((asset) => asset.featureStateCode === state.code);
+  const cables = snapshot.cables.filter((cable) => cable.featureStateCode === state.code);
+  if (!assets.length && !cables.length) return undefined;
+  const active = [
+    [assets.filter((asset) => !asset.deleted).length, 'asset'] as const,
+    [cables.filter((cable) => !cable.deleted).length, 'cable'] as const,
+  ].filter(([count]) => count > 0);
+  if (!active.length) return `${state.name} is used by deleted records and cannot be deleted.`;
+  return `${state.name} is used by ${active.map(([count, noun]) => countLabel(count, noun)).join(' and ')} and cannot be deleted.`;
 }

@@ -21,6 +21,8 @@ test('Tag, site and asset screens use the project style contract', () => {
     'src/pages/AssetFormPage.tsx',
     'src/pages/CableRegister.tsx',
     'src/pages/CableRecordPage.tsx',
+    'src/pages/ProtectionRegister.tsx',
+    'src/pages/ProtectionFormPage.tsx',
     'src/components/common/FormFields.tsx',
     'src/components/common/DiscardChangesDialog.tsx',
     'src/pages/TagManagement.tsx',

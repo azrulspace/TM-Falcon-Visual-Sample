@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ASSETS_STORAGE_KEY, ASSET_MESSAGES, NO_STATE } from '../features/assets/config.ts';
 import { cableLine, lineLengthM } from '../features/assets/geometry.ts';
+import { parseZipName, reviewFile, validateZips } from '../features/assets/importRules.ts';
 import { baseData, createLocalAssetsAdapter, createMemoryAssetsAdapter, parseAssetsDocument } from '../features/assets/localAdapter.ts';
 import { generateAssets } from '../features/assets/mockData.ts';
 import { AssetsError, DEFAULT_LIST_QUERY, buildListParams, countRecords, getAssetRegisterPermissions, parseListQuery, queryRecords, stateLabel, validateAsset } from '../features/assets/rules.ts';
@@ -153,4 +154,83 @@ test('only changes are stored, they survive a reload and reach a second tab', as
   assert.equal(Object.keys(stored.assets).length, 1);
   assert.ok(first.read()!.length < 40_000, `document is ${first.read()!.length} characters`);
   assert.equal(createLocalAssetsAdapter({ storage: first, latencyMs: 0 }).getSnapshot().assetById.get(leaf.id)?.deleted, true);
+});
+
+test('passive protection sits on distribution spans only', async () => {
+  const api = createMemoryAssetsAdapter({ now: () => new Date('2026-11-30T10:00:00+08:00') });
+  const roller = api.getSnapshot().protections[0];
+  const base = { typeCode: 'ROL', siteId: roller.siteId, cableId: roller.cableId, lat: roller.lat, lng: roller.lng, lengthM: 2, installedAt: '2026-11-30', note: '' };
+  const feeder = api.getSnapshot().cables.find((cable) => cable.categoryCode === 'FCBL' && cable.siteId === roller.siteId)!;
+  await assert.rejects(api.createProtection({ ...base, cableId: feeder.id }), { message: ASSET_MESSAGES.wrongSpan });
+  await assert.rejects(api.createProtection({ ...base, cableId: '' }), { message: ASSET_MESSAGES.noSpan });
+  await assert.rejects(api.createProtection({ ...base, lengthM: 0 }), { message: ASSET_MESSAGES.noLength });
+  await assert.rejects(api.createProtection({ ...base, lengthM: 511 }), { message: ASSET_MESSAGES.longLength });
+  await assert.rejects(api.createProtection({ ...base, installedAt: '2026-12-01' }), { message: ASSET_MESSAGES.badDate });
+  await assert.rejects(api.createProtection({ ...base, installedAt: '2026-02-30' }), { message: ASSET_MESSAGES.badDate });
+  const created = await api.createProtection({ ...base, lengthM: 510.6 });
+  assert.equal(created.code.slice(4), '0004');
+  await api.deleteProtection(created.id);
+  await api.restoreProtection(created.id);
+  assert.deepEqual(api.getSnapshot().audit.map((entry) => entry.action), ['restored', 'deleted', 'created']);
+});
+
+test('category names are unique within a kind', async () => {
+  const api = createMemoryAssetsAdapter();
+  await assert.rejects(api.saveCategory('RT', { name: 'fiber distribution point', colour: 'purple', icon: 'server' }), { message: ASSET_MESSAGES.nameUsed });
+  await assert.rejects(api.saveCategory('RT', { name: ' ', colour: 'purple', icon: 'server' }), { message: ASSET_MESSAGES.categoryName });
+  await assert.rejects(api.saveCategory('RT', { name: 'Terminal', colour: 'pink', icon: 'server' }), { message: ASSET_MESSAGES.badColour });
+  const saved = await api.saveCategory('RT', { name: 'Feeder Cable', colour: 'red', icon: 'box' });
+  assert.deepEqual([saved.code, saved.kind, saved.name], ['RT', 'Asset', 'Feeder Cable']);
+  api.setRole('Operator', 'Operator (sample)');
+  assert.equal(await code(api.saveCategory('RT', saved)), 'forbidden');
+});
+
+test('feature state rules', async () => {
+  const api = createMemoryAssetsAdapter();
+  await assert.rejects(api.saveFeatureState({ code: 'asb', name: 'New', order: 1 }), { message: ASSET_MESSAGES.codeDuplicate });
+  await assert.rejects(api.saveFeatureState({ code: 'NEW', name: 'test', order: 1 }), { message: ASSET_MESSAGES.nameUsed });
+  await assert.rejects(api.saveFeatureState({ code: 'NEW', name: 'New', order: 1.5 }), { message: ASSET_MESSAGES.stateOrder });
+  await api.saveFeatureState({ code: 'new', name: 'New', order: 1 });
+  await api.saveFeatureState({ code: 'ignored', name: 'Renamed', order: 1000 }, 'NEW');
+  assert.equal(api.getSnapshot().featureStates.at(-1)?.code, 'NEW');
+  await assert.rejects(api.deleteFeatureState('ASB'), { message: ASSET_MESSAGES.nepsState });
+  await assert.rejects(api.deleteFeatureState('PAB'), { message: `${api.getSnapshot().featureStates.find((state) => state.code === 'PAB')!.name} is used by 2 assets and cannot be deleted.` });
+  await api.deleteFeatureState('NEW');
+  assert.ok(!api.getSnapshot().featureStates.some((state) => state.code === 'NEW'));
+});
+
+test('zip rules and the deterministic review', () => {
+  const name = 'BIG_NEPS_FDCBL_DATA_SB_BRA_TPG_line.zip';
+  assert.deepEqual(parseZipName(name), { layer: 'FDCBL', siteCodes: ['BRA', 'TPG'] });
+  assert.equal(validateZips([{ name: 'a.txt', size: 1 }]), ASSET_MESSAGES.zipOnly);
+  assert.equal(validateZips(Array.from({ length: 11 }, () => ({ name, size: 1 }))), ASSET_MESSAGES.tooManyZips);
+  assert.equal(validateZips([{ name, size: 201 * 1024 * 1024 }]), ASSET_MESSAGES.zipsTooLarge);
+  assert.equal(validateZips([{ name: 'Meeting Notes.zip', size: 1 }]), ASSET_MESSAGES.oneShapefile);
+  assert.equal(validateZips([{ name, size: 1 }]), undefined);
+  const review = reviewFile(name);
+  assert.deepEqual(review, reviewFile(name));
+  assert.ok(review.added <= 6 && review.updated <= 4 && review.unchanged >= 5 && review.unchanged <= 30 && review.rejected <= 8);
+  assert.equal(review.rejectedRows.length, review.rejected);
+});
+
+test('an import writes records once confirmed, and a failed one writes nothing', async () => {
+  const api = createMemoryAssetsAdapter();
+  const names = ['BIG_NEPS_FDP_DATA_SB_BRA_TPG.zip', 'BIG_NEPS_JNT_DATA_SB_BRA_TPG.zip'];
+  const sites = { BRA: BUKIT_RAJA_SITE_ID, TPG: DEFAULT_SITE_ID };
+  const before = countRecords(api.getSnapshot());
+  await assert.rejects(api.runImport({ fileNames: names, sites: { BRA: BUKIT_RAJA_SITE_ID } }), { message: ASSET_MESSAGES.noImportSite });
+  api.injectFailure('fail');
+  await assert.rejects(api.runImport({ fileNames: names, sites }), { message: ASSET_MESSAGES.importFailed });
+  assert.equal(api.getSnapshot().imports[0].status, 'Failed');
+  assert.deepEqual(countRecords(api.getSnapshot()), before);
+  await api.cancelImport(names);
+  assert.equal(api.getSnapshot().imports[0].status, 'Cancelled');
+  const job = await api.runImport({ fileNames: names, sites });
+  const after = countRecords(api.getSnapshot());
+  const total = (counts: Record<string, number>) => Object.values(counts).reduce((sum, value) => sum + value, 0);
+  assert.equal(total(after.assetsBySite) - total(before.assetsBySite), reviewFile(names[0]).added);
+  assert.equal(total(after.cablesBySite) - total(before.cablesBySite), reviewFile(names[1]).added);
+  assert.equal((after.assetsByState.PPF ?? 0) - (before.assetsByState.PPF ?? 0), reviewFile(names[0]).added);
+  assert.equal(job.added, reviewFile(names[0]).added + reviewFile(names[1]).added);
+  assert.equal(api.getSnapshot().audit.filter((entry) => entry.entityType !== 'import' && entry.action === 'imported').length, job.added + job.updated);
 });

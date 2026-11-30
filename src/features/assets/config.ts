@@ -9,9 +9,24 @@ export const ASSET_CFG = {
   slowNetworkLatencyMs: 2000,
   /** Roles that may add, edit, delete and restore assets, cables and passive protection. */
   editorRoles: ['Admin', 'Operator'] as readonly string[],
+  categoryNameMaxLength: 40,
+  stateCodeMaxLength: 10,
+  stateNameMaxLength: 60,
+  importMaxFiles: 10,
+  importMaxTotalBytes: 200 * 1024 * 1024,
   /** Roles that may change Categories, Feature states and Import. */
   adminRoles: ['Admin'] as readonly string[],
 } as const;
+
+/** Colour keys and icon keys a category may use. */
+export const CATEGORY_COLOURS = ['purple', 'blue', 'teal', 'aqua', 'orange', 'amber', 'slate', 'green', 'red'] as const;
+export const CATEGORY_ICON_KEYS = ['server', 'archive', 'circleDot', 'cable', 'gitMerge', 'route', 'cylinder', 'box', 'antenna', 'shield', 'mapPin'] as const;
+export const CATEGORY_ORDER = ['RT', 'FDC', 'FDP', 'FCBL', 'FDCBL', 'JNT', 'TRUNK', 'ROL'] as const;
+/** Passive protection sits on distribution cables only. */
+export const PROTECTION_CABLE_CODE = 'FDCBL';
+export const PROTECTION_TYPE_CODES = ['ROL'] as const;
+/** Feature states the NEPS data load relies on. They cannot be deleted. */
+export const NEPS_STATE_CODES: readonly string[] = ['ASB', 'UC', 'MOD', 'PAD', 'PPF'];
 
 export const ASSETS_STORAGE_KEY = 'falcon.assets.v1';
 export const ASSETS_SCHEMA_VERSION = 1;
@@ -42,4 +57,25 @@ export const ASSET_MESSAGES = {
   cableNotFound: 'Cable not found',
   unknownSite: 'This site no longer exists.',
   notAvailable: 'Not available yet',
+  noSpan: 'Pick a span on the map.',
+  wrongSpan: 'Pick a Distribution Cable (FDCBL) span.',
+  noLength: 'Enter a length.',
+  longLength: 'Length cannot be longer than the span.',
+  badDate: 'Enter a valid date.',
+  protectionNotFound: 'Protection not found',
+  categoryName: 'Enter a name.',
+  categoryNameTooLong: `Category names can have up to ${ASSET_CFG.categoryNameMaxLength} characters.`,
+  nameUsed: 'This name is already used.',
+  badColour: 'Pick a colour from the list.',
+  stateCodeTooLong: `Codes can have up to ${ASSET_CFG.stateCodeMaxLength} characters.`,
+  stateNameTooLong: `Names can have up to ${ASSET_CFG.stateNameMaxLength} characters.`,
+  stateOrder: 'Enter a whole number of 1 or more.',
+  nepsState: 'Used by the NEPS data load.',
+  zipOnly: 'Only .zip files are accepted.',
+  tooManyZips: `You can upload up to ${ASSET_CFG.importMaxFiles} zips.`,
+  zipsTooLarge: 'The total size is over 200 MB.',
+  oneShapefile: 'Each zip must hold one shapefile.',
+  importFailed: 'The import failed. Nothing was written.',
+  importNotFound: 'Import not found',
+  noImportSite: 'Choose a site for every site code.',
 } as const;

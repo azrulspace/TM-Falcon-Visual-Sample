@@ -20,3 +20,6 @@ export function isRegisterPath(path: string): boolean {
 
 export const assetPath = (id: string) => `/assets/${encodeURIComponent(id)}`;
 export const cablePath = (id: string) => `/cables/${encodeURIComponent(id)}`;
+export const rollerPath = (id: string) => `/assets/rollers/${encodeURIComponent(id)}`;
+export const rollerMapPath = (id: string) => `/assets/maps?layer=rollers&id=${encodeURIComponent(id)}`;
+export const importPath = (id: string) => `/assets/import/${encodeURIComponent(id)}`;

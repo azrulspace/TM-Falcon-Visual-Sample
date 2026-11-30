@@ -8,7 +8,7 @@ import { useAppContext } from '@/contexts/AppContext';
 import { useSimulatedLoad } from '@/hooks/useSimulatedLoad';
 import { useSites } from '@/features/sites/hooks';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
-import { countRecords, getAssetRegisterPermissions, queryRecords, stateLabel, type ListQuery } from './rules';
+import { countRecords, getAssetRegisterPermissions, queryProtections, queryRecords, stateLabel, type ListQuery } from './rules';
 import { assetsApi, useAssetsSnapshot } from './store';
 
 /** Site names for lists, forms and details, from the one Sites register. */
@@ -41,6 +41,15 @@ function useRecordQuery<K extends 'assets' | 'cables'>(kind: K, query: ListQuery
 /** Assets that match the list query, filtered and sorted, before paging. */
 export const useAssets = (query: ListQuery) => useRecordQuery('assets', query) as ReturnType<typeof useAssetsSnapshot>['assets'];
 export const useCables = (query: ListQuery) => useRecordQuery('cables', query) as ReturnType<typeof useAssetsSnapshot>['cables'];
+
+export function usePassiveProtections(query: Pick<ListQuery, 'search' | 'siteId' | 'status'>) {
+  const { protections, cableById } = useAssetsSnapshot();
+  return useMemo(() => queryProtections(protections, query, (id) => cableById.get(id)?.code ?? ''), [protections, cableById, query]);
+}
+
+export const useProtection = (id: string | undefined) => useAssetsSnapshot().protections.find((item) => item.id === id);
+
+export const useImports = () => useAssetsSnapshot().imports;
 
 export const useAsset = (id: string | undefined) => {
   const { assetById } = useAssetsSnapshot();

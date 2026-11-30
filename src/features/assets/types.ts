@@ -91,6 +91,36 @@ export interface ImportJob {
   unchanged: number;
   rejected: number;
   rejectedRows: RejectedRow[];
+  /** Counts per file. Older jobs only carry totals. */
+  files?: ImportFileResult[];
+}
+
+export interface ImportFileResult {
+  name: string;
+  /** Category code the file holds, from its name. */
+  layer: string;
+  added: number;
+  updated: number;
+  unchanged: number;
+  rejected: number;
+}
+
+export interface ImportPlan {
+  fileNames: string[];
+  /** Site code in the file names, mapped to the chosen site id. */
+  sites: Record<string, string>;
+}
+
+export interface ProtectionInput {
+  typeCode: string;
+  siteId: string;
+  cableId: string;
+  lat: number;
+  lng: number;
+  lengthM: number | null;
+  /** Calendar date, year month day. */
+  installedAt: string;
+  note: string;
 }
 
 export type AuditEntity = 'asset' | 'cable' | 'protection' | 'category' | 'featureState' | 'import';
@@ -177,6 +207,19 @@ export interface AssetsApi {
   updateCable(id: string, input: CableInput): Promise<Cable>;
   deleteCable(id: string): Promise<void>;
   restoreCable(id: string): Promise<Cable>;
+
+  createProtection(input: ProtectionInput): Promise<PassiveProtection>;
+  updateProtection(id: string, input: ProtectionInput): Promise<PassiveProtection>;
+  deleteProtection(id: string): Promise<void>;
+  restoreProtection(id: string): Promise<PassiveProtection>;
+
+  saveCategory(code: string, change: Pick<Category, 'name' | 'colour' | 'icon'>): Promise<Category>;
+  /** Creates a feature state, or changes the one with `existingCode`. The code never changes. */
+  saveFeatureState(state: FeatureState, existingCode?: string): Promise<FeatureState>;
+  deleteFeatureState(code: string): Promise<void>;
+
+  runImport(plan: ImportPlan): Promise<ImportJob>;
+  cancelImport(fileNames: string[]): Promise<ImportJob>;
 
   // Prototype only
   simulateRead(): Promise<void>;

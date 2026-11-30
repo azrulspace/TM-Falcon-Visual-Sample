@@ -6,9 +6,10 @@
 import { createMemoryTextStorage, type TextStorage } from '../../lib/jsonStorage.ts';
 import type { UserRole } from '../../lib/permissions.ts';
 import { buildSitesSeed } from '../sites/seed.ts';
-import { ASSETS_SCHEMA_VERSION, ASSETS_STORAGE_KEY, ASSET_CFG, ASSET_MESSAGES } from './config.ts';
-import { cableLine, lineMidpoint } from './geometry.ts';
-import { SEED_CATEGORIES, SEED_FEATURE_STATES, generateAssets, generateCables, seedImports, seedProtections, seededId } from './mockData.ts';
+import { ASSETS_SCHEMA_VERSION, ASSETS_STORAGE_KEY, ASSET_CATEGORY_CODES, ASSET_CFG, ASSET_MESSAGES } from './config.ts';
+import { parseZipName, reviewFile, siteCodesOf } from './importRules.ts';
+import { cableLine, lineLengthM, lineMidpoint } from './geometry.ts';
+import { SEED_CATEGORIES, SEED_FEATURE_STATES, generateAssets, generateCables, seedImports, seedProtections, hashText, protectionCode, seededId, seededRandom } from './mockData.ts';
 import {
   AssetsError,
   activeChildren,
@@ -16,13 +17,21 @@ import {
   describeFields,
   describeParentBlock,
   editAction,
+  featureStateBlock,
+  formatCalendarDate,
+  formatLength,
+  spanName,
+  todayMYT,
+  validateCategory,
+  validateFeatureState,
+  validateProtection,
   getAssetRegisterPermissions,
   normalizeText,
   sortByCode,
   stateLabel,
   validateAsset,
 } from './rules.ts';
-import type { Asset, AssetAudit, AssetFailureKind, AssetInput, AssetsApi, AssetsDocument, AssetsSnapshot, Cable, CableInput } from './types.ts';
+import type { Asset, AssetAudit, AssetFailureKind, AssetInput, AssetsApi, AssetsDocument, AssetsSnapshot, Cable, CableInput, Category, FeatureState, ImportJob, PassiveProtection, ProtectionInput } from './types.ts';
 
 export interface BaseData {
   assets: Asset[];
@@ -40,6 +49,8 @@ export interface LocalAssetsOptions {
   base?: () => BaseData;
   /** Current site names for audit text. Defaults to the seeded names. */
   siteName?: (id: string) => string;
+  /** Site centre points for line shapes. Defaults to the seeded sites. */
+  siteCentre?: (id: string) => { lat: number; lng: number } | undefined;
   now?: () => Date;
   latencyMs?: number;
 }
@@ -94,6 +105,8 @@ export function createLocalAssetsAdapter(options: LocalAssetsOptions): AssetsApi
   const latency = options.latencyMs ?? ASSET_CFG.simulatedLatencyMs;
   const seededNames = new Map(buildSitesSeed(new Date(0)).sites.map((site) => [site.id, site.name]));
   const siteName = options.siteName ?? ((id: string) => seededNames.get(id) ?? id);
+  const seededCentres = new Map(buildSitesSeed(new Date(0)).sites.map((site) => [site.id, { lat: site.lat, lng: site.lng }]));
+  const siteCentre = (id: string) => options.siteCentre?.(id) ?? seededCentres.get(id) ?? { lat: 2.92239, lng: 101.45717 };
   let failure: AssetFailureKind = 'none';
   let role: UserRole = 'Admin';
   let actor = 'Admin (sample)';
@@ -176,9 +189,23 @@ export function createLocalAssetsAdapter(options: LocalAssetsOptions): AssetsApi
       replaceDocument(stored);
       throw new AssetsError('conflict', ASSET_MESSAGES.conflict);
     }
+    return write(change);
+  }
+
+  /** Applies a change to a copy of the document and stores it in one write. */
+  function write<T>(change: (draft: AssetsDocument, view: AssetsSnapshot) => T): T {
     const view = getSnapshot();
     const source = current();
-    const draft: AssetsDocument = { ...source, assets: { ...source.assets }, cables: { ...source.cables }, audit: [...source.audit] };
+    const draft: AssetsDocument = {
+      ...source,
+      assets: { ...source.assets },
+      cables: { ...source.cables },
+      protections: [...source.protections],
+      categories: [...source.categories],
+      featureStates: [...source.featureStates],
+      imports: [...source.imports],
+      audit: [...source.audit],
+    };
     const result = change(draft, view);
     draft.revision = source.revision + 1;
     draft.lastWriteAt = now().toISOString();
@@ -250,6 +277,100 @@ export function createLocalAssetsAdapter(options: LocalAssetsOptions): AssetsApi
     return saved;
   }
 
+  const spanLength = (cable: Cable) => cable.lengthM ?? lineLengthM(cableLine(cable, siteCentre(cable.homeSiteId)));
+
+  const describeProtection = (view: AssetsSnapshot, item: PassiveProtection) => ({
+    Site: siteName(item.siteId),
+    Span: `${view.cableById.get(item.cableId)?.categoryCode ?? ''} ${item.spanLabel}`.trim(),
+    Length: formatLength(item.lengthM),
+    'Installation date': formatCalendarDate(item.installedAt),
+    Note: item.note || 'Not set',
+  });
+
+  function findProtection(view: AssetsSnapshot, id: string): PassiveProtection {
+    const item = view.protections.find((entry) => entry.id === id);
+    if (!item) throw new AssetsError('not_found', ASSET_MESSAGES.protectionNotFound);
+    return item;
+  }
+
+  function protectionFields(view: AssetsSnapshot, input: ProtectionInput) {
+    const cable = view.cableById.get(input.cableId);
+    const first = Object.values(validateProtection(cable, input, cable ? spanLength(cable) : 0, todayMYT(now())))[0];
+    if (first) throw new AssetsError('validation', first);
+    return { ...input, lengthM: input.lengthM!, note: input.note.trim(), spanLabel: spanName(cable!) };
+  }
+
+  const putProtection = (draft: AssetsDocument, item: PassiveProtection) => {
+    draft.protections = draft.protections.map((entry) => (entry.id === item.id ? item : entry));
+    return item;
+  };
+
+  function setProtectionDeleted(draft: AssetsDocument, item: PassiveProtection, deleted: boolean) {
+    if (item.deleted === deleted) return item;
+    audit(draft, { action: deleted ? 'deleted' : 'restored', entityType: 'protection', entityId: item.id });
+    return putProtection(draft, { ...item, deleted, updatedAt: now().toISOString() });
+  }
+
+  function addJob(draft: AssetsDocument, job: Omit<ImportJob, 'id' | 'at' | 'userName'>): ImportJob {
+    const saved: ImportJob = { id: seededId('import', nextNumber()), at: now().toISOString(), userName: actor.replace(' (sample)', ''), ...job };
+    draft.imports.unshift(saved);
+    audit(draft, { action: 'imported', entityType: 'import', entityId: saved.id });
+    return saved;
+  }
+
+  const emptyCounts = { added: 0, updated: 0, unchanged: 0, rejected: 0, rejectedRows: [] };
+
+  /** Adds up to six records per file and marks the updated ones, all in the one draft. */
+  function applyImport(draft: AssetsDocument, view: AssetsSnapshot, fileNames: string[], sites: Record<string, string>): ImportJob {
+    const results = fileNames.map(reviewFile);
+    const batch = nextNumber().toString(36).toUpperCase();
+    const at = now().toISOString();
+    results.forEach((result, fileIndex) => {
+      const codes = parseZipName(result.name).siteCodes;
+      const isAsset = (ASSET_CATEGORY_CODES as readonly string[]).includes(result.layer);
+      const random = seededRandom(hashText(`${result.name}:${batch}`));
+      for (let index = 0; index < result.added; index += 1) {
+        const siteCode = codes[index % codes.length];
+        const siteId = sites[siteCode];
+        const centre = siteCentre(siteId);
+        const code = `${siteCode}_IMP${batch}_${fileIndex + 1}_${String(index + 1).padStart(2, '0')}`;
+        const common = { code, name: code, categoryCode: result.layer, siteId, featureStateCode: 'PPF', note: '', updatedAt: at, deleted: false };
+        if (isAsset) {
+          const asset: Asset = { id: seededId('asset', nextNumber()), ...common, parentId: null, lat: Number((centre.lat + (random() - 0.5) * 0.02).toFixed(6)), lng: Number((centre.lng + (random() - 0.5) * 0.02).toFixed(6)) };
+          draft.assets[asset.id] = asset;
+          audit(draft, { action: 'imported', entityType: 'asset', entityId: asset.id });
+        } else {
+          const id = seededId('cable', nextNumber());
+          const cable: Cable = { id, ...common, className: null, sourceId: String(hashText(id)), spanLabel: result.layer === 'FDCBL' ? `FD${index + 1}` : null, lengthM: null, homeSiteId: siteId };
+          draft.cables[cable.id] = cable;
+          audit(draft, { action: 'imported', entityType: 'cable', entityId: cable.id });
+        }
+      }
+      const targets = new Set(codes.map((siteCode) => sites[siteCode]));
+      const existing: Array<Asset | Cable> = isAsset ? view.assets : view.cables;
+      existing
+        .filter((record) => !record.deleted && record.categoryCode === result.layer && targets.has(record.siteId))
+        .slice(0, result.updated)
+        .forEach((record) => {
+          const updated = { ...record, updatedAt: at };
+          if (isAsset) draft.assets[record.id] = updated as Asset;
+          else draft.cables[record.id] = updated as Cable;
+          audit(draft, { action: 'imported', entityType: isAsset ? 'asset' : 'cable', entityId: record.id });
+        });
+    });
+    const sum = (key: 'added' | 'updated' | 'unchanged' | 'rejected') => results.reduce((total, result) => total + result[key], 0);
+    return addJob(draft, {
+      fileNames,
+      status: 'Completed',
+      added: sum('added'),
+      updated: sum('updated'),
+      unchanged: sum('unchanged'),
+      rejected: sum('rejected'),
+      rejectedRows: results.flatMap((result) => result.rejectedRows),
+      files: results.map(({ rejectedRows: _rows, ...file }) => file),
+    });
+  }
+
   return {
     available: true,
     getSnapshot,
@@ -309,6 +430,99 @@ export function createLocalAssetsAdapter(options: LocalAssetsOptions): AssetsApi
       }),
 
     restoreCable: (id) => mutate((draft, view) => setDeleted(draft, 'cable', findCable(view, id), false)),
+
+    createProtection: (input) =>
+      mutate((draft, view) => {
+        const numbers = view.protections.filter((item) => item.typeCode === input.typeCode).map((item) => Number(item.code.slice(-4)));
+        const item: PassiveProtection = {
+          id: seededId('protection', nextNumber()),
+          code: protectionCode(input.typeCode, Math.max(0, ...numbers) + 1),
+          ...protectionFields(view, input),
+          updatedAt: now().toISOString(),
+          deleted: false,
+        };
+        draft.protections.push(item);
+        audit(draft, { action: 'created', entityType: 'protection', entityId: item.id });
+        return item;
+      }),
+
+    updateProtection: (id, input) =>
+      mutate((draft, view) => {
+        const item = findProtection(view, id);
+        const next = { ...item, ...protectionFields(view, input) };
+        const changes = changedFields(describeProtection(view, item), describeProtection(view, next));
+        const moved = item.lat !== next.lat || item.lng !== next.lng || item.cableId !== next.cableId;
+        if (!changes && !moved) return item;
+        audit(draft, { action: 'updated', entityType: 'protection', entityId: id, ...changes });
+        return putProtection(draft, { ...next, updatedAt: now().toISOString() });
+      }),
+
+    deleteProtection: (id) =>
+      mutate((draft, view) => {
+        setProtectionDeleted(draft, findProtection(view, id), true);
+      }),
+
+    restoreProtection: (id) => mutate((draft, view) => setProtectionDeleted(draft, findProtection(view, id), false)),
+
+    saveCategory: (code, change) =>
+      mutate((draft, view) => {
+        const category = view.categories.find((item) => item.code === code);
+        if (!category) throw new AssetsError('not_found', ASSET_MESSAGES.noCategory);
+        const first = Object.values(validateCategory(view.categories, code, change))[0];
+        if (first) throw new AssetsError(first === ASSET_MESSAGES.nameUsed ? 'duplicate' : 'validation', first);
+        const next: Category = { ...category, name: normalizeText(change.name), colour: change.colour, icon: change.icon };
+        const fields = (item: Category) => ({ Name: item.name, Colour: item.colour, Icon: item.icon });
+        const changes = changedFields(fields(category), fields(next));
+        if (!changes) return category;
+        draft.categories = draft.categories.map((item) => (item.code === code ? next : item));
+        audit(draft, { action: 'updated', entityType: 'category', entityId: code, ...changes });
+        return next;
+      }, 'admin'),
+
+    saveFeatureState: (input, existingCode) =>
+      mutate((draft, view) => {
+        const previous = view.featureStates.find((state) => state.code === existingCode);
+        if (existingCode && !previous) throw new AssetsError('not_found', ASSET_MESSAGES.noFeatureState);
+        const first = Object.values(validateFeatureState(view.featureStates, input, existingCode))[0];
+        if (first) throw new AssetsError(first === ASSET_MESSAGES.codeDuplicate || first === ASSET_MESSAGES.nameUsed ? 'duplicate' : 'validation', first);
+        const next: FeatureState = { code: existingCode ?? input.code.trim().toUpperCase(), name: normalizeText(input.name), order: input.order };
+        const fields = (state: FeatureState) => ({ Name: state.name, Order: String(state.order) });
+        if (previous) {
+          const changes = changedFields(fields(previous), fields(next));
+          if (!changes) return previous;
+          draft.featureStates = draft.featureStates.map((state) => (state.code === next.code ? next : state));
+          audit(draft, { action: 'updated', entityType: 'featureState', entityId: next.code, ...changes });
+        } else {
+          draft.featureStates.push(next);
+          audit(draft, { action: 'created', entityType: 'featureState', entityId: next.code, after: fields(next) });
+        }
+        return next;
+      }, 'admin'),
+
+    deleteFeatureState: (code) =>
+      mutate((draft, view) => {
+        const state = view.featureStates.find((item) => item.code === code);
+        if (!state) throw new AssetsError('not_found', ASSET_MESSAGES.noFeatureState);
+        const blocked = featureStateBlock(view, state);
+        if (blocked) throw new AssetsError('in_use', blocked);
+        draft.featureStates = draft.featureStates.filter((item) => item.code !== code);
+        audit(draft, { action: 'deleted', entityType: 'featureState', entityId: code, before: { Name: state.name } });
+      }, 'admin'),
+
+    async runImport({ fileNames, sites }) {
+      if (!getAssetRegisterPermissions(role).canAdmin) throw new AssetsError('forbidden', ASSET_MESSAGES.forbidden);
+      if (!fileNames.length || siteCodesOf(fileNames).some((code) => !sites[code])) throw new AssetsError('validation', ASSET_MESSAGES.noImportSite);
+      if (failure === 'fail') {
+        // The failed attempt is recorded, and nothing else is written.
+        failure = 'none';
+        await wait();
+        write((draft) => addJob(draft, { fileNames, status: 'Failed', ...emptyCounts }));
+        throw new AssetsError('failure', ASSET_MESSAGES.importFailed);
+      }
+      return mutate((draft, view) => applyImport(draft, view, fileNames, sites), 'admin');
+    },
+
+    cancelImport: (fileNames) => mutate((draft) => addJob(draft, { fileNames, status: 'Cancelled', ...emptyCounts }), 'admin'),
 
     async simulateRead() {
       await wait();

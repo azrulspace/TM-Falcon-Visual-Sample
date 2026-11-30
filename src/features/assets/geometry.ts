@@ -13,21 +13,26 @@ export function lineLengthM(line: LinePoint[]): number {
   return total;
 }
 
+/** Spacing of the imagined street grid, in degrees (about seventy metres). */
+const STREET = 0.00065;
+
 /**
- * The line of a cable around its home site. The shape depends on the cable id only, so moving
- * the record to another site never changes it.
+ * The line of a cable around its home site, following a street like grid. The shape depends on
+ * the cable id only, so moving the record to another site never changes it.
  */
 export function cableLine(cable: Pick<Cable, 'id' | 'lengthM'>, home: { lat: number; lng: number }): LinePoint[] {
   const random = seededRandom(hashText(cable.id));
-  const start: LinePoint = [home.lng + (random() - 0.5) * 0.034, home.lat + (random() - 0.5) * 0.026];
+  const snap = (offset: number) => Math.round(offset / STREET) * STREET;
+  const start: LinePoint = [home.lng + snap((random() - 0.5) * 0.06), home.lat + snap((random() - 0.5) * 0.048)];
   const points: LinePoint[] = [start];
-  let heading = random() * Math.PI * 2;
-  const steps = 2 + Math.floor(random() * 4);
+  let eastward = random() < 0.5;
+  const direction = [random() < 0.5 ? 1 : -1, random() < 0.5 ? 1 : -1];
+  const steps = 1 + Math.floor(random() * 3);
   for (let index = 0; index < steps; index += 1) {
-    heading += (random() - 0.5) * 1.4;
     const [lng, lat] = points[points.length - 1];
-    const reach = 0.0008 + random() * 0.0022;
-    points.push([lng + Math.cos(heading) * reach, lat + Math.sin(heading) * reach]);
+    const reach = STREET * (1 + Math.floor(random() * 2));
+    points.push(eastward ? [lng + direction[0] * reach, lat] : [lng, lat + direction[1] * reach]);
+    eastward = !eastward;
   }
   if (!cable.lengthM) return points;
   // Stretch or shrink around the start so the line measures the recorded length.

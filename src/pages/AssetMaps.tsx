@@ -43,6 +43,8 @@ import { AssetMapInspector } from '@/components/asset-maps/AssetMapInspector';
 import { TagFilterPanel } from '@/features/tags/TagFilter';
 import { taggedAssetIds } from '@/features/tags/rules';
 import { tagsPreview, useTagState } from '@/features/tags/store';
+import { withRegisterFeatures } from '@/features/assets/mapFeatures';
+import { assetsPreview, useAssetsSnapshot } from '@/features/assets/store';
 import { renameBySeededName } from '@/features/sites/rules';
 import { seededSiteNames } from '@/features/sites/seed';
 import { useSitesState } from '@/features/sites/store';
@@ -112,16 +114,28 @@ export default function AssetMaps() {
   }, []);
 
   const sitesDoc = useSitesState();
+  const register = useAssetsSnapshot();
   // Source dataset (real staging by default, benchmark 321 set only in explicit Preview data mode)
   const allFeatures = useMemo(() => {
     if (isForcedEmpty || isErrorState) return [];
     const features = isPreviewMode ? getPreviewBenchmarkAssetMapFeatures() : getStagingAssetMapFeatures();
     // Features follow the site register, so a renamed site keeps its features.
-    return renameBySeededName(features, sitesDoc, SEEDED_SITE_NAMES);
-  }, [isPreviewMode, isForcedEmpty, isErrorState, retryNonce, sitesDoc]);
+    const named = renameBySeededName(features, sitesDoc, SEEDED_SITE_NAMES);
+    if (!assetsPreview) return named;
+    return withRegisterFeatures(named, register, (id) => sitesDoc.sites.find((site) => site.id === id)?.name ?? 'Deleted site');
+  }, [isPreviewMode, isForcedEmpty, isErrorState, retryNonce, sitesDoc, register]);
 
-  // Initial URL state parsed once on mount
-  const initialUrlRef = useRef(parseAssetMapUrlParams(searchParams.toString()));
+  // Initial URL state parsed once on mount. A passive protection link arrives as layer and id.
+  const [linkedRoller] = useState(() =>
+    searchParams.get('layer') === 'rollers' ? register.protections.find((item) => item.id === searchParams.get('id') && !item.deleted) : undefined,
+  );
+  const initialUrlRef = useRef(
+    (() => {
+      const parsed = parseAssetMapUrlParams(searchParams.toString());
+      if (searchParams.get('layer') !== 'rollers') return parsed;
+      return { ...parsed, layers: { ...parsed.layers, passiveProtection: true, ROL: true }, feature: linkedRoller?.code ?? parsed.feature };
+    })(),
+  );
 
   const [layers, setLayers] = useState<AssetMapLayerState>(() => {
     const base = initialUrlRef.current.layers;

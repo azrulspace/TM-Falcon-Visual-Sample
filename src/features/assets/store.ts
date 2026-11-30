@@ -16,6 +16,7 @@ export const assetsApi: AssetsApi = assetsPreview
   ? createLocalAssetsAdapter({
       storage: createBrowserTextStorage(ASSETS_STORAGE_KEY),
       siteName: (id) => sitesApi.getSite(id)?.name ?? 'Deleted site',
+      siteCentre: (id) => sitesApi.getSite(id),
     })
   : readOnlyAssetsApi;
 

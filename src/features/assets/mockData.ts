@@ -237,6 +237,9 @@ export function generateCables(): Cable[] {
   }));
 }
 
+/** Roller codes keep the staging form: the category code, a hyphen and four digits. */
+export const protectionCode = (typeCode: string, number: number) => `${typeCode}-${pad(number, 4)}`;
+
 /** The two rollers staging lists, placed on their distribution spans. */
 export function seedProtections(cables: Cable[], pointOn: (cable: Cable) => { lat: number; lng: number }): PassiveProtection[] {
   const span = (code: string) => cables.find((cable) => cable.code === code)!;
@@ -244,7 +247,7 @@ export function seedProtections(cables: Cable[], pointOn: (cable: Cable) => { la
     const cable = span(cableCode);
     return {
       id: seededId('protection', Number(number)),
-      code: `ROL-${number}`,
+      code: protectionCode('ROL', Number(number)),
       typeCode: 'ROL',
       siteId: cable.siteId,
       cableId: cable.id,
