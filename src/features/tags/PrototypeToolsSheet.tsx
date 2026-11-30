@@ -11,6 +11,8 @@ import { formatConnectionChecks } from './connectionChecks';
 import { useTagSession, useTagStorageStatus, useTags } from './hooks';
 import { tagErrorMessage } from './rules';
 import { tagsApi } from './store';
+import { AssetsTools } from '@/features/assets/AssetsTools';
+import { assetsApi, assetsPreview } from '@/features/assets/store';
 import { SitesTools } from '@/features/sites/SitesTools';
 import { sitesApi, sitesPreview } from '@/features/sites/store';
 import type { ConnectionCheckResult, FailureKind } from './types';
@@ -118,7 +120,7 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-[420px]">
         <SheetHeader>
           <SheetTitle>Prototype tools</SheetTitle>
-          <SheetDescription>Tag and site data are saved in this browser only. These tools exist for demos and reviews.</SheetDescription>
+          <SheetDescription>Tag, site and asset data are saved in this browser only. These tools exist for demos and reviews.</SheetDescription>
         </SheetHeader>
 
         <Section title="Role">
@@ -151,7 +153,8 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
               onClick={() => {
                 tagsApi.resetToSeed();
                 sitesApi.resetToSeed();
-                addToast('success', 'Tag and site data reset to the seed.');
+                assetsApi.resetToSeed();
+                addToast('success', 'Tag, site and asset data reset to the seed.');
               }}
             >
               Reset data to seed
@@ -223,6 +226,8 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
           </dl>
           {status.notice && <p className="text-xs text-muted-foreground">{status.notice}</p>}
         </Section>
+
+        {assetsPreview && <AssetsTools />}
 
         {sitesPreview && <SitesTools />}
 

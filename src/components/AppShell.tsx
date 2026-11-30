@@ -41,6 +41,7 @@ import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { canSeeNavItem } from '@/config/navAccess';
 import { useSites } from '@/features/sites/hooks';
 import { useAssets } from '@/contexts/AssetsContext';
+import { assetsPreview } from '@/features/assets/store';
 import { sitesPreview } from '@/features/sites/store';
 import { tagsPreview } from '@/features/tags/store';
 import { PrototypeToolsSheet } from '@/features/tags/PrototypeToolsSheet';
@@ -619,7 +620,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                     <span>Jalan Bandar Lama demo</span>
                     {previewDataMode && <span className="text-[10px] text-primary">✓</span>}
                   </DropdownMenuItem>
-                  {(tagsPreview || sitesPreview) && (
+                  {(tagsPreview || sitesPreview || assetsPreview) && (
                     <DropdownMenuItem onClick={() => setPrototypeToolsOpen(true)} className="cursor-pointer text-xs">
                       <span>Prototype tools</span>
                     </DropdownMenuItem>
@@ -714,7 +715,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
 
         {/* Global Search Dialog */}
         <GlobalSearchCommand open={searchOpen} onOpenChange={setSearchOpen} />
-        {(tagsPreview || sitesPreview) && <PrototypeToolsSheet open={prototypeToolsOpen} onOpenChange={setPrototypeToolsOpen} />}
+        {(tagsPreview || sitesPreview || assetsPreview) && <PrototypeToolsSheet open={prototypeToolsOpen} onOpenChange={setPrototypeToolsOpen} />}
 
         {/* Main Body with Sidebar + Viewport */}
         <div className="flex flex-1 min-h-0 overflow-hidden relative">

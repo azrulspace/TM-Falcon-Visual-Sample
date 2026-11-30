@@ -1,3 +1,5 @@
+import { AssetsBootstrap } from './features/assets/AssetsBootstrap';
+import { assetsPreview } from './features/assets/store';
 import Sites from './pages/Sites';
 import SiteNew from './pages/SiteNew';
 import SiteEdit from './pages/SiteEdit';
@@ -68,6 +70,7 @@ export default function App() {
               <AssetsProvider>
                 {tagsPreview && <PreviewTagBootstrap />}
                 {sitesPreview && <SitesBootstrap />}
+                {assetsPreview && <AssetsBootstrap />}
                 <LiveStreamProvider>
                   <TooltipProvider>
                     <Routes>
