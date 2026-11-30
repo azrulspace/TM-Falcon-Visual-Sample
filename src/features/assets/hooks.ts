@@ -38,7 +38,13 @@ function useRecordQuery<K extends 'assets' | 'cables'>(kind: K, query: ListQuery
   const site = useSiteLabel();
   const { label } = useFeatureStates();
   const records = snapshot[kind];
-  return useMemo(() => queryRecords<(typeof records)[number]>(records, query, { site, featureState: label }, also), [records, query, site, label, also]);
+  const tags = useTagState();
+  // Only a sort by tags depends on the tag layer.
+  const tagSort = query.sort === 'tags' ? tags : null;
+  return useMemo(() => {
+    const tagCount = tagSort ? (id: string) => assetLinksOf(tagSort, id).length : undefined;
+    return queryRecords<(typeof records)[number]>(records, query, { site, featureState: label, tagCount }, also);
+  }, [records, query, site, label, also, tagSort]);
 }
 
 /** The tag and risk filters, read from the one tag layer. A merged tag in an address means its survivor. */

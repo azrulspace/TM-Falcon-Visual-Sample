@@ -229,12 +229,19 @@ export function getKpiCounts(
 export function sortEvents(
   events: FalconEvent[],
   key: string,
-  direction: 'asc' | 'desc'
+  direction: 'asc' | 'desc',
+  /** Number of tags of an event, for sorting by the Tags column. */
+  tagCount: (id: string) => number = () => 0
 ): FalconEvent[] {
   return [...events].sort((a, b) => {
     let result = 0;
 
-    if (key === 'priority') {
+    if (key === 'tags') {
+      const difference = tagCount(a.id) - tagCount(b.id);
+      // Equal counts keep the newest first in both directions.
+      if (!difference) return parseInt(b.id.replace(/\D/g, ''), 10) - parseInt(a.id.replace(/\D/g, ''), 10);
+      result = difference;
+    } else if (key === 'priority') {
       const rankA = PRIORITY_RANK[a.priority] || 99;
       const rankB = PRIORITY_RANK[b.priority] || 99;
       result = rankA - rankB;

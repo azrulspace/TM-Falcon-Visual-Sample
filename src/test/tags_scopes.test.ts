@@ -85,3 +85,12 @@ test('sorting by number of scopes', async () => {
   assert.deepEqual(rows.map((row) => row.scopes.length), [...rows.map((row) => row.scopes.length)].sort());
   assert.ok(api.listTags('', { scope: 'Event' }).items.every((row) => row.scopes.includes('Event')));
 });
+
+test('both tables sort by number of tags', () => {
+  const assets = createMemoryAssetsAdapter().getSnapshot();
+  const seed = buildSeed(new Date('2026-11-30T03:00:00Z'));
+  const sorted = queryRecords(assets.assets, { ...DEFAULT_LIST_QUERY, sort: 'tags', direction: 'desc' }, { site: (id) => id, featureState: () => '', tagCount: (id) => assetLinksOf(seed, id).length });
+  assert.deepEqual(sorted.slice(0, 2).map((row) => assetLinksOf(seed, row.id).length), [20, 19]);
+  const inbox = sortEvents(events, 'tags', 'desc', (id) => eventLinksOf(seed, id).length);
+  assert.deepEqual(inbox.slice(0, 3).map((event) => eventLinksOf(seed, event.id).length), [20, 19, 17]);
+});

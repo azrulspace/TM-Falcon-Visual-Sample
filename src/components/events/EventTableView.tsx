@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
 import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
+import { EventTagCell } from '@/features/tags/TagCell';
 import { EventTagsDialog } from '@/features/tags/event/EventTagsCard';
 import { useCan } from '@/features/tags/hooks';
 import { tagsApi, tagsPreview } from '@/features/tags/store';
@@ -250,9 +251,13 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
 
               {/* Tags: fixed width, so adding a tag never moves the other columns */}
               {showTagsColumn && (
-                <th scope="col" className={cn('text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-3 w-[210px] min-w-[210px]', isTablet ? 'table-cell' : 'hidden xl:table-cell')}>
-                  Tags
-                </th>
+                <SortHeader
+                  label="Tags"
+                  sortKey="tags"
+                  className={cn('w-[224px] min-w-[224px]', isTablet ? 'table-cell' : 'hidden xl:table-cell')}
+                  sortConfig={sortConfig}
+                  onSort={onSort}
+                />
               )}
 
               {/* Device & Asset combined in tablet mode (160px) or separate Device (120px) */}
@@ -399,7 +404,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               <Activity className="size-2.5" />
                               <span>{formatEventSourceLabel(event.source)}</span>
                             </span>
-                            {tagsPreview && !isTablet && <EventTagSummary eventId={event.id} className="mt-1" />}
+                            {tagsPreview && !isTablet && <div className="mt-1"><EventTagCell eventId={event.id} /></div>}
                           </div>
                         </div>
                       </div>
@@ -427,8 +432,8 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                   )}
 
                   {showTagsColumn && (
-                    <td className={cn('py-2 px-3 w-[210px] min-w-[210px] max-w-[210px]', isTablet ? 'table-cell' : 'hidden xl:table-cell')}>
-                      <EventTagSummary eventId={event.id} emptyLabel="No tags" />
+                    <td className={cn('py-2 px-3 w-[224px] min-w-[224px] max-w-[224px]', isTablet ? 'table-cell' : 'hidden xl:table-cell')}>
+                      <EventTagCell eventId={event.id} />
                     </td>
                   )}
 

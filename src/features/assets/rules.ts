@@ -35,7 +35,7 @@ export const sortByCode = <T extends { code: string; id: string }>(records: T[])
 
 export const normalizeText = (value: string) => value.trim().replace(/\s+/g, ' ');
 
-export type ListSortKey = 'code' | 'name' | 'category' | 'className' | 'site' | 'featureState';
+export type ListSortKey = 'code' | 'name' | 'category' | 'className' | 'site' | 'featureState' | 'tags';
 
 export interface ListQuery {
   search: string;
@@ -74,7 +74,7 @@ export const DEFAULT_LIST_QUERY: ListQuery = {
   pageSize: ASSET_CFG.pageSize,
 };
 
-const SORT_KEYS: ListSortKey[] = ['code', 'name', 'category', 'className', 'site', 'featureState'];
+const SORT_KEYS: ListSortKey[] = ['code', 'name', 'category', 'className', 'site', 'featureState', 'tags'];
 const PAGE_SIZES = [10, 25, 50, 100];
 
 /**
@@ -149,7 +149,12 @@ interface Listed {
 export function queryRecords<T extends Listed>(
   records: T[],
   query: ListQuery,
-  labels: { site: (id: string) => string; featureState: (code: string | null) => string },
+  labels: {
+    site: (id: string) => string;
+    featureState: (code: string | null) => string;
+    /** Number of tags of a record, for sorting by the Tags column. */
+    tagCount?: (id: string) => number;
+  },
   /** A further condition, such as the tag and risk filters of the asset list. */
   also?: (record: T) => boolean,
 ): T[] {
@@ -166,7 +171,12 @@ export function queryRecords<T extends Listed>(
       (!also || also(record)),
   );
   if (query.sort === 'code') return query.direction === 'asc' ? matches : matches.reverse();
-  const value: Record<Exclude<ListSortKey, 'code'>, (record: T) => string> = {
+  const sign = query.direction === 'asc' ? 1 : -1;
+  if (query.sort === 'tags') {
+    const count = labels.tagCount ?? (() => 0);
+    return matches.sort((a, b) => (count(a.id) === count(b.id) ? 0 : count(a.id) > count(b.id) ? sign : -sign));
+  }
+  const value: Record<Exclude<ListSortKey, 'code' | 'tags'>, (record: T) => string> = {
     name: (record) => record.name,
     category: (record) => record.categoryCode,
     className: (record) => record.className ?? '',
@@ -174,7 +184,6 @@ export function queryRecords<T extends Listed>(
     featureState: (record) => labels.featureState(record.featureStateCode),
   };
   const read = value[query.sort];
-  const sign = query.direction === 'asc' ? 1 : -1;
   // The sort is stable, so equal values stay in code order.
   return matches.sort((a, b) => sign * compareText(read(a), read(b)));
 }

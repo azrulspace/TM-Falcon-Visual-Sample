@@ -15,7 +15,7 @@ import type { Asset } from '@/features/assets/types';
 import { AddAssetTagsDialog } from '@/features/tags/asset/AssetTagsCard';
 import { RiskReviewDialog } from '@/features/tags/asset/AssetRiskCard';
 import { AssetRiskBadge } from '@/features/tags/asset/AssetRiskBadge';
-import { AssetTagSummary } from '@/features/tags/asset/AssetTagSummary';
+import { AssetTagCell } from '@/features/tags/TagCell';
 import { BulkTagsDialog } from '@/features/tags/asset/BulkTagsDialog';
 import { useCan, useTags } from '@/features/tags/hooks';
 import { resolveUrlTagIds } from '@/features/tags/rules';
@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils';
 const restore = (asset: Asset) => assetsApi.restoreAsset(asset.id);
 
 const TAG_COLUMNS: RegisterColumn<Asset>[] = [
-  { key: 'tags', label: 'Tags', render: (asset) => <AssetTagSummary asset={asset.id} /> },
+  { key: 'tags', label: 'Tags', sort: 'tags', className: 'w-[216px]', render: (asset) => <AssetTagCell assetId={asset.id} /> },
   { key: 'risk', label: 'Risk', render: (asset) => <AssetRiskBadge assetId={asset.id} /> },
 ];
 

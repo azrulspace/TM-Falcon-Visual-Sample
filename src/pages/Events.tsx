@@ -22,7 +22,7 @@ import { filterEvents, sortEvents, exportEventsToCsv, type EventFilterState } fr
 import { getEventsForPole } from '@/data/poleSelectors';
 import { TAG_CFG } from '@/features/tags/config';
 import { PreviewNotice } from '@/features/tags/PreviewNotice';
-import { parseTagParam, resolveUrlTagIds, taggedEventIds } from '@/features/tags/rules';
+import { eventLinksOf, parseTagParam, resolveUrlTagIds, taggedEventIds } from '@/features/tags/rules';
 import { tagsPreview, useTagState } from '@/features/tags/store';
 import { UnknownTagsNotice } from '@/features/tags/TagFilter';
 import { useSites } from '@/features/sites/hooks';
@@ -343,8 +343,8 @@ export default function Events() {
 
   const filteredEvents = useMemo(() => {
     const matched = filterEvents(events, filterState);
-    return sortEvents(matched, sortConfig.key, sortConfig.direction);
-  }, [events, filterState, sortConfig]);
+    return sortEvents(matched, sortConfig.key, sortConfig.direction, (id) => eventLinksOf(tagDoc, id).length);
+  }, [events, filterState, sortConfig, tagDoc]);
 
   // 7. Multi-Row Selection
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
