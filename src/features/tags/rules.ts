@@ -301,6 +301,12 @@ export function resolveUrlTagIds(doc: TagsDocument, ids: string[]) {
   return { valid, ignored };
 }
 
+/** Where a usage count leads (integration contract, section 3.10 item 3). */
+export function tagUsageHref(kind: 'assets' | 'events', tagId: string): string {
+  const tags = encodeURIComponent(tagId);
+  return kind === 'assets' ? `/assets/poles?site=ALL&tags=${tags}` : `/events?tags=${tags}`;
+}
+
 /** Parses the comma separated `tags` URL parameter. */
 export function parseTagParam(value: string | null | undefined): string[] {
   return (value ?? '')

@@ -1,9 +1,17 @@
 import { Badge } from '@/components/ui/badge';
+import { TAG_MESSAGES } from './config';
+import { tagsPreview } from './store';
 
-export function PreviewNotice() {
+/**
+ * Honesty chip (section 3.8). Shown on every page that writes tag data and never hidden.
+ * Without the local adapter it says the feature is not available yet.
+ */
+export function PreviewNotice({ className }: { className?: string }) {
   return (
-    <span className="inline-flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <Badge variant="outline">Preview data</Badge>Saving is not connected yet
-    </span>
+    <Badge variant="outline" className={className ? `text-muted-foreground ${className}` : 'text-muted-foreground'}>
+      {tagsPreview ? TAG_MESSAGES.prototypeChip : TAG_MESSAGES.notAvailable}
+    </Badge>
   );
 }
+
+export { PreviewNotice as PrototypeChip };

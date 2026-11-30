@@ -39,6 +39,8 @@ import { GlobalSearchCommand } from './GlobalSearchCommand';
 import { navigationConfig, type NavItem } from '@/config/navigation';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { tagPermissions } from '@/features/tags/model';
+import { tagsPreview } from '@/features/tags/store';
+import { PrototypeToolsSheet } from '@/features/tags/PrototypeToolsSheet';
 import { OVERVIEW_Z_INDEX } from './overview/overviewLayers';
 
 export const AppShell = ({ children }: { children: React.ReactNode }) => {
@@ -109,6 +111,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
       : "light"
   );
   const [searchOpen, setSearchOpen] = useState(false);
+  const [prototypeToolsOpen, setPrototypeToolsOpen] = useState(false);
   const overview = useOverview();
 
   const handleHeaderBellClick = useCallback(() => {
@@ -615,6 +618,11 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                     <span>Jalan Bandar Lama demo</span>
                     {previewDataMode && <span className="text-[10px] text-primary">✓</span>}
                   </DropdownMenuItem>
+                  {tagsPreview && (
+                    <DropdownMenuItem onClick={() => setPrototypeToolsOpen(true)} className="cursor-pointer text-xs">
+                      <span>Prototype tools</span>
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuGroup>
 
                 <DropdownMenuSeparator />
@@ -705,6 +713,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
 
         {/* Global Search Dialog */}
         <GlobalSearchCommand open={searchOpen} onOpenChange={setSearchOpen} />
+        {tagsPreview && <PrototypeToolsSheet open={prototypeToolsOpen} onOpenChange={setPrototypeToolsOpen} />}
 
         {/* Main Body with Sidebar + Viewport */}
         <div className="flex flex-1 min-h-0 overflow-hidden relative">
