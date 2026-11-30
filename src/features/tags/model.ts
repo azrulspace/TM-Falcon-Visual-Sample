@@ -113,6 +113,23 @@ export function mergeImpact(
   return { affected, duplicates, resultingCount: affected };
 }
 
+export function historicalTagName(state: TagState, event: Audit) {
+  if (!event.tagName) return '';
+  const current = state.tags.find((tag) => tag.id === event.tagId);
+  if (current && current.name !== event.tagName)
+    return event.tagName + ', now ' + current.name;
+  if (!current) {
+    const merged = state.audit.find(
+      (entry) =>
+        entry.target === 'tag' &&
+        entry.action === 'Merged' &&
+        entry.tagId === event.tagId,
+    );
+    if (merged) return event.tagName + ' merged into ' + merged.after;
+  }
+  return event.tagName;
+}
+
 export interface TagQuery {
   search?: string;
   source?: Tag['source'];
