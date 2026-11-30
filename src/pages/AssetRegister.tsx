@@ -31,6 +31,7 @@ export default function AssetRegister() {
       onEdit={edit}
       deleteTarget={assetDeleteTarget}
       restore={restore}
+      stateFilter
       action={
         canEdit && (
           <Button size="sm" className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')} onClick={() => navigate('/assets/new')}>

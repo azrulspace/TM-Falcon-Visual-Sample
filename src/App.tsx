@@ -8,6 +8,7 @@ import CableRegister from './pages/CableRegister';
 import ProtectionFormPage from './pages/ProtectionFormPage';
 import ProtectionRegister from './pages/ProtectionRegister';
 import CategoryRegister from './pages/CategoryRegister';
+import FeatureStateRegister from './pages/FeatureStateRegister';
 import RegisterPlaceholder from './pages/RegisterPlaceholder';
 import Sites from './pages/Sites';
 import SiteNew from './pages/SiteNew';
@@ -111,7 +112,7 @@ export default function App() {
                       <Route path="/assets/rollers/new" element={<ProtectedRoute><ProtectionFormPage /></ProtectedRoute>} />
                       <Route path="/assets/rollers/:id/edit" element={<ProtectedRoute><ProtectionFormPage /></ProtectedRoute>} />
                       <Route path="/assets/categories" element={<ProtectedRoute><CategoryRegister /></ProtectedRoute>} />
-                      <Route path="/assets/feature_states" element={<ProtectedRoute><RegisterPlaceholder tab="feature_states" /></ProtectedRoute>} />
+                      <Route path="/assets/feature_states" element={<ProtectedRoute><FeatureStateRegister /></ProtectedRoute>} />
                       <Route path="/assets/import" element={<ProtectedRoute><RegisterPlaceholder tab="import" /></ProtectedRoute>} />
                       <Route path="/assets/poles" element={<ProtectedRoute><Poles /></ProtectedRoute>} />
                       <Route path="/assets/poles/:id" element={<ProtectedRoute><PoleDetail /></ProtectedRoute>} />
