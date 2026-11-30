@@ -1,67 +1,12 @@
-import { useId, useState } from 'react';
-import { ResponsiveDialogContent } from '@/components/common/ResponsiveDialogContent';
+import { useState } from 'react';
+import { DiscardChangesDialog } from '@/components/common/DiscardChangesDialog';
+import { TextField } from '@/components/common/FormFields';
 import { SaveErrorNotice, type SaveError } from '@/components/common/SaveErrorNotice';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
 import { SITE_CFG } from './config';
 import { normalizeSiteName, parseNumber, toSiteSaveError, validateCoordinateText, validateSiteName } from './rules';
 import { SiteMapField } from './SiteMapField';
 import type { Site, SiteInput } from './types';
-
-const inputClass =
-  'h-9 w-full rounded-md border bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60';
-
-function Field({
-  label,
-  value,
-  onChange,
-  onBlur,
-  error,
-  disabled,
-  autoFocus,
-  inputMode,
-  counter,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  onBlur: () => void;
-  error?: string;
-  disabled?: boolean;
-  autoFocus?: boolean;
-  inputMode?: 'decimal' | 'text';
-  counter?: string;
-}) {
-  const id = useId();
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
-        <label htmlFor={id} className="font-semibold text-foreground">
-          {label}
-        </label>
-        {counter && <span className="font-mono tabular-nums text-muted-foreground">{counter}</span>}
-      </div>
-      <input
-        id={id}
-        value={value}
-        autoFocus={autoFocus}
-        disabled={disabled}
-        inputMode={inputMode}
-        onChange={(event) => onChange(event.target.value)}
-        onBlur={onBlur}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className={cn(inputClass, error ? 'border-destructive' : 'border-border', inputMode === 'decimal' && 'font-mono')}
-      />
-      {error && (
-        <p id={`${id}-error`} role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
 
 /** Create and edit form for a site (sections 5.2 and 5.3): name, map picker and coordinates. */
 export function SiteForm({
@@ -153,7 +98,7 @@ export function SiteForm({
       }}
       className="space-y-4 rounded-xl border border-border bg-card p-4 text-xs shadow-xs"
     >
-      <Field
+      <TextField
         label="Name"
         value={name}
         onChange={(value) => {
@@ -173,8 +118,8 @@ export function SiteForm({
         </p>
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Latitude" value={latText} onChange={type(setLatText, lngText, true)} onBlur={() => setTouched((current) => ({ ...current, lat: true }))} error={show('lat') && !coordinates.location ? coordinates.lat : undefined} disabled={disabled} inputMode="decimal" />
-        <Field label="Longitude" value={lngText} onChange={type(setLngText, latText, false)} onBlur={() => setTouched((current) => ({ ...current, lng: true }))} error={show('lng') && !coordinates.location ? coordinates.lng : undefined} disabled={disabled} inputMode="decimal" />
+        <TextField label="Latitude" value={latText} onChange={type(setLatText, lngText, true)} onBlur={() => setTouched((current) => ({ ...current, lat: true }))} error={show('lat') && !coordinates.location ? coordinates.lat : undefined} disabled={disabled} inputMode="decimal" />
+        <TextField label="Longitude" value={lngText} onChange={type(setLngText, latText, false)} onBlur={() => setTouched((current) => ({ ...current, lng: true }))} error={show('lng') && !coordinates.location ? coordinates.lng : undefined} disabled={disabled} inputMode="decimal" />
       </div>
       {locationError && (
         <p role="alert" className="text-destructive">
@@ -193,22 +138,7 @@ export function SiteForm({
         </Button>
       </div>
 
-      <Dialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
-        <ResponsiveDialogContent>
-          <DialogHeader>
-            <DialogTitle>Discard changes?</DialogTitle>
-            <DialogDescription className="text-xs">Your changes to this site are not saved.</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" className="h-9 px-3.5 text-xs" onClick={() => setConfirmDiscard(false)}>
-              Keep editing
-            </Button>
-            <Button type="button" variant="destructive" className="h-9 px-4 text-xs font-semibold" onClick={onCancel}>
-              Discard
-            </Button>
-          </DialogFooter>
-        </ResponsiveDialogContent>
-      </Dialog>
+      <DiscardChangesDialog open={confirmDiscard} onOpenChange={setConfirmDiscard} onDiscard={onCancel} subject="site" />
     </form>
   );
 }

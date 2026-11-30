@@ -5,16 +5,19 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 
+/** The selected segment looks like the other toolbar tabs of the app. */
+export const segmentClass = 'px-3 text-xs aria-selected:bg-card aria-selected:font-semibold aria-selected:text-foreground aria-selected:shadow-xs';
+
 /** The Active and Deleted segmented control of the register lists. */
 export function ActiveDeletedSwitch({ value, onChange }: { value: 'active' | 'deleted'; onChange: (value: 'active' | 'deleted') => void }) {
   const { isTablet } = useUiMode();
   return (
     <Tabs value={value} onValueChange={(next) => onChange(next as 'active' | 'deleted')}>
       <TabsList aria-label="Show records" className={cn(isTablet && 'h-11')}>
-        <TabsTrigger value="active" className={cn('px-3 text-xs', isTablet && 'px-4 text-sm')}>
+        <TabsTrigger value="active" className={cn(segmentClass, isTablet && 'px-4 text-sm')}>
           Active
         </TabsTrigger>
-        <TabsTrigger value="deleted" className={cn('px-3 text-xs', isTablet && 'px-4 text-sm')}>
+        <TabsTrigger value="deleted" className={cn(segmentClass, isTablet && 'px-4 text-sm')}>
           Deleted
         </TabsTrigger>
       </TabsList>

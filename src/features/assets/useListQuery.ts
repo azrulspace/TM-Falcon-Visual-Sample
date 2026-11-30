@@ -10,18 +10,20 @@ export function useListQuery(categoryCodes: readonly string[]) {
   const { sites } = useSites();
   const { featureStates } = useFeatureStates();
   const { categories } = useCategories();
-  const { query, unknownSite } = useMemo(
-    () =>
-      parseListQuery(params, {
+  const parse = useCallback(
+    (from: URLSearchParams) =>
+      parseListQuery(from, {
         categories: categoryCodes,
         siteIds: sites.map((site) => site.id),
         featureStates: featureStates.map((state) => state.code),
       }),
-    [params, sites, featureStates, categoryCodes],
+    [sites, featureStates, categoryCodes],
   );
+  const { query, unknownSite } = useMemo(() => parse(params), [params, parse]);
+  // The address bar is read at the moment of the change, so two quick changes both count.
   const update = useCallback(
-    (patch: Partial<ListQuery>) => setParams(buildListParams({ ...query, page: 1, ...patch }), { replace: true }),
-    [query, setParams],
+    (patch: Partial<ListQuery>) => setParams(buildListParams({ ...parse(new URLSearchParams(window.location.search)).query, page: 1, ...patch }), { replace: true }),
+    [parse, setParams],
   );
   const onSort = useCallback((sort: ListSortKey) => update({ sort, direction: query.sort === sort && query.direction === 'asc' ? 'desc' : 'asc' }), [query, update]);
   const clear = useCallback(() => update({ ...DEFAULT_LIST_QUERY, status: query.status, sort: query.sort, direction: query.direction, pageSize: query.pageSize }), [query, update]);

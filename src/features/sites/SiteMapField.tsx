@@ -40,11 +40,14 @@ export function SiteMapField({
   centre,
   onPick,
   disabled = false,
+  label = 'Site map',
 }: {
   value: { lat: number; lng: number } | null;
   centre: { lat: number; lng: number };
   onPick: (location: { lat: number; lng: number }) => void;
   disabled?: boolean;
+  /** Name of the map for assistive technology. */
+  label?: string;
 }) {
   const { status, retry } = useTileAvailability(centre);
   if (status === 'unavailable') {
@@ -71,7 +74,7 @@ export function SiteMapField({
         showSiteCentre={false}
         showFitControl={false}
         pickerHint={null}
-        ariaLabel="Site map"
+        ariaLabel={label}
         heightClassName="h-80"
       />
     </div>

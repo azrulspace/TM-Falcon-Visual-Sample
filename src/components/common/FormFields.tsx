@@ -1,0 +1,141 @@
+import { useId, type ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+
+const controlClass =
+  'w-full rounded-md border bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60';
+
+interface FieldProps {
+  label: string;
+  error?: string;
+  hint?: ReactNode;
+  counter?: string;
+}
+
+function FieldFrame({ id, label, error, hint, counter, children }: FieldProps & { id: string; children: ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={id} className="font-semibold text-foreground">
+          {label}
+        </label>
+        {counter && <span className="font-mono tabular-nums text-muted-foreground">{counter}</span>}
+      </div>
+      {children}
+      {hint && (
+        <p id={`${id}-hint`} className="text-muted-foreground">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const describedBy = (id: string, error?: string, hint?: ReactNode) => [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(' ') || undefined;
+
+/** Labelled text input with an inline error, an optional hint and a character counter. */
+export function TextField({
+  label,
+  error,
+  hint,
+  counter,
+  value,
+  onChange,
+  onBlur,
+  disabled,
+  autoFocus,
+  inputMode,
+  type = 'text',
+  max,
+}: FieldProps & {
+  value: string;
+  onChange: (value: string) => void;
+  onBlur?: () => void;
+  disabled?: boolean;
+  autoFocus?: boolean;
+  inputMode?: 'decimal' | 'text' | 'numeric';
+  type?: 'text' | 'date';
+  max?: string;
+}) {
+  const id = useId();
+  return (
+    <FieldFrame id={id} label={label} error={error} hint={hint} counter={counter}>
+      <input
+        id={id}
+        type={type}
+        max={max}
+        value={value}
+        autoFocus={autoFocus}
+        disabled={disabled}
+        inputMode={inputMode}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onBlur}
+        aria-invalid={Boolean(error)}
+        aria-describedby={describedBy(id, error, hint)}
+        className={cn(controlClass, 'h-9', error ? 'border-destructive' : 'border-border', inputMode === 'decimal' && 'font-mono')}
+      />
+    </FieldFrame>
+  );
+}
+
+export function SelectInput({
+  label,
+  error,
+  hint,
+  value,
+  onChange,
+  options,
+  disabled,
+}: FieldProps & { value: string; onChange: (value: string) => void; options: Array<{ value: string; label: string }>; disabled?: boolean }) {
+  const id = useId();
+  return (
+    <FieldFrame id={id} label={label} error={error} hint={hint}>
+      <select
+        id={id}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={Boolean(error)}
+        aria-describedby={describedBy(id, error, hint)}
+        className={cn(controlClass, 'h-9', error ? 'border-destructive' : 'border-border')}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </FieldFrame>
+  );
+}
+
+export function TextAreaField({
+  label,
+  error,
+  hint,
+  counter,
+  value,
+  onChange,
+  disabled,
+  rows = 3,
+}: FieldProps & { value: string; onChange: (value: string) => void; disabled?: boolean; rows?: number }) {
+  const id = useId();
+  return (
+    <FieldFrame id={id} label={label} error={error} hint={hint} counter={counter}>
+      <textarea
+        id={id}
+        rows={rows}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={Boolean(error)}
+        aria-describedby={describedBy(id, error, hint)}
+        className={cn(controlClass, 'resize-y py-2 leading-5', error ? 'border-destructive' : 'border-border')}
+      />
+    </FieldFrame>
+  );
+}

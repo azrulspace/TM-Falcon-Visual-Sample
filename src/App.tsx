@@ -1,5 +1,7 @@
 import { AssetsBootstrap } from './features/assets/AssetsBootstrap';
 import { assetsPreview } from './features/assets/store';
+import AssetFormPage from './pages/AssetFormPage';
+import AssetRecordPage from './pages/AssetRecordPage';
 import AssetRegister from './pages/AssetRegister';
 import CableRegister from './pages/CableRegister';
 import RegisterPlaceholder from './pages/RegisterPlaceholder';
@@ -96,6 +98,9 @@ export default function App() {
                       <Route path="/administration/tags" element={<MovedRoute to="/settings/tags" />} />
                       <Route path="/risk" element={<ProtectedRoute><Risk /></ProtectedRoute>} />
                       <Route path="/assets" element={<ProtectedRoute><AssetRegister /></ProtectedRoute>} />
+                      <Route path="/assets/new" element={<ProtectedRoute><AssetFormPage /></ProtectedRoute>} />
+                      <Route path="/assets/:id" element={<ProtectedRoute><AssetRecordPage /></ProtectedRoute>} />
+                      <Route path="/assets/:id/edit" element={<ProtectedRoute><AssetFormPage /></ProtectedRoute>} />
                       <Route path="/cables" element={<ProtectedRoute><CableRegister /></ProtectedRoute>} />
                       <Route path="/assets/rollers" element={<ProtectedRoute><RegisterPlaceholder tab="rollers" /></ProtectedRoute>} />
                       <Route path="/assets/categories" element={<ProtectedRoute><RegisterPlaceholder tab="categories" /></ProtectedRoute>} />
