@@ -11,10 +11,18 @@ function tsxFiles(directory: string): string[] {
   });
 }
 
-test('Tag and site screens use the project style contract', () => {
+test('Tag, site and asset screens use the project style contract', () => {
   const files = [
     ...tsxFiles('src/features/tags'),
     ...tsxFiles('src/features/sites'),
+    ...tsxFiles('src/features/assets'),
+    'src/pages/AssetRegister.tsx',
+    'src/pages/AssetRecordPage.tsx',
+    'src/pages/AssetFormPage.tsx',
+    'src/pages/CableRegister.tsx',
+    'src/pages/CableRecordPage.tsx',
+    'src/components/common/FormFields.tsx',
+    'src/components/common/DiscardChangesDialog.tsx',
     'src/pages/TagManagement.tsx',
     'src/pages/Sites.tsx',
     'src/pages/SiteNew.tsx',

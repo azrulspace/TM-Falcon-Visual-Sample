@@ -105,7 +105,7 @@ export function RecordTable<T extends { id: string }, K extends string = never>(
                 </thead>
                 <tbody className="divide-y divide-border">
                   {rows.map((row) => (
-                    <tr key={row.id} data-record={row.id} onClick={() => onOpen?.(row)} className={cn('transition-colors hover:bg-muted/40', onOpen && 'cursor-pointer', isTablet ? 'h-14' : 'h-11')}>
+                    <tr key={row.id} data-record={row.id} onClick={() => onOpen?.(row)} className={cn('transition-colors hover:bg-muted', onOpen && 'cursor-pointer', isTablet ? 'h-14' : 'h-11')}>
                       {columns.map((column, index) => (
                         <td key={column.key} onClick={column.controls ? stop : undefined} className={cn('whitespace-nowrap px-2 py-2', index === 0 && 'pl-4', column.className)}>
                           {column.render(row)}
