@@ -1,3 +1,5 @@
+import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
+import { tagsPreview } from '@/features/tags/store';
 import React from 'react';
 import { Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -64,6 +66,8 @@ export const EventPopupContent: React.FC<EventPopupContentProps> = ({
           </span>
         </div>
       </div>
+
+      {tagsPreview && <EventTagSummary eventId={formatId(entity.id)} max={4} />}
 
       {/* 2. Detection & Captured By (Two columns) */}
       <div className="grid grid-cols-2 gap-3 p-2.5 rounded-lg bg-muted/40 border border-border text-xs">

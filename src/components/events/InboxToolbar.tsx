@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import React, { useRef, useEffect, useState } from 'react';
 import {
   Search,
@@ -80,6 +81,12 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
   tagEventIds,
 }) => {
   const { getTag } = useTags();
+  // The command palette opens the inbox with the tag filter expanded.
+  const location = useLocation();
+  const openRequest = (location.state as { openTagFilter?: boolean } | null)?.openTagFilter ? location.key : null;
+  // Kept in state: the page rewrites the URL after mounting, which clears the navigation state.
+  const [tagFilterKey, setTagFilterKey] = useState(openRequest);
+  if (openRequest && openRequest !== tagFilterKey) setTagFilterKey(openRequest);
   const setTagFilter = (ids: string[]) => setFilters((prev) => ({ ...prev, tags: ids.length ? ids.join(',') : undefined }));
   const { events, savedViews, saveView, renameSavedView, deleteSavedView, setDefaultView } = useEvents();
   const { resolvedMode, orientation } = useUiMode();
@@ -882,7 +889,15 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
           </PopoverContent>
         </Popover>
 
-        {tagsPreview && <TagFilter selected={tagFilterIds} onChange={setTagFilter} counts={tagCounts} />}
+        {tagsPreview && (
+          <TagFilter
+            key={tagFilterKey ?? 'tag-filter'}
+            defaultOpen={tagFilterKey !== null}
+            selected={tagFilterIds}
+            onChange={setTagFilter}
+            counts={tagCounts}
+          />
+        )}
 
         {/* Active Removable Chips (Priority, Status, Case, Time, Source, Device, Asset, CapturedBefore) */}
         {activePills.map((pill) => (

@@ -16,6 +16,8 @@ interface TagFilterProps {
   onMatchChange?: (match: 'any' | 'all') => void;
   /** Optional number of items per tag in the current scope. */
   counts?: Map<string, number>;
+  /** Open the popover on first render (command palette entry). */
+  defaultOpen?: boolean;
 }
 
 /** The searchable checkbox list. Used inside the popover, or inline inside another panel. */
@@ -84,14 +86,14 @@ export function TagFilterPanel({ selected, onChange, match, onMatchChange, count
  * Lists active and inactive tags, because items keep deactivated tags.
  * Pass `match` and `onMatchChange` to offer "Match any" or "Match all" (assets only).
  */
-export function TagFilter({ selected, onChange, match, onMatchChange, counts }: TagFilterProps) {
+export function TagFilter({ selected, onChange, match, onMatchChange, counts, defaultOpen }: TagFilterProps) {
   const { tags } = useTags();
   const { isTablet } = useUiMode();
   const names = selected.flatMap((id) => tags.filter((tag) => tag.id === id).map((tag) => tag.name));
   const label = names.length === 0 ? 'Tags' : names.length === 1 ? `Tags: ${names[0]}` : `Tags: ${names.length} selected`;
 
   return (
-    <Popover>
+    <Popover defaultOpen={defaultOpen}>
       <PopoverTrigger
         render={
           <button

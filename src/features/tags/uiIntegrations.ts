@@ -9,15 +9,15 @@ export interface UiIntegration {
 }
 
 export const UI_INTEGRATIONS: Record<string, UiIntegration> = {
-  C9: { status: 'SKIPPED', reason: 'The assets count opens the filtered Poles list with the same number of rows. The Event inbox filter arrives with Run 3.' },
-  C15: { status: 'SKIPPED', reason: 'Global search tags arrive with Run 3.' },
-  C16: { status: 'SKIPPED', reason: 'Command palette entries arrive with Run 3.' },
+  C9: { status: 'PASS', reason: 'Tag Management count links open the Poles list and the Event inbox with tags=<id>, with the same number of rows.' },
+  C15: { status: 'PASS', reason: 'Global search lists tags and opens the assets or events that use them.' },
+  C16: { status: 'PASS', reason: 'The command palette lists Tag Management (Admin) and Filter events by tag.' },
   C17: { status: 'PASS', reason: 'TagChip opens a popover with status, source, counts and, for Admin, Open in Tag Management.' },
-  C18: { status: 'SKIPPED', reason: 'Overview event popup chips arrive with Run 3.' },
-  C19: { status: 'SKIPPED', reason: 'Case detail source event chips arrive with Run 3.' },
+  C18: { status: 'PASS', reason: 'The Overview event popup shows the event tags with the shared chip.' },
+  C19: { status: 'PASS', reason: 'Case detail source event card shows the source event tags.' },
   C20: { status: 'PASS', reason: 'The Asset Maps inspector shows the shared Tags card for point assets, and the Layers panel filters assets with the shared TagFilter.' },
-  C21: { status: 'SKIPPED', reason: 'Pole Events tab chips arrive with Run 3.' },
+  C21: { status: 'PASS', reason: 'The pole Events tab shows event tag chips.' },
   C22: { status: 'PASS', reason: 'Prototype tools write through the adapter, and every page subscribes through hooks.' },
   C23: { status: 'PASS', reason: 'Saving, error with Retry and conflict with Reload states are shown in every tag dialog.' },
-  C25: { status: 'SKIPPED', reason: 'Event activity entries arrive with Run 3.' },
+  C25: { status: 'SKIPPED', reason: 'Page section not found: the event page renders no activity timeline. Tag history is shown in the event Tags card.' },
 };

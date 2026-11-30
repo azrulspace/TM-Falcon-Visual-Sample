@@ -11,9 +11,9 @@ export function EventTagSummary({ eventId, max = 2, className }: { eventId: stri
   const { items } = useEventTags(eventId);
   if (!items.length) return null;
   return (
-    <span className={cn('flex flex-wrap items-center gap-1', className)} onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+    <span className={cn('flex items-center gap-1 whitespace-nowrap', className)} onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
       {items.slice(0, max).map(({ link, tag }) => (
-        <TagChip key={tag.id} tagId={tag.id} link={link} className="max-w-28" />
+        <TagChip key={tag.id} tagId={tag.id} link={link} className="max-w-24" />
       ))}
       {items.length > max && (
         <Popover>

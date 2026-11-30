@@ -1,3 +1,5 @@
+import { SourceEventTags } from '@/features/tags/event/SourceEventTags';
+import { tagsPreview } from '@/features/tags/store';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, ShieldAlert } from 'lucide-react';
@@ -135,6 +137,15 @@ export const CaseSourceEventCard: React.FC<CaseSourceEventCardProps> = ({ caseDa
             )}
           </dd>
         </div>
+
+        {tagsPreview && (
+          <div className="sm:col-span-2 lg:col-span-3">
+            <dt className="text-muted-foreground mb-1">Tags</dt>
+            <dd>
+              <SourceEventTags eventId={caseData.sourceEventId.toUpperCase()} />
+            </dd>
+          </div>
+        )}
       </dl>
     </div>
   );

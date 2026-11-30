@@ -1,3 +1,5 @@
+import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
+import { tagsPreview } from '@/features/tags/store';
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
@@ -119,6 +121,7 @@ export const PoleEventsTab: React.FC<PoleEventsTabProps> = ({ pole }) => {
                     </td>
                     <td className="py-2.5 px-3 font-medium text-foreground">
                       {ev.type}
+                      {tagsPreview && <EventTagSummary eventId={ev.id} className="mt-1" />}
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       <span className="inline-flex items-center px-2 py-0.5 rounded bg-muted border border-border font-mono text-[11px] text-foreground">

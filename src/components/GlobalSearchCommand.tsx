@@ -19,6 +19,8 @@ import { useAssets } from '@/contexts/AssetsContext';
 import { useAppContext } from '@/contexts/AppContext';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { tagPermissions } from '@/features/tags/model';
+import { TagCommands } from '@/features/tags/TagCommands';
+import { tagsPreview } from '@/features/tags/store';
 
 interface GlobalSearchCommandProps {
   open: boolean;
@@ -60,6 +62,11 @@ export const GlobalSearchCommand: React.FC<GlobalSearchCommandProps> = ({
   const handleNavSelect = (route: string) => {
     onOpenChange(false);
     navigate(route);
+  };
+
+  const openEventTagFilter = () => {
+    onOpenChange(false);
+    navigate('/events', { state: { openTagFilter: true } });
   };
 
   return (
@@ -146,6 +153,8 @@ export const GlobalSearchCommand: React.FC<GlobalSearchCommandProps> = ({
         </CommandGroup>
 
         <CommandSeparator />
+
+        {tagsPreview && <TagCommands onNavigate={handleNavSelect} onFilterEvents={openEventTagFilter} />}
 
         <CommandGroup heading="Events">
           {events.map((evt) => (
