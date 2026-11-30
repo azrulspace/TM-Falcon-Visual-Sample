@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { createElement } from 'react';
 import {
   Server,
   HardDrive,
@@ -18,6 +18,8 @@ import {
 export type AssetMapIconKind = PointAssetCode | CableTypeCode | 'CABLES' | 'DEVICES' | 'EVENT';
 
 export function renderPointAssetGlyph(code: PointAssetCode, sizeClass = 'size-3.5') {
+  const chosen = POINT_ASSET_META[code].icon;
+  if (chosen) return createElement(chosen, { className: sizeClass });
   switch (code) {
     case 'RT':
       return <Server className={sizeClass} />;
@@ -60,7 +62,7 @@ export const AssetMapTypeIcon: React.FC<{
         className={`size-6 rounded-full border flex items-center justify-center shrink-0 ${meta.badgeClass} ${className}`}
         aria-hidden="true"
       >
-        <Cable className="size-3.5 shrink-0" />
+        {createElement(meta.icon ?? Cable, { className: 'size-3.5 shrink-0' })}
       </span>
     );
   }

@@ -3,6 +3,7 @@
  * Centralizes z-index stacking, basemap styles with POI hiding, cluster config,
  * debounce timings, and collision-free categorical symbology.
  */
+import type { ComponentType } from 'react';
 
 export const MAP_Z_INDEX = {
   map: 0,
@@ -238,6 +239,8 @@ export interface AssetSymbolMeta {
   /** Tailwind token classes for UI badges/icons (strictly existing scale) */
   badgeClass: string;
   dotClass: string;
+  /** Set from the Categories tab. Without it the default glyph of the code shows. */
+  icon?: ComponentType<{ className?: string }>;
 }
 
 export const POINT_ASSET_META: Record<PointAssetCode, AssetSymbolMeta> = {
@@ -293,6 +296,7 @@ export interface CableSymbolMeta {
   lineWidth: number;
   swatchClass: string;
   badgeClass: string;
+  icon?: ComponentType<{ className?: string }>;
 }
 
 export const CABLE_TYPE_META: Record<CableTypeCode, CableSymbolMeta> = {

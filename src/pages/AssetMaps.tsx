@@ -44,6 +44,7 @@ import { TagFilterPanel } from '@/features/tags/TagFilter';
 import { taggedAssetIds } from '@/features/tags/rules';
 import { tagsPreview, useTagState } from '@/features/tags/store';
 import { withRegisterFeatures } from '@/features/assets/mapFeatures';
+import { applyMapCategories } from '@/features/assets/mapMeta';
 import { assetsPreview, useAssetsSnapshot } from '@/features/assets/store';
 import { renameBySeededName } from '@/features/sites/rules';
 import { seededSiteNames } from '@/features/sites/seed';
@@ -115,6 +116,11 @@ export default function AssetMaps() {
 
   const sitesDoc = useSitesState();
   const register = useAssetsSnapshot();
+  // Applied during render, before the legend, layers and canvas below read the symbol settings.
+  const categoryKey = useMemo(() => {
+    applyMapCategories(register.categories);
+    return register.categories.map((category) => `${category.code}:${category.name}:${category.colour}:${category.icon}`).join('|');
+  }, [register.categories]);
   // Source dataset (real staging by default, benchmark 321 set only in explicit Preview data mode)
   const allFeatures = useMemo(() => {
     if (isForcedEmpty || isErrorState) return [];
@@ -472,6 +478,8 @@ export default function AssetMaps() {
 
   return (
     <div
+      // A category change redraws the map symbols.
+      key={categoryKey}
       className="w-full h-full min-h-0 flex flex-col relative overflow-hidden bg-background text-foreground"
       data-testid="asset-maps-page"
     >
