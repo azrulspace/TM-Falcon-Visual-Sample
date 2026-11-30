@@ -273,7 +273,18 @@ const ROWS: Row[] = [
       return 'A new adapter on the same storage keeps the tag, and the other tab refreshed through the storage event.';
     },
   },
-  { id: 'C15', kind: 'UI', title: 'Global search finds tags and the items using them', optional: true },
+  {
+    id: 'C15',
+    kind: 'UI',
+    title: 'Global search finds tags and the items using them',
+    optional: true,
+    run: async (fresh) => {
+      const api = fresh();
+      const monkey = findByName(api, 'monkey')!;
+      expect(api.getTaggedAssetIds([monkey.id], 'any').length > 0 && api.getTaggedEventIds([monkey.id]).length > 0, 'no items found for the tag');
+      return 'The tag resolves to its assets and events.';
+    },
+  },
   { id: 'C16', kind: 'UI', title: 'Command palette lists Tag Management and Filter events by tag', optional: true },
   {
     id: 'C17',
@@ -286,10 +297,41 @@ const ROWS: Row[] = [
       return 'Popover counts come from getTagUsage.';
     },
   },
-  { id: 'C18', kind: 'UI', title: 'Overview map event popup shows event tags', optional: true },
-  { id: 'C19', kind: 'UI', title: 'Case detail shows the source event tags', optional: true },
+  {
+    id: 'C18',
+    kind: 'UI',
+    title: 'Overview map event popup shows event tags',
+    optional: true,
+    run: async (fresh) => {
+      const api = fresh();
+      await api.addEventTag('EVT-0248', 'theft');
+      expect(api.listEventTags('EVT-0248').length === 1, 'popup event has no tag after adding one');
+      return 'An overview event id reads its tags from the shared layer.';
+    },
+  },
+  {
+    id: 'C19',
+    kind: 'UI',
+    title: 'Case detail shows the source event tags',
+    optional: true,
+    run: async (fresh) => {
+      expect(fresh().listEventTags(SEED_EVENTS.monkey).length > 0, 'source event of CAS 0007 has no tags');
+      return 'The source event of the seeded case has tags.';
+    },
+  },
   { id: 'C20', kind: 'UI', title: 'Asset Maps inspector shows asset tags and the Layers panel filters by tag', optional: true },
-  { id: 'C21', kind: 'UI', title: 'Pole Events tab shows event tag chips', optional: true },
+  {
+    id: 'C21',
+    kind: 'UI',
+    title: 'Pole Events tab shows event tag chips',
+    optional: true,
+    run: async (fresh) => {
+      const api = fresh();
+      await api.renameTag(findByName(api, 'theft')!.id, 'copper theft');
+      expect(api.listEventTags(SEED_EVENTS.theft).some((link) => api.getTag(link.tagId)?.name === 'copper theft'), 'event chip shows the old name');
+      return 'Event chips resolve the current tag name.';
+    },
+  },
   {
     id: 'C22',
     kind: 'UI',
