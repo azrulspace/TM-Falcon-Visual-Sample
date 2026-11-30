@@ -1,5 +1,4 @@
-import { Badge } from '@/components/ui/badge';
-import { TAG_MESSAGES } from './config';
+import { PrototypeNotice } from '@/components/common/PrototypeNotice';
 import { tagsPreview } from './store';
 
 /**
@@ -7,11 +6,7 @@ import { tagsPreview } from './store';
  * Without the local adapter it says the feature is not available yet.
  */
 export function PreviewNotice({ className }: { className?: string }) {
-  return (
-    <Badge variant="outline" className={className ? `rounded-full text-muted-foreground ${className}` : 'rounded-full text-muted-foreground'}>
-      {tagsPreview ? TAG_MESSAGES.prototypeChip : TAG_MESSAGES.notAvailable}
-    </Badge>
-  );
+  return <PrototypeNotice available={tagsPreview} className={className} />;
 }
 
 export { PreviewNotice as PrototypeChip };

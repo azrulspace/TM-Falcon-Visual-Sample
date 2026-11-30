@@ -11,8 +11,16 @@ function tsxFiles(directory: string): string[] {
   });
 }
 
-test('Tag screens use the project style contract', () => {
-  const files = [...tsxFiles('src/features/tags'), 'src/pages/TagManagement.tsx', 'src/pages/AdministrationSites.tsx'];
+test('Tag and site screens use the project style contract', () => {
+  const files = [
+    ...tsxFiles('src/features/tags'),
+    ...tsxFiles('src/features/sites'),
+    'src/pages/TagManagement.tsx',
+    'src/pages/Sites.tsx',
+    'src/components/common/TableParts.tsx',
+    'src/components/common/AccessDenied.tsx',
+    'src/components/common/PrototypeNotice.tsx',
+  ];
   const forbidden =
     /#[0-9a-fA-F]{3,8}\b|\b(?:backdrop-blur|ExternalLink|shadow-(?:sm|md|lg|xl|2xl))\b|\b(?:bg-(?:popover|card|background|muted)|border-border)\/\d+\b|\btext-(?:base|lg|xl|3xl|4xl|5xl|\[\d+px\])/;
   for (const file of files) assert.doesNotMatch(readFileSync(file, 'utf8'), forbidden, file);

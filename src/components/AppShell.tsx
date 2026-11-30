@@ -38,7 +38,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { GlobalSearchCommand } from './GlobalSearchCommand';
 import { navigationConfig, type NavItem } from '@/config/navigation';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
-import { tagPermissions } from '@/features/tags/model';
+import { canSeeNavItem } from '@/config/navAccess';
+import { useSites } from '@/features/sites/hooks';
 import { tagsPreview } from '@/features/tags/store';
 import { PrototypeToolsSheet } from '@/features/tags/PrototypeToolsSheet';
 import { OVERVIEW_Z_INDEX } from './overview/overviewLayers';
@@ -57,8 +58,9 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
   const { modeSetting, setModeSetting, resolvedMode, orientation, viewportWidth } = useUiMode();
   const location = useLocation();
   const navigate = useNavigate();
+  const { sites } = useSites();
 
-  const visibleNavigation = useMemo(() => navigationConfig.map(section => ({ ...section, items: section.items.map(item => ({ ...item, children: item.children?.filter(child => child.permission !== 'tag-management' || tagPermissions(getRoleFromAccountLabel(accountLabel)).canViewManagement) })) })), [accountLabel]);
+  const visibleNavigation = useMemo(() => navigationConfig.map(section => ({ ...section, items: section.items.map(item => ({ ...item, children: item.children?.filter(child => canSeeNavItem(child.permission, getRoleFromAccountLabel(accountLabel))) })) })), [accountLabel]);
 
   const locations = useMemo(
     () => [
@@ -235,11 +237,17 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
       const deviceId = parts[2];
       return deviceId ? ['Live view', decodeURIComponent(deviceId)] : ['Live view'];
     }
-    if (path === '/administration/sites') return ['Administration','Sites'];
-    if (path === '/administration/tags') return ['Administration', 'Tag Management'];
+    if (path === '/settings/sites') return ['Settings', 'Sites'];
+    if (path === '/settings/sites/new') return ['Settings', 'Sites', 'New site'];
+    if (path.startsWith('/settings/sites/')) {
+      const id = decodeURIComponent(path.split('/')[3] || '');
+      const site = sites.find((item) => item.id === id);
+      return ['Settings', 'Sites', site ? `Edit ${site.name}` : 'Site not found'];
+    }
+    if (path === '/settings/tags') return ['Settings', 'Tag Management'];
     if (path.startsWith('/planned/admin')) return ['System', 'Administration'];
     return ['Dashboard', path.replace('/', '').toUpperCase()];
-  }, [location.pathname]);
+  }, [location.pathname, sites]);
 
   // Handle flyout mouse enter / leave with grace period
   const handleRailMouseEnter = (item: NavItem, event: React.MouseEvent<HTMLElement>) => {
@@ -742,7 +750,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                       const isAssetsRoute = location.pathname.startsWith('/assets') && item.id === 'assets-devices';
                       const isReportsRoute = (location.pathname.startsWith('/reports') || location.pathname.startsWith('/planned/reports')) && item.id === 'reports';
                       const isLiveRoute = location.pathname.startsWith('/live') && item.id === 'live-view';
-                      const isAdminRoute = location.pathname.startsWith('/administration/') && item.id === 'administration';
+                      const isAdminRoute = location.pathname.startsWith('/settings/') && item.id === 'settings';
                       const isParentActive = location.pathname.startsWith(item.route) || isEventsRoute || isCasesRoute || isAssetsRoute || isReportsRoute || isLiveRoute || isAdminRoute;
                       const isLeafActive = location.pathname === item.route || isEventsRoute || isCasesRoute || isAssetsRoute || isReportsRoute || isLiveRoute || isAdminRoute;
                       const hasChildren = item.children && item.children.length > 0;
@@ -875,7 +883,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                           {!sidebarMinimized && hasChildren && isExpanded && (
                             <div className="ml-4 pl-3 border-l border-border/80 flex flex-col gap-1 my-1 animate-in fade-in-50 duration-150">
                               {item.children?.map((child) => {
-                                const isChildActive = location.pathname === child.route;
+                                const isChildActive = location.pathname === child.route || (child.route.startsWith('/settings/') && location.pathname.startsWith(`${child.route}/`));
                                 const hasGrandChildren = child.children && child.children.length > 0;
 
                                 return (
@@ -1081,7 +1089,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                         (location.pathname.startsWith('/assets') && item.id === 'assets-devices') ||
                         ((location.pathname.startsWith('/reports') || location.pathname.startsWith('/planned/reports')) && item.id === 'reports') ||
                         (location.pathname.startsWith('/live') && item.id === 'live-view') ||
-                        (location.pathname.startsWith('/administration/') && item.id === 'administration');
+                        (location.pathname.startsWith('/settings/') && item.id === 'settings');
                       return (
                         <div key={item.id} className="space-y-1">
                           <div
@@ -1166,18 +1174,24 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                 {breadcrumbs.map((crumb, idx) => (
                   <React.Fragment key={crumb + idx}>
                     <ChevronRight className="size-3 text-muted-foreground/60" />
-                    <span
-                      onClick={() => {
-                        if (crumb === 'Cases') navigate('/cases');
-                      }}
-                      className={
-                        idx === breadcrumbs.length - 1
-                          ? 'font-semibold text-foreground'
-                          : 'hover:text-foreground cursor-pointer transition-colors'
-                      }
-                    >
-                      {crumb}
-                    </span>
+                    {crumb === 'Sites' && idx < breadcrumbs.length - 1 ? (
+                      <Link to="/settings/sites" className="rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary transition-colors">
+                        {crumb}
+                      </Link>
+                    ) : (
+                      <span
+                        onClick={() => {
+                          if (crumb === 'Cases') navigate('/cases');
+                        }}
+                        className={
+                          idx === breadcrumbs.length - 1
+                            ? 'font-semibold text-foreground'
+                            : 'hover:text-foreground cursor-pointer transition-colors'
+                        }
+                      >
+                        {crumb}
+                      </span>
+                    )}
                   </React.Fragment>
                 ))}
               </div>

@@ -252,14 +252,14 @@ export const navigationConfig: NavSection[] = [
         ],
       },
       {
-        id: 'administration',
-        label: 'Administration',
+        id: 'settings',
+        label: 'Settings',
         icon: Settings,
         route: '/planned/admin',
-        description: 'User access control, role permissions, and system keys',
+        description: 'Sites, tags, user access and role permissions',
         children: [
-          { id: 'admin-sites', label: 'Sites', icon: MapPinned, route: '/administration/sites', permission: 'tag-management' },
-          { id: 'admin-tags', label: 'Tag Management', icon: Tags, route: '/administration/tags', permission: 'tag-management' },
+          { id: 'settings-sites', label: 'Sites', icon: MapPinned, route: '/settings/sites', permission: 'sites' },
+          { id: 'settings-tags', label: 'Tag Management', icon: Tags, route: '/settings/tags', permission: 'tag-management' },
           {
             id: 'admin-users',
             label: 'User management',
@@ -289,11 +289,12 @@ export interface FlatNavRoute {
   section: string;
 }
 
-export function getFlattenedNavRoutes(canManageTags = true): FlatNavRoute[] {
+/** Every route as a flat list for search. `allowed` hides items a role may not see. */
+export function getFlattenedNavRoutes(allowed: (permission: string) => boolean = () => true): FlatNavRoute[] {
   const routes: FlatNavRoute[] = [];
 
   function traverse(item: NavItem, path: string[], sectionName: string) {
-    if (item.permission === 'tag-management' && !canManageTags) return;
+    if (item.permission && !allowed(item.permission)) return;
     const currentPath = [...path, item.label];
     routes.push({
       id: item.id,

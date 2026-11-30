@@ -18,7 +18,7 @@ import { useUiMode } from '@/hooks/useUiMode';
 import { useAssets } from '@/contexts/AssetsContext';
 import { useAppContext } from '@/contexts/AppContext';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
-import { tagPermissions } from '@/features/tags/model';
+import { canSeeNavItem } from '@/config/navAccess';
 import { TagCommands } from '@/features/tags/TagCommands';
 import { tagsPreview } from '@/features/tags/store';
 
@@ -35,7 +35,7 @@ export const GlobalSearchCommand: React.FC<GlobalSearchCommandProps> = ({
 }) => {
   const navigate = useNavigate();
   const { accountLabel } = useAppContext();
-  const navRoutes = getFlattenedNavRoutes(tagPermissions(getRoleFromAccountLabel(accountLabel)).canViewManagement);
+  const navRoutes = getFlattenedNavRoutes((permission) => canSeeNavItem(permission, getRoleFromAccountLabel(accountLabel)));
   const { setModeSetting, resolvedMode } = useUiMode();
   const { richDevices } = useAssets();
 

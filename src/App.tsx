@@ -1,4 +1,6 @@
-import AdministrationSites from './pages/AdministrationSites';
+import Sites from './pages/Sites';
+import { SitesBootstrap } from './features/sites/SitesBootstrap';
+import { sitesPreview } from './features/sites/store';
 import { PreviewTagBootstrap } from './features/tags/PreviewTagBootstrap';
 import { tagsPreview } from './features/tags/store';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
@@ -43,6 +45,12 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   return <AppShell>{children}</AppShell>;
 };
 
+/** Old address kept working: moves to the new page with the same query. */
+const MovedRoute = ({ to }: { to: string }) => {
+  const location = useLocation();
+  return <Navigate to={{ pathname: to, search: location.search }} replace />;
+};
+
 const DefaultRedirect = () => {
   const { accountLabel } = useAppContext();
   return <Navigate to={accountLabel ? "/overview" : "/signin"} replace />;
@@ -57,6 +65,7 @@ export default function App() {
             <CasesProvider>
               <AssetsProvider>
                 {tagsPreview && <PreviewTagBootstrap />}
+                {sitesPreview && <SitesBootstrap />}
                 <LiveStreamProvider>
                   <TooltipProvider>
                     <Routes>
@@ -70,8 +79,11 @@ export default function App() {
                       <Route path="/cases" element={<ProtectedRoute><Cases /></ProtectedRoute>} />
                       <Route path="/cases/:id" element={<ProtectedRoute><CaseDetail /></ProtectedRoute>} />
                       <Route path="/planned/cases" element={<Navigate to="/cases" replace />} />
-                      <Route path="/administration/sites" element={<ProtectedRoute><AdministrationSites /></ProtectedRoute>} />
-                      <Route path="/administration/tags" element={<ProtectedRoute><TagManagement /></ProtectedRoute>} />
+                      <Route path="/settings" element={<Navigate to="/settings/sites" replace />} />
+                      <Route path="/settings/sites" element={<ProtectedRoute><Sites /></ProtectedRoute>} />
+                      <Route path="/settings/tags" element={<ProtectedRoute><TagManagement /></ProtectedRoute>} />
+                      <Route path="/administration/sites" element={<MovedRoute to="/settings/sites" />} />
+                      <Route path="/administration/tags" element={<MovedRoute to="/settings/tags" />} />
                       <Route path="/risk" element={<ProtectedRoute><Risk /></ProtectedRoute>} />
                       <Route path="/assets" element={<Navigate to="/assets/poles" replace />} />
                       <Route path="/assets/poles" element={<ProtectedRoute><Poles /></ProtectedRoute>} />

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Plus, ShieldOff } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { AccessDenied } from '@/components/common/AccessDenied';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 import { TAG_CFG, TAG_MESSAGES } from '@/features/tags/config';
@@ -14,26 +15,6 @@ import { TagHistoryTable, type HistoryQuery } from '@/features/tags/management/T
 import type { AuditAction, TagSortKey } from '@/features/tags/types';
 
 const SORT_KEYS: TagSortKey[] = ['name', 'source', 'assets', 'events', 'status', 'updated'];
-
-function AccessDenied() {
-  const navigate = useNavigate();
-  return (
-    <div className="flex w-full items-center justify-center p-6">
-      <h1 className="sr-only">Tag Management</h1>
-      <div className="w-full max-w-md space-y-3 rounded-xl border border-border bg-card p-6 text-center">
-        <div className="mx-auto flex size-10 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground">
-          <ShieldOff className="size-5" />
-        </div>
-        <h2 className="text-sm font-semibold text-foreground">Access denied</h2>
-        <p className="text-xs text-muted-foreground">{TAG_MESSAGES.accessDenied}</p>
-        <Button size="sm" variant="outline" onClick={() => navigate('/overview')} className="gap-1.5 text-xs">
-          <ArrowLeft className="size-3.5" />
-          Back to Overview
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 /** Tag Management (US 02, TFV 334). Admin only by default (config tagManagementRoles). */
 export default function TagManagement() {
@@ -94,7 +75,7 @@ export default function TagManagement() {
 
   const openAction = (action: CatalogAction, ids: string[]) => setPendingAction({ action, ids, key: Date.now() });
 
-  if (!canView) return <AccessDenied />;
+  if (!canView) return <AccessDenied pageTitle="Tag Management" message={TAG_MESSAGES.accessDenied} />;
 
   const tabButton = (value: 'tags' | 'history', label: string) => (
     <button
