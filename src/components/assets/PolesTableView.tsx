@@ -6,6 +6,7 @@ import {
   ArrowUp,
   ArrowDown,
   MoreHorizontal,
+  Tags,
   ExternalLink,
   Map as MapIcon,
   Navigation,
@@ -34,7 +35,9 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { StatusBadge } from '@/components/common/StatusBadge';
-import { tagsPreview } from '@/features/tags/store';
+import { tagsApi, tagsPreview } from '@/features/tags/store';
+import { useCan } from '@/features/tags/hooks';
+import { AddAssetTagsDialog } from '@/features/tags/asset/AssetTagsCard';
 import { PoleRiskBadge } from '@/features/tags/PoleRiskBadge';
 import { RelativeTime } from '@/components/common/RelativeTime';
 import { useToast } from '@/contexts/ToastContext';
@@ -159,6 +162,9 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
     tags: true,
     risk: true,
   });
+
+  const canTag = useCan('tags.edit') && tagsApi.available;
+  const [taggingAsset, setTaggingAsset] = useState<string | null>(null);
 
   const totalCount = poles.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / rowsPerPage));
@@ -357,6 +363,16 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
           <Edit2 className="size-3.5 text-muted-foreground" />
           <span>Edit</span>
         </DropdownMenuItem>
+
+        {canTag && (
+          <DropdownMenuItem
+            onClick={() => setTaggingAsset(pole.identifier)}
+            className={cn('gap-2 cursor-pointer', isTablet && 'min-h-[44px] text-sm')}
+          >
+            <Tags className="size-3.5 text-muted-foreground" />
+            <span>Add tags</span>
+          </DropdownMenuItem>
+        )}
 
         <DropdownMenuItem
           disabled={!pole.location}
@@ -878,6 +894,13 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
           </div>
         </div>
       </div>
+
+      <AddAssetTagsDialog
+        nameAsset
+        assetId={taggingAsset ?? ''}
+        open={taggingAsset !== null}
+        onOpenChange={(open) => !open && setTaggingAsset(null)}
+      />
     </div>
   );
 };

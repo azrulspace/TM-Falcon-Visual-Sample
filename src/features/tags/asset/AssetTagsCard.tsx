@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import { Plus, Tags } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/contexts/ToastContext';
-import { TAG_CFG } from '../config';
+import { TAG_CFG, TAG_MESSAGES } from '../config';
 import { useAssetTags, useCan, useTagsLoad } from '../hooks';
 import { tagErrorMessage, toSaveError, type SaveError } from '../rules';
 import { SaveErrorNotice } from '../SaveErrorNotice';
@@ -16,6 +16,84 @@ import { TagPicker, type TagPick } from '../TagPicker';
 import type { AssetTagLink } from '../types';
 
 
+/**
+ * Add several tags to one asset in a single save. Shared by the asset Tags card and the
+ * row menu of the pole list, so both follow the same rules.
+ */
+export function AddAssetTagsDialog({
+  assetId,
+  open,
+  onOpenChange,
+  finalFocus,
+  nameAsset = false,
+}: {
+  assetId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  finalFocus?: ComponentProps<typeof TagDialogContent>['finalFocus'];
+  /** Puts the asset identifier in the title, for places that list many assets. */
+  nameAsset?: boolean;
+}) {
+  const [shownId, setShownId] = useState(assetId);
+  const [wasOpen, setWasOpen] = useState(open);
+  const [picks, setPicks] = useState<TagPick[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<SaveError | null>(null);
+  const { items, count, limit } = useAssetTags(shownId);
+  const { addToast } = useToast();
+
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setShownId(assetId);
+      setPicks([]);
+      setError(null);
+    }
+  }
+
+  const save = async () => {
+    if (!picks.length || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await tagsApi.addAssetTags(
+        shownId,
+        picks.map((pick) => (pick.kind === 'tag' ? pick.tag.id : pick.name)),
+      );
+      const added = result.added.length;
+      const target = nameAsset ? ` to ${shownId}` : '';
+      addToast('success', added === 1 ? `Added ${result.added[0].name}${target}.` : `Added ${added} tags${target}.`);
+      onOpenChange(false);
+    } catch (caught) {
+      setError(toSaveError(caught));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && !saving && onOpenChange(false)}>
+      <TagDialogContent finalFocus={finalFocus}>
+        <DialogHeader>
+          <DialogTitle>{nameAsset ? `Add tags to ${shownId}` : 'Add tags'}</DialogTitle>
+          <DialogDescription>Pick tags or type a new one. You can add several before saving.</DialogDescription>
+        </DialogHeader>
+        <TagPicker mode="asset" assignedIds={items.map(({ tag }) => tag.id)} selected={picks} onChange={setPicks} remaining={limit - count} />
+        {count >= limit && <p className="text-xs text-muted-foreground">{TAG_MESSAGES.assetLimit}</p>}
+        <SaveErrorNotice error={error} onRetry={save} />
+        <DialogFooter>
+          <Button variant="outline" className="h-9 px-3.5 text-xs" onClick={() => onOpenChange(false)} disabled={saving}>
+            Cancel
+          </Button>
+          <Button className="h-9 px-4 text-xs font-semibold" disabled={!picks.length || saving} onClick={save}>
+            {saving ? 'Saving' : error && !error.conflict ? 'Retry' : picks.length === 1 ? 'Add 1 tag' : `Add ${picks.length} tags`}
+          </Button>
+        </DialogFooter>
+      </TagDialogContent>
+    </Dialog>
+  );
+}
+
 /** Tags card on the asset detail (Run 2, section 4.3). */
 export function AssetTagsCard({ assetId }: { assetId: string }) {
   const { items, count, limit } = useAssetTags(assetId);
@@ -23,39 +101,11 @@ export function AssetTagsCard({ assetId }: { assetId: string }) {
   const load = useTagsLoad();
   const { addToast } = useToast();
   const [adding, setAdding] = useState(false);
-  const [picks, setPicks] = useState<TagPick[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [addError, setAddError] = useState<SaveError | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [confirmLink, setConfirmLink] = useState<AssetTagLink | null>(null);
   const [confirmError, setConfirmError] = useState<SaveError | null>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-
-  const openAdd = () => {
-    setPicks([]);
-    setAddError(null);
-    setAdding(true);
-  };
-
-  const saveAdd = async () => {
-    if (!picks.length || saving) return;
-    setSaving(true);
-    setAddError(null);
-    try {
-      const result = await tagsApi.addAssetTags(
-        assetId,
-        picks.map((pick) => (pick.kind === 'tag' ? pick.tag.id : pick.name)),
-      );
-      const added = result.added.length;
-      addToast('success', added === 1 ? `Added ${result.added[0].name}.` : `Added ${added} tags.`);
-      setAdding(false);
-    } catch (error) {
-      setAddError(toSaveError(error));
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const remove = async (link: AssetTagLink, name: string) => {
     setRemoving(link.tagId);
@@ -96,8 +146,6 @@ export function AssetTagsCard({ assetId }: { assetId: string }) {
     }
   };
 
-  const remaining = limit - count;
-
   return (
     <section aria-labelledby={`tags-heading-${assetId}`} className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs">
       <div className="flex min-h-12 items-center justify-between gap-2 border-b border-border px-4 py-2">
@@ -111,7 +159,7 @@ export function AssetTagsCard({ assetId }: { assetId: string }) {
           </span>
         </div>
         {canEdit && tagsApi.available && (
-          <Button ref={addButtonRef} size="sm" variant="outline" className="h-8 gap-1.5 px-3 text-xs" onClick={openAdd} disabled={count >= limit} title={count >= limit ? `An asset can have up to ${TAG_CFG.maxTagsPerAsset} tags.` : undefined}>
+          <Button ref={addButtonRef} size="sm" variant="outline" className="h-8 gap-1.5 px-3 text-xs" onClick={() => setAdding(true)} disabled={count >= limit} title={count >= limit ? TAG_MESSAGES.assetLimit : undefined}>
             <Plus className="size-3.5" />
             Add tags
           </Button>
@@ -130,7 +178,7 @@ export function AssetTagsCard({ assetId }: { assetId: string }) {
           <div className="space-y-2">
             <p className="text-muted-foreground">No tags yet.</p>
             {canEdit && tagsApi.available && (
-              <Button size="sm" variant="outline" className="h-8 px-3 text-xs" onClick={openAdd}>
+              <Button size="sm" variant="outline" className="h-8 px-3 text-xs" onClick={() => setAdding(true)}>
                 Add the first tag
               </Button>
             )}
@@ -158,29 +206,13 @@ export function AssetTagsCard({ assetId }: { assetId: string }) {
             ))}
           </ul>
         )}
+        {canEdit && count >= limit && <p className="text-muted-foreground">{TAG_MESSAGES.assetLimit}</p>}
       </div>
       <div className="border-t border-border px-4 py-2.5">
         <PreviewNotice />
       </div>
 
-      <Dialog open={adding} onOpenChange={(open) => !open && !saving && setAdding(false)}>
-        <TagDialogContent finalFocus={addButtonRef}>
-          <DialogHeader>
-            <DialogTitle>Add tags</DialogTitle>
-            <DialogDescription>Pick tags or type a new one. You can add several before saving.</DialogDescription>
-          </DialogHeader>
-          <TagPicker mode="asset" assignedIds={items.map(({ tag }) => tag.id)} selected={picks} onChange={setPicks} remaining={remaining} />
-          <SaveErrorNotice error={addError} onRetry={saveAdd} />
-          <DialogFooter>
-            <Button variant="outline" className="h-9 px-3.5 text-xs" onClick={() => setAdding(false)} disabled={saving}>
-              Cancel
-            </Button>
-            <Button className="h-9 px-4 text-xs font-semibold" disabled={!picks.length || saving} onClick={saveAdd}>
-              {saving ? 'Saving' : addError && !addError.conflict ? 'Retry' : picks.length === 1 ? 'Add 1 tag' : `Add ${picks.length} tags`}
-            </Button>
-          </DialogFooter>
-        </TagDialogContent>
-      </Dialog>
+      <AddAssetTagsDialog assetId={assetId} open={adding} onOpenChange={setAdding} finalFocus={addButtonRef} />
 
       <Dialog open={confirmLink !== null} onOpenChange={(open) => !open && setConfirmLink(null)}>
         <TagDialogContent finalFocus={headingRef}>
