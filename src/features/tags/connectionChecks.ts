@@ -1,6 +1,6 @@
 /**
  * Connection matrix self check (shared contract, section 3.12).
- * Every DATA row runs against an isolated in memory copy of the store, never the real data.
+ * Every DATA row runs against an isolated in memory store built from the seed, never the real data.
  * UI rows also run their data path here, and report the screen status from uiIntegrations.
  */
 import { describeTag, isTagsError, resolveUrlTagIds } from './rules.ts';

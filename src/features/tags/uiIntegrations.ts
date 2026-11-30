@@ -9,7 +9,7 @@ export interface UiIntegration {
 }
 
 export const UI_INTEGRATIONS: Record<string, UiIntegration> = {
-  C9: { status: 'PASS', reason: 'Tag Management count links open the Poles list and the Event inbox with tags=<id>.' },
+  C9: { status: 'SKIPPED', reason: 'The assets count opens the filtered Poles list with the same number of rows. The Event inbox filter arrives with Run 3.' },
   C15: { status: 'SKIPPED', reason: 'Global search tags arrive with Run 3.' },
   C16: { status: 'SKIPPED', reason: 'Command palette entries arrive with Run 3.' },
   C17: { status: 'PASS', reason: 'TagChip opens a popover with status, source, counts and, for Admin, Open in Tag Management.' },

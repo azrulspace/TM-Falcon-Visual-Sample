@@ -630,7 +630,8 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
     },
 
     runConnectionChecks() {
-      const snapshot = JSON.stringify(doc);
+      // Isolated copy of the seed, so the matrix is repeatable whatever the demo data looks like now.
+      const snapshot = JSON.stringify(buildSeed(now()));
       return runConnectionChecks((storageOverride?: TagsStorage) =>
         createLocalTagsAdapter({ storage: storageOverride ?? createMemoryStorage(snapshot), now, latencyMs: 0 }),
       snapshot);

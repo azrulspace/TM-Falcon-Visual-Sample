@@ -240,7 +240,7 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
               </Button>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">Checks run on an isolated copy. Your data is not changed.</p>
+          <p className="text-xs text-muted-foreground">Checks run on an isolated copy of the seed data. Your data is not changed.</p>
           {counts && (
             <p role="status" aria-live="polite" className="text-xs">
               {counts.pass} passed, {counts.fail} failed, {counts.skipped} skipped.
