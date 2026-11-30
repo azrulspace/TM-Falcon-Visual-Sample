@@ -26,6 +26,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { PreviewNotice } from '@/features/tags/PreviewNotice';
+import { tagsPreview } from '@/features/tags/store';
 import { computeEventSla } from '@/config/slaPolicy';
 import { getServerNow } from '@/lib/dateTime';
 import { useToast } from '@/contexts/ToastContext';
@@ -245,6 +247,9 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
             )}
 
             {supportsStatus && <StatusBadge status={status} size="default" />}
+
+            {/* Tag changes on this page are kept in this browser only. */}
+            {tagsPreview && <PreviewNotice />}
 
             {/* Transient Updated Chip */}
             {updatedNotice && (

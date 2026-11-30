@@ -388,7 +388,22 @@ const ROWS: Row[] = [
       return 'Merged id resolves to its survivor, unknown and deleted ids are ignored and reported.';
     },
   },
-  { id: 'C25', kind: 'UI', title: 'Event activity shows tag added and tag removed entries', optional: true },
+  {
+    id: 'C25',
+    kind: 'UI',
+    title: 'Event history shows tag added and tag removed entries',
+    optional: true,
+    run: async (fresh) => {
+      const api = fresh();
+      const before = api.listAudit({ eventId: 'EVT-0200' }).length;
+      expect(before === 0, 'an untouched event already has history');
+      await api.addEventTag('EVT-0200', 'theft');
+      await api.removeEventTag('EVT-0200', findByName(api, 'theft')!.id);
+      const actions = api.listAudit({ eventId: 'EVT-0200' }).map((entry) => entry.action);
+      expect(actions.join() === 'event.tag.removed,event.tag.added', 'both changes are not listed, newest first');
+      return 'One entry per change, newest first.';
+    },
+  },
   {
     id: 'C26',
     kind: 'UI',

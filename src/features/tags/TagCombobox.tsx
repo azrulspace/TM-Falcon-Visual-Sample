@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TAG_CFG, TAG_MESSAGES, TAG_SCOPE_WORDS } from './config';
@@ -118,6 +118,12 @@ export function TagCombobox({
   const activeIndex = Math.min(active, Math.max(0, options.length - 1));
   const activeOption = open ? options[activeIndex] : undefined;
 
+  const listRef = useRef<HTMLUListElement>(null);
+  // Inside a scrolling panel, such as the event side column, the open list is brought into view.
+  useEffect(() => {
+    if (open) listRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [open, options.length]);
+
   const choose = async (option: Option | undefined) => {
     if (!option) {
       if (passiveNotice) setNotice(passiveNotice);
@@ -196,7 +202,7 @@ export function TagCombobox({
       />
       {open && options.length > 0 && (
         // Arrow keys move through the list from the field, so the scrolling list itself takes no Tab stop.
-        <ul id={listId} role="listbox" tabIndex={-1} aria-label="Tag suggestions" className="absolute inset-x-0 top-10 z-50 max-h-64 overflow-auto rounded-md border border-border bg-popover p-1 shadow-xs">
+        <ul ref={listRef} id={listId} role="listbox" tabIndex={-1} aria-label="Tag suggestions" className="absolute inset-x-0 top-10 z-50 max-h-64 overflow-auto rounded-md border border-border bg-popover p-1 shadow-xs">
           {!normalized && <li className="px-2 py-1 text-xs text-muted-foreground" aria-hidden="true">Suggested tags</li>}
           {options.map((option, index) => (
             <li

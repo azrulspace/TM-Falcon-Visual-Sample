@@ -80,7 +80,9 @@ export default function EventDetail() {
   const { recordSourceEventRiskAdjustment } = useCases();
   const { accountLabel, previewDataMode } = useAppContext();
   const { addToast } = useToast();
-  const { isTablet, orientation } = useUiMode();
+  const { isTablet, orientation, viewportWidth } = useUiMode();
+  // The right rail starts at the xl breakpoint. The Tags card is mounted in one place only.
+  const hasRail = viewportWidth >= 1280;
   const isPortrait = isTablet && orientation === 'portrait';
 
   const [previewSession, setPreviewSession] = useState<EventRiskPreviewSession>(() =>
@@ -173,6 +175,9 @@ export default function EventDetail() {
     const params = new URLSearchParams(window.location.search);
     return params.get('openHistory') === '1';
   });
+  // The history panel opens on every change from the risk card, and on Tags from the Tags card.
+  const [historyFilter, setHistoryFilter] = useState<'all' | 'tags'>('all');
+  const historyReturnRef = useRef<HTMLButtonElement | null>(null);
   const [pendingNavAction, setPendingNavAction] = useState<(() => void) | null>(null);
   const [isSavingRisk, setIsSavingRisk] = useState(false);
   const [isRestoringRisk, setIsRestoringRisk] = useState(false);
@@ -759,6 +764,18 @@ export default function EventDetail() {
     setCreateCaseOpen(true);
   };
 
+  const tagsCard = tagsPreview && (
+    <EventTagsCard
+      key={event.id}
+      eventId={event.id}
+      onOpenHistory={(trigger) => {
+        setHistoryFilter('tags');
+        historyReturnRef.current = trigger;
+        setHistorySheetOpen(true);
+      }}
+    />
+  );
+
   return (
     <div
       className={`flex flex-col min-h-screen bg-background text-foreground antialiased ${
@@ -851,7 +868,11 @@ export default function EventDetail() {
               isPreviewMode={isPreviewMode}
               isEditing={isEditingRisk}
               onStartAdjust={handleStartAdjustRisk}
-              onOpenHistory={() => setHistorySheetOpen(true)}
+              onOpenHistory={() => {
+                setHistoryFilter('all');
+                historyReturnRef.current = riskHistoryTriggerRef.current;
+                setHistorySheetOpen(true);
+              }}
               onRequestRestore={() => setRestoreRiskOpen(true)}
               onResetPreview={isPreviewMode ? handleResetPreview : undefined}
               titleRef={riskTitleRef}
@@ -895,8 +916,8 @@ export default function EventDetail() {
               }
             />
 
-            {/* Tags sit beside risk and status information, outside the AI risk card. */}
-            {tagsPreview && <EventTagsCard key={event.id} eventId={event.id} />}
+            {/* Narrow screens: Tags follow the risk assessment. */}
+            {!hasRail && tagsCard}
 
             {/* Single-column mobile/tablet inline operational context (<1280px) */}
             <div className="flex flex-col gap-4 xl:hidden">
@@ -919,13 +940,15 @@ export default function EventDetail() {
           </div>
 
           {/* Sticky Right Rail (>=1280px) */}
-          <div className="hidden xl:flex xl:col-span-4 flex-col gap-4 sticky top-6 self-start max-h-[calc(100vh-3rem)] overflow-y-auto">
+          <div className="hidden xl:flex xl:col-span-4 flex-col gap-4 sticky top-6 self-start max-h-[calc(100dvh-7rem)] overflow-y-auto [&>*]:shrink-0">
             <LocationCard event={event} defaultCollapsed={false} />
             <KeyFactsCard
               event={event}
               onOpenCreateCase={() => setCreateCaseOpen(true)}
               onOpenAssign={() => setAssignOpen(true)}
             />
+            {/* Tags describe what the event shows, apart from the risk assessment. */}
+            {hasRail && tagsCard}
             <AlertHistoryCard event={event} />
           </div>
         </div>
@@ -1056,7 +1079,9 @@ export default function EventDetail() {
             setPreviewSession((prev) => ({ ...prev, historyBehavior: 'normal' }));
           }
         }}
-        returnFocusRef={riskHistoryTriggerRef}
+        returnFocusRef={historyReturnRef}
+        tagEventId={event.id}
+        initialFilter={historyFilter}
       />
 
       {/* Preview Lab (strictly excluded from default production builds) */}

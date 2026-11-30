@@ -8,7 +8,11 @@ import {
   ChevronDown,
   AlertTriangle,
   RefreshCw,
+  Tag as TagIcon,
 } from 'lucide-react';
+import { useTagAudit, useTagState } from '@/features/tags/hooks';
+import { describeAudit } from '@/features/tags/rules';
+import { tagsPreview } from '@/features/tags/store';
 import {
   Sheet,
   SheetContent,
@@ -28,7 +32,16 @@ import { cn } from '@/lib/utils';
 import { useUiMode } from '@/hooks/useUiMode';
 import type { RiskHistoryEntry } from '@/types/eventDetail';
 
-export type HistoryFilterKey = 'all' | 'adjustments' | 'ai';
+export type HistoryFilterKey = 'all' | 'adjustments' | 'ai' | 'tags';
+
+/** A tag change of this event, placed on the same timeline as the risk entries. */
+interface TagHistoryItem {
+  id: string;
+  kind: 'tag';
+  timestamp: string;
+  actor: string;
+  text: string;
+}
 
 export interface RiskHistorySheetProps {
   open: boolean;
@@ -43,6 +56,10 @@ export interface RiskHistorySheetProps {
   status?: 'normal' | 'loading' | 'empty' | 'error';
   onRetryLoad?: () => void;
   returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
+  /** The event whose tag changes belong to this history. */
+  tagEventId?: string;
+  /** Filter chosen each time the panel opens. */
+  initialFilter?: HistoryFilterKey;
 }
 
 function getInitials(name: string): string {
@@ -77,11 +94,24 @@ export const RiskHistorySheet: React.FC<RiskHistorySheetProps> = ({
   status = 'normal',
   onRetryLoad,
   returnFocusRef,
+  tagEventId,
+  initialFilter = 'all',
 }) => {
   const { isTablet, orientation } = useUiMode();
   const isPortrait = isTablet && orientation === 'portrait';
 
-  const [filter, setFilter] = useState<HistoryFilterKey>('all');
+  const [filter, setFilter] = useState<HistoryFilterKey>(initialFilter);
+  const [shownOpen, setShownOpen] = useState(open);
+  if (open !== shownOpen) {
+    setShownOpen(open);
+    if (open) setFilter(initialFilter);
+  }
+  const tagDoc = useTagState();
+  const tagAudit = useTagAudit({ eventId: tagEventId ?? 'none' });
+  const tagItems = useMemo<TagHistoryItem[]>(
+    () => (tagsPreview ? tagAudit.map((entry) => ({ id: entry.id, kind: 'tag', timestamp: entry.at, actor: entry.actor, text: describeAudit(tagDoc, entry) })) : []),
+    [tagAudit, tagDoc],
+  );
   const [expandedSummaries, setExpandedSummaries] = useState<Record<string, boolean>>({});
   const [expandedDiffs, setExpandedDiffs] = useState<Record<string, boolean>>({});
 
@@ -95,9 +125,11 @@ export const RiskHistorySheet: React.FC<RiskHistorySheetProps> = ({
   }, [open, returnFocusRef]);
 
   const effectiveEntries = status === 'empty' ? [] : history;
-  const showFilters = status === 'normal' && effectiveEntries.length > 3;
+  const hasTags = tagItems.length > 0;
+  const showFilters = status === 'normal' && (hasTags || effectiveEntries.length > 3);
 
-  const filteredEntries = useMemo(() => {
+  const filteredEntries = useMemo<Array<RiskHistoryEntry | TagHistoryItem>>(() => {
+    if (status === 'normal' && filter === 'tags') return tagItems;
     if (filter === 'adjustments') {
       return effectiveEntries.filter(
         (e) => e.kind === 'user_adjusted' || e.kind === 'restored_ai'
@@ -108,8 +140,10 @@ export const RiskHistorySheet: React.FC<RiskHistorySheetProps> = ({
         (e) => e.kind === 'ai_generated' || e.kind === 'ai_reassessed'
       );
     }
-    return effectiveEntries;
-  }, [effectiveEntries, filter]);
+    if (status !== 'normal' || !tagItems.length) return effectiveEntries;
+    // Newest first, whichever kind of change it is.
+    return [...effectiveEntries, ...tagItems].sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+  }, [effectiveEntries, tagItems, filter, status]);
 
   // Group by day when there are more than 5 entries (Section 6)
   const shouldGroupByDay = filteredEntries.length > 5;
@@ -118,8 +152,8 @@ export const RiskHistorySheet: React.FC<RiskHistorySheetProps> = ({
     if (!shouldGroupByDay) {
       return [{ dayLabel: null as string | null, entries: filteredEntries }];
     }
-    const groups: Array<{ dayLabel: string | null; entries: RiskHistoryEntry[] }> = [];
-    const map = new Map<string, RiskHistoryEntry[]>();
+    const groups: Array<{ dayLabel: string | null; entries: typeof filteredEntries }> = [];
+    const map = new Map<string, typeof filteredEntries>();
     for (const entry of filteredEntries) {
       const label = formatDayGroupLabel(entry.timestamp);
       if (!map.has(label)) {
@@ -155,7 +189,7 @@ export const RiskHistorySheet: React.FC<RiskHistorySheetProps> = ({
           <div className="flex items-center gap-2 pr-8">
             <History className="size-4 text-primary shrink-0 stroke-[1.5]" />
             <SheetTitle className="text-sm font-semibold text-foreground">
-              Risk assessment history
+              {hasTags ? 'Event history' : 'Risk assessment history'}
             </SheetTitle>
             {isPreviewMode && (
               <span className="h-5 px-1.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[11px] font-medium inline-flex items-center">
@@ -180,6 +214,7 @@ export const RiskHistorySheet: React.FC<RiskHistorySheetProps> = ({
                   { id: 'all', label: 'All' },
                   { id: 'adjustments', label: 'Adjustments' },
                   { id: 'ai', label: 'AI' },
+                  ...(hasTags ? [{ id: 'tags', label: 'Tags' } as const] : []),
                 ] as const
               ).map((tab) => {
                 const active = filter === tab.id;
@@ -197,6 +232,7 @@ export const RiskHistorySheet: React.FC<RiskHistorySheetProps> = ({
                         : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
                     )}
                   >
+                    {tab.id === 'tags' && <TagIcon className="mr-1 inline size-3 stroke-[1.5]" aria-hidden="true" />}
                     {tab.label}
                   </button>
                 );
@@ -282,6 +318,21 @@ export const RiskHistorySheet: React.FC<RiskHistorySheetProps> = ({
                   {/* Semantic Ordered List matching Cases Activity vertical timeline */}
                   <ol className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-border">
                     {group.entries.map((entry) => {
+                      if (entry.kind === 'tag') {
+                        return (
+                          <li key={entry.id} data-testid="risk-history-entry-tag" className="relative">
+                            <div aria-hidden="true" className="absolute -left-6 top-1 size-5 rounded-full border border-border flex items-center justify-center bg-card text-muted-foreground">
+                              <TagIcon className="size-3 stroke-[1.5]" />
+                            </div>
+                            <div className="p-3.5 rounded-lg border border-border bg-muted flex flex-col gap-1">
+                              <p className="text-xs font-semibold text-foreground">{entry.text}</p>
+                              <p className="text-xs text-muted-foreground tabular-nums">
+                                {entry.actor}, {formatEventDate(entry.timestamp)} MYT
+                              </p>
+                            </div>
+                          </li>
+                        );
+                      }
                       const isCurrent = entry.id === currentEntryId;
                       const isAiEntry =
                         entry.kind === 'ai_generated' || entry.kind === 'ai_reassessed';
