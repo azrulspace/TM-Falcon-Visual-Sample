@@ -335,6 +335,11 @@ export function parseTagParam(value: string | null | undefined): string[] {
     .filter(Boolean);
 }
 
+/** Day, short month and year in Malaysia time, for example 12 Mar 2026. */
+export function formatDayMYT(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' });
+}
+
 /** Calendar date of an ISO time in Malaysia time, in YYYY MM DD order joined for input[type=date]. */
 export function mytDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
