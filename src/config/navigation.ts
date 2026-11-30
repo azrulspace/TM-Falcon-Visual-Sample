@@ -15,6 +15,7 @@ import {
   History,
   Clock,
   Video,
+  Tags,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -257,6 +258,7 @@ export const navigationConfig: NavSection[] = [
         route: '/planned/admin',
         description: 'User access control, role permissions, and system keys',
         children: [
+          { id: 'admin-tags', label: 'Tag Management', icon: Tags, route: '/administration/tags', permission: 'tag-management' },
           {
             id: 'admin-users',
             label: 'User management',
@@ -286,10 +288,11 @@ export interface FlatNavRoute {
   section: string;
 }
 
-export function getFlattenedNavRoutes(): FlatNavRoute[] {
+export function getFlattenedNavRoutes(canManageTags = true): FlatNavRoute[] {
   const routes: FlatNavRoute[] = [];
 
   function traverse(item: NavItem, path: string[], sectionName: string) {
+    if (item.permission === 'tag-management' && !canManageTags) return;
     const currentPath = [...path, item.label];
     routes.push({
       id: item.id,

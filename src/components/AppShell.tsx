@@ -37,6 +37,8 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { GlobalSearchCommand } from './GlobalSearchCommand';
 import { navigationConfig, type NavItem } from '@/config/navigation';
+import { getRoleFromAccountLabel } from '@/lib/permissions';
+import { tagPermissions } from '@/features/tags/model';
 import { OVERVIEW_Z_INDEX } from './overview/overviewLayers';
 
 export const AppShell = ({ children }: { children: React.ReactNode }) => {
@@ -53,6 +55,8 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
   const { modeSetting, setModeSetting, resolvedMode, orientation, viewportWidth } = useUiMode();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const visibleNavigation = useMemo(() => navigationConfig.map(section => ({ ...section, items: section.items.map(item => ({ ...item, children: item.children?.filter(child => child.permission !== 'tag-management' || tagPermissions(getRoleFromAccountLabel(accountLabel)).canViewManagement) })) })), [accountLabel]);
 
   const locations = useMemo(
     () => [
@@ -228,6 +232,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
       const deviceId = parts[2];
       return deviceId ? ['Live view', decodeURIComponent(deviceId)] : ['Live view'];
     }
+    if (path === '/administration/tags') return ['Administration', 'Tag Management'];
     if (path.startsWith('/planned/admin')) return ['System', 'Administration'];
     return ['Dashboard', path.replace('/', '').toUpperCase()];
   }, [location.pathname]);
@@ -713,7 +718,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
 
               {/* Scrollable Nav Sections */}
               <div className="flex flex-col gap-2 p-2 flex-1 overflow-y-auto overflow-x-hidden">
-                {navigationConfig.map((sec) => (
+                {visibleNavigation.map((sec) => (
                   <div key={sec.id} className="flex flex-col gap-1">
                     {!sidebarMinimized && !isTabletLandscape && (
                       <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 px-2.5 mt-2 mb-0.5">
@@ -727,8 +732,9 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                       const isAssetsRoute = location.pathname.startsWith('/assets') && item.id === 'assets-devices';
                       const isReportsRoute = (location.pathname.startsWith('/reports') || location.pathname.startsWith('/planned/reports')) && item.id === 'reports';
                       const isLiveRoute = location.pathname.startsWith('/live') && item.id === 'live-view';
-                      const isParentActive = location.pathname.startsWith(item.route) || isEventsRoute || isCasesRoute || isAssetsRoute || isReportsRoute || isLiveRoute;
-                      const isLeafActive = location.pathname === item.route || isEventsRoute || isCasesRoute || isAssetsRoute || isReportsRoute || isLiveRoute;
+                      const isAdminRoute = location.pathname.startsWith('/administration/') && item.id === 'administration';
+                      const isParentActive = location.pathname.startsWith(item.route) || isEventsRoute || isCasesRoute || isAssetsRoute || isReportsRoute || isLiveRoute || isAdminRoute;
+                      const isLeafActive = location.pathname === item.route || isEventsRoute || isCasesRoute || isAssetsRoute || isReportsRoute || isLiveRoute || isAdminRoute;
                       const hasChildren = item.children && item.children.length > 0;
                       const isExpanded = openGroups[item.id] !== false; // default open
 
@@ -1051,7 +1057,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               </SheetHeader>
 
               <div className="flex-1 overflow-y-auto p-3 space-y-4">
-                {navigationConfig.map((sec) => (
+                {visibleNavigation.map((sec) => (
                   <div key={sec.id} className="space-y-1">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 px-2">
                       {sec.label}
@@ -1063,7 +1069,8 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                         ((location.pathname.startsWith('/cases') || location.pathname.startsWith('/planned/cases')) && item.id === 'cases') ||
                         (location.pathname.startsWith('/assets') && item.id === 'assets-devices') ||
                         ((location.pathname.startsWith('/reports') || location.pathname.startsWith('/planned/reports')) && item.id === 'reports') ||
-                        (location.pathname.startsWith('/live') && item.id === 'live-view');
+                        (location.pathname.startsWith('/live') && item.id === 'live-view') ||
+                        (location.pathname.startsWith('/administration/') && item.id === 'administration');
                       return (
                         <div key={item.id} className="space-y-1">
                           <div

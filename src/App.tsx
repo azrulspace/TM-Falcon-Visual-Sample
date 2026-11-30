@@ -15,6 +15,7 @@ import Events from './pages/Events';
 import EventDetail from './pages/EventDetail';
 import Risk from './pages/Risk';
 import Poles from './pages/Poles';
+import TagManagement from './pages/TagManagement';
 import PoleDetail from './pages/PoleDetail';
 import AssetMaps from './pages/AssetMaps';
 import CableSpans from './pages/CableSpans';
@@ -65,6 +66,7 @@ export default function App() {
                       <Route path="/cases" element={<ProtectedRoute><Cases /></ProtectedRoute>} />
                       <Route path="/cases/:id" element={<ProtectedRoute><CaseDetail /></ProtectedRoute>} />
                       <Route path="/planned/cases" element={<Navigate to="/cases" replace />} />
+                      <Route path="/administration/tags" element={<ProtectedRoute><TagManagement /></ProtectedRoute>} />
                       <Route path="/risk" element={<ProtectedRoute><Risk /></ProtectedRoute>} />
                       <Route path="/assets" element={<Navigate to="/assets/poles" replace />} />
                       <Route path="/assets/poles" element={<ProtectedRoute><Poles /></ProtectedRoute>} />

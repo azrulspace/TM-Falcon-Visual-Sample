@@ -16,6 +16,9 @@ import { AlertCircle, Briefcase, Camera, Cable, Compass, Tablet, Laptop, Sparkle
 import { getFlattenedNavRoutes } from '@/config/navigation';
 import { useUiMode } from '@/hooks/useUiMode';
 import { useAssets } from '@/contexts/AssetsContext';
+import { useAppContext } from '@/contexts/AppContext';
+import { getRoleFromAccountLabel } from '@/lib/permissions';
+import { tagPermissions } from '@/features/tags/model';
 
 interface GlobalSearchCommandProps {
   open: boolean;
@@ -29,7 +32,8 @@ export const GlobalSearchCommand: React.FC<GlobalSearchCommandProps> = ({
   onSelectItem,
 }) => {
   const navigate = useNavigate();
-  const navRoutes = getFlattenedNavRoutes();
+  const { accountLabel } = useAppContext();
+  const navRoutes = getFlattenedNavRoutes(tagPermissions(getRoleFromAccountLabel(accountLabel)).canViewManagement);
   const { setModeSetting, resolvedMode } = useUiMode();
   const { richDevices } = useAssets();
 

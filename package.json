@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/check_tags_preview_exclusion.mjs",
     "lint": "oxlint",
     "test": "node --test src/test/*.test.ts",
     "preview": "vite preview"

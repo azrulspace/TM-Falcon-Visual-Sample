@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -26,6 +26,10 @@ import { RelocatePoleDialog } from '@/components/assets/dialogs/RelocatePoleDial
 import { EditPoleDialog } from '@/components/assets/dialogs/EditPoleDialog';
 import { DeletePoleDialog } from '@/components/assets/dialogs/DeletePoleDialog';
 import { cn } from '@/lib/utils';
+import { useAppContext } from '@/contexts/AppContext';
+import { getRoleFromAccountLabel } from '@/lib/permissions';
+import { AssetTags } from '@/features/tags/AssetTags';
+import { tagStore, useTagState } from '@/features/tags/store';
 
 const VALID_TABS: PoleDetailTabKey[] = ['history', 'devices', 'events', 'spans'];
 
@@ -34,6 +38,8 @@ export default function PoleDetail() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { addToast } = useToast();
+  const { accountLabel } = useAppContext();
+  const tagState = useTagState();
   const {
     poles,
     permissions,
@@ -44,6 +50,18 @@ export default function PoleDetail() {
 
   const decodedId = id ? decodeURIComponent(id) : '';
   const pole = decodedId ? getPoleById(decodedId) : undefined;
+  useEffect(() => { tagStore.seedDetections(poles.filter(item => item.lifecycle !== 'Deleted').map(item => item.identifier)); }, [poles]);
+  const poleWithTagHistory = useMemo(() => {
+    if (!pole) return pole;
+    const entries = tagState.audit.filter(entry => entry.target === pole.identifier).map(entry => {
+      const current = tagState.tags.find(tag => tag.id === entry.tagId);
+      const merged = tagState.audit.find(a => a.target === 'tag' && a.tagId === entry.tagId && a.action === 'Merged');
+      const name = entry.tagName ? entry.tagName + (current && current.name !== entry.tagName ? `, now ${current.name}` : !current && merged ? `, merged into ${merged.after}` : '') : '';
+      const message = entry.action === 'Tag merged' ? `${entry.tagName} merged into ${entry.after}` : [entry.action, name, entry.after && !entry.tagName ? entry.after : '', entry.bulkAssets ? `Part of a bulk action (${entry.bulkAssets.length} assets): ${entry.bulkAssets.join(', ')}` : ''].filter(Boolean).join(' · ');
+      return {id:entry.id, kind:'Change' as const, message, actor:entry.actor, timestamp:entry.time, fromValue:entry.before, toValue:entry.after};
+    });
+    return {...pole, timeline:[...pole.timeline, ...entries]};
+  }, [pole, tagState]);
   const [isRelocateOpen, setIsRelocateOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -73,7 +91,7 @@ export default function PoleDetail() {
       {
         key: 'history' as const,
         label: 'History',
-        count: pole.timeline.length,
+        count: poleWithTagHistory?.timeline.length || 0,
         icon: <History className="size-3.5 shrink-0" />,
       },
       {
@@ -95,7 +113,7 @@ export default function PoleDetail() {
         icon: <Layers className="size-3.5 shrink-0" />,
       },
     ];
-  }, [pole]);
+  }, [pole, poleWithTagHistory]);
 
   const handleRelocateOpen = () => {
     if (!pole) return;
@@ -160,6 +178,8 @@ export default function PoleDetail() {
             onAddLocation={handleRelocateOpen}
           />
 
+          <AssetTags asset={pole.identifier} role={getRoleFromAccountLabel(accountLabel)} actor={accountLabel || 'Admin'} />
+
           {/* 4 Merged Detail Tabs (with honest item counts) */}
           <div className="rounded-xl border border-border bg-card overflow-hidden">
             <div className="border-b border-border px-4">
@@ -205,7 +225,7 @@ export default function PoleDetail() {
             </div>
 
             <div className="p-5">
-              {activeTab === 'history' && <PoleHistoryTab pole={pole} />}
+              {activeTab === 'history' && <PoleHistoryTab pole={poleWithTagHistory || pole} />}
               {activeTab === 'devices' && (
                 <PoleDevicesTab pole={pole} capabilities={capabilities} />
               )}

@@ -25,6 +25,10 @@ import {
   exportPolesToCsv,
 } from '@/data/poleSelectors';
 import { getServerNow } from '@/lib/dateTime';
+import { matchesTags, tagPermissions } from '@/features/tags/model';
+import { tagStore, tagsPreview, useTagState } from '@/features/tags/store';
+import { PoleTagFilter, BulkTagsDialog } from '@/features/tags/PoleTagControls';
+import { getRoleFromAccountLabel } from '@/lib/permissions';
 import type {
   PoleFilterState,
   PoleSortKey,
@@ -35,7 +39,11 @@ import type {
 export default function Poles() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { selectedSite } = useAppContext();
+  const { selectedSite, accountLabel } = useAppContext();
+  const tagState = useTagState();
+  const [tagIds, setTagIds] = useState<string[]>(() => searchParams.getAll('tag'));
+  const [tagMode, setTagMode] = useState<'any' | 'all'>(() => searchParams.get('tagMatch') === 'all' ? 'all' : 'any');
+  const [bulkTags, setBulkTags] = useState<'add' | 'remove' | null>(null);
   const {
     sites,
     poles,
@@ -74,6 +82,8 @@ export default function Poles() {
   const [editTargetPole, setEditTargetPole] = useState<PoleWithRelations | null>(null);
   const [deleteTargetPole, setDeleteTargetPole] = useState<PoleWithRelations | null>(null);
 
+  useEffect(() => { tagStore.seedDetections(poles.filter(item => item.lifecycle !== 'Deleted').map(item => item.identifier)); }, [poles]);
+
   // Sync site filter when header site dropdown changes
   const prevHeaderSiteRef = useRef(selectedSite);
   useEffect(() => {
@@ -96,6 +106,8 @@ export default function Poles() {
       activeKpi,
       defaultSite: selectedSite,
     });
+    tagIds.forEach(id => params.append('tag', id));
+    if (tagIds.length && tagMode === 'all') params.set('tagMatch', 'all');
     setSearchParams(params, { replace: true });
     const fullUrl =
       window.location.pathname + (params.toString() ? `?${params.toString()}` : '');
@@ -110,6 +122,8 @@ export default function Poles() {
     activeKpi,
     selectedSite,
     setSearchParams,
+    tagIds,
+    tagMode,
   ]);
 
   const handleSetFilters: React.Dispatch<React.SetStateAction<PoleFilterState>> = useCallback(
@@ -208,6 +222,7 @@ export default function Poles() {
 
   const clearAllFilters = useCallback(() => {
     setActiveKpi(null);
+    setTagIds([]);
     setFilters((prev) => ({
       ...prev,
       search: undefined,
@@ -247,8 +262,8 @@ export default function Poles() {
   }, [poles]);
 
   const filteredPoles = useMemo(
-    () => filterPoles(poles, filters, getServerNow()),
-    [poles, filters]
+    () => filterPoles(poles, filters, getServerNow()).filter(pole => matchesTags(tagState.assignments[pole.identifier] || [], tagIds, tagMode)),
+    [poles, filters, tagState.assignments, tagIds, tagMode]
   );
 
   const sortedPoles = useMemo(
@@ -272,7 +287,7 @@ export default function Poles() {
   }, [poles, filters.statusTab, filters.site]);
 
   const hasActiveFilters = Boolean(
-    filters.search ||
+    tagIds.length || filters.search ||
       filters.lifecycle?.length ||
       (filters.locationFilter && filters.locationFilter !== 'all') ||
       filters.protection?.length ||
@@ -389,6 +404,8 @@ export default function Poles() {
         defaultSite={selectedSite}
       />
 
+      {tagsPreview && <PoleTagFilter selected={tagIds} mode={tagMode} onChange={(ids, mode) => {setTagIds(ids); setTagMode(mode); setCurrentPage(1); setSelectedIds(new Set());}} />}
+
       {filters.statusTab === 'deleted' ? (
         <PolesDeletedView
           poles={sortedPoles}
@@ -453,9 +470,13 @@ export default function Poles() {
         }
         onSelectAllResults={handleSelectAllResults}
         onExportSelected={handleExportSelected}
+        onAddTags={tagsPreview && tagPermissions(getRoleFromAccountLabel(accountLabel)).canEditAsset ? () => setBulkTags('add') : undefined}
+        onRemoveTags={tagsPreview && tagPermissions(getRoleFromAccountLabel(accountLabel)).canEditAsset ? () => setBulkTags('remove') : undefined}
         onClear={() => setSelectedIds(new Set())}
         permissions={permissions}
       />
+
+      <BulkTagsDialog open={bulkTags !== null} operation={bulkTags || 'add'} assets={[...selectedIds]} actor={accountLabel || 'Admin'} onClose={() => setBulkTags(null)} />
 
       <RegisterPoleDialog
         open={isRegisterOpen}

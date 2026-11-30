@@ -32,7 +32,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { StatusBadge } from '@/components/common/StatusBadge';
+import { StatusBadge, SeverityBadge } from '@/components/common/StatusBadge';
+import { useTagState, tagsPreview } from '@/features/tags/store';
 import { RelativeTime } from '@/components/common/RelativeTime';
 import { useToast } from '@/contexts/ToastContext';
 import { useUiMode } from '@/hooks/useUiMode';
@@ -140,6 +141,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
   onRetry,
 }) => {
   const navigate = useNavigate();
+  const tagState = useTagState();
   const { addToast } = useToast();
   const { isTablet, orientation, viewportWidth } = useUiMode();
   const isPortrait = (isTablet && orientation === 'portrait') || viewportWidth < 768;
@@ -604,6 +606,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
                   sortDir={sortDir}
                   onSort={onSort}
                 />
+                {tagsPreview && <><th scope="col" className="text-left py-2.5 px-2">Tags</th><th scope="col" className="text-left py-2.5 px-2">Risk level</th></>}
                 <th
                   scope="col"
                   className="text-right text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-2 w-12"
@@ -763,6 +766,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
                       <RelativeTime date={pole.lastUpdatedAt} />
                     </td>
 
+                    {tagsPreview && <><td className="py-2 px-2" onClick={e => e.stopPropagation()}>{(() => {const assigned = (tagState.assignments[pole.identifier] || []).map(a=>tagState.tags.find(t=>t.id===a.tagId)).filter(t=>t !== undefined); return assigned.length ? <div className="flex gap-1 items-center">{assigned.slice(0,2).map(t=><span key={t.id} className="border border-border rounded-md px-2 py-1">{t.name}</span>)}{assigned.length > 2 && <Popover><PopoverTrigger render={<Button variant="outline" size="sm" />}>+{assigned.length-2}</PopoverTrigger><PopoverContent className="bg-popover text-xs">{assigned.map(t=><p key={t.id}>{t.name}</p>)}</PopoverContent></Popover>}</div> : <span className="text-muted-foreground">—</span>;})()}</td><td className="py-2 px-2">{tagState.reviews[pole.identifier] ? <SeverityBadge severity={tagState.reviews[pole.identifier].level} size="sm" /> : <span className="text-muted-foreground">Not reviewed</span>}</td></>}
                     {/* Actions */}
                     <td
                       className="py-2 px-2 text-right whitespace-nowrap"
