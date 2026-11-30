@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -28,8 +28,9 @@ import { DeletePoleDialog } from '@/components/assets/dialogs/DeletePoleDialog';
 import { cn } from '@/lib/utils';
 import { useAppContext } from '@/contexts/AppContext';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
+import { historicalTagName } from '@/features/tags/model';
 import { AssetTags } from '@/features/tags/AssetTags';
-import { tagStore, useTagState } from '@/features/tags/store';
+import { useTagState } from '@/features/tags/store';
 
 const VALID_TABS: PoleDetailTabKey[] = ['history', 'devices', 'events', 'spans'];
 
@@ -50,15 +51,13 @@ export default function PoleDetail() {
 
   const decodedId = id ? decodeURIComponent(id) : '';
   const pole = decodedId ? getPoleById(decodedId) : undefined;
-  useEffect(() => { tagStore.seedDetections(poles.filter(item => item.lifecycle !== 'Deleted').map(item => item.identifier)); }, [poles]);
   const poleWithTagHistory = useMemo(() => {
     if (!pole) return pole;
     const entries = tagState.audit.filter(entry => entry.target === pole.identifier).map(entry => {
-      const current = tagState.tags.find(tag => tag.id === entry.tagId);
-      const merged = tagState.audit.find(a => a.target === 'tag' && a.tagId === entry.tagId && a.action === 'Merged');
-      const name = entry.tagName ? entry.tagName + (current && current.name !== entry.tagName ? `, now ${current.name}` : !current && merged ? `, merged into ${merged.after}` : '') : '';
-      const message = entry.action === 'Tag merged' ? `${entry.tagName} merged into ${entry.after}` : [entry.action, name, entry.after && !entry.tagName ? entry.after : '', entry.bulkAssets ? `Part of a bulk action (${entry.bulkAssets.length} assets): ${entry.bulkAssets.join(', ')}` : ''].filter(Boolean).join(' · ');
-      return {id:entry.id, kind:'Change' as const, message, actor:entry.actor, timestamp:entry.time, fromValue:entry.before, toValue:entry.after};
+      const name = historicalTagName(tagState, entry);
+      const message = entry.action === 'Tag merged' ? `${entry.tagName} merged into ${entry.after}` : [entry.action, name, entry.after && !entry.tagName ? entry.after : ''].filter(Boolean).join(' · ');
+      const bulkAssets = entry.bulkActionId ? tagState.audit.find(a => a.target === 'bulk' && a.bulkActionId === entry.bulkActionId)?.bulkAssets || entry.bulkAssets : undefined;
+      return {bulkAssets, id:entry.id, kind:'Change' as const, message, actor:entry.actor, timestamp:entry.time, fromValue:entry.before, toValue:entry.after};
     });
     return {...pole, timeline:[...pole.timeline, ...entries]};
   }, [pole, tagState]);

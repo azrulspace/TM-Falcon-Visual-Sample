@@ -29,6 +29,7 @@ export type PoleTimelineKind =
   | 'Deleted';
 
 export interface PoleTimelineEntry {
+  bulkAssets?: string[];
   id: string;
   kind: PoleTimelineKind;
   message: string;
