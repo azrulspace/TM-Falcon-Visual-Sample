@@ -146,7 +146,9 @@ export function generateAssets(): Asset[] {
   const idByCode = new Map(drafts.map((draft, index) => [draft.code, seededId('asset', index + 1)]));
   // Tag links and risk reviews were saved against the pole identifiers, so the first assets of
   // Teluk Panglima Garang in code order carry those ids and keep their tags and risk.
-  const keptIds = initialPoles.map((pole) => pole.identifier);
+  // The ids with seeded tags come first, so tagged assets sit on the first page.
+  const tagged = (id: string) => Number(/^TGP_P00[1-7]$/.test(id));
+  const keptIds = initialPoles.map((pole) => pole.identifier).sort((a, b) => tagged(b) - tagged(a) || (a < b ? -1 : 1));
   drafts
     .filter((draft) => draft.siteId === DEFAULT_SITE_ID)
     .sort((a, b) => (a.code < b.code ? -1 : 1))

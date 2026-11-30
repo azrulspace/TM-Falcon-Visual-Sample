@@ -27,6 +27,7 @@ export function RecordPage<T extends Asset | Cable>({
   parent,
   notFound,
   headerExtra,
+  withTags,
   onEdit,
   deleteTarget,
   restore,
@@ -37,6 +38,8 @@ export function RecordPage<T extends Asset | Cable>({
   notFound: string;
   /** Shown next to the category badge. */
   headerExtra?: ReactNode;
+  /** The timeline also holds tag and risk entries. */
+  withTags?: boolean;
   onEdit: (record: T) => void;
   deleteTarget: (record: T) => DeleteTarget;
   restore: (record: T) => Promise<unknown>;
@@ -144,7 +147,7 @@ export function RecordPage<T extends Asset | Cable>({
         </TabsList>
         <TabsContent value="details">{children(record)}</TabsContent>
         <TabsContent value="timeline">
-          <RecordTimeline entityId={record.id} />
+          <RecordTimeline entityId={record.id} withTags={withTags} />
         </TabsContent>
       </Tabs>
       <DeleteRecordDialog target={deleting} onClose={() => setDeleting(null)} />

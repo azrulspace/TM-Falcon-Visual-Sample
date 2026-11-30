@@ -195,9 +195,9 @@ export function RiskReviewDialog({
 }
 
 /** Risk card on the asset detail (Run 2, section 4.4). Risk is chosen by a person, never derived from tags. */
-export function AssetRiskCard({ assetId }: { assetId: string }) {
+export function AssetRiskCard({ assetId, readOnly = false }: { assetId: string; /** Shows the level without controls, for deleted assets. */ readOnly?: boolean }) {
   const { review, history } = useRiskReview(assetId);
-  const canReview = useCan('risk.review');
+  const canReview = useCan('risk.review') && !readOnly;
   const load = useTagsLoad();
   const [reviewing, setReviewing] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);

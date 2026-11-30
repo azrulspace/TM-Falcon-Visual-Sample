@@ -234,3 +234,12 @@ test('an import writes records once confirmed, and a failed one writes nothing',
   assert.equal(job.added, reviewFile(names[0]).added + reviewFile(names[1]).added);
   assert.equal(api.getSnapshot().audit.filter((entry) => entry.entityType !== 'import' && entry.action === 'imported').length, job.added + job.updated);
 });
+
+test('seeded tag ids belong to assets, so tags and risk stay attached', () => {
+  const { assetById } = createMemoryAssetsAdapter().getSnapshot();
+  assert.deepEqual(
+    ['TGP_P001', 'TGP_P002', 'TGP_P003'].map((id) => assetById.get(id)?.code),
+    ['TPG_C001', 'TPG_C001A', 'TPG_C001A_DP0001'],
+  );
+  for (const id of ['AST-001', 'AST-002', 'TGP_P007']) assert.equal(assetById.get(id)?.siteId, DEFAULT_SITE_ID, id);
+});

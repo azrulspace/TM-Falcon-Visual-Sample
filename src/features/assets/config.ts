@@ -31,6 +31,9 @@ export const NEPS_STATE_CODES: readonly string[] = ['ASB', 'UC', 'MOD', 'PAD', '
 export const ASSETS_STORAGE_KEY = 'falcon.assets.v1';
 export const ASSETS_SCHEMA_VERSION = 1;
 
+/** Category kinds that take tags and a risk review. Cables and passive protection do not, yet. */
+export const TAGGABLE_KINDS: readonly string[] = ['Asset'];
+
 export const ASSET_CATEGORY_CODES = ['RT', 'FDC', 'FDP'] as const;
 export const CABLE_CATEGORY_CODES = ['FCBL', 'FDCBL', 'JNT', 'TRUNK'] as const;
 /** Value used by filters and selects for records without a feature state. */

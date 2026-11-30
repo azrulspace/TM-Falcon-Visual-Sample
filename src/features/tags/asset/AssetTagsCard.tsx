@@ -95,9 +95,9 @@ export function AddAssetTagsDialog({
 }
 
 /** Tags card on the asset detail (Run 2, section 4.3). */
-export function AssetTagsCard({ assetId }: { assetId: string }) {
+export function AssetTagsCard({ assetId, readOnly = false }: { assetId: string; /** Shows the tags without controls, for deleted assets. */ readOnly?: boolean }) {
   const { items, count, limit } = useAssetTags(assetId);
-  const canEdit = useCan('tags.edit');
+  const canEdit = useCan('tags.edit') && !readOnly;
   const load = useTagsLoad();
   const { addToast } = useToast();
   const [adding, setAdding] = useState(false);
