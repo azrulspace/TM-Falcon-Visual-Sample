@@ -26,7 +26,6 @@ import { RelocatePoleDialog } from '@/components/assets/dialogs/RelocatePoleDial
 import { EditPoleDialog } from '@/components/assets/dialogs/EditPoleDialog';
 import { DeletePoleDialog } from '@/components/assets/dialogs/DeletePoleDialog';
 import { cn } from '@/lib/utils';
-import { AssetTags } from '@/features/tags/AssetTags';
 
 const VALID_TABS: PoleDetailTabKey[] = ['history', 'devices', 'events', 'spans'];
 
@@ -160,8 +159,6 @@ export default function PoleDetail() {
             permissions={permissions}
             onAddLocation={handleRelocateOpen}
           />
-
-          <AssetTags asset={pole.identifier} />
 
           {/* 4 Merged Detail Tabs (with honest item counts) */}
           <div className="rounded-xl border border-border bg-card overflow-hidden">

@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { X } from 'lucide-react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAssets } from '@/contexts/AssetsContext';
 import { useAppContext } from '@/contexts/AppContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -26,15 +25,8 @@ import {
   exportPolesToCsv,
 } from '@/data/poleSelectors';
 import { getServerNow } from '@/lib/dateTime';
-import { TAG_CFG } from '@/features/tags/config';
-import { tagsPreview, useTagState } from '@/features/tags/store';
-import { assetLinksOf, matchesTags, parseTagParam, resolveUrlTagIds, tagPermissions, taggedAssetIds } from '@/features/tags/rules';
-import { BulkTagsDialog } from '@/features/tags/asset/BulkTagsDialog';
-import { TagFilter, TagFilterChips, UnknownTagsNotice } from '@/features/tags/TagFilter';
-import { PreviewNotice } from '@/features/tags/PreviewNotice';
 import { useSiteIdFilter } from '@/features/sites/useSiteIdFilter';
 import { SiteScopeNote, UnknownSiteNotice } from '@/features/sites/SiteNotices';
-import { getRoleFromAccountLabel } from '@/lib/permissions';
 import type {
   PoleFilterState,
   PoleSortKey,
@@ -42,29 +34,10 @@ import type {
   PoleWithRelations,
 } from '@/types/assets';
 
-/** Tag filter ids from the URL (`tags`, or the older repeated `tag`). */
-function readTagIds(params: URLSearchParams): string[] {
-  if (!tagsPreview) return [];
-  return [...new Set([...parseTagParam(params.get('tags')), ...params.getAll('tag')])];
-}
-
-function readTagMode(params: URLSearchParams): 'any' | 'all' {
-  const value = params.get('tagMatch');
-  return value === 'all' || value === 'any' ? value : TAG_CFG.assetFilterMatchDefault;
-}
-
 export default function Poles() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { selectedSite, accountLabel } = useAppContext();
-  const tagState = useTagState();
-  const [tagIds, setTagIds] = useState<string[]>(() => readTagIds(searchParams));
-  const [tagMode, setTagMode] = useState<'any' | 'all'>(() => readTagMode(searchParams));
-  // `tagged=any` keeps only assets that have at least one tag (linked from a site).
-  const [taggedOnly, setTaggedOnly] = useState(() => tagsPreview && searchParams.get('tagged') === 'any');
-  // Unknown and deleted ids are ignored with a notice, merged ids follow the survivor.
-  const urlTags = useMemo(() => resolveUrlTagIds(tagState, tagIds), [tagState, tagIds]);
-  const [bulkTags, setBulkTags] = useState<{operation:'add'|'remove';assets:string[]} | null>(null);
+  const { selectedSite } = useAppContext();
   const {
     sites,
     poles,
@@ -135,10 +108,7 @@ export default function Poles() {
       activeKpi,
       defaultSite: selectedSite,
     });
-    if (tagIds.length) params.set('tags', tagIds.join(','));
-    if (tagIds.length && tagMode !== TAG_CFG.assetFilterMatchDefault) params.set('tagMatch', tagMode);
     siteFilter.write(params);
-    if (taggedOnly) params.set('tagged', 'any');
     const current = searchParams.toString();
     const changed = current !== seenQuery.current;
     seenQuery.current = current;
@@ -153,9 +123,6 @@ export default function Poles() {
       setFilters(linkedSite ? { ...next.filters, site: linkedSite } : next.filters);
       setCurrentPage(next.page);
       setActiveKpi((next.activeKpi as PoleKpiKey) || null);
-      setTagIds(readTagIds(searchParams));
-      setTagMode(readTagMode(searchParams));
-      setTaggedOnly(tagsPreview && searchParams.get('tagged') === 'any');
       setSelectedIds(new Set());
       return;
     }
@@ -178,10 +145,7 @@ export default function Poles() {
     selectedSite,
     setSearchParams,
     searchParams,
-    tagIds,
-    tagMode,
     siteFilter.siteId,
-    taggedOnly,
   ]);
 
   const handleSetFilters: React.Dispatch<React.SetStateAction<PoleFilterState>> = useCallback(
@@ -280,8 +244,6 @@ export default function Poles() {
 
   const clearAllFilters = useCallback(() => {
     setActiveKpi(null);
-    setTagIds([]);
-    setTaggedOnly(false);
     setFilters((prev) => ({
       ...prev,
       search: undefined,
@@ -321,12 +283,8 @@ export default function Poles() {
   }, [poles]);
 
   const filteredPoles = useMemo(
-    () =>
-      filterPoles(poles, filters, getServerNow()).filter((pole) => {
-        const links = assetLinksOf(tagState, pole.identifier);
-        return (!taggedOnly || links.length > 0) && matchesTags(links, urlTags.valid, tagMode);
-      }),
-    [poles, filters, tagState, urlTags, tagMode, taggedOnly]
+    () => filterPoles(poles, filters, getServerNow()),
+    [poles, filters]
   );
 
   const sortedPoles = useMemo(
@@ -351,7 +309,7 @@ export default function Poles() {
   }, [poles, filters.statusTab, filters.site]);
 
   const hasActiveFilters = Boolean(
-    urlTags.valid.length || taggedOnly || filters.search ||
+    filters.search ||
       filters.lifecycle?.length ||
       (filters.locationFilter && filters.locationFilter !== 'all') ||
       filters.protection?.length ||
@@ -401,18 +359,6 @@ export default function Poles() {
     exportPolesToCsv(selectedList, `falcon_poles_selected_${dateStr}.csv`);
     addToast('success', `Exported ${selectedList.length} selected poles to CSV.`);
   }, [sortedPoles, selectedIds, addToast]);
-
-  const changeTags = (ids: string[]) => {
-    setTagIds(ids);
-    setCurrentPage(1);
-    setSelectedIds(new Set());
-  };
-
-  const taggedNonPoles = useMemo(() => {
-    if (!urlTags.valid.length) return 0;
-    const poleIds = new Set(poles.map((pole) => pole.identifier));
-    return taggedAssetIds(tagState, urlTags.valid, tagMode).filter((id) => !poleIds.has(id)).length;
-  }, [poles, tagState, urlTags, tagMode]);
 
   // Action handlers
   const handleRegisterOpen = useCallback(() => {
@@ -465,24 +411,6 @@ export default function Poles() {
       />
 
       <PolesToolbar
-        tagFilter={
-          tagsPreview && (
-            <TagFilter
-              selected={urlTags.valid}
-              onChange={changeTags}
-              match={tagMode}
-              onMatchChange={(mode) => {
-                setTagMode(mode);
-                setCurrentPage(1);
-                setSelectedIds(new Set());
-              }}
-            />
-          )
-        }
-        onClearTagFilter={() => {
-          setTagIds([]);
-          setTaggedOnly(false);
-        }}
         filters={filters}
         setFilters={handleSetFilters}
         sortKey={sortKey}
@@ -504,33 +432,6 @@ export default function Poles() {
         <UnknownSiteNotice show={siteFilter.missing} />
         <SiteScopeNote siteId={siteFilter.siteId} stat="assets" />
       </div>
-
-      {tagsPreview && (
-        <div className="mb-3 flex flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <TagFilterChips selected={urlTags.valid} onChange={changeTags} match={tagMode} />
-            {taggedOnly && (
-              <span className="inline-flex h-7 items-center gap-1 rounded-full border border-primary bg-primary/10 pl-2.5 pr-1.5 text-xs font-medium text-primary">
-                Has any tag
-                <button type="button" aria-label="Remove the has any tag filter" onClick={() => setTaggedOnly(false)} className="flex size-4 items-center justify-center rounded-full hover:bg-primary/15">
-                  <X className="size-3" />
-                </button>
-              </span>
-            )}
-            <PreviewNotice className="ml-auto" />
-          </div>
-          <UnknownTagsNotice show={urlTags.ignored.length > 0} />
-          {taggedNonPoles > 0 && !siteFilter.siteId && (
-            <p role="status" className="text-xs text-muted-foreground">
-              {taggedNonPoles} tagged {taggedNonPoles === 1 ? 'asset is not a pole and appears' : 'assets are not poles and appear'} in{' '}
-              <Link to="/assets/maps" className="text-link hover:underline">
-                Asset Maps
-              </Link>
-              .
-            </p>
-          )}
-        </div>
-      )}
 
       {filters.statusTab === 'deleted' ? (
         <PolesDeletedView
@@ -574,7 +475,6 @@ export default function Poles() {
           rowsPerPage={rowsPerPage}
           setRowsPerPage={setRowsPerPage}
           hasActiveFilters={hasActiveFilters}
-          noMatchTitle={urlTags.valid.length ? 'No assets match the selected tags.' : undefined}
           onClearFilters={clearAllFilters}
           onRegisterPole={handleRegisterOpen}
           onViewOnMap={handleViewOnMap}
@@ -597,14 +497,9 @@ export default function Poles() {
         }
         onSelectAllResults={handleSelectAllResults}
         onExportSelected={handleExportSelected}
-        tagActionsAvailable={tagsPreview}
-        onAddTags={tagPermissions(getRoleFromAccountLabel(accountLabel)).canEditAsset ? () => setBulkTags({operation:'add',assets:selectedMatches}) : undefined}
-        onRemoveTags={tagPermissions(getRoleFromAccountLabel(accountLabel)).canEditAsset ? () => setBulkTags({operation:'remove',assets:selectedMatches}) : undefined}
         onClear={() => setSelectedIds(new Set())}
         permissions={permissions}
       />
-
-      <BulkTagsDialog open={bulkTags !== null} operation={bulkTags?.operation ?? 'add'} assets={bulkTags?.assets ?? []} onClose={() => setBulkTags(null)} />
 
       <RegisterPoleDialog
         open={isRegisterOpen}

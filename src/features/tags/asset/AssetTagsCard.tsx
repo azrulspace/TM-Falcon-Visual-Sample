@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/contexts/ToastContext';
 import { TAG_CFG, TAG_MESSAGES } from '../config';
 import { useAssetTags, useCan, useTagsLoad } from '../hooks';
-import { tagErrorMessage, toSaveError, type SaveError } from '../rules';
+import { assetLabel, tagErrorMessage, toSaveError, type SaveError } from '../rules';
 import { SaveErrorNotice } from '../SaveErrorNotice';
 import { tagsApi } from '../store';
 import { PreviewNotice } from '../PreviewNotice';
@@ -61,7 +61,7 @@ export function AddAssetTagsDialog({
         picks.map((pick) => (pick.kind === 'tag' ? pick.tag.id : pick.name)),
       );
       const added = result.added.length;
-      const target = nameAsset ? ` to ${shownId}` : '';
+      const target = nameAsset ? ` to ${assetLabel(shownId)}` : '';
       addToast('success', added === 1 ? `Added ${result.added[0].name}${target}.` : `Added ${added} tags${target}.`);
       onOpenChange(false);
     } catch (caught) {
@@ -75,7 +75,7 @@ export function AddAssetTagsDialog({
     <Dialog open={open} onOpenChange={(next) => !next && !saving && onOpenChange(false)}>
       <TagDialogContent finalFocus={finalFocus}>
         <DialogHeader>
-          <DialogTitle>{nameAsset ? `Add tags to ${shownId}` : 'Add tags'}</DialogTitle>
+          <DialogTitle>{nameAsset ? `Add tags to ${assetLabel(shownId)}` : 'Add tags'}</DialogTitle>
           <DialogDescription>Pick tags or type a new one. You can add several before saving.</DialogDescription>
         </DialogHeader>
         <TagPicker mode="asset" assignedIds={items.map(({ tag }) => tag.id)} selected={picks} onChange={setPicks} remaining={limit - count} />

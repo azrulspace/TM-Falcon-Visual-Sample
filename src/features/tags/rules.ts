@@ -222,12 +222,51 @@ export function activeTags(doc: TagsDocument): Tag[] {
   return doc.tags.filter((tag) => tag.status === 'Active');
 }
 
-export function tagUsage(doc: TagsDocument, tagId: string) {
+/**
+ * What the tag layer needs from the asset register: which assets are deleted and what each is
+ * called. The register provides it, so tags never keep their own copy of assets.
+ */
+export interface AssetDirectory {
+  hidden: ReadonlySet<string>;
+  label: (assetId: string) => string;
+}
+
+let directory: AssetDirectory = { hidden: new Set(), label: (assetId) => assetId };
+const directoryListeners = new Set<() => void>();
+
+export function setAssetDirectory(next: AssetDirectory) {
+  directory = next;
+  directoryListeners.forEach((listener) => listener());
+}
+
+export const getAssetDirectory = () => directory;
+
+export function subscribeAssetDirectory(listener: () => void) {
+  directoryListeners.add(listener);
+  return () => {
+    directoryListeners.delete(listener);
+  };
+}
+
+/** The code of an asset, for messages and lists that only hold its id. */
+export const assetLabel = (assetId: string) => directory.label(assetId);
+
+/** Every use of a tag, including deleted assets. The delete rules read this. */
+export function tagUsageAll(doc: TagsDocument, tagId: string) {
   const index = indexOf(doc);
   return {
     assets: index.assetsByTag.get(tagId)?.size ?? 0,
     events: index.eventsByTag.get(tagId)?.size ?? 0,
   };
+}
+
+/** The usage counts shown to people. Deleted assets are not counted. */
+export function tagUsage(doc: TagsDocument, tagId: string) {
+  const usage = tagUsageAll(doc, tagId);
+  if (!directory.hidden.size || !usage.assets) return usage;
+  let hidden = 0;
+  for (const assetId of indexOf(doc).assetsByTag.get(tagId)!) if (directory.hidden.has(assetId)) hidden += 1;
+  return { ...usage, assets: usage.assets - hidden };
 }
 
 export function toRow(doc: TagsDocument, tag: Tag): TagRow {
@@ -243,7 +282,13 @@ export function eventLinksOf(doc: TagsDocument, eventId: string): EventTagLink[]
   return indexOf(doc).eventLinksByEvent.get(eventId) ?? [];
 }
 
+/** Assets carrying the chosen tags. Deleted assets are left out. */
 export function taggedAssetIds(doc: TagsDocument, tagIds: string[], match: 'any' | 'all'): string[] {
+  const ids = matchingAssetIds(doc, tagIds, match);
+  return directory.hidden.size ? ids.filter((id) => !directory.hidden.has(id)) : ids;
+}
+
+function matchingAssetIds(doc: TagsDocument, tagIds: string[], match: 'any' | 'all'): string[] {
   if (!tagIds.length) return [];
   const index = indexOf(doc);
   const sets = tagIds.map((id) => index.assetsByTag.get(id) ?? new Set<string>());
@@ -325,7 +370,7 @@ export function resolveUrlTagIds(doc: TagsDocument, ids: string[]) {
 /** Where a usage count leads (integration contract, section 3.10 item 3). */
 export function tagUsageHref(kind: 'assets' | 'events', tagId: string): string {
   const tags = encodeURIComponent(tagId);
-  return kind === 'assets' ? `/assets/poles?site=ALL&tags=${tags}` : `/events?tags=${tags}`;
+  return kind === 'assets' ? `/assets?tags=${tags}` : `/events?tags=${tags}`;
 }
 
 /** Parses the comma separated `tags` URL parameter. */
@@ -351,13 +396,14 @@ export function bulkSummaryText(doc: TagsDocument, bulk: BulkAction) {
           `${plural(bulk.notTaggedAssetIds.length, 'asset')} did not have this tag and were not changed.`,
         ];
   const list = (title: string, ids: string[]) => (ids.length ? [`${title}: ${ids.join(', ')}`] : []);
+  const labels = (ids: string[]) => ids.map(assetLabel);
   const text = [
     `Bulk action: ${bulk.kind === 'add' ? 'add' : 'remove'} ${tagName}`,
     ...counts,
-    ...list(bulk.kind === 'add' ? 'Added' : 'Removed', bulk.appliedAssetIds),
-    ...list('Already tagged', bulk.alreadyTaggedAssetIds),
-    ...list('Did not have this tag', bulk.notTaggedAssetIds),
-    ...list('Skipped', bulk.skippedAssets.map((item) => `${item.assetId} (${item.reason})`)),
+    ...list(bulk.kind === 'add' ? 'Added' : 'Removed', labels(bulk.appliedAssetIds)),
+    ...list('Already tagged', labels(bulk.alreadyTaggedAssetIds)),
+    ...list('Did not have this tag', labels(bulk.notTaggedAssetIds)),
+    ...list('Skipped', bulk.skippedAssets.map((item) => `${assetLabel(item.assetId)} (${item.reason})`)),
   ].join('\n');
   return { tagName, counts, text };
 }

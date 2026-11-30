@@ -13,9 +13,6 @@ export interface PolesBulkActionBarProps {
   onSelectAllResults: () => void;
   onExportSelected: () => void;
   onBulkDelete?: () => void;
-  tagActionsAvailable?: boolean;
-  onAddTags?: () => void;
-  onRemoveTags?: () => void;
   onClear: () => void;
   permissions: PolePermissions;
 }
@@ -27,9 +24,6 @@ export const PolesBulkActionBar: React.FC<PolesBulkActionBarProps> = ({
   onSelectAllResults,
   onExportSelected,
   onBulkDelete,
-  tagActionsAvailable = true,
-  onAddTags,
-  onRemoveTags,
   onClear,
   permissions,
 }) => {
@@ -70,8 +64,6 @@ export const PolesBulkActionBar: React.FC<PolesBulkActionBarProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          {onAddTags && <span title={tagActionsAvailable ? undefined : 'Not available yet'}><Button variant="outline" size="sm" disabled={!tagActionsAvailable} onClick={onAddTags}>Add tag</Button></span>}
-          {onRemoveTags && <span title={tagActionsAvailable ? undefined : 'Not available yet'}><Button variant="outline" size="sm" disabled={!tagActionsAvailable} onClick={onRemoveTags}>Remove tag</Button></span>}
           <Button
             variant="outline"
             size="sm"

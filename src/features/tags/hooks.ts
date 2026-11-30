@@ -3,7 +3,7 @@
  * Every hook subscribes to the adapter, so a change made anywhere re renders every consumer.
  * Components never read storage and never keep their own copy of tags.
  */
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { useAppContext } from '@/contexts/AppContext';
 import { useSimulatedLoad } from '@/hooks/useSimulatedLoad';
 import { getRoleFromAccountLabel, type UserRole } from '@/lib/permissions';
@@ -15,6 +15,8 @@ import {
   currentReviewOf,
   eventLinksOf,
   filterAudit,
+  getAssetDirectory,
+  subscribeAssetDirectory,
   getTagById,
   riskHistoryOf,
   tagUsage,
@@ -36,6 +38,11 @@ export function useCan(permission: TagPermission): boolean {
   return can(role, permission);
 }
 
+/** Deleted assets and asset codes, as the register reports them. */
+export function useAssetDirectory() {
+  return useSyncExternalStore(subscribeAssetDirectory, getAssetDirectory, getAssetDirectory);
+}
+
 export function useTags() {
   const doc = useTagState();
   return useMemo(
@@ -53,7 +60,10 @@ export function useTags() {
 
 export function useTagUsage(tagId: string) {
   const doc = useTagState();
-  return useMemo(() => tagUsage(doc, tagId), [doc, tagId]);
+  const directory = useAssetDirectory();
+  // The directory changes when an asset is deleted or restored, which changes the counts.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => tagUsage(doc, tagId), [doc, tagId, directory]);
 }
 
 export interface ResolvedLink<L> {

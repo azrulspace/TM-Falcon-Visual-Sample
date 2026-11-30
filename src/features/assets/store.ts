@@ -4,6 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { createBrowserTextStorage } from '@/lib/jsonStorage';
+import { setAssetDirectory } from '@/features/tags/rules';
 import { sitesApi } from '@/features/sites/store';
 import { ASSETS_STORAGE_KEY } from './config';
 import { createLocalAssetsAdapter } from './localAdapter';
@@ -19,6 +20,17 @@ export const assetsApi: AssetsApi = assetsPreview
       siteCentre: (id) => sitesApi.getSite(id),
     })
   : readOnlyAssetsApi;
+
+/** Tells the tag layer which assets are deleted and what each one is called. */
+function publishAssetDirectory() {
+  const hidden = new Set(assetsApi.getSnapshot().assets.filter((asset) => asset.deleted).map((asset) => asset.id));
+  setAssetDirectory({ hidden, label: (id) => assetsApi.getSnapshot().assetById.get(id)?.code ?? id });
+}
+
+if (assetsPreview) {
+  publishAssetDirectory();
+  assetsApi.subscribe(publishAssetDirectory);
+}
 
 /** Subscribes to the whole register. Every asset hook builds on this. */
 export function useAssetsSnapshot(): AssetsSnapshot {

@@ -3,6 +3,7 @@
  * never written to storage. Some labels carry a hyphen because the staging data does: the two
  * feature state names, the joint cable codes and the roller codes.
  */
+import { initialPoles } from '../../data/poles.ts';
 import { DEFAULT_SITE_ID } from '../sites/config.ts';
 import { BUKIT_RAJA_SITE_ID, buildSitesSeed } from '../sites/seed.ts';
 import type { Asset, Cable, Category, FeatureState, ImportJob, PassiveProtection } from './types.ts';
@@ -143,6 +144,14 @@ export function generateAssets(): Asset[] {
   }
   const pool = statePool(remaining, drafts.filter((draft) => !draft.fixedState).length, random);
   const idByCode = new Map(drafts.map((draft, index) => [draft.code, seededId('asset', index + 1)]));
+  // Tag links and risk reviews were saved against the pole identifiers, so the first assets of
+  // Teluk Panglima Garang in code order carry those ids and keep their tags and risk.
+  const keptIds = initialPoles.map((pole) => pole.identifier);
+  drafts
+    .filter((draft) => draft.siteId === DEFAULT_SITE_ID)
+    .sort((a, b) => (a.code < b.code ? -1 : 1))
+    .slice(0, keptIds.length)
+    .forEach((draft, index) => idByCode.set(draft.code, keptIds[index]));
   let next = 0;
   return drafts.map((draft) => {
     const centre = centres.get(draft.siteId)!;

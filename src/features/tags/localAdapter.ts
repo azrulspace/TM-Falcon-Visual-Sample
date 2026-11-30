@@ -411,6 +411,7 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
     deleteTag(id) {
       return mutate('tagmanagement.edit', TAG_MESSAGES.tagConflict, (draft) => {
         const tag = liveTag(draft, id);
+        // Deleted assets count too: restoring one must never bring back a deleted tag.
         const assets = new Set(draft.assetLinks.filter((link) => link.tagId === id).map((link) => link.assetId)).size;
         const events = new Set(draft.eventLinks.filter((link) => link.tagId === id).map((link) => link.eventId)).size;
         if ((assets || events) && !TAG_CFG.allowDeleteTagInUse) {

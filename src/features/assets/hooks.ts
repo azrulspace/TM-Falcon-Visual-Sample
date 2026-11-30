@@ -7,6 +7,9 @@ import { useCallback, useMemo } from 'react';
 import { useAppContext } from '@/contexts/AppContext';
 import { useSimulatedLoad } from '@/hooks/useSimulatedLoad';
 import { useSites } from '@/features/sites/hooks';
+import { useAssetDirectory } from '@/features/tags/hooks';
+import { assetLinksOf, currentReviewOf, resolveUrlTagIds, taggedAssetIds } from '@/features/tags/rules';
+import { tagsPreview, useTagState } from '@/features/tags/store';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { countRecords, getAssetRegisterPermissions, queryProtections, queryRecords, stateLabel, type ListQuery } from './rules';
 import { assetsApi, useAssetsSnapshot } from './store';
@@ -30,16 +33,36 @@ export function useFeatureStates() {
   return useMemo(() => ({ featureStates, label: (code: string | null) => stateLabel(featureStates, code) }), [featureStates]);
 }
 
-function useRecordQuery<K extends 'assets' | 'cables'>(kind: K, query: ListQuery) {
+function useRecordQuery<K extends 'assets' | 'cables'>(kind: K, query: ListQuery, also?: (record: { id: string }) => boolean) {
   const snapshot = useAssetsSnapshot();
   const site = useSiteLabel();
   const { label } = useFeatureStates();
   const records = snapshot[kind];
-  return useMemo(() => queryRecords<(typeof records)[number]>(records, query, { site, featureState: label }), [records, query, site, label]);
+  return useMemo(() => queryRecords<(typeof records)[number]>(records, query, { site, featureState: label }, also), [records, query, site, label, also]);
+}
+
+/** The tag and risk filters, read from the one tag layer. A merged tag in an address means its survivor. */
+function useTagCondition(query: ListQuery) {
+  const doc = useTagState();
+  const directory = useAssetDirectory();
+  const { tags, tagMatch, risk, tagged } = query;
+  return useMemo(() => {
+    if (!tagsPreview || (!tags.length && !risk && !tagged)) return undefined;
+    const chosen = resolveUrlTagIds(doc, tags).valid;
+    const matching = chosen.length ? new Set(taggedAssetIds(doc, chosen, tagMatch)) : null;
+    return (record: { id: string }) =>
+      (!matching || matching.has(record.id)) &&
+      (!tagged || assetLinksOf(doc, record.id).length > 0) &&
+      (!risk || (currentReviewOf(doc, record.id)?.level ?? 'none') === risk);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc, directory, tags.join(), tagMatch, risk, tagged]);
 }
 
 /** Assets that match the list query, filtered and sorted, before paging. */
-export const useAssets = (query: ListQuery) => useRecordQuery('assets', query) as ReturnType<typeof useAssetsSnapshot>['assets'];
+export function useAssets(query: ListQuery) {
+  const condition = useTagCondition(query);
+  return useRecordQuery('assets', query, condition) as ReturnType<typeof useAssetsSnapshot>['assets'];
+}
 export const useCables = (query: ListQuery) => useRecordQuery('cables', query) as ReturnType<typeof useAssetsSnapshot>['cables'];
 
 export function usePassiveProtections(query: Pick<ListQuery, 'search' | 'siteId' | 'status'>) {

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { History, ShieldAlert } from 'lucide-react';
 import { SeverityBadge } from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
@@ -131,23 +131,78 @@ function ReviewForm({
   );
 }
 
+/** The risk review dialog with its discard prompt, shared by the risk card and the asset list rows. */
+export function RiskReviewDialog({
+  assetId,
+  open,
+  onClose,
+  finalFocus,
+}: {
+  assetId: string;
+  open: boolean;
+  onClose: () => void;
+  finalFocus?: ComponentProps<typeof TagDialogContent>['finalFocus'];
+}) {
+  const { review } = useRiskReview(assetId);
+  const [dirty, setDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  const [formKey, setFormKey] = useState(0);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setFormKey((key) => key + 1);
+      setDirty(false);
+      setConfirmDiscard(false);
+    }
+  }
+  const requestClose = (isDirty: boolean) => {
+    if (isDirty) setConfirmDiscard(true);
+    else onClose();
+  };
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && requestClose(dirty)}>
+      <TagDialogContent finalFocus={finalFocus}>
+        {confirmDiscard ? (
+          <div className="space-y-4 text-xs">
+            <DialogHeader>
+              <DialogTitle>Discard changes?</DialogTitle>
+              <DialogDescription>Your risk review is not saved yet.</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" className="h-9 px-3.5 text-xs" onClick={() => setConfirmDiscard(false)}>
+                Keep editing
+              </Button>
+              <Button
+                variant="destructive"
+                className="h-9 px-4 text-xs font-semibold"
+                onClick={() => {
+                  setConfirmDiscard(false);
+                  onClose();
+                }}
+              >
+                Discard
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : null}
+        <div className={confirmDiscard ? 'hidden' : undefined}>
+          <ReviewForm key={`${assetId}:${formKey}`} assetId={assetId} initialLevel={review?.level} onDone={onClose} onCancel={requestClose} onDirtyChange={setDirty} />
+        </div>
+      </TagDialogContent>
+    </Dialog>
+  );
+}
+
 /** Risk card on the asset detail (Run 2, section 4.4). Risk is chosen by a person, never derived from tags. */
 export function AssetRiskCard({ assetId }: { assetId: string }) {
   const { review, history } = useRiskReview(assetId);
   const canReview = useCan('risk.review');
   const load = useTagsLoad();
   const [reviewing, setReviewing] = useState(false);
-  const [formKey, setFormKey] = useState(0);
-  const [dirty, setDirty] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const reviewButtonRef = useRef<HTMLButtonElement>(null);
   const historyButtonRef = useRef<HTMLButtonElement>(null);
-
-  const requestClose = (isDirty: boolean) => {
-    if (isDirty) setConfirmDiscard(true);
-    else setReviewing(false);
-  };
 
   return (
     <section aria-labelledby={`risk-heading-${assetId}`} className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs">
@@ -164,12 +219,7 @@ export function AssetRiskCard({ assetId }: { assetId: string }) {
             size="sm"
             variant="outline"
             className="h-8 px-3 text-xs"
-            onClick={() => {
-              setFormKey((key) => key + 1);
-              setDirty(false);
-              setConfirmDiscard(false);
-              setReviewing(true);
-            }}
+            onClick={() => setReviewing(true)}
           >
             Review risk
           </Button>
@@ -207,43 +257,7 @@ export function AssetRiskCard({ assetId }: { assetId: string }) {
         )}
       </div>
 
-      <Dialog open={reviewing} onOpenChange={(open) => !open && requestClose(dirty)}>
-        <TagDialogContent finalFocus={reviewButtonRef}>
-          {confirmDiscard ? (
-            <div className="space-y-4 text-xs">
-              <DialogHeader>
-                <DialogTitle>Discard changes?</DialogTitle>
-                <DialogDescription>Your risk review is not saved yet.</DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button variant="outline" className="h-9 px-3.5 text-xs" onClick={() => setConfirmDiscard(false)}>
-                  Keep editing
-                </Button>
-                <Button
-                  variant="destructive"
-                  className="h-9 px-4 text-xs font-semibold"
-                  onClick={() => {
-                    setConfirmDiscard(false);
-                    setReviewing(false);
-                  }}
-                >
-                  Discard
-                </Button>
-              </DialogFooter>
-            </div>
-          ) : null}
-          <div className={confirmDiscard ? 'hidden' : undefined}>
-            <ReviewForm
-              key={formKey}
-              assetId={assetId}
-              initialLevel={review?.level}
-              onDone={() => setReviewing(false)}
-              onCancel={requestClose}
-              onDirtyChange={setDirty}
-            />
-          </div>
-        </TagDialogContent>
-      </Dialog>
+      <RiskReviewDialog assetId={assetId} open={reviewing} onClose={() => setReviewing(false)} finalFocus={reviewButtonRef} />
 
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
         <TagDialogContent finalFocus={historyButtonRef}>

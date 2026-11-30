@@ -9,7 +9,7 @@ import { useUiMode } from '@/hooks/useUiMode';
 import { formatAbsoluteMYT } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { TAG_CFG } from '../config';
-import { useCan, useTagState } from '../hooks';
+import { useCan, useTagState, useAssetDirectory } from '../hooks';
 import { useSiteTagIds, useSites } from '@/features/sites/hooks';
 import { SiteFilterSelect } from '@/features/sites/SiteFilter';
 import { UnknownSiteNotice } from '@/features/sites/SiteNotices';
@@ -96,6 +96,7 @@ export function TagCatalogTable({
   loadState: { status: 'loading' | 'ready' | 'error'; message?: string; retry: () => void };
 }) {
   const doc = useTagState();
+  const directory = useAssetDirectory();
   const canManage = useCan('tagmanagement.edit');
   const { isTablet } = useUiMode();
   const { addToast } = useToast();
@@ -109,7 +110,7 @@ export function TagCatalogTable({
       ),
     // The document identity changes on every write, so the list refreshes everywhere at once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [doc, query.q, query.source, query.status, query.sort, query.dir],
+    [doc, directory, query.q, query.source, query.status, query.sort, query.dir],
   );
   const { sites } = useSites();
   const siteMissing = Boolean(query.site) && !sites.some((site) => site.id === query.site);

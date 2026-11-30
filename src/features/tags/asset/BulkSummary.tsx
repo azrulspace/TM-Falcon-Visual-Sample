@@ -1,6 +1,6 @@
 import { useTags } from '../hooks';
 import { formatAbsoluteMYT } from '@/lib/dateTime';
-import { bulkSummaryText } from '../rules';
+import { assetLabel, bulkSummaryText } from '../rules';
 import type { BulkAction } from '../types';
 
 function Group({ title, ids, reason }: { title: string; ids: string[]; reason?: Map<string, string> }) {
@@ -11,7 +11,7 @@ function Group({ title, ids, reason }: { title: string; ids: string[]; reason?: 
       <ul className="max-h-28 overflow-auto rounded-md border border-border p-2">
         {ids.map((id) => (
           <li key={id} className="font-mono">
-            {id}
+            {assetLabel(id)}
             {reason?.get(id) && <span className="font-sans text-muted-foreground"> ({reason.get(id)})</span>}
           </li>
         ))}

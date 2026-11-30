@@ -45,6 +45,13 @@ export interface ListQuery {
   /** A feature state code, NO_STATE for records without one, or empty for all. */
   featureState: string;
   status: 'active' | 'deleted';
+  /** Tag ids chosen in the tag filter. */
+  tags: string[];
+  tagMatch: 'any' | 'all';
+  /** A risk level, 'none' for not reviewed, or empty for all. */
+  risk: '' | 'Low' | 'Medium' | 'High' | 'none';
+  /** Only assets with at least one tag, as linked from a site. */
+  tagged: boolean;
   sort: ListSortKey;
   direction: 'asc' | 'desc';
   page: number;
@@ -57,6 +64,10 @@ export const DEFAULT_LIST_QUERY: ListQuery = {
   siteId: '',
   featureState: '',
   status: 'active',
+  tags: [],
+  tagMatch: 'any',
+  risk: '',
+  tagged: false,
   sort: 'code',
   direction: 'asc',
   page: 1,
@@ -88,6 +99,10 @@ export function parseListQuery(
       siteId: unknownSite ? '' : siteParam,
       featureState: state === NO_STATE || known.featureStates.includes(state) ? state : '',
       status: params.get('status') === 'deleted' ? 'deleted' : 'active',
+      tags: [...new Set((params.get('tags') ?? '').split(',').map((id) => id.trim()).filter(Boolean))],
+      tagMatch: params.get('tagMatch') === 'all' ? 'all' : 'any',
+      risk: (['Low', 'Medium', 'High', 'none'] as const).find((level) => level === params.get('risk')) ?? '',
+      tagged: params.get('tagged') === 'any',
       sort: sort && SORT_KEYS.includes(sort) ? sort : 'code',
       direction: params.get('dir') === 'desc' ? 'desc' : 'asc',
       page: Number.isInteger(page) && page > 0 ? page : 1,
@@ -103,6 +118,10 @@ export function buildListParams(query: ListQuery): URLSearchParams {
   if (query.siteId) params.set('siteId', query.siteId);
   if (query.featureState) params.set('featureState', query.featureState);
   if (query.status === 'deleted') params.set('status', 'deleted');
+  if (query.tags.length) params.set('tags', query.tags.join(','));
+  if (query.tags.length && query.tagMatch === 'all') params.set('tagMatch', 'all');
+  if (query.risk) params.set('risk', query.risk);
+  if (query.tagged) params.set('tagged', 'any');
   if (query.sort !== 'code') params.set('sort', query.sort);
   if (query.direction === 'desc') params.set('dir', 'desc');
   if (query.page > 1) params.set('page', String(query.page));
@@ -110,7 +129,7 @@ export function buildListParams(query: ListQuery): URLSearchParams {
   return params;
 }
 
-export const hasListFilters = (query: ListQuery) => Boolean(query.search || query.categories.length || query.siteId || query.featureState);
+export const hasListFilters = (query: ListQuery) => Boolean(query.search || query.categories.length || query.siteId || query.featureState || query.tags.length || query.risk || query.tagged);
 
 interface Listed {
   id: string;
@@ -131,6 +150,8 @@ export function queryRecords<T extends Listed>(
   records: T[],
   query: ListQuery,
   labels: { site: (id: string) => string; featureState: (code: string | null) => string },
+  /** A further condition, such as the tag and risk filters of the asset list. */
+  also?: (record: T) => boolean,
 ): T[] {
   const needle = query.search.trim().toLowerCase();
   const categories = query.categories.length ? new Set(query.categories) : null;
@@ -141,7 +162,8 @@ export function queryRecords<T extends Listed>(
       (!categories || categories.has(record.categoryCode)) &&
       (!query.siteId || record.siteId === query.siteId) &&
       (!query.featureState || (query.featureState === NO_STATE ? record.featureStateCode === null : record.featureStateCode === query.featureState)) &&
-      (!needle || record.code.toLowerCase().includes(needle) || record.name.toLowerCase().includes(needle)),
+      (!needle || record.code.toLowerCase().includes(needle) || record.name.toLowerCase().includes(needle)) &&
+      (!also || also(record)),
   );
   if (query.sort === 'code') return query.direction === 'asc' ? matches : matches.reverse();
   const value: Record<Exclude<ListSortKey, 'code'>, (record: T) => string> = {

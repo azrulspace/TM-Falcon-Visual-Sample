@@ -6,7 +6,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { cn } from '@/lib/utils';
 import { TAG_CFG, TAG_MESSAGES } from '../config';
 import { useTagState } from '../hooks';
-import { findDuplicate, inUseMessage, isTagsError, mergeImpact, normalizeTagName, tagErrorMessage, tagUsage, validateTagName, visibleTags } from '../rules';
+import { findDuplicate, inUseMessage, isTagsError, mergeImpact, normalizeTagName, tagErrorMessage, tagUsage, tagUsageAll, validateTagName, visibleTags } from '../rules';
 import { tagsApi } from '../store';
 import { TagDialogContent } from '../TagDialogContent';
 import type { CatalogAction } from './TagCatalogTable';
@@ -296,7 +296,7 @@ function DeleteForm({ tagId, onClose, onSwitch }: { tagId: string; onClose: () =
   const save = useSave();
   const tag = doc.tags.find((item) => item.id === tagId);
   if (!tag) return null;
-  const usage = tagUsage(doc, tag.id);
+  const usage = tagUsageAll(doc, tag.id);
   const blocked = (usage.assets > 0 || usage.events > 0) && !TAG_CFG.allowDeleteTagInUse;
   const submit = async () => {
     const ok = await save.run(async () => {
