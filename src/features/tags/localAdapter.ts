@@ -18,6 +18,8 @@ import {
   assetLinksOf,
   filterAudit,
   getTagById,
+  inUseMessage,
+  plural,
   isTombstone,
   normalizeTagName,
   riskHistoryOf,
@@ -54,7 +56,6 @@ export interface LocalAdapterOptions {
   latencyMs?: number;
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 function sleep(ms: number) {
   return ms > 0 ? new Promise<void>((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
@@ -413,7 +414,7 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
         const assets = new Set(draft.assetLinks.filter((link) => link.tagId === id).map((link) => link.assetId)).size;
         const events = new Set(draft.eventLinks.filter((link) => link.tagId === id).map((link) => link.eventId)).size;
         if ((assets || events) && !TAG_CFG.allowDeleteTagInUse) {
-          throw new TagsError('in_use', `${tag.name} is used by ${plural(assets, 'asset')} and ${plural(events, 'event')} and cannot be deleted.`, { assets, events });
+          throw new TagsError('in_use', inUseMessage(tag.name, assets, events), { assets, events });
         }
         for (const link of draft.assetLinks.filter((item) => item.tagId === id))
           addAudit(draft, { action: 'asset.tag.removed', tagId: id, tagName: tag.name, assetId: link.assetId });

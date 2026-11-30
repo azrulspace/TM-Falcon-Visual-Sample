@@ -9,6 +9,7 @@ import { useCan, useTagsLoad } from '@/features/tags/hooks';
 import { PreviewNotice } from '@/features/tags/PreviewNotice';
 import { tagsPreview } from '@/features/tags/store';
 import { TagCatalogTable, type CatalogAction, type CatalogQuery } from '@/features/tags/management/TagCatalogTable';
+import { TagManagementDialogs } from '@/features/tags/management/TagManagementDialogs';
 import type { TagSortKey } from '@/features/tags/types';
 
 const SORT_KEYS: TagSortKey[] = ['name', 'source', 'assets', 'events', 'status', 'updated'];
@@ -40,7 +41,7 @@ export default function TagManagement() {
   const { isTablet } = useUiMode();
   const [params, setParams] = useSearchParams();
   const load = useTagsLoad();
-  const [, setPendingAction] = useState<{ action: CatalogAction; ids: string[] } | null>(null);
+  const [pendingAction, setPendingAction] = useState<{ action: CatalogAction; ids: string[]; key: number } | null>(null);
 
   useEffect(() => {
     const title = document.title;
@@ -80,7 +81,7 @@ export default function TagManagement() {
     [setParams],
   );
 
-  const openAction = (action: CatalogAction, ids: string[]) => setPendingAction({ action, ids });
+  const openAction = (action: CatalogAction, ids: string[]) => setPendingAction({ action, ids, key: Date.now() });
 
   if (!canView) return <AccessDenied />;
 
@@ -152,6 +153,14 @@ export default function TagManagement() {
           History arrives in the next phase.
         </div>
       )}
+
+      <TagManagementDialogs
+        action={pendingAction}
+        onClose={() => setPendingAction(null)}
+        onSwitch={openAction}
+        onFocusTag={(name) => setParams({ q: name }, { replace: true })}
+        onViewHistory={() => setParams({ tab: 'history' }, { replace: true })}
+      />
     </div>
   );
 }

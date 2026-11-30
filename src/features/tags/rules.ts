@@ -38,6 +38,16 @@ export function tagErrorMessage(error: unknown): string {
   return TAG_MESSAGES.failure;
 }
 
+/** "1 asset", "3 events". */
+export function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+/** Exact message when a used tag cannot be deleted (rule 5). */
+export function inUseMessage(name: string, assets: number, events: number): string {
+  return `${name} is used by ${plural(assets, 'asset')} and ${plural(events, 'event')} and cannot be deleted.`;
+}
+
 // Names
 
 export function normalizeTagName(name: string): string {
