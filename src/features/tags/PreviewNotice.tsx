@@ -8,7 +8,7 @@ import { tagsPreview } from './store';
  */
 export function PreviewNotice({ className }: { className?: string }) {
   return (
-    <Badge variant="outline" className={className ? `text-muted-foreground ${className}` : 'text-muted-foreground'}>
+    <Badge variant="outline" className={className ? `rounded-full text-muted-foreground ${className}` : 'rounded-full text-muted-foreground'}>
       {tagsPreview ? TAG_MESSAGES.prototypeChip : TAG_MESSAGES.notAvailable}
     </Badge>
   );

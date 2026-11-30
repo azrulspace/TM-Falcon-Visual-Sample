@@ -576,6 +576,15 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
 
     getSnapshot: () => doc,
 
+    async simulateRead() {
+      await sleep(failure === 'slow' ? TAG_CFG.slowNetworkLatencyMs : latency);
+      if (failure === 'fail') {
+        failure = 'none';
+        notify();
+        throw new TagsError('failure', 'Unable to load tags. Try again.');
+      }
+    },
+
     resetToSeed() {
       const seed = buildSeed(now());
       seed.revision = doc.revision + 1;

@@ -57,6 +57,7 @@ export const readOnlyTagsApi: TagsApi = {
   listAudit: () => [],
   subscribe: () => () => {},
   getSnapshot: () => EMPTY,
+  simulateRead: () => Promise.resolve(),
   resetToSeed: () => {},
   setRole: () => {},
   injectFailure: () => {},

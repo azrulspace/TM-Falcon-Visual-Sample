@@ -16,7 +16,7 @@ export function TagStatusBadge({ status, className }: { status: TagLifecycle; cl
     Deleted: 'text-muted-foreground line-through',
   };
   return (
-    <Badge variant="outline" className={cn(styles[status], className)}>
+    <Badge variant="outline" className={cn('rounded-full', styles[status], className)}>
       {status}
     </Badge>
   );

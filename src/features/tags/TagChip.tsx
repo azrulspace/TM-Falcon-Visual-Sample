@@ -98,7 +98,7 @@ export function TagChip({
           </dl>
           {tag.status === 'Inactive' && <p className="text-muted-foreground">This tag is deactivated. It is no longer suggested.</p>}
           {canManage && (
-            <Link to={`/administration/tags?q=${encodeURIComponent(tag.name)}`} className="text-primary hover:underline">
+            <Link to={`/administration/tags?q=${encodeURIComponent(tag.name)}`} className="text-link hover:text-link-hover hover:underline">
               Open in Tag Management
             </Link>
           )}

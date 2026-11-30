@@ -22,7 +22,7 @@ export function TagUsageLink({
       to={tagUsageHref(kind, tagId)}
       onClick={(event) => event.stopPropagation()}
       aria-label={`${count} ${noun} use ${tagName}. Open the filtered list.`}
-      className={cn('font-mono tabular-nums text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded', className)}
+      className={cn('font-mono tabular-nums text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded', className)}
     >
       {count}
     </Link>

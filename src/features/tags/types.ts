@@ -262,6 +262,8 @@ export interface TagsApi {
   readonly available: boolean;
 
   // Prototype only
+  /** Waits like a network read. Rejects once when Prototype tools inject a failure. */
+  simulateRead(): Promise<void>;
   resetToSeed(): void;
   setRole(role: UserRole, actorName: string): void;
   injectFailure(kind: FailureKind): void;
