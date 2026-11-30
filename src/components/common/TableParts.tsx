@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, ThHTMLAttributes } from 'react';
 import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,6 +13,7 @@ export function SortHeader<K extends string>({
   direction,
   onSort,
   className,
+  cell,
 }: {
   label: string;
   field: K;
@@ -20,10 +21,12 @@ export function SortHeader<K extends string>({
   direction: 'asc' | 'desc';
   onSort: (field: K) => void;
   className?: string;
+  /** Extra attributes of the header cell, such as column pinning. */
+  cell?: ThHTMLAttributes<HTMLTableCellElement>;
 }) {
   const active = sortKey === field;
   return (
-    <th scope="col" aria-sort={active ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'} className={cn('px-2 py-2.5 text-left', className)}>
+    <th {...cell} scope="col" aria-sort={active ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'} className={cn('px-2 py-2.5 text-left', className)}>
       <button
         type="button"
         onClick={() => onSort(field)}
@@ -43,9 +46,9 @@ export function SortHeader<K extends string>({
   );
 }
 
-export function PlainHeader({ children, className }: { children?: ReactNode; className?: string }) {
+export function PlainHeader({ children, className, cell }: { children?: ReactNode; className?: string; cell?: ThHTMLAttributes<HTMLTableCellElement> }) {
   return (
-    <th scope="col" className={cn('px-2 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground', className)}>
+    <th {...cell} scope="col" className={cn('px-2 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground', className)}>
       {children}
     </th>
   );

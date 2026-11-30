@@ -16,20 +16,21 @@ const stop = (event: SyntheticEvent) => event.stopPropagation();
  * The Tags cell of the asset and event tables. It has a fixed width and one line, so a row keeps
  * its height with 0 to 20 tags: two chips, then "+N". Hover, focus, click or Enter opens all tags.
  */
-function TagCell({ items, subject }: { items: ResolvedLink<AssetTagLink | EventTagLink>[]; subject: string }) {
+function TagCell({ items, subject, className }: { items: ResolvedLink<AssetTagLink | EventTagLink>[]; subject: string; className?: string }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   // Set while focus comes back to the cell after Escape, so the popover stays closed.
   const quiet = useRef(false);
 
-  if (!items.length) return <span className="block w-[200px] text-muted-foreground">No tags</span>;
+  const width = cn('block w-[200px]', className);
+  if (!items.length) return <span className={cn(width, 'text-muted-foreground')}>No tags</span>;
 
   const rest = items.length - SHOWN;
   const focusPopup = () => window.setTimeout(() => (popupRef.current?.querySelector('button') ?? popupRef.current)?.focus(), 30);
 
   return (
-    <span className="block w-[200px]" onClick={stop} onDoubleClick={stop} onKeyDown={stop}>
+    <span className={width} onClick={stop} onDoubleClick={stop} onKeyDown={stop}>
       <Popover
         open={open}
         onOpenChange={(next, details) => {
@@ -67,7 +68,7 @@ function TagCell({ items, subject }: { items: ResolvedLink<AssetTagLink | EventT
           }}
         >
           {items.slice(0, SHOWN).map(({ link, tag }) => (
-            <span key={tag.id} data-cell-chip className={cn(chip, 'max-w-[76px] min-w-0', tag.status === 'Inactive' ? 'bg-muted text-muted-foreground' : 'text-foreground')}>
+            <span key={tag.id} data-cell-chip className={cn(chip, 'max-w-[76px] min-w-0 shrink', tag.status === 'Inactive' ? 'bg-muted text-muted-foreground' : 'text-foreground')}>
               {link.source === 'Device detected' && (
                 <span title="Detected by a device" className="inline-flex">
                   <Cpu className="size-3 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
@@ -104,6 +105,6 @@ export function AssetTagCell({ assetId }: { assetId: string }) {
   return <TagCell items={useAssetTags(assetId).items} subject={assetLabel(assetId)} />;
 }
 
-export function EventTagCell({ eventId }: { eventId: string }) {
-  return <TagCell items={useEventTags(eventId).items} subject={eventId} />;
+export function EventTagCell({ eventId, className }: { eventId: string; className?: string }) {
+  return <TagCell items={useEventTags(eventId).items} subject={eventId} className={className} />;
 }

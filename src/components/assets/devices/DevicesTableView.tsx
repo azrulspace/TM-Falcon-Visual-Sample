@@ -50,6 +50,11 @@ import type {
   DeviceSortKey,
   DeviceWithRelations,
 } from '@/types/devices';
+import { PinnedScroll, pinProps } from '@/components/common/PinnedScroll';
+
+/** The row checkbox and the first column stay on the left, the actions stay on the right. */
+const PINS = { pinLeft: ['select', 'identifier'], pinRight: ['actions'] };
+const pin = (id: string) => pinProps(id, PINS);
 
 export interface DevicesTableViewProps {
   devices: DeviceWithRelations[];
@@ -85,10 +90,12 @@ const SortHeader: React.FC<{
   sortKey: DeviceSortKey;
   sortDir: DeviceSortDir;
   onSort: (key: DeviceSortKey) => void;
-}> = ({ label, fieldKey, className, sortKey, sortDir, onSort }) => {
+  cell?: ReturnType<typeof pinProps>;
+}> = ({ label, fieldKey, className, sortKey, sortDir, onSort, cell }) => {
   const isActive = sortKey === fieldKey;
   return (
     <th
+      {...cell}
       scope="col"
       onClick={() => onSort(fieldKey)}
       aria-sort={isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
@@ -218,11 +225,11 @@ export const DevicesTableView: React.FC<DevicesTableViewProps> = ({
 
   return (
     <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden flex flex-col">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse text-xs">
-          <thead className="sticky top-0 z-10 bg-muted/60 backdrop-blur-xs border-b border-border">
+      <PinnedScroll label="Devices table, scrolls sideways" {...PINS}>
+        <table className="pin_table pin_table_muted w-full text-left text-xs">
+          <thead className="sticky top-0 z-10 bg-muted">
             <tr>
-              <th scope="col" className="w-10 py-2.5 pl-4 pr-2">
+              <th scope="col" {...pin('select')} className="w-11 min-w-11 py-2.5 pl-4 pr-2">
                 <Checkbox
                   checked={allPageSelected}
                   onCheckedChange={(checked) => onSelectAllPage(Boolean(checked), pageIds)}
@@ -231,6 +238,8 @@ export const DevicesTableView: React.FC<DevicesTableViewProps> = ({
               </th>
               <SortHeader
                 label="Device"
+                cell={pin('identifier')}
+                className="w-[260px] min-w-[260px] max-w-[260px]"
                 fieldKey="identifier"
                 sortKey={sortKey}
                 sortDir={sortDir}
@@ -284,13 +293,13 @@ export const DevicesTableView: React.FC<DevicesTableViewProps> = ({
                 sortDir={sortDir}
                 onSort={onSort}
               />
-              <th scope="col" className="w-12 py-2.5 pr-4 pl-2 text-right text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+              <th scope="col" {...pin('actions')} className="w-14 min-w-14 py-2.5 pr-4 pl-2 text-right text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-border/60">
+          <tbody>
             {pageDevices.map((d) => {
               const isSelected = selectedIds.has(d.identifier);
               const isRecent = recentlyCreatedDeviceId === d.identifier;
@@ -303,14 +312,10 @@ export const DevicesTableView: React.FC<DevicesTableViewProps> = ({
               return (
                 <tr
                   key={d.identifier}
-                  className={cn(
-                    'transition-colors hover:bg-muted/35',
-                    isTablet ? 'h-16' : 'h-14',
-                    isSelected && 'bg-primary/5',
-                    isRecent && 'bg-emerald-500/8'
-                  )}
+                  data-row={isSelected ? 'selected' : isRecent ? 'recent' : undefined}
+                  className={cn('transition-colors', isTablet ? 'h-16' : 'h-14')}
                 >
-                  <td className="py-2.5 pl-4 pr-2 align-middle">
+                  <td {...pin('select')} className="w-11 min-w-11 py-2.5 pl-4 pr-2 align-middle">
                     <Checkbox
                       checked={isSelected}
                       onCheckedChange={() => onToggleSelect(d.identifier)}
@@ -319,7 +324,7 @@ export const DevicesTableView: React.FC<DevicesTableViewProps> = ({
                   </td>
 
                   {/* Device primary verbatim ID + secondary model & serial (never repeating ID) */}
-                  <td className="py-2.5 px-2.5 align-middle min-w-[200px]">
+                  <td {...pin('identifier')} className="py-2.5 px-2.5 align-middle w-[260px] min-w-[260px] max-w-[260px]">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <Link
                         to={`/assets/inventory/devices/${encodeURIComponent(d.identifier)}`}
@@ -355,7 +360,7 @@ export const DevicesTableView: React.FC<DevicesTableViewProps> = ({
                         </Tooltip>
                       )}
                     </div>
-                    <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                    <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1.5 overflow-hidden whitespace-nowrap">
                       <span className="truncate max-w-[140px]" title={d.model}>
                         {d.model}
                       </span>
@@ -482,7 +487,7 @@ export const DevicesTableView: React.FC<DevicesTableViewProps> = ({
                   </td>
 
                   {/* Overflow Row Actions */}
-                  <td className="py-2.5 pr-4 pl-2 align-middle text-right">
+                  <td {...pin('actions')} className="w-14 min-w-14 py-2.5 pr-4 pl-2 align-middle text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger
                         render={
@@ -582,7 +587,7 @@ export const DevicesTableView: React.FC<DevicesTableViewProps> = ({
             })}
           </tbody>
         </table>
-      </div>
+      </PinnedScroll>
 
       {/* Pagination Footer */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 border-t border-border bg-muted/20 text-xs text-muted-foreground">

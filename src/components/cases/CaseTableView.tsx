@@ -37,6 +37,11 @@ import { cn } from '@/lib/utils';
 import { getCaseAge, type CaseSortKey, type SortDirection } from '@/data/caseSelectors';
 import { getServerNow } from '@/lib/dateTime';
 import type { AssigneeType, CaseWithSourceEvent } from '@/types/cases';
+import { PinnedScroll, pinProps } from '@/components/common/PinnedScroll';
+
+/** The row checkbox and the first column stay on the left, the actions stay on the right. */
+const PINS = { pinLeft: ['select', 'case'], pinRight: ['actions'] };
+const pin = (id: string) => pinProps(id, PINS);
 
 export interface CaseTableViewProps {
   cases: CaseWithSourceEvent[];
@@ -57,6 +62,7 @@ export interface CaseTableViewProps {
 }
 
 interface SortHeaderProps {
+  cell?: ReturnType<typeof pinProps>;
   label: string;
   fieldKey: CaseSortKey;
   className?: string;
@@ -72,10 +78,12 @@ const SortHeader: React.FC<SortHeaderProps> = ({
   sortKey,
   sortDir,
   onSort,
+  cell,
 }) => {
   const isActive = sortKey === fieldKey;
   return (
     <th
+      {...cell}
       onClick={() => onSort(fieldKey)}
       className={cn(
         'text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-3 select-none cursor-pointer hover:bg-muted/40 transition-colors group',
@@ -217,12 +225,12 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
       {/* Table Container */}
       <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
         {/* Desktop & Tablet Table */}
-        <div className={cn("overflow-x-auto", isPortrait ? "hidden" : "block")}>
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-muted/40 sticky top-0 z-10 border-b border-border text-muted-foreground">
+        <PinnedScroll label="Cases table, scrolls sideways" {...PINS} className={isPortrait ? 'hidden' : 'block'}>
+          <table className="pin_table pin_table_muted w-full text-left">
+            <thead className="bg-muted sticky top-0 z-10 text-muted-foreground">
               <tr>
                 {/* Checkbox column with 44px hit-area */}
-                <th className="w-12 py-2 px-2">
+                <th {...pin('select')} className="w-[60px] min-w-[60px] py-2 px-2">
                   <div
                     className="size-11 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
                     onClick={(e) => e.stopPropagation()}
@@ -242,7 +250,8 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
                   sortKey={sortKey}
                   sortDir={sortDir}
                   onSort={onSort}
-                  className="min-w-[190px]"
+                  className="w-[250px] min-w-[250px] max-w-[250px]"
+                  cell={pin('case')}
                 />
 
                 {/* Source event Column */}
@@ -296,13 +305,13 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
                 />
 
                 {/* Actions Column */}
-                <th className="text-right text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-3 w-24">
+                <th {...pin('actions')} className="text-right text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-3 w-[132px] min-w-[132px]">
                   Actions
                 </th>
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-border text-xs">
+            <tbody className="text-xs">
               {pageCases.map((c) => {
                 const isSelected = selectedIds.has(c.id);
                 const ageInfo = getCaseAge(c, now);
@@ -312,15 +321,13 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
                   <tr
                     key={c.id}
                     onClick={() => navigate(`/cases/${c.id}`)}
-                    className={cn(
-                      'hover:bg-muted/30 cursor-pointer transition-colors group',
-                      isTablet ? 'h-16' : 'h-14',
-                      isSelected && 'bg-primary/5 hover:bg-primary/10'
-                    )}
+                    data-row={isSelected ? 'selected' : undefined}
+                    className={cn('cursor-pointer transition-colors group', isTablet ? 'h-16' : 'h-14')}
                   >
                     {/* Checkbox with 44px hit-area */}
                     <td
-                      className="py-1 px-1 w-12"
+                      {...pin('select')}
+                      className="py-1 px-1 w-[60px] min-w-[60px]"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div
@@ -336,7 +343,7 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
                     </td>
 
                     {/* Case ID and short title */}
-                    <td className="py-3 px-3">
+                    <td {...pin('case')} className="py-3 px-3 w-[250px] min-w-[250px] max-w-[250px]">
                       <div className="flex flex-col min-w-0 pr-2">
                         <Link
                           to={`/cases/${c.id}`}
@@ -414,7 +421,7 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
                     </td>
 
                     {/* Actions */}
-                    <td className="py-3 px-3 text-right" onClick={(e) => e.stopPropagation()}>
+                    <td {...pin('actions')} className="py-3 px-3 text-right w-[132px] min-w-[132px]" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1">
                         {/* Quick assign action for unassigned rows */}
                         {isUnassigned && (
@@ -507,7 +514,7 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
               })}
             </tbody>
           </table>
-        </div>
+        </PinnedScroll>
 
         {/* Compact List View (Portrait Tablet mode & Phone viewports) */}
         <div className={cn("divide-y divide-border", isPortrait ? "block" : "block lg:hidden")}>

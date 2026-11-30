@@ -20,6 +20,8 @@ import { useListQuery } from './useListQuery';
 import type { Asset, Cable } from './types';
 
 type Row = Asset | Cable;
+const PIN_LEFT = ['select', 'code'];
+const PIN_RIGHT = ['actions'];
 export type RegisterColumn<T> = RecordColumn<T, ListSortKey>;
 
 /**
@@ -99,8 +101,9 @@ export function RegisterList<T extends Row>({
         key: 'code',
         label: 'Code',
         sort: 'code',
+        className: 'w-[200px] min-w-[200px] max-w-[200px]',
         render: (record) => (
-          <Link to={pathOf(record.id)} onClick={(event) => event.stopPropagation()} className="rounded font-mono font-semibold text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+          <Link to={pathOf(record.id)} title={record.code} onClick={(event) => event.stopPropagation()} className="inline-block max-w-full truncate rounded align-middle font-mono font-semibold text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
             {record.code}
           </Link>
         ),
@@ -122,7 +125,7 @@ export function RegisterList<T extends Row>({
         key: 'actions',
         label: 'Actions',
         controls: true,
-        className: 'w-24 text-right',
+        className: 'w-28 min-w-28 text-right',
         render: (record) =>
           record.deleted ? (
             <Button variant="outline" size="sm" className={cn('gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-7 px-2.5 text-xs')} onClick={() => void runRestore(record.code, () => restore(record))}>
@@ -176,6 +179,8 @@ export function RegisterList<T extends Row>({
         </div>
         {notices?.(query, update)}
         <RecordTable
+          pinLeft={PIN_LEFT.filter((id) => id !== 'select' || Boolean(bulk && canEdit && !deleted))}
+          pinRight={canEdit ? PIN_RIGHT : []}
           label={`${deleted ? 'Deleted ' : ''}${noun[1]}`}
           rows={rows}
           columns={columns}

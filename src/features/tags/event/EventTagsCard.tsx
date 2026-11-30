@@ -56,7 +56,7 @@ function EventTagHistory({ eventId }: { eventId: string }) {
  * and the row dialog both render it, so a row follows exactly the same rules as the detail page.
  * Information only: it never touches risk, counts or the event state.
  */
-function EventTagsField({ eventId, autoFocus }: { eventId: string; autoFocus?: boolean }) {
+export function EventTagsField({ eventId, autoFocus }: { eventId: string; autoFocus?: boolean }) {
   const { items, count, limit } = useEventTags(eventId);
   const canTag = useCan('events.tag') && tagsApi.available;
   const load = useTagsLoad();

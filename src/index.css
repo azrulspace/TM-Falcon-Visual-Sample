@@ -154,6 +154,9 @@
     --category-red: #B91C1C;
     --category-red-tint: rgba(185, 28, 28, 0.12);
 
+    /* Soft shadow beside pinned table columns */
+    --pin-shadow: rgba(15, 23, 42, 0.12);
+
     /* Density and Radii */
     --radius-panel: 8px;
     --radius-control: 6px;
@@ -293,6 +296,9 @@
     --category-green-tint: rgba(132, 204, 22, 0.18);
     --category-red: #F87171;
     --category-red-tint: rgba(248, 113, 113, 0.18);
+
+    /* Soft shadow beside pinned table columns */
+    --pin-shadow: rgba(0, 0, 0, 0.55);
 
     /* Density and Radii */
     --radius-panel: 8px;
@@ -586,5 +592,103 @@
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+}
+
+/*
+ * Tables with pinned columns (components/common/PinnedScroll).
+ * Borders sit on cells so they move with sticky cells. Every row state is a tint over the card,
+ * which keeps pinned cells opaque and identical to the cells that scroll under them.
+ */
+.pin_table {
+  border-collapse: separate;
+  border-spacing: 0;
+  --pin_head: var(--card);
+  --pin_hover: color-mix(in srgb, var(--muted) 40%, transparent);
+}
+
+.pin_table.pin_table_muted {
+  --pin_head: var(--muted);
+  --pin_hover: var(--muted);
+}
+
+.pin_table thead tr > *,
+.pin_table tbody tr:not(:last-child) > * {
+  border-bottom: 1px solid var(--border);
+}
+
+.pin_table tbody tr {
+  --row_tint: transparent;
+  background-color: var(--row_tint);
+}
+
+.pin_table tbody tr:hover,
+.pin_table tbody tr:focus-within {
+  --row_tint: var(--pin_hover);
+}
+
+.pin_table tbody tr[data-row='active'] {
+  --row_tint: color-mix(in srgb, var(--muted) 80%, transparent);
+}
+
+.pin_table tbody tr[data-row='recent'] {
+  --row_tint: var(--status-online-tint);
+}
+
+.pin_table tbody tr[data-row='selected'] {
+  --row_tint: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.pin_table tbody tr[data-row='selected']:hover,
+.pin_table tbody tr[data-row='selected']:focus-within {
+  --row_tint: color-mix(in srgb, var(--primary) 15%, transparent);
+}
+
+.pin_table [data-pin] {
+  position: sticky;
+  z-index: 1;
+  background-color: var(--card);
+}
+
+.pin_table thead [data-pin] {
+  z-index: 3;
+  background-color: var(--pin_head);
+}
+
+.pin_table tbody [data-pin] {
+  background-image: linear-gradient(var(--row_tint), var(--row_tint));
+}
+
+.pin_table [data-pin-edge]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: -1px;
+  width: 9px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.pin_table [data-pin='left'][data-pin-edge]::after {
+  right: -9px;
+  border-left: 1px solid var(--border);
+  background-image: linear-gradient(to right, var(--pin-shadow), transparent);
+}
+
+.pin_table [data-pin='right'][data-pin-edge]::after {
+  left: -9px;
+  border-right: 1px solid var(--border);
+  background-image: linear-gradient(to left, var(--pin-shadow), transparent);
+}
+
+[data-under-left] > .pin_table [data-pin='left'][data-pin-edge]::after,
+[data-under-right] > .pin_table [data-pin='right'][data-pin-edge]::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin_table [data-pin-edge]::after {
+    transition: none;
   }
 }

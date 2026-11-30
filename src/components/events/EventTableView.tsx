@@ -28,10 +28,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { PinnedScroll, pinProps, type PinnedColumns } from '@/components/common/PinnedScroll';
+import { useAppContext } from '@/contexts/AppContext';
+import { getEventRowPermissions, getRoleFromAccountLabel } from '@/lib/permissions';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
 import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
 import { EventTagCell } from '@/features/tags/TagCell';
-import { EventTagsDialog } from '@/features/tags/event/EventTagsCard';
+import { EventTagsDialog, EventTagsField } from '@/features/tags/event/EventTagsCard';
 import { useCan } from '@/features/tags/hooks';
 import { tagsApi, tagsPreview } from '@/features/tags/store';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -72,7 +77,11 @@ export const defaultColumnVisibility: ColumnVisibility = {
   actions: true,
 };
 
-export interface EventTableViewProps {
+/** The row checkbox and the Event column stay on the left, the actions stay on the right. */
+const PIN_LEFT = ['select', 'event'] as const;
+const PIN_RIGHT = ['actions'] as const;
+
+export interface EventTableViewProps extends Partial<PinnedColumns> {
   events: FalconEvent[];
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
@@ -100,6 +109,7 @@ interface SortHeaderProps {
   className?: string;
   sortConfig: { key: string; direction: 'asc' | 'desc' };
   onSort: (key: string) => void;
+  pinned?: ReturnType<typeof pinProps>;
 }
 
 const SortHeader: React.FC<SortHeaderProps> = ({
@@ -108,10 +118,13 @@ const SortHeader: React.FC<SortHeaderProps> = ({
   className,
   sortConfig,
   onSort,
+  pinned,
 }) => {
   const isActive = sortConfig.key === sortKey;
   return (
     <th
+      {...pinned}
+      aria-sort={isActive ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
       onClick={() => onSort(sortKey)}
       className={cn(
         'text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-3 select-none cursor-pointer hover:bg-muted/40 transition-colors',
@@ -135,6 +148,32 @@ const SortHeader: React.FC<SortHeaderProps> = ({
   );
 };
 
+/** "Add tags" of one row: the same field as the event detail, in a popover. */
+function RowTagsButton({ eventId, className, iconClassName }: { eventId: string; className: string; iconClassName: string }) {
+  return (
+    <Popover>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <PopoverTrigger
+              render={
+                <button type="button" aria-label={`Add tags to ${eventId}`} className={className}>
+                  <Tags className={iconClassName} />
+                </button>
+              }
+            />
+          }
+        />
+        <TooltipContent className="text-xs">Add tags</TooltipContent>
+      </Tooltip>
+      <PopoverContent align="end" className="min-h-96 w-80 justify-start border border-border text-left text-xs whitespace-normal">
+        <p className="text-sm font-semibold text-foreground">Add tags to {eventId}</p>
+        <EventTagsField eventId={eventId} autoFocus />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export const EventTableView: React.FC<EventTableViewProps> = ({
   events,
   selectedIds,
@@ -154,7 +193,13 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
   onOpenDismissDialog: _onOpenDismissDialog,
   onOpenCreateCaseDialog,
   onOpenLightbox,
+  pinLeft = PIN_LEFT,
+  pinRight = PIN_RIGHT,
 }) => {
+  const { accountLabel } = useAppContext();
+  const { canUseRowActions } = getEventRowPermissions(getRoleFromAccountLabel(accountLabel));
+  const pins = { pinLeft, pinRight };
+  const pin = (id: string) => pinProps(id, pins);
   const navigate = useNavigate();
   const { acknowledgeEvent, riskAdjustedEventIds } = useEvents();
   const { addToast } = useToast();
@@ -179,6 +224,11 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
     : { show: '2xl:table-cell', merged: '2xl:hidden block' };
 
   const rowHeightClass = isTablet ? 'h-16' : density === 'comfortable' ? 'h-14' : 'h-11';
+  const rowButton = cn(
+    'inline-flex shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+    isTablet ? 'size-11' : 'size-7',
+  );
+  const rowIcon = isTablet ? 'size-5' : 'size-4';
 
   // Pagination calculation
   const totalEvents = events.length;
@@ -194,13 +244,13 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
   return (
     <div className="flex flex-col rounded-xl border border-border bg-card shadow-xs overflow-hidden select-none">
       {/* Scrollable Table Container with Sticky Header (Desktop >= 1024px & Tablet Landscape) */}
-      <div className={cn("overflow-x-auto min-h-[340px] max-h-[calc(100vh-320px)] overflow-y-auto", isTabletPortrait ? "hidden" : "hidden lg:block")}>
-        <table className="w-full border-collapse text-left text-xs">
+      <PinnedScroll label="Events table, scrolls sideways" {...pins} className={cn("min-h-[340px] max-h-[calc(100vh-320px)] overflow-y-auto", isTabletPortrait ? "hidden" : "hidden lg:block")}>
+        <table className="pin_table w-full text-left text-xs">
           {/* Sticky Header */}
-          <thead className="sticky top-0 bg-card border-b border-border z-20 shadow-xs">
-            <tr className="border-b border-border">
+          <thead className="sticky top-0 bg-card z-20 shadow-xs">
+            <tr>
               {/* Checkbox column (40px desktop, 56px tablet for 44px touch area) */}
-              <th className={cn("text-center", isTablet ? "w-14 py-1.5 px-1" : "w-10 py-2.5 px-3")}>
+              <th {...pin('select')} className={cn("text-center", isTablet ? "w-14 min-w-14 py-1.5 px-1" : "w-14 min-w-14 py-2.5 px-3")}>
                 <div
                   className={cn("flex items-center justify-center cursor-pointer", isTablet ? "size-11" : "size-8")}
                   onClick={(e) => {
@@ -221,7 +271,8 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                 <SortHeader
                   label="Event"
                   sortKey="id"
-                  className="w-[280px] min-w-[260px]"
+                  className="w-[280px] min-w-[280px] max-w-[280px]"
+                  pinned={pin('event')}
                   sortConfig={sortConfig}
                   onSort={onSort}
                 />
@@ -311,7 +362,11 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
               )}
 
               {/* Actions (96px) */}
-              {columns.actions && <th className="text-right text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-3 w-24">Actions</th>}
+              {columns.actions && (
+                <th scope="col" {...pin('actions')} className={cn('text-right text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-1.5', isTablet ? 'w-[148px] min-w-[148px]' : 'w-24 min-w-24')}>
+                  Actions
+                </th>
+              )}
             </tr>
           </thead>
 
@@ -326,15 +381,13 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                   key={event.id}
                   onClick={() => onRowClick(event)}
                   onDoubleClick={() => navigate(`/events/${event.id}`)}
-                  className={cn(
-                    'group transition-colors relative cursor-pointer',
-                    rowHeightClass,
-                    isSelected ? 'bg-primary/10 hover:bg-primary/15' : isActive ? 'bg-muted/80' : 'hover:bg-muted/40'
-                  )}
+                  data-row={isSelected ? 'selected' : isActive ? 'active' : undefined}
+                  className={cn('group transition-colors cursor-pointer', rowHeightClass)}
                 >
                   {/* Selection Checkbox & 2px accent indicator bar */}
                   <td
-                    className={cn("text-center relative", isTablet ? "py-1 px-1.5" : "py-2 px-3")}
+                    {...pin('select')}
+                    className={cn("text-center", isTablet ? "py-1 px-1.5" : "py-2 px-3")}
                     onClick={(e) => e.stopPropagation()}
                   >
                     {/* 2px accent bar for selected row */}
@@ -355,7 +408,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
 
                   {/* Event: 56x40 Thumbnail + Mono ID link + type icon (280px) */}
                   {columns.event && (
-                    <td className="py-2 px-3">
+                    <td {...pin('event')} className="py-2 px-3 w-[280px] min-w-[280px] max-w-[280px]">
                       <div className="flex items-center gap-3">
                         {/* 56 by 40 snapshot thumbnail with radius 6 (click opens lightbox preview) */}
                         <div
@@ -381,7 +434,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                         </div>
 
                         {/* ID in mono as link & type icon */}
-                        <div className="flex flex-col min-w-0">
+                        <div className="flex flex-1 flex-col min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span
                               onClick={(e) => {
@@ -404,7 +457,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               <Activity className="size-2.5" />
                               <span>{formatEventSourceLabel(event.source)}</span>
                             </span>
-                            {tagsPreview && !isTablet && <div className="mt-1"><EventTagCell eventId={event.id} /></div>}
+                            {tagsPreview && !isTablet && <div className="mt-1"><EventTagCell eventId={event.id} className="w-full" /></div>}
                           </div>
                         </div>
                       </div>
@@ -509,63 +562,46 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                     </td>
                   )}
 
-                  {/* Actions cell (96px) */}
+                  {/* Actions: open, add tags and the other row actions */}
                   {columns.actions && (
                     <td
-                      className="py-2 px-3 text-right whitespace-nowrap"
+                      {...pin('actions')}
+                      className="py-2 px-1.5 text-right whitespace-nowrap"
                       onClick={(e) => e.stopPropagation()}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
                     >
-                      <div className="flex items-center justify-end gap-1">
-                        {/* Hover quick action: Acknowledge */}
-                        {event.state === 'New' && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => acknowledgeEvent(event.id)}
-                            className="h-7 px-2 text-[11px] font-medium hidden group-hover:inline-flex bg-muted hover:bg-muted/80 text-foreground"
-                            title="Acknowledge event"
-                          >
-                            <Check className="size-3 mr-1 text-emerald-500" />
-                            <span>Ack</span>
-                          </Button>
-                        )}
+                      <div className="flex items-center justify-end">
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <button type="button" aria-label={`Open ${event.id}`} className={rowButton} onClick={() => navigate(`/events/${event.id}`)}>
+                                <ChevronRight className={rowIcon} />
+                              </button>
+                            }
+                          />
+                          <TooltipContent className="text-xs">Open event</TooltipContent>
+                        </Tooltip>
 
-                        {/* Hover quick action: Create Case */}
-                        {!event.caseId && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => onOpenCreateCaseDialog(event.id)}
-                            className="h-7 px-2 text-[11px] font-medium hidden group-hover:inline-flex border-border text-foreground hover:bg-muted"
-                            title="Create case"
-                          >
-                            <span>Case</span>
-                          </Button>
-                        )}
+                        {canTag && <RowTagsButton eventId={event.id} className={rowButton} iconClassName={rowIcon} />}
 
-                        {/* Overflow Menu (Section 3.6: Open event, Acknowledge, Create case, Copy link, Open device, Open asset) */}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger render={
-                            <button
-                              type="button"
-                              className={cn(
-                                "rounded hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none",
-                                isTablet ? "size-11" : "size-7"
-                              )}
-                              aria-label="More actions"
-                            >
-                              <MoreHorizontal className={isTablet ? "size-5" : "size-4"} />
-                            </button>
-                          } />
-                          <DropdownMenuContent align="end" className="w-52 bg-popover border border-border text-xs z-50">
-                            <DropdownMenuItem
-                              onClick={() => navigate(`/events/${event.id}`)}
-                              className={cn("cursor-pointer gap-2", isTablet && "min-h-[48px]")}
-                            >
-                              <ExternalLink className="size-3.5 text-primary" />
-                              <span>Open event</span>
-                            </DropdownMenuItem>
-
+                        {canUseRowActions && (
+                          <DropdownMenu>
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <DropdownMenuTrigger
+                                    render={
+                                      <button type="button" aria-label={`More actions for ${event.id}`} className={rowButton}>
+                                        <MoreHorizontal className={rowIcon} />
+                                      </button>
+                                    }
+                                  />
+                                }
+                              />
+                              <TooltipContent className="text-xs">More actions</TooltipContent>
+                            </Tooltip>
+                            <DropdownMenuContent align="end" className="w-52 bg-popover border border-border text-xs z-50">
                             <DropdownMenuItem
                               disabled={event.state !== 'New'}
                               onClick={() => {
@@ -595,13 +631,6 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               <Briefcase className="size-3.5 text-amber-500" />
                               <span>Create case</span>
                             </DropdownMenuItem>
-
-                            {canTag && (
-                              <DropdownMenuItem onClick={() => setTagEventId(event.id)} className={cn('cursor-pointer gap-2', isTablet && 'min-h-[48px]')}>
-                                <Tags className="size-3.5 text-muted-foreground" />
-                                <span>Add tags</span>
-                              </DropdownMenuItem>
-                            )}
 
                             <DropdownMenuItem
                               onClick={() => handleCopyLink(event.id)}
@@ -656,8 +685,9 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                                 <span>Open asset</span>
                               </DropdownMenuItem>
                             )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                       </div>
                     </td>
                   )}
@@ -666,7 +696,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
             })}
           </tbody>
         </table>
-      </div>
+      </PinnedScroll>
 
       {/* Card List for Mobile & Tablet Portrait */}
       <div className={cn("flex flex-col divide-y divide-border min-h-[300px]", isTabletPortrait ? "flex" : "lg:hidden flex")}>

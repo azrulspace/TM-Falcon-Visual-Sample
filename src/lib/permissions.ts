@@ -380,3 +380,8 @@ export function getEventRiskPermissions(
 
 
 
+
+/** Row actions of the Event inbox table. A Viewer opens events and nothing else. */
+export function getEventRowPermissions(role: UserRole) {
+  return { canUseRowActions: role !== 'Viewer' };
+}
