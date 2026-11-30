@@ -3,8 +3,9 @@
  * Every hook subscribes to the adapter, so a change made anywhere re renders every consumer.
  * Components never read storage and never keep their own copy of tags.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useAppContext } from '@/contexts/AppContext';
+import { useSimulatedLoad } from '@/hooks/useSimulatedLoad';
 import { getRoleFromAccountLabel, type UserRole } from '@/lib/permissions';
 import { TAG_CFG } from './config';
 import {
@@ -102,28 +103,11 @@ export function useTagStorageStatus() {
   return useMemo(() => tagsApi.getStorageStatus(), [doc]);
 }
 
-/**
- * Loading state for a screen that reads tags: waits like a network read,
- * shows an error when Prototype tools inject a failure, and retries on demand.
- */
+const readTags = () => tagsApi.simulateRead();
+
+/** Loading state for a screen that reads tags, with error and retry. */
 export function useTagsLoad() {
-  const [state, setState] = useState<{ status: 'loading' | 'ready' | 'error'; message?: string }>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let cancelled = false;
-    tagsApi.simulateRead().then(
-      () => !cancelled && setState({ status: 'ready' }),
-      (error: unknown) => !cancelled && setState({ status: 'error', message: error instanceof Error ? error.message : 'Unable to load tags. Try again.' }),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
-  const retry = useCallback(() => {
-    setState({ status: 'loading' });
-    setAttempt((value) => value + 1);
-  }, []);
-  return { ...state, retry };
+  return useSimulatedLoad(readTags, 'Unable to load tags. Try again.');
 }
 
 export { tagsApi, useTagState };

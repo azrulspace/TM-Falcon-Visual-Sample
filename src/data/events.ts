@@ -10,6 +10,8 @@ export interface EventTimelineEntry {
 
 export interface FalconEvent {
   id: string;
+  /** Site the event belongs to (site register id). */
+  siteId?: string;
   captured: string;
   receivedAt: string;
   type: string;
@@ -337,4 +339,5 @@ function generateEvents(): FalconEvent[] {
   return result;
 }
 
-export const events: FalconEvent[] = generateEvents();
+// Every mock event is located in Teluk Panglima Garang, so it belongs to that site.
+export const events: FalconEvent[] = generateEvents().map((event) => ({ ...event, siteId: 'site-tpg' }));
