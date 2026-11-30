@@ -1,0 +1,187 @@
+{
+  "results": [
+    {
+      "id": "4.3 header shows count and Add tags",
+      "status": "PASS",
+      "note": "Tags 1 of 20 with Add tags."
+    },
+    {
+      "id": "4.3 starting list quick picks on empty field",
+      "status": "PASS",
+      "note": "8 suggestions, starting list first."
+    },
+    {
+      "id": "4.3 deactivated tag message",
+      "status": "PASS",
+      "note": "Typing a deactivated tag adds nothing."
+    },
+    {
+      "id": "4.3 create option for a new name",
+      "status": "PASS",
+      "note": "Create \"ladder\" offered."
+    },
+    {
+      "id": "4.3 multi select add, existing tag reused in another case",
+      "status": "PASS",
+      "note": "monkey and ladder added in one save."
+    },
+    {
+      "id": "4.3 manual removal saves at once with undo",
+      "status": "PASS",
+      "note": "Removed ladder, Undo restored it."
+    },
+    {
+      "id": "4.3 limit message",
+      "status": "PASS",
+      "note": "The 21st tag is refused with the exact message."
+    },
+    {
+      "id": "4.9 device detected popover",
+      "status": "PASS",
+      "note": "Source, Last detected and Added by System shown."
+    },
+    {
+      "id": "4.3 device detected removal asks to confirm",
+      "status": "PASS",
+      "note": "Exact confirmation text."
+    },
+    {
+      "id": "4.4 unreviewed asset and safety line",
+      "status": "PASS",
+      "note": "Not reviewed with the safety line."
+    },
+    {
+      "id": "4.4 unsaved changes ask before closing",
+      "status": "PASS",
+      "note": "Escape asks to discard."
+    },
+    {
+      "id": "4.4 save needs level and acknowledgement",
+      "status": "PASS",
+      "note": "Button enables only with both."
+    },
+    {
+      "id": "4.4 save updates the card",
+      "status": "PASS",
+      "note": "Card, toast and reviewer updated."
+    },
+    {
+      "id": "4.4 risk history",
+      "status": "PASS",
+      "note": "One review listed."
+    },
+    {
+      "id": "4.4 tags never change risk",
+      "status": "PASS",
+      "note": "Risk stays High after tag edits."
+    },
+    {
+      "id": "4.5 history lists tag and risk entries",
+      "status": "PASS",
+      "note": "Tags and risk entries with user and time."
+    },
+    {
+      "id": "4.5 history filter by type",
+      "status": "PASS",
+      "note": "Tags filter hides risk entries."
+    },
+    {
+      "id": "4.6 operator cannot open Tag Management",
+      "status": "PASS",
+      "note": "Operator sees access denied."
+    },
+    {
+      "id": "4.6 match any or all and URL parameters",
+      "status": "PASS",
+      "note": "monkey alone 6 rows, monkey and theft (all) 2 rows."
+    },
+    {
+      "id": "4.6 unknown id notice",
+      "status": "PASS",
+      "note": "Unknown id ignored with the notice."
+    },
+    {
+      "id": "4.6 empty state",
+      "status": "PASS",
+      "note": "Exact empty text with clear action."
+    },
+    {
+      "id": "4.7 confirmation shows the total",
+      "status": "PASS",
+      "note": "This will apply to 6 assets."
+    },
+    {
+      "id": "4.7 result summary",
+      "status": "PASS",
+      "note": "Added, already tagged and skipped lists."
+    },
+    {
+      "id": "4.7 copy summary",
+      "status": "PASS",
+      "note": "Bulk action: add bird nest"
+    },
+    {
+      "id": "4.8 bulk summary view from history",
+      "status": "PASS",
+      "note": "Who, when, tag, requested and lists."
+    },
+    {
+      "id": "4.7 more than 100 blocked",
+      "status": "PASS",
+      "note": "Exact limit message."
+    },
+    {
+      "id": "4.3 and 4.4 viewer sees tags and risk without controls",
+      "status": "PASS",
+      "note": "No add, remove or review controls."
+    },
+    {
+      "id": "4.7 viewer has no bulk tag actions",
+      "status": "PASS",
+      "note": "Bulk bar has no tag actions."
+    },
+    {
+      "id": "Tablet bottom sheet and keyboard",
+      "status": "PASS",
+      "note": "Opens as a sheet with Enter and closes with Escape."
+    },
+    {
+      "id": "Screen reader labels on pole detail",
+      "status": "PASS",
+      "note": "Every visible control has a name."
+    },
+    {
+      "id": "Connection checks",
+      "status": "PASS",
+      "note": "18 passed, 0 failed, 7 skipped."
+    }
+  ],
+  "checks": [
+    "C1 | PASS | DATA | Created tag appears in the asset picker, event picker, bulk dialog and both filters | Visible in all three pickers and in the filter list straight after creation.",
+    "C2 | PASS | DATA | Free text tag typed on an asset appears in Tag Management and event suggestions | Listed as User created and suggested on events.",
+    "C3 | PASS | DATA | Free text tag typed on an event appears in Tag Management and asset suggestions | Listed as User created and suggested on assets.",
+    "C4 | PASS | DATA | Rename reaches asset chips, event chips, filters, history and Tag Management | Every view resolves the tag by id and shows macaque.",
+    "C5 | PASS | DATA | Merge moves links with no duplicates, counts add up, one history entry per item | 6 assets and 4 events carry monkey once, history linked by one mergeId.",
+    "C6 | PASS | DATA | Deactivated tag leaves suggestions, stays on items and in filters | Hidden from pickers, kept on items and in filters, typing it adds nothing.",
+    "C7 | PASS | DATA | Reactivated tag returns to suggestions and pickers | CCTV present is suggested again on assets and events.",
+    "C8 | PASS | DATA | Delete is blocked for a used tag with the counts, allowed when unused | Blocked with \"monkey is used by 5 assets and 3 events and cannot be deleted.\" Unused tag deleted as a tombstone.",
+    "C9 | SKIPPED | UI | Tag Management counts link to filtered lists with the same number of rows | Data path passes. The assets count opens the filtered Poles list with the same number of rows. The Event inbox filter arrives with Run 3.",
+    "C10 | PASS | DATA | Event tag changes touch nothing else | Asset tags and risk reviews are unchanged. The tags store has no write path to event risk or inbox counts.",
+    "C11 | PASS | DATA | Asset tag changes change no risk or event data, bulk shares one bulkId | 3 asset entries share bulkId bulk_mx35sbhx_1yq30. Risk and event data unchanged.",
+    "C12 | PASS | DATA | Saving a risk review changes only review data and writes one history entry | One risk.reviewed entry, nothing else changed.",
+    "C13 | PASS | DATA | Viewer cannot write, Operator tags but cannot manage, Admin can do everything | Viewer refused, Operator tags assets and events only, Admin creates tags.",
+    "C14 | PASS | DATA | Reload keeps data and a second tab updates after a change | A new adapter on the same storage keeps the tag, and the other tab refreshed through the storage event.",
+    "C15 | SKIPPED | UI | Global search finds tags and the items using them | Global search tags arrive with Run 3.",
+    "C16 | SKIPPED | UI | Command palette lists Tag Management and Filter events by tag | Command palette entries arrive with Run 3.",
+    "C17 | PASS | UI | Tag chip popover shows counts and, for Admin, a link to Tag Management | Popover counts come from getTagUsage. TagChip opens a popover with status, source, counts and, for Admin, Open in Tag Management.",
+    "C18 | SKIPPED | UI | Overview map event popup shows event tags | Overview event popup chips arrive with Run 3.",
+    "C19 | SKIPPED | UI | Case detail shows the source event tags | Case detail source event chips arrive with Run 3.",
+    "C20 | PASS | UI | Asset Maps inspector shows asset tags and the Layers panel filters by tag | The Asset Maps inspector shows the shared Tags card for point assets, and the Layers panel filters assets with the shared TagFilter.",
+    "C21 | SKIPPED | UI | Pole Events tab shows event tag chips | Pole Events tab chips arrive with Run 3.",
+    "C22 | PASS | UI | Prototype tools actions update every open page immediately | Detection and reset notify every subscriber. Role switching updates through the account label. Prototype tools write through the adapter, and every page subscribes through hooks.",
+    "C23 | PASS | UI | Failure, conflict and slow network show error and loading states with retry | Failure rejects once then retry succeeds, conflict rejects with the reload message, slow network is applied. Saving, error with Retry and conflict with Reload states are shown in every tag dialog.",
+    "C24 | PASS | DATA | URL filters with unknown, merged or deleted ids show a notice and fall back | Merged id resolves to its survivor, unknown and deleted ids are ignored and reported.",
+    "C25 | SKIPPED | UI | Event activity shows tag added and tag removed entries | Event activity entries arrive with Run 3."
+  ],
+  "errors": []
+}
