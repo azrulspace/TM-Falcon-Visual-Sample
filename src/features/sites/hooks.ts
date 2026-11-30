@@ -3,6 +3,8 @@ import { useMemo } from 'react';
 import { useAppContext } from '@/contexts/AppContext';
 import { useSimulatedLoad } from '@/hooks/useSimulatedLoad';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
+import { cachedCounts } from '@/features/assets/rules';
+import { assetsPreview, useAssetsSnapshot } from '@/features/assets/store';
 import { useTagState } from '@/features/tags/store';
 import { buildRecordIndex } from './records';
 import { canManageSites, sortSites } from './rules';
@@ -11,15 +13,20 @@ import { sitesApi, useSitesState } from './store';
 
 export function useSites() {
   const doc = useSitesState();
-  return useMemo(
-    () => ({
+  const register = useAssetsSnapshot();
+  return useMemo(() => {
+    // Asset and cable counts are derived from the register, so a moved or deleted record counts at once.
+    const counts = assetsPreview ? cachedCounts(register) : undefined;
+    const sites = counts
+      ? doc.sites.map((site) => ({ ...site, baselineStats: { ...site.baselineStats, assets: counts.assetsBySite[site.id] ?? 0, cables: counts.cablesBySite[site.id] ?? 0 } }))
+      : doc.sites;
+    return {
       doc,
       /** System site first, then by name. */
-      sites: sortSites(doc.sites, 'name', 'asc'),
-      getSite: (id: string) => doc.sites.find((site) => site.id === id),
-    }),
-    [doc],
-  );
+      sites: sortSites(sites, 'name', 'asc'),
+      getSite: (id: string) => sites.find((site) => site.id === id),
+    };
+  }, [doc, register]);
 }
 
 export function useSite(id: string | undefined) {
@@ -30,9 +37,10 @@ export function useSite(id: string | undefined) {
 export function useSiteUsage(id: string) {
   const doc = useSitesState();
   const tags = useTagState();
-  // Both documents change identity on every write, so usage stays current.
+  const register = useAssetsSnapshot();
+  // Each document changes identity on every write, so usage stays current.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => sitesApi.getSiteUsage(id), [id, doc, tags]);
+  return useMemo(() => sitesApi.getSiteUsage(id), [id, doc, tags, register]);
 }
 
 export function useSiteAudit(id: string) {
@@ -52,20 +60,32 @@ export function useSitesLoad() {
 }
 
 let recordIndex: ReturnType<typeof buildRecordIndex> | undefined;
-const records = () => (recordIndex ??= buildRecordIndex());
+const sampleRecords = () => (recordIndex ??= buildRecordIndex());
+
+/** Records and their sites: assets from the register, events from the sample data. */
+function useSiteRecords() {
+  const register = useAssetsSnapshot();
+  return useMemo(() => {
+    const sample = sampleRecords();
+    if (!assetsPreview) return sample;
+    return { ...sample, records: register.assets.filter((asset) => !asset.deleted).map((asset) => ({ kind: 'asset' as const, id: asset.id, siteId: asset.siteId })) };
+  }, [register]);
+}
 
 /** "Used in" line of a tag: items using it per site (S5). */
 export function useTagSites(tagId: string) {
   const sites = useSitesState();
   const tags = useTagState();
-  return useMemo(() => tagUsageBySite(sites, records(), tags, tagId), [sites, tags, tagId]);
+  const records = useSiteRecords();
+  return useMemo(() => tagUsageBySite(sites, records, tags, tagId), [sites, records, tags, tagId]);
 }
 
 /** Tag ids used on a site, or undefined when no site is chosen (S6). */
 export function useSiteTagIds(siteId: string | undefined) {
   const sites = useSitesState();
   const tags = useTagState();
-  return useMemo(() => (siteId ? tagIdsOfSite(sites, records(), tags, siteId) : undefined), [sites, tags, siteId]);
+  const records = useSiteRecords();
+  return useMemo(() => (siteId ? tagIdsOfSite(sites, records, tags, siteId) : undefined), [sites, records, tags, siteId]);
 }
 
 export { sitesApi, useSitesState };

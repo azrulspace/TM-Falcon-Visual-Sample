@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CommandDialog,
@@ -19,6 +19,7 @@ import { useAssets } from '@/contexts/AssetsContext';
 import { useAppContext } from '@/contexts/AppContext';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { canSeeNavItem } from '@/config/navAccess';
+import { RegisterCommands } from '@/features/assets/RegisterCommands';
 import { TagCommands } from '@/features/tags/TagCommands';
 import { tagsPreview } from '@/features/tags/store';
 
@@ -38,6 +39,7 @@ export const GlobalSearchCommand: React.FC<GlobalSearchCommandProps> = ({
   const navRoutes = getFlattenedNavRoutes((permission) => canSeeNavItem(permission, getRoleFromAccountLabel(accountLabel)));
   const { setModeSetting, resolvedMode } = useUiMode();
   const { richDevices } = useAssets();
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -71,7 +73,7 @@ export const GlobalSearchCommand: React.FC<GlobalSearchCommandProps> = ({
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <CommandInput placeholder="Search navigation, poles, spans, devices, events and cases... (Esc to close)" />
+      <CommandInput value={query} onValueChange={setQuery} placeholder="Search navigation, assets, cables, devices, events and cases... (Esc to close)" />
       <CommandList>
         <CommandEmpty>No matching infrastructure assets or events found.</CommandEmpty>
 
@@ -153,6 +155,8 @@ export const GlobalSearchCommand: React.FC<GlobalSearchCommandProps> = ({
         </CommandGroup>
 
         <CommandSeparator />
+
+        <RegisterCommands query={query} onNavigate={handleNavSelect} />
 
         {tagsPreview && <TagCommands onNavigate={handleNavSelect} onFilterEvents={openEventTagFilter} />}
 

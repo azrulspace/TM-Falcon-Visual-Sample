@@ -1,3 +1,4 @@
+import { AssetReference } from '@/features/assets/AssetReference';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -160,6 +161,10 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
           {/* Clickable Summary Relationship Chips */}
           <div className="flex items-center gap-2 flex-wrap pt-0.5">
             {device.installedPoleId ? (
+              <AssetReference
+                assetId={device.installedPoleId}
+                className="inline-flex items-center rounded-md border border-border bg-card px-2.5 py-1 text-xs"
+                fallback={
               <button
                 type="button"
                 onClick={() =>
@@ -172,6 +177,8 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
                   {device.installedPoleId}
                 </span>
               </button>
+                }
+              />
             ) : (
               <button
                 type="button"

@@ -12,8 +12,8 @@ import type { Site, SiteStats } from './types';
 
 const COUNT_LINKS: Record<keyof SiteStats, { path: string; label: string }> = {
   devices: { path: '/assets/inventory', label: 'devices' },
-  assets: { path: '/assets/poles', label: 'assets' },
-  cables: { path: '/assets/cable-spans', label: 'cables' },
+  assets: { path: '/assets', label: 'assets' },
+  cables: { path: '/cables', label: 'cables' },
 };
 
 /** A count that opens the matching list filtered by the site. Zero is plain text. */

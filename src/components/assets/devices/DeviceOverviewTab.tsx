@@ -1,3 +1,4 @@
+import { AssetReference } from '@/features/assets/AssetReference';
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -8,13 +9,13 @@ import {
   Clock,
   Copy,
   Cpu,
-  ExternalLink,
   Info,
   Link2,
   MapPin,
   Radar,
   Thermometer,
   Unplug,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -445,13 +446,15 @@ export const DeviceOverviewTab: React.FC<DeviceOverviewTabProps> = ({
               <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Installed on</span>
-                  <Link
-                    to={`/assets/poles/${encodeURIComponent(device.installedPoleId!)}`}
-                    className="font-mono font-semibold text-primary hover:underline flex items-center gap-1"
-                  >
-                    <span>{device.installedPoleId}</span>
-                    <ExternalLink className="size-3" />
-                  </Link>
+                  <AssetReference
+                    assetId={device.installedPoleId!}
+                    fallback={
+                      <Link to={`/assets/poles/${encodeURIComponent(device.installedPoleId!)}`} className="font-mono font-semibold text-primary hover:underline flex items-center gap-1">
+                        <span>{device.installedPoleId}</span>
+                        <ChevronRight className="size-3" />
+                      </Link>
+                    }
+                  />
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-muted-foreground">Coordinates</span>

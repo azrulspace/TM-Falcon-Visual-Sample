@@ -4,10 +4,12 @@
  */
 import { useSyncExternalStore } from 'react';
 import { createBrowserTextStorage } from '@/lib/jsonStorage';
-import { setAssetDirectory } from '@/features/tags/rules';
-import { sitesApi } from '@/features/sites/store';
+import { assetLinksOf, setAssetDirectory } from '@/features/tags/rules';
+import { tagsApi, tagsPreview } from '@/features/tags/store';
+import { provideRecordCounts, sitesApi } from '@/features/sites/store';
 import { ASSETS_STORAGE_KEY } from './config';
 import { createLocalAssetsAdapter } from './localAdapter';
+import { cachedCounts } from './rules';
 import { readOnlyAssetsApi } from './readOnly';
 import type { AssetsApi, AssetsSnapshot } from './types';
 
@@ -30,6 +32,16 @@ function publishAssetDirectory() {
 if (assetsPreview) {
   publishAssetDirectory();
   assetsApi.subscribe(publishAssetDirectory);
+  provideRecordCounts((siteId) => {
+    const snapshot = assetsApi.getSnapshot();
+    const counts = cachedCounts(snapshot);
+    const tags = tagsPreview ? tagsApi.getSnapshot() : undefined;
+    return {
+      assets: counts.assetsBySite[siteId] ?? 0,
+      cables: counts.cablesBySite[siteId] ?? 0,
+      taggedAssets: tags ? snapshot.assets.filter((asset) => asset.siteId === siteId && !asset.deleted && assetLinksOf(tags, asset.id).length > 0).length : 0,
+    };
+  });
 }
 
 /** Subscribes to the whole register. Every asset hook builds on this. */

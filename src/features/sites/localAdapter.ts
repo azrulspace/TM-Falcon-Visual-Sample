@@ -30,6 +30,8 @@ export interface LocalSitesOptions {
   records: SiteRecordIndex;
   /** Ids of assets with at least one tag. Leave out when there is no tag layer. */
   taggedAssetIds?: () => string[];
+  /** Live counts of a site from the asset register. They replace the counts held in the document. */
+  recordCounts?: (siteId: string) => { assets: number; cables: number; taggedAssets: number } | undefined;
   now?: () => Date;
   latencyMs?: number;
 }
@@ -118,6 +120,12 @@ export function createLocalSitesAdapter(options: LocalSitesOptions): SitesApi {
     return result;
   }
 
+  /** Asset and cable counts come from the register when there is one. */
+  function liveStats(siteId: string, baseline: Site['baselineStats']): Site['baselineStats'] {
+    const live = options.recordCounts?.(siteId);
+    return live ? { ...baseline, assets: live.assets, cables: live.cables } : baseline;
+  }
+
   function editable(draft: SitesDocument, id: string): Site {
     const site = draft.sites.find((item) => item.id === id);
     if (!site) throw new SitesError('not_found', SITE_MESSAGES.unknownSite);
@@ -196,18 +204,20 @@ export function createLocalSitesAdapter(options: LocalSitesOptions): SitesApi {
     deleteSite: (id) =>
       mutate((draft) => {
         const site = editable(draft, id);
-        if (holdsRecords(site.baselineStats)) throw new SitesError('in_use', describeSiteInUse(site.name, site.baselineStats));
+        const stats = liveStats(site.id, site.baselineStats);
+        if (holdsRecords(stats)) throw new SitesError('in_use', describeSiteInUse(site.name, stats));
         draft.sites = draft.sites.filter((item) => item.id !== id);
         audit(draft, { action: 'site.deleted', siteId: id, before: describeSite(site) });
       }),
 
     getSiteUsage(id) {
-      const stats = doc.sites.find((site) => site.id === id)?.baselineStats ?? { devices: 0, assets: 0, cables: 0 };
+      const stats = liveStats(id, doc.sites.find((site) => site.id === id)?.baselineStats ?? { devices: 0, assets: 0, cables: 0 });
+      const live = options.recordCounts?.(id);
       const tagged = new Set(options.taggedAssetIds?.() ?? []);
       return {
         ...stats,
         events: records.events.filter((event) => event.siteId === id).length,
-        taggedAssets: records.records.filter((record) => record.kind === 'asset' && tagged.has(record.id) && recordSiteId(doc, 'asset', record.id, record.siteId) === id).length,
+        taggedAssets: live?.taggedAssets ?? records.records.filter((record) => record.kind === 'asset' && tagged.has(record.id) && recordSiteId(doc, 'asset', record.id, record.siteId) === id).length,
       };
     },
 

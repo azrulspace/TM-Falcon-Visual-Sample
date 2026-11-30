@@ -1,3 +1,4 @@
+import { AssetReference } from '@/features/assets/AssetReference';
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -408,12 +409,14 @@ export const DevicesTableView: React.FC<DevicesTableViewProps> = ({
                   <td className="py-2.5 px-2.5 align-middle min-w-[145px]">
                     {d.installedPoleId ? (
                       <div>
-                        <Link
-                          to={`/assets/poles/${encodeURIComponent(d.installedPoleId)}`}
-                          className="font-mono font-medium text-primary hover:underline"
-                        >
-                          {d.installedPoleId}
-                        </Link>
+                        <AssetReference
+                          assetId={d.installedPoleId}
+                          fallback={
+                            <Link to={`/assets/poles/${encodeURIComponent(d.installedPoleId)}`} className="font-mono font-medium text-primary hover:underline">
+                              {d.installedPoleId}
+                            </Link>
+                          }
+                        />
                         <div className="text-[11px] text-muted-foreground truncate max-w-[155px]">
                           {d.installedPoleSiteName || d.siteName || 'Unassigned'}
                         </div>

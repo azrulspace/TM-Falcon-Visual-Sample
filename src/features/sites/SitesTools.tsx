@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/contexts/ToastContext';
+import { assetsPreview } from '@/features/assets/store';
 import { cn } from '@/lib/utils';
 import { buildRecordIndex } from './records';
 import { formatCount, recordSiteId, toSiteSaveError } from './rules';
@@ -15,11 +16,14 @@ const FAILURES: { value: SiteFailureKind; label: string }[] = [
   { value: 'conflict', label: 'Next save conflicts' },
   { value: 'slow', label: 'Slow network' },
 ];
-const KINDS: { value: SiteRecordKind; label: string }[] = [
-  { value: 'asset', label: 'Asset' },
-  { value: 'device', label: 'Device' },
-  { value: 'cable', label: 'Cable' },
-];
+// With the asset register, assets and cables move by editing them, and counts follow.
+const KINDS: { value: SiteRecordKind; label: string }[] = assetsPreview
+  ? [{ value: 'device', label: 'Device' }]
+  : [
+      { value: 'asset', label: 'Asset' },
+      { value: 'device', label: 'Device' },
+      { value: 'cable', label: 'Cable' },
+    ];
 const field = 'mt-1 h-9 w-full rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40';
 const statusClass: Record<SiteCheckResult['status'], string> = {
   PASS: 'text-foreground',
@@ -33,7 +37,7 @@ export function SitesTools() {
   const { addToast } = useToast();
   const index = useMemo(() => buildRecordIndex(), []);
   const [failure, setFailure] = useState<SiteFailureKind>('none');
-  const [kind, setKind] = useState<SiteRecordKind>('asset');
+  const [kind, setKind] = useState<SiteRecordKind>(KINDS[0].value);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [recordId, setRecordId] = useState('');

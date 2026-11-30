@@ -218,6 +218,15 @@ export function countRecords(snapshot: Pick<AssetsSnapshot, 'assets' | 'cables' 
   return counts;
 }
 
+const countCache = new WeakMap<object, RecordCounts>();
+
+/** `countRecords` computed once per snapshot, for the many places that show site counts. */
+export function cachedCounts(snapshot: Pick<AssetsSnapshot, 'assets' | 'cables' | 'protections'>): RecordCounts {
+  let counts = countCache.get(snapshot);
+  if (!counts) countCache.set(snapshot, (counts = countRecords(snapshot)));
+  return counts;
+}
+
 export type AssetFieldErrors = Partial<Record<'code' | 'name' | 'categoryCode' | 'siteId' | 'parentId' | 'featureStateCode' | 'location' | 'note', string>>;
 
 /** Every rule of the asset form. `exceptId` is the asset being edited. */

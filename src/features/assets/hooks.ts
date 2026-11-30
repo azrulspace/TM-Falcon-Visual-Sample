@@ -7,8 +7,8 @@ import { useCallback, useMemo } from 'react';
 import { useAppContext } from '@/contexts/AppContext';
 import { useSimulatedLoad } from '@/hooks/useSimulatedLoad';
 import { useSites } from '@/features/sites/hooks';
-import { useAssetDirectory } from '@/features/tags/hooks';
-import { assetLinksOf, currentReviewOf, resolveUrlTagIds, taggedAssetIds } from '@/features/tags/rules';
+import { useAssetDirectory, useTagFilter } from '@/features/tags/hooks';
+import { assetLinksOf, currentReviewOf } from '@/features/tags/rules';
 import { tagsPreview, useTagState } from '@/features/tags/store';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { countRecords, getAssetRegisterPermissions, queryProtections, queryRecords, stateLabel, type ListQuery } from './rules';
@@ -46,16 +46,15 @@ function useTagCondition(query: ListQuery) {
   const doc = useTagState();
   const directory = useAssetDirectory();
   const { tags, tagMatch, risk, tagged } = query;
+  const matching = useTagFilter(tags, tagMatch);
   return useMemo(() => {
     if (!tagsPreview || (!tags.length && !risk && !tagged)) return undefined;
-    const chosen = resolveUrlTagIds(doc, tags).valid;
-    const matching = chosen.length ? new Set(taggedAssetIds(doc, chosen, tagMatch)) : null;
     return (record: { id: string }) =>
-      (!matching || matching.has(record.id)) &&
+      (!matching || matching(record.id)) &&
       (!tagged || assetLinksOf(doc, record.id).length > 0) &&
       (!risk || (currentReviewOf(doc, record.id)?.level ?? 'none') === risk);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, directory, tags.join(), tagMatch, risk, tagged]);
+  }, [doc, directory, matching, risk, tagged]);
 }
 
 /** Assets that match the list query, filtered and sorted, before paging. */

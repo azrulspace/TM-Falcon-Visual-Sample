@@ -45,7 +45,7 @@ function DeleteForm({ site, onClose }: { site: Site; onClose: () => void }) {
             <Button variant="outline" className="h-9 px-3.5 text-xs" onClick={onClose}>
               Close
             </Button>
-            <Button className="h-9 px-4 text-xs font-semibold" onClick={() => navigate(`/assets/poles?siteId=${encodeURIComponent(site.id)}`)}>
+            <Button className="h-9 px-4 text-xs font-semibold" onClick={() => navigate(`/assets?siteId=${encodeURIComponent(site.id)}`)}>
               View assets
             </Button>
           </>

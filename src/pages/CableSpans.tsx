@@ -30,7 +30,7 @@ import {
 } from '@/components/ui/dialog';
 import type { CableSpanRecord } from '@/types/assets';
 import { useSiteIdFilter } from '@/features/sites/useSiteIdFilter';
-import { SiteScopeNote, UnknownSiteNotice } from '@/features/sites/SiteNotices';
+import { UnknownSiteNotice } from '@/features/sites/SiteNotices';
 
 export default function CableSpans() {
   const { selectedSite } = useAppContext();
@@ -236,7 +236,6 @@ export default function CableSpans() {
 
       <div className="flex flex-col gap-2 empty:hidden">
         <UnknownSiteNotice show={siteParam.missing} />
-        <SiteScopeNote siteId={siteParam.siteId} stat="cables" />
       </div>
 
       {/* Spans Table Container */}

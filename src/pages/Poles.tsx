@@ -26,7 +26,7 @@ import {
 } from '@/data/poleSelectors';
 import { getServerNow } from '@/lib/dateTime';
 import { useSiteIdFilter } from '@/features/sites/useSiteIdFilter';
-import { SiteScopeNote, UnknownSiteNotice } from '@/features/sites/SiteNotices';
+import { UnknownSiteNotice } from '@/features/sites/SiteNotices';
 import type {
   PoleFilterState,
   PoleSortKey,
@@ -430,7 +430,6 @@ export default function Poles() {
 
       <div className="mb-2 flex flex-col gap-2 empty:hidden">
         <UnknownSiteNotice show={siteFilter.missing} />
-        <SiteScopeNote siteId={siteFilter.siteId} stat="assets" />
       </div>
 
       {filters.statusTab === 'deleted' ? (

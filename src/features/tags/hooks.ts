@@ -15,6 +15,8 @@ import {
   currentReviewOf,
   eventLinksOf,
   filterAudit,
+  resolveUrlTagIds,
+  taggedAssetIds,
   getAssetDirectory,
   subscribeAssetDirectory,
   getTagById,
@@ -36,6 +38,23 @@ export function useTagSession(): { role: UserRole; actor: string } {
 export function useCan(permission: TagPermission): boolean {
   const { role } = useTagSession();
   return can(role, permission);
+}
+
+/**
+ * The tag filter as a condition on asset ids, shared by the asset list and the map. Undefined
+ * when no usable tag is chosen. A merged tag means its survivor and deleted assets never match.
+ */
+export function useTagFilter(tagIds: string[], match: 'any' | 'all' = 'any'): ((assetId: string) => boolean) | undefined {
+  const doc = useTagState();
+  const directory = useAssetDirectory();
+  const key = tagIds.join();
+  return useMemo(() => {
+    const chosen = resolveUrlTagIds(doc, tagIds).valid;
+    if (!chosen.length) return undefined;
+    const found = new Set(taggedAssetIds(doc, chosen, match));
+    return (assetId: string) => found.has(assetId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc, directory, key, match]);
 }
 
 /** Deleted assets and asset codes, as the register reports them. */

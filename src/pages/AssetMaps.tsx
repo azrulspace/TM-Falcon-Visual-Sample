@@ -41,8 +41,8 @@ import { AssetMapToolbar } from '@/components/asset-maps/AssetMapToolbar';
 import { AssetMapFeaturesPanel } from '@/components/asset-maps/AssetMapFeaturesPanel';
 import { AssetMapInspector } from '@/components/asset-maps/AssetMapInspector';
 import { TagFilterPanel } from '@/features/tags/TagFilter';
-import { taggedAssetIds } from '@/features/tags/rules';
-import { tagsPreview, useTagState } from '@/features/tags/store';
+import { useTagFilter } from '@/features/tags/hooks';
+import { tagsPreview } from '@/features/tags/store';
 import { withRegisterFeatures } from '@/features/assets/mapFeatures';
 import { applyMapCategories } from '@/features/assets/mapMeta';
 import { assetsPreview, useAssetsSnapshot } from '@/features/assets/store';
@@ -127,8 +127,10 @@ export default function AssetMaps() {
     const features = isPreviewMode ? getPreviewBenchmarkAssetMapFeatures() : getStagingAssetMapFeatures();
     // Features follow the site register, so a renamed site keeps its features.
     const named = renameBySeededName(features, sitesDoc, SEEDED_SITE_NAMES);
-    if (!assetsPreview) return named;
-    return withRegisterFeatures(named, register, (id) => sitesDoc.sites.find((site) => site.id === id)?.name ?? 'Deleted site');
+    // The explicit preview benchmark keeps its own sample records.
+    if (!assetsPreview || isPreviewMode) return named;
+    const site = (id: string) => sitesDoc.sites.find((item) => item.id === id);
+    return withRegisterFeatures(named, register, (id) => site(id)?.name ?? 'Deleted site', site);
   }, [isPreviewMode, isForcedEmpty, isErrorState, retryNonce, sitesDoc, register]);
 
   // Initial URL state parsed once on mount. A passive protection link arrives as layer and id.
@@ -253,13 +255,12 @@ export default function AssetMaps() {
   }, []);
 
   // Tag filter (shared tags hook). When tags are chosen, only tagged point assets remain.
-  const tagDoc = useTagState();
   const [mapTagIds, setMapTagIds] = useState<string[]>([]);
-  const tagFilteredFeatures = useMemo(() => {
-    if (!mapTagIds.length) return allFeatures;
-    const tagged = new Set(taggedAssetIds(tagDoc, mapTagIds, 'any'));
-    return allFeatures.filter((f) => f.kind === 'asset' && tagged.has(f.code));
-  }, [allFeatures, mapTagIds, tagDoc]);
+  const matchesMapTags = useTagFilter(mapTagIds);
+  const tagFilteredFeatures = useMemo(
+    () => (matchesMapTags ? allFeatures.filter((f) => f.kind === 'asset' && matchesMapTags(f.id)) : allFeatures),
+    [allFeatures, matchesMapTags],
+  );
 
   // Reconciled selector output
   const { visibleInventory, visibleEvents, groups, counts } = useMemo(
