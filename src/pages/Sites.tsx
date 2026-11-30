@@ -12,6 +12,8 @@ import { sortSites, type SiteSortKey } from '@/features/sites/rules';
 import { sitesPreview } from '@/features/sites/store';
 import { SitesTable } from '@/features/sites/SitesTable';
 import { SiteHistoryDialog } from '@/features/sites/SiteHistoryDialog';
+import { DeleteSiteDialog } from '@/features/sites/DeleteSiteDialog';
+import type { Site } from '@/features/sites/types';
 
 const SORT_KEYS: SiteSortKey[] = ['name', 'devices', 'assets', 'cables'];
 
@@ -21,6 +23,8 @@ export default function Sites() {
   const { sites, doc } = useSites();
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyRef = useRef<HTMLButtonElement>(null);
+  // The dialog keeps the row it was opened for, so it can close cleanly after the row is gone.
+  const [deleteTarget, setDeleteTarget] = useState<Site | null>(null);
   const load = useSitesLoad();
   const { isTablet } = useUiMode();
   const navigate = useNavigate();
@@ -86,9 +90,10 @@ export default function Sites() {
         canEdit={sitesPreview}
         loadState={load}
         onEdit={(site) => navigate(`/settings/sites/${encodeURIComponent(site.id)}/edit`)}
-        onDelete={() => undefined}
+        onDelete={setDeleteTarget}
         onCreate={() => navigate('/settings/sites/new')}
       />
+      <DeleteSiteDialog site={deleteTarget} onClose={() => setDeleteTarget(null)} />
       <SiteHistoryDialog
         open={historyOpen}
         onOpenChange={setHistoryOpen}

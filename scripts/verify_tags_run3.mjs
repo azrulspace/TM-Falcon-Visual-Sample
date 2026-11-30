@@ -145,18 +145,18 @@ await page.screenshot({ path: `${out}/run3_inbox_filter.png` });
 await operator.context.close();
 const admin = await session('Admin (sample)');
 const a = admin.page;
-await open(a, '/administration/tags?size=100');
+await open(a, '/settings/tags?size=100');
 const wanted = ['tag_monkey', 'tag_theft', 'tag_drone', 'tag_cctv_present'];
 const mismatches = [];
 for (const id of wanted) {
-  await open(a, '/administration/tags?size=100', 900);
+  await open(a, '/settings/tags?size=100', 900);
   const links = a.locator(`[data-tag-row=${id}] a`);
   const assets = Number(await links.nth(0).innerText());
   const events = Number(await links.nth(1).innerText());
   await links.nth(1).click();
   await settle(a, 1200);
   const eventRows = await a.locator('tbody tr').count();
-  await open(a, '/administration/tags?size=100', 900);
+  await open(a, '/settings/tags?size=100', 900);
   await a.locator(`[data-tag-row=${id}] a`).nth(0).click();
   await settle(a, 1200);
   const assetRows = await a.locator('tbody tr').count();
@@ -165,7 +165,7 @@ for (const id of wanted) {
 record('C9 counts equal filtered rows', mismatches.length === 0, mismatches.join('; ') || `Checked ${wanted.length} tags.`);
 
 // Rename and merge reach events (C4, C5)
-await open(a, '/administration/tags');
+await open(a, '/settings/tags');
 await a.click('#tag-actions-tag_person');
 await a.getByRole('menuitem', { name: 'Rename' }).click();
 await a.fill('[data-slot=dialog-content] input', 'pedestrian');
@@ -203,7 +203,7 @@ await second.close();
 const tools = async (label) => {
   await a.getByRole('button', { name: 'User account menu' }).click();
   await a.getByRole('menuitem', { name: 'Prototype tools' }).click();
-  await a.getByText(label, { exact: true }).click();
+  await a.getByRole('radiogroup', { name: 'Tag failure injection' }).getByText(label, { exact: true }).click();
   await a.keyboard.press('Escape');
   await settle(a, 500);
 };
@@ -263,7 +263,7 @@ record('C18 overview popup chips', popupText.includes('on map'), popup ? 'Popup 
 await a.screenshot({ path: `${out}/run3_overview_popup.png` });
 
 // Connection checks
-await open(a, '/administration/tags');
+await open(a, '/settings/tags');
 await a.getByRole('button', { name: 'User account menu' }).click();
 await a.getByRole('menuitem', { name: 'Prototype tools' }).click();
 await a.getByRole('button', { name: 'Run connection checks' }).click();

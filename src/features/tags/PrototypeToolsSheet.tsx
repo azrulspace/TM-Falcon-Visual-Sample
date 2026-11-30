@@ -11,6 +11,8 @@ import { formatConnectionChecks } from './connectionChecks';
 import { useTagSession, useTagStorageStatus, useTags } from './hooks';
 import { tagErrorMessage } from './rules';
 import { tagsApi } from './store';
+import { SitesTools } from '@/features/sites/SitesTools';
+import { sitesApi, sitesPreview } from '@/features/sites/store';
 import type { ConnectionCheckResult, FailureKind } from './types';
 
 const ROLE_OPTIONS = [
@@ -116,7 +118,7 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-[420px]">
         <SheetHeader>
           <SheetTitle>Prototype tools</SheetTitle>
-          <SheetDescription>Tag data is saved in this browser only. These tools exist for demos and reviews.</SheetDescription>
+          <SheetDescription>Tag and site data are saved in this browser only. These tools exist for demos and reviews.</SheetDescription>
         </SheetHeader>
 
         <Section title="Role">
@@ -148,7 +150,8 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
               className="h-8 px-3 text-xs"
               onClick={() => {
                 tagsApi.resetToSeed();
-                addToast('success', 'Tag data reset to the seed.');
+                sitesApi.resetToSeed();
+                addToast('success', 'Tag and site data reset to the seed.');
               }}
             >
               Reset data to seed
@@ -168,8 +171,8 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
           )}
         </Section>
 
-        <Section title="Failure injection">
-          <div role="radiogroup" aria-label="Failure injection" className="grid grid-cols-2 gap-2">
+        <Section title="Tag failure injection">
+          <div role="radiogroup" aria-label="Tag failure injection" className="grid grid-cols-2 gap-2">
             {FAILURE_OPTIONS.map((option) => (
               <label key={option.value} className={cn('flex min-h-9 cursor-pointer items-center gap-2 rounded-md border border-border px-2.5 text-xs', status.failure === option.value && 'border-primary bg-primary/10')}>
                 <input type="radio" name="tag-failure" checked={status.failure === option.value} onChange={() => tagsApi.injectFailure(option.value)} />
@@ -220,6 +223,8 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
           </dl>
           {status.notice && <p className="text-xs text-muted-foreground">{status.notice}</p>}
         </Section>
+
+        {sitesPreview && <SitesTools />}
 
         <Section title="Connection checks">
           <div className="flex flex-wrap items-center gap-2">

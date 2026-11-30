@@ -1,5 +1,6 @@
 /** Site register entities and the SitesApi interface (Sites run, section 4). */
 import type { UserRole } from '../../lib/permissions.ts';
+import type { SiteCheckResult } from './siteChecks.ts';
 
 export interface SiteStats {
   devices: number;
@@ -91,4 +92,5 @@ export interface SitesApi {
   injectFailure(kind: SiteFailureKind): void;
   addEmptyDemoSite(): Promise<Site>;
   moveRecord(input: MoveRecordInput): Promise<void>;
+  runSiteChecks(): Promise<SiteCheckResult[]>;
 }

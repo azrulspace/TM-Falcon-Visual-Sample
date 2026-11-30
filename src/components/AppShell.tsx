@@ -40,6 +40,7 @@ import { navigationConfig, type NavItem } from '@/config/navigation';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { canSeeNavItem } from '@/config/navAccess';
 import { useSites } from '@/features/sites/hooks';
+import { sitesPreview } from '@/features/sites/store';
 import { tagsPreview } from '@/features/tags/store';
 import { PrototypeToolsSheet } from '@/features/tags/PrototypeToolsSheet';
 import { OVERVIEW_Z_INDEX } from './overview/overviewLayers';
@@ -626,7 +627,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                     <span>Jalan Bandar Lama demo</span>
                     {previewDataMode && <span className="text-[10px] text-primary">✓</span>}
                   </DropdownMenuItem>
-                  {tagsPreview && (
+                  {(tagsPreview || sitesPreview) && (
                     <DropdownMenuItem onClick={() => setPrototypeToolsOpen(true)} className="cursor-pointer text-xs">
                       <span>Prototype tools</span>
                     </DropdownMenuItem>
@@ -721,7 +722,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
 
         {/* Global Search Dialog */}
         <GlobalSearchCommand open={searchOpen} onOpenChange={setSearchOpen} />
-        {tagsPreview && <PrototypeToolsSheet open={prototypeToolsOpen} onOpenChange={setPrototypeToolsOpen} />}
+        {(tagsPreview || sitesPreview) && <PrototypeToolsSheet open={prototypeToolsOpen} onOpenChange={setPrototypeToolsOpen} />}
 
         {/* Main Body with Sidebar + Viewport */}
         <div className="flex flex-1 min-h-0 overflow-hidden relative">

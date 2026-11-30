@@ -163,3 +163,14 @@ test('grouping distance and window change the groups and related events', () => 
   assert.equal(getEventGroups('a', points, 10).length, 3);
   assert.equal(getEventGroups('b', points, 100).length, 0);
 });
+
+test('site checks: every DATA row passes on isolated copies', async () => {
+  const storage = createMemoryTextStorage(SITES_STORAGE_KEY);
+  const api = make(storage);
+  const before = storage.read();
+  const results = await api.runSiteChecks();
+  assert.equal(results.length, 14);
+  assert.deepEqual(results.filter((row) => row.status === 'FAIL'), []);
+  for (const row of results.filter((item) => item.kind === 'DATA')) assert.equal(row.status, 'PASS', row.id);
+  assert.equal(storage.read(), before, 'checks never touch the real data');
+});

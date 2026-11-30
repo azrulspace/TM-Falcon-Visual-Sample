@@ -31,7 +31,7 @@ async function session(account, width = 1440, theme = 'dark') {
 
 const admin = await session('Admin (sample)');
 const page = admin.page;
-await page.goto(base + '/administration/tags', { waitUntil: 'networkidle' });
+await page.goto(base + '/settings/tags', { waitUntil: 'networkidle' });
 await page.waitForSelector('[data-tag-row]');
 
 // AC: list with counts
@@ -70,7 +70,7 @@ await page.waitForTimeout(600);
 record('Rename reaches assets', (await page.getByText('pedestrian').count()) > 0, 'Pole TGP_P007 shows pedestrian.');
 
 // AC: merge where one asset has both tags
-await page.goto(base + '/administration/tags', { waitUntil: 'networkidle' });
+await page.goto(base + '/settings/tags', { waitUntil: 'networkidle' });
 await page.waitForSelector('[data-tag-row]');
 await page.click('#tag-actions-tag_monkeys');
 await page.getByRole('menuitem', { name: 'Merge into another tag' }).click();
@@ -86,7 +86,7 @@ const chips = await page.locator('section', { hasText: 'Tags' }).first().getByTe
 record('Asset that had both tags shows the survivor once', chips === 1, `TGP_P004 shows monkey ${chips} time(s).`);
 
 // AC: deactivate keeps existing, delete in use blocked
-await page.goto(base + '/administration/tags', { waitUntil: 'networkidle' });
+await page.goto(base + '/settings/tags', { waitUntil: 'networkidle' });
 await page.waitForSelector('[data-tag-row]');
 await page.click('#tag-actions-tag_theft');
 await page.getByRole('menuitem', { name: 'Deactivate' }).click();
@@ -133,7 +133,7 @@ await admin.context.close();
 
 // AC: non Admin cannot see or open Tag Management
 const operator = await session('Operator (sample)');
-await operator.page.goto(base + '/administration/tags', { waitUntil: 'networkidle' });
+await operator.page.goto(base + '/settings/tags', { waitUntil: 'networkidle' });
 await operator.page.waitForTimeout(500);
 record('Operator sees access denied', (await operator.page.getByText('You do not have access to this page.').count()) === 1, 'Direct URL shows the access denied message.');
 await operator.context.close();

@@ -4,6 +4,8 @@ import { formatAbsoluteMYT } from '../lib/dateTime.ts';
 export interface EventFilterState {
   /** Event ids matching the tag filter (any of match). Undefined when no tag filter is set. */
   tagEventIds?: string[];
+  /** Only events of this site (site register id). */
+  siteId?: string;
   tab?: 'all' | 'new' | 'acknowledged' | 'in_case' | 'resolved';
   search?: string;
   priority?: string[] | string; // array or comma-separated string for multi-select
@@ -71,6 +73,7 @@ export function matchEvent(
   if (filters.device && e.device !== filters.device) return false;
   if (filters.poleScopeEventIds && !filters.poleScopeEventIds.includes(e.id)) return false;
   if (filters.tagEventIds && !filters.tagEventIds.includes(e.id)) return false;
+  if (filters.siteId && e.siteId !== filters.siteId) return false;
   if (filters.capturedBefore) {
     if (filters.capturedBefore.startsWith('EVT-')) {
       const targetNum = parseInt(filters.capturedBefore.replace(/\D/g, ''), 10);

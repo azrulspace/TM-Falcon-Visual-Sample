@@ -25,4 +25,5 @@ export const readOnlySitesApi: SitesApi = {
   injectFailure: () => {},
   addEmptyDemoSite: unavailable,
   moveRecord: unavailable,
+  runSiteChecks: () => Promise.resolve([]),
 };

@@ -128,7 +128,7 @@ await page.screenshot({ path: `${out}/run2_pole_detail.png`, fullPage: true });
 await page.goto(base + '/assets/poles?site=ALL&tags=tag_monkey', { waitUntil: 'networkidle' });
 await settle(page);
 const rowCount = await page.locator('tbody tr').count();
-await page.goto(base + '/administration/tags', { waitUntil: 'networkidle' });
+await page.goto(base + '/settings/tags', { waitUntil: 'networkidle' });
 await settle(page);
 record('4.6 operator cannot open Tag Management', (await page.getByText('You do not have access to this page.').count()) === 1, 'Operator sees access denied.');
 await page.goto(base + '/assets/poles?site=ALL&tags=tag_monkey,tag_theft&tagMatch=all', { waitUntil: 'networkidle' });
@@ -216,7 +216,7 @@ await tablet.context.close();
 
 // Connection checks
 const admin = await session('Admin (sample)');
-await admin.page.goto(base + '/administration/tags', { waitUntil: 'networkidle' });
+await admin.page.goto(base + '/settings/tags', { waitUntil: 'networkidle' });
 await admin.page.getByRole('button', { name: 'User account menu' }).click();
 await admin.page.getByRole('menuitem', { name: 'Prototype tools' }).click();
 await admin.page.getByRole('button', { name: 'Run connection checks' }).click();

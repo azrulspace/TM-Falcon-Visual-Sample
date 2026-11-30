@@ -2,7 +2,8 @@
  * Local implementation of SitesApi (Sites run, section 2 item 7). Same pattern as the tags
  * adapter: one JSON document, atomic writes, simulated latency, failure and conflict injection.
  */
-import { SITE_CFG, SITE_MESSAGES, SITES_SCHEMA_VERSION } from './config.ts';
+import { SITE_CFG, SITE_MESSAGES, SITES_SCHEMA_VERSION, SITES_STORAGE_KEY } from './config.ts';
+import { runSiteChecks } from './siteChecks.ts';
 import {
   SitesError,
   averageCentre,
@@ -20,7 +21,7 @@ import {
 } from './rules.ts';
 import { buildSitesSeed } from './seed.ts';
 import type { SiteRecordIndex } from './records.ts';
-import type { TextStorage } from '../../lib/jsonStorage.ts';
+import { createMemoryTextStorage, type TextStorage } from '../../lib/jsonStorage.ts';
 import type { UserRole } from '../../lib/permissions.ts';
 import type { Site, SiteAudit, SiteFailureKind, SiteInput, SiteRecordKind, SitesApi, SitesDocument } from './types.ts';
 
@@ -256,6 +257,17 @@ export function createLocalSitesAdapter(options: LocalSitesOptions): SitesApi {
           return buildSite(draft, { name: nameFor(), ...averageCentre(draft.sites) });
         },
         { restricted: false },
+      ),
+    runSiteChecks: () =>
+      // Every row starts from the seed, so results do not depend on the demo data.
+      runSiteChecks((checkOptions) =>
+        createLocalSitesAdapter({
+          storage: checkOptions?.storage ?? createMemoryTextStorage(SITES_STORAGE_KEY),
+          records,
+          taggedAssetIds: checkOptions?.tagged,
+          now,
+          latencyMs: 0,
+        }),
       ),
     moveRecord: ({ kind, fromSiteId, toSiteId, recordId }) =>
       mutate(
