@@ -1,0 +1,11 @@
+{
+  "disabled": [
+    "catalog create",
+    "bulk assign",
+    "bulk remove",
+    "asset assign",
+    "risk review"
+  ],
+  "previewStoragePresent": false,
+  "errors": []
+}
