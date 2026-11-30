@@ -50,6 +50,11 @@ export interface PoleMapCanvasProps {
   compactControls?: boolean;
   heightClassName?: string;
   className?: string;
+  /** Hide the "Fit to poles" control where there are no poles to fit (site picker). */
+  showFitControl?: boolean;
+  /** Overlay hint in picker mode. Pass null to hide it. */
+  pickerHint?: string | null;
+  ariaLabel?: string;
 }
 
 interface PoleCluster {
@@ -93,6 +98,9 @@ export const PoleMapCanvas: React.FC<PoleMapCanvasProps> = ({
   compactControls = false,
   heightClassName = 'h-[540px]',
   className,
+  showFitControl = true,
+  pickerHint = 'Click map or drag pin to set coordinates',
+  ariaLabel = 'Falcon Poles Satellite Map',
 }) => {
   const { addToast } = useToast();
   const { isTablet } = useUiMode();
@@ -409,7 +417,7 @@ export const PoleMapCanvas: React.FC<PoleMapCanvasProps> = ({
         preserveAspectRatio="xMidYMid slice"
         className="w-full h-full block"
         role="img"
-        aria-label="Falcon Poles Satellite Map"
+        aria-label={ariaLabel}
       >
         <rect
           x="-2000"
@@ -656,7 +664,7 @@ export const PoleMapCanvas: React.FC<PoleMapCanvasProps> = ({
         >
           <Minus className="size-3.5" />
         </button>
-        <button
+        {showFitControl && <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
@@ -670,7 +678,7 @@ export const PoleMapCanvas: React.FC<PoleMapCanvasProps> = ({
           title="Fit to poles"
         >
           <Maximize2 className="size-3.5" />
-        </button>
+        </button>}
       </div>
 
       {/* Hover Tooltip */}
@@ -808,7 +816,7 @@ export const PoleMapCanvas: React.FC<PoleMapCanvasProps> = ({
         </span>
       </div>
 
-      {pickerMode && (
+      {pickerMode && pickerHint && (
         <div
           className={cn(
             'absolute z-10 px-2.5 py-1 rounded-md bg-card border border-border text-[11px] font-medium text-foreground shadow-md flex items-center gap-1.5 pointer-events-none',
@@ -816,7 +824,7 @@ export const PoleMapCanvas: React.FC<PoleMapCanvasProps> = ({
           )}
         >
           <MapPin className="size-3 text-primary" />
-          <span>Click map or drag pin to set coordinates</span>
+          <span>{pickerHint}</span>
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import Sites from './pages/Sites';
+import SiteNew from './pages/SiteNew';
 import { SitesBootstrap } from './features/sites/SitesBootstrap';
 import { sitesPreview } from './features/sites/store';
 import { PreviewTagBootstrap } from './features/tags/PreviewTagBootstrap';
@@ -81,6 +82,7 @@ export default function App() {
                       <Route path="/planned/cases" element={<Navigate to="/cases" replace />} />
                       <Route path="/settings" element={<Navigate to="/settings/sites" replace />} />
                       <Route path="/settings/sites" element={<ProtectedRoute><Sites /></ProtectedRoute>} />
+                      <Route path="/settings/sites/new" element={<ProtectedRoute><SiteNew /></ProtectedRoute>} />
                       <Route path="/settings/tags" element={<ProtectedRoute><TagManagement /></ProtectedRoute>} />
                       <Route path="/administration/sites" element={<MovedRoute to="/settings/sites" />} />
                       <Route path="/administration/tags" element={<MovedRoute to="/settings/tags" />} />
