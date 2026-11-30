@@ -421,3 +421,18 @@ export function featureStateBlock(snapshot: Pick<AssetsSnapshot, 'assets' | 'cab
   if (!active.length) return `${state.name} is used by deleted records and cannot be deleted.`;
   return `${state.name} is used by ${active.map(([count, noun]) => countLabel(count, noun)).join(' and ')} and cannot be deleted.`;
 }
+
+/** Assets by code or name and cables by code, a few of each, for global search. */
+export function searchRegister(snapshot: Pick<AssetsSnapshot, 'assets' | 'cables'>, text: string, limit = 8): { assets: Asset[]; cables: Cable[] } {
+  const needle = text.trim().toLowerCase();
+  if (needle.length < 2) return { assets: [], cables: [] };
+  const first = <T>(records: T[], matches: (record: T) => boolean) => {
+    const found: T[] = [];
+    for (const record of records) if (matches(record) && found.push(record) === limit) break;
+    return found;
+  };
+  return {
+    assets: first(snapshot.assets, (asset) => !asset.deleted && (asset.code.toLowerCase().includes(needle) || asset.name.toLowerCase().includes(needle))),
+    cables: first(snapshot.cables, (cable) => !cable.deleted && cable.code.toLowerCase().includes(needle)),
+  };
+}

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ASSETS_STORAGE_KEY, ASSET_MESSAGES, NO_STATE } from '../features/assets/config.ts';
 import { cableLine, lineLengthM } from '../features/assets/geometry.ts';
+import { runAssetChecks } from '../features/assets/assetChecks.ts';
 import { parseZipName, reviewFile, validateZips } from '../features/assets/importRules.ts';
 import { baseData, createLocalAssetsAdapter, createMemoryAssetsAdapter, parseAssetsDocument } from '../features/assets/localAdapter.ts';
 import { generateAssets } from '../features/assets/mockData.ts';
@@ -242,4 +243,10 @@ test('seeded tag ids belong to assets, so tags and risk stay attached', () => {
     ['TPG_C001', 'TPG_C001A', 'TPG_C001A_DP0001'],
   );
   for (const id of ['AST-001', 'AST-002', 'TGP_P007']) assert.equal(assetById.get(id)?.siteId, DEFAULT_SITE_ID, id);
+});
+
+test('every asset check passes on isolated copies', async () => {
+  const rows = await runAssetChecks();
+  assert.equal(rows.length, 9);
+  assert.deepEqual(rows.filter((row) => row.status !== 'PASS').map((row) => `${row.id} ${row.reason}`), []);
 });

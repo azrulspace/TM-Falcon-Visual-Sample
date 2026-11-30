@@ -9,7 +9,7 @@ export interface UiIntegration {
 }
 
 export const UI_INTEGRATIONS: Record<string, UiIntegration> = {
-  C9: { status: 'PASS', reason: 'Tag Management count links open the Poles list and the Event inbox with tags=<id>, with the same number of rows.' },
+  C9: { status: 'PASS', reason: 'Tag Management count links open the Asset tab and the Event inbox with tags=<id>, with the same number of rows.' },
   C15: { status: 'PASS', reason: 'Global search lists tags and opens the assets or events that use them.' },
   C16: { status: 'PASS', reason: 'The command palette lists Tag Management (Admin) and Filter events by tag.' },
   C17: { status: 'PASS', reason: 'TagChip opens a popover with status, source, counts and, for Admin, Open in Tag Management.' },

@@ -3,29 +3,16 @@ import { Boxes, Cable as CableIcon, Upload } from 'lucide-react';
 import { CommandGroup, CommandItem, CommandSeparator } from '@/components/ui/command';
 import { useAssetPermissions, useAssetsSnapshot } from './hooks';
 import { assetPath, cablePath } from './paths';
+import { searchRegister } from './rules';
 import { assetsPreview } from './store';
 
-const LIMIT = 8;
 const item = 'flex cursor-pointer items-center gap-2';
 
 /** Global search entries of the asset register: assets by code or name, cables by code, and Import. */
 export function RegisterCommands({ query, onNavigate }: { query: string; onNavigate: (route: string) => void }) {
   const { assets, cables } = useAssetsSnapshot();
   const { canAdmin } = useAssetPermissions();
-  const needle = query.trim().toLowerCase();
-  // Thousands of records are matched here, so only a few reach the list.
-  const found = useMemo(() => {
-    if (needle.length < 2) return { assets: [], cables: [] };
-    const first = <T,>(records: T[], matches: (record: T) => boolean) => {
-      const result: T[] = [];
-      for (const record of records) if (matches(record) && result.push(record) === LIMIT) break;
-      return result;
-    };
-    return {
-      assets: first(assets, (asset) => !asset.deleted && (asset.code.toLowerCase().includes(needle) || asset.name.toLowerCase().includes(needle))),
-      cables: first(cables, (cable) => !cable.deleted && cable.code.toLowerCase().includes(needle)),
-    };
-  }, [assets, cables, needle]);
+  const found = useMemo(() => searchRegister({ assets, cables }, query), [assets, cables, query]);
   if (!assetsPreview) return null;
   return (
     <>

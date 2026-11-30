@@ -9,10 +9,11 @@ import { formatAbsoluteMYT } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { formatConnectionChecks } from './connectionChecks';
 import { useTagSession, useTagStorageStatus, useTags } from './hooks';
-import { tagErrorMessage } from './rules';
+import { assetLabel, tagErrorMessage } from './rules';
 import { tagsApi } from './store';
 import { AssetsTools } from '@/features/assets/AssetsTools';
-import { assetsApi, assetsPreview } from '@/features/assets/store';
+import { assetsApi, assetsPreview, useAssetsSnapshot } from '@/features/assets/store';
+import { DEFAULT_SITE_ID } from '@/features/sites/config';
 import { SitesTools } from '@/features/sites/SitesTools';
 import { sitesApi, sitesPreview } from '@/features/sites/store';
 import type { ConnectionCheckResult, FailureKind } from './types';
@@ -55,6 +56,7 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
   const { setAccountLabel } = useAppContext();
   const { role } = useTagSession();
   const { poles } = useAssets();
+  const register = useAssetsSnapshot();
   const { active } = useTags();
   const status = useTagStorageStatus();
   const { addToast } = useToast();
@@ -64,13 +66,23 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
   const [checks, setChecks] = useState<ConnectionCheckResult[] | null>(null);
   const [running, setRunning] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const assets = useMemo(() => poles.filter((pole) => pole.lifecycle !== 'Deleted').map((pole) => pole.identifier), [poles]);
+  // The first assets of the default site, which include every seeded tagged asset.
+  const assets = useMemo(
+    () =>
+      assetsPreview
+        ? register.assets
+            .filter((asset) => !asset.deleted && asset.siteId === DEFAULT_SITE_ID)
+            .slice(0, 200)
+            .map((asset) => ({ id: asset.id, label: asset.code }))
+        : poles.filter((pole) => pole.lifecycle !== 'Deleted').map((pole) => ({ id: pole.identifier, label: pole.identifier })),
+    [poles, register],
+  );
 
   const detect = async () => {
     try {
       const outcome = await tagsApi.simulateDeviceDetection(assetId, tagId);
       const name = active.find((tag) => tag.id === tagId)?.name ?? 'Tag';
-      addToast('success', outcome === 'added' ? `${name} detected on ${assetId}.` : `Last detected time updated for ${name} on ${assetId}.`);
+      addToast('success', outcome === 'added' ? `${name} detected on ${assetLabel(assetId)}.` : `Last detected time updated for ${name} on ${assetLabel(assetId)}.`);
     } catch (error) {
       addToast('error', tagErrorMessage(error));
     }
@@ -190,9 +202,9 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
             Asset
             <select className={cn(fieldClass, 'mt-1')} value={assetId} onChange={(event) => setAssetId(event.target.value)}>
               <option value="">Choose an asset</option>
-              {assets.map((id) => (
-                <option key={id} value={id}>
-                  {id}
+              {assets.map((asset) => (
+                <option key={asset.id} value={asset.id}>
+                  {asset.label}
                 </option>
               ))}
             </select>
