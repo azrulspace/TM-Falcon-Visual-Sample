@@ -28,7 +28,7 @@ import { getServerNow } from '@/lib/dateTime';
 import { TAG_CFG } from '@/features/tags/config';
 import { tagsPreview, useTagState } from '@/features/tags/store';
 import { assetLinksOf, matchesTags, parseTagParam, resolveUrlTagIds, tagPermissions } from '@/features/tags/rules';
-import { BulkTagsDialog } from '@/features/tags/PoleTagControls';
+import { BulkTagsDialog } from '@/features/tags/asset/BulkTagsDialog';
 import { TagFilter, TagFilterChips, UnknownTagsNotice } from '@/features/tags/TagFilter';
 import { PreviewNotice } from '@/features/tags/PreviewNotice';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
@@ -542,7 +542,7 @@ export default function Poles() {
         permissions={permissions}
       />
 
-      <BulkTagsDialog open={bulkTags !== null} operation={bulkTags?.operation ?? 'add'} assets={bulkTags?.assets ?? []} actor={accountLabel || 'Admin'} onClose={() => setBulkTags(null)} />
+      <BulkTagsDialog open={bulkTags !== null} operation={bulkTags?.operation ?? 'add'} assets={bulkTags?.assets ?? []} onClose={() => setBulkTags(null)} />
 
       <RegisterPoleDialog
         open={isRegisterOpen}

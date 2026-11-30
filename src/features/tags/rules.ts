@@ -8,6 +8,7 @@ import type {
   AssetTagLink,
   AuditEntry,
   AuditFilter,
+  BulkAction,
   EventTagLink,
   RiskReview,
   Tag,
@@ -333,6 +334,32 @@ export function parseTagParam(value: string | null | undefined): string[] {
     .split(',')
     .map((part) => part.trim())
     .filter(Boolean);
+}
+
+/** Result lines of a bulk action, and the plain text used by "Copy summary". */
+export function bulkSummaryText(doc: TagsDocument, bulk: BulkAction) {
+  const tagName = describeTag(doc, bulk.tagId);
+  const counts =
+    bulk.kind === 'add'
+      ? [
+          `Added to ${plural(bulk.appliedAssetIds.length, 'asset')}.`,
+          `Already tagged ${plural(bulk.alreadyTaggedAssetIds.length, 'asset')}.`,
+          `Skipped ${plural(bulk.skippedAssets.length, 'asset')}.`,
+        ]
+      : [
+          `Removed from ${plural(bulk.appliedAssetIds.length, 'asset')}.`,
+          `${plural(bulk.notTaggedAssetIds.length, 'asset')} did not have this tag and were not changed.`,
+        ];
+  const list = (title: string, ids: string[]) => (ids.length ? [`${title}: ${ids.join(', ')}`] : []);
+  const text = [
+    `Bulk action: ${bulk.kind === 'add' ? 'add' : 'remove'} ${tagName}`,
+    ...counts,
+    ...list(bulk.kind === 'add' ? 'Added' : 'Removed', bulk.appliedAssetIds),
+    ...list('Already tagged', bulk.alreadyTaggedAssetIds),
+    ...list('Did not have this tag', bulk.notTaggedAssetIds),
+    ...list('Skipped', bulk.skippedAssets.map((item) => `${item.assetId} (${item.reason})`)),
+  ].join('\n');
+  return { tagName, counts, text };
 }
 
 /** Day, short month and year in Malaysia time, for example 12 Mar 2026. */
