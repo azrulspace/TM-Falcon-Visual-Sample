@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { MoreHorizontal, Plus, Search, SearchX, Tags, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -12,7 +13,7 @@ import { useCan, useTagState } from '../hooks';
 import { useSiteTagIds, useSites } from '@/features/sites/hooks';
 import { SiteFilterSelect } from '@/features/sites/SiteFilter';
 import { UnknownSiteNotice } from '@/features/sites/SiteNotices';
-import { tagErrorMessage } from '../rules';
+import { tagErrorMessage, tagUsageHref } from '../rules';
 import { tagsApi } from '../store';
 import { TagRelativeTime } from '../TagRelativeTime';
 import { TagStatusBadge } from '../TagStatusBadge';
@@ -80,7 +81,7 @@ function SearchField({ value, onCommit }: { value: string; onCommit: (value: str
   );
 }
 
-/** The Tags tab of Tag Management (US 02, section 4.4). */
+/** The Tags tab of Tag Management (TFV 334): Name, Source, Events, Status and Last changed, with filters, sorting and pagination. */
 export function TagCatalogTable({
   query,
   onQuery,
@@ -98,6 +99,7 @@ export function TagCatalogTable({
   const canManage = useCan('tagmanagement.edit');
   const { isTablet } = useUiMode();
   const { addToast } = useToast();
+  const navigate = useNavigate();
   const [selected, setSelected] = useState<string[]>([]);
   const result = useMemo(
     () =>
@@ -294,6 +296,7 @@ export function TagCatalogTable({
                                   <DropdownMenuSeparator />
                                 </>
                               )}
+                              <DropdownMenuItem onClick={() => navigate(tagUsageHref(row.id))}>View events</DropdownMenuItem>
                               <DropdownMenuItem onClick={() => onViewHistory(row.id)}>View history</DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>

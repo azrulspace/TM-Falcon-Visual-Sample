@@ -16,7 +16,7 @@ import type { AuditAction, TagSortKey } from '@/features/tags/types';
 
 const SORT_KEYS: TagSortKey[] = ['name', 'source', 'events', 'status', 'updated'];
 
-/** Tag Management (US 02, TFV 334). Admin only by default (config tagManagementRoles). */
+/** Tag Management (US 02, TFV 334). Admin and Operator can open and edit it (config tagManagementRoles). */
 export default function TagManagement() {
   const canView = useCan('tagmanagement.view');
   const canManage = useCan('tagmanagement.edit');
@@ -107,7 +107,7 @@ export default function TagManagement() {
               <h1 className="text-2xl font-semibold tracking-tight text-foreground">Tag Management</h1>
               <PreviewNotice />
             </div>
-            <p className="mt-1 max-w-2xl text-xs text-muted-foreground">Keep tags consistent across assets and events.</p>
+            <p className="mt-1 max-w-2xl text-xs text-muted-foreground">Keep tags consistent across events.</p>
           </div>
           {canManage && (
             <span title={!tagsPreview ? TAG_MESSAGES.notAvailable : undefined}>
