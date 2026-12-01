@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCases } from '@/contexts/CasesContext';
 import { useEvents } from '@/contexts/EventsContext';
-import { InlineNote } from '@/components/common/InlineNote';
 import { CaseWorkspaceHeader } from '@/components/cases/detail/CaseWorkspaceHeader';
 import { CaseWorkflowTracker } from '@/components/cases/detail/CaseWorkflowTracker';
 import { CaseSourceEventCard } from '@/components/cases/detail/CaseSourceEventCard';
@@ -16,7 +15,7 @@ import { CaseClosureTab } from '@/components/cases/detail/tabs/CaseClosureTab';
 import { CaseActivityTab } from '@/components/cases/detail/tabs/CaseActivityTab';
 import { CaseTabStateChip } from '@/components/cases/detail/CaseTabStateChip';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Inbox, X } from 'lucide-react';
+import { ArrowLeft, Inbox } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUiMode } from '@/contexts/UiModeContext';
 import { joinCaseWithEvent, createEventMap } from '@/data/caseSelectors';
@@ -46,10 +45,9 @@ export default function CaseDetail() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { getCaseById } = useCases();
-  const { events, riskAdjustmentsByEvent } = useEvents();
+  const { events } = useEvents();
   const { isTablet, orientation } = useUiMode();
   const isPortrait = isTablet && orientation === 'portrait';
-  const [riskNoticeDismissed, setRiskNoticeDismissed] = useState(false);
 
   // Tab state synced with URL query param `?tab=...` (Section 7.4)
   const initialTab = (searchParams.get('tab') as CaseDetailTab) || 'overview';
@@ -175,43 +173,6 @@ export default function CaseDetail() {
             {/* Overview Tab */}
             {activeTab === 'overview' && (
               <div className="space-y-6">
-                {(() => {
-                  const riskChange =
-                    riskAdjustmentsByEvent[caseData.sourceEventId.toUpperCase()];
-                  if (!riskChange || riskNoticeDismissed) return null;
-                  return (
-                    <div
-                      data-testid="case-source-risk-changed-notice"
-                      className="flex items-center justify-between gap-3 p-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs font-sans"
-                    >
-                      <InlineNote
-                        variant="info"
-                        compact
-                        className="border-0 bg-transparent p-0"
-                      >
-                        <span>
-                          The source event risk changed after this case was created:{' '}
-                          <strong className="text-foreground">{riskChange.fromLevel}</strong> to{' '}
-                          <strong className="text-foreground">{riskChange.toLevel}</strong>.{' '}
-                        </span>
-                        <Link
-                          to={`/events/${encodeURIComponent(caseData.sourceEventId)}?openHistory=1`}
-                          className="font-semibold text-primary hover:underline"
-                        >
-                          View history
-                        </Link>
-                      </InlineNote>
-                      <button
-                        type="button"
-                        onClick={() => setRiskNoticeDismissed(true)}
-                        aria-label="Dismiss notice"
-                        className="size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer shrink-0"
-                      >
-                        <X className="size-3.5 stroke-[1.5]" />
-                      </button>
-                    </div>
-                  );
-                })()}
                 <CaseSourceEventCard caseData={caseData} />
                 <CaseEvidenceCard caseData={caseData} />
                 <CaseRecentActivityCard

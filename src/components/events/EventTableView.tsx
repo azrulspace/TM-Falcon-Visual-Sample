@@ -33,7 +33,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { PinnedScroll, pinProps, type PinnedColumns } from '@/components/common/PinnedScroll';
 import { useAppContext } from '@/contexts/AppContext';
 import { getEventRowPermissions, getRoleFromAccountLabel } from '@/lib/permissions';
-import { PriorityBadge } from '@/components/common/PriorityBadge';
+import { AcknowledgeDialog } from '@/features/eventRisk/AcknowledgeDialog';
+import { EventRiskLevel } from '@/features/eventRisk/EventRiskLevel';
+import { canAcknowledge } from '@/features/eventRisk/rules';
 import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
 import { EventTagCell } from '@/features/tags/TagCell';
 import { EventTagsDialog, EventTagsField } from '@/features/tags/event/EventTagsCard';
@@ -198,10 +200,12 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
 }) => {
   const { accountLabel } = useAppContext();
   const { canUseRowActions } = getEventRowPermissions(getRoleFromAccountLabel(accountLabel));
+  const canAck = canAcknowledge(getRoleFromAccountLabel(accountLabel));
+  const [ackEventId, setAckEventId] = useState<string | null>(null);
   const pins = { pinLeft, pinRight };
   const pin = (id: string) => pinProps(id, pins);
   const navigate = useNavigate();
-  const { acknowledgeEvent, riskAdjustedEventIds } = useEvents();
+  const { events: allEvents } = useEvents();
   const { addToast } = useToast();
 
   const { resolvedMode, orientation } = useUiMode();
@@ -512,17 +516,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                   {/* Priority (110px) */}
                   {columns.priority && (
                     <td className="py-2 px-3">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <PriorityBadge priority={event.priority} size="sm" />
-                        {riskAdjustedEventIds[event.id.toUpperCase()] && (
-                          <span
-                            data-testid={`inbox-adjusted-${event.id}`}
-                            className="h-5 px-1.5 rounded bg-primary/10 text-primary border border-primary/30 text-[11px] font-medium inline-flex items-center"
-                          >
-                            Adjusted
-                          </span>
-                        )}
-                      </div>
+                      <EventRiskLevel event={event} />
                     </td>
                   )}
 
@@ -602,20 +596,22 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               <TooltipContent className="text-xs">More actions</TooltipContent>
                             </Tooltip>
                             <DropdownMenuContent align="end" className="w-52 bg-popover border border-border text-xs z-50">
-                            <DropdownMenuItem
-                              disabled={event.state !== 'New'}
-                              onClick={() => {
-                                if (event.state === 'New') acknowledgeEvent(event.id);
-                              }}
-                              className={cn(
-                                'gap-2',
-                                event.state === 'New' ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
-                              )}
-                              title={event.state !== 'New' ? 'Event already acknowledged' : 'Acknowledge event'}
-                            >
-                              <Check className="size-3.5 text-emerald-500" />
-                              <span>Acknowledge</span>
-                            </DropdownMenuItem>
+                            {canAck && (
+                              <DropdownMenuItem
+                                disabled={event.state !== 'New'}
+                                onClick={() => {
+                                  if (event.state === 'New') setAckEventId(event.id);
+                                }}
+                                className={cn(
+                                  'gap-2',
+                                  event.state === 'New' ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
+                                )}
+                                title={event.state !== 'New' ? 'Event already acknowledged' : 'Acknowledge event'}
+                              >
+                                <Check className="size-3.5 text-emerald-500" />
+                                <span>Acknowledge</span>
+                              </DropdownMenuItem>
+                            )}
 
                             <DropdownMenuItem
                               disabled={!!event.caseId}
@@ -795,19 +791,21 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                             <span>Open event</span>
                           </DropdownMenuItem>
 
-                          <DropdownMenuItem
-                            disabled={event.state !== 'New'}
-                            onClick={() => {
-                              if (event.state === 'New') acknowledgeEvent(event.id);
-                            }}
-                            className={cn(
-                              'gap-2 min-h-[48px]',
-                              event.state === 'New' ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
-                            )}
-                          >
-                            <Check className="size-3.5 text-emerald-500" />
-                            <span>Acknowledge</span>
-                          </DropdownMenuItem>
+                          {canAck && (
+                            <DropdownMenuItem
+                              disabled={event.state !== 'New'}
+                              onClick={() => {
+                                if (event.state === 'New') setAckEventId(event.id);
+                              }}
+                              className={cn(
+                                'gap-2 min-h-[48px]',
+                                event.state === 'New' ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
+                              )}
+                            >
+                              <Check className="size-3.5 text-emerald-500" />
+                              <span>Acknowledge</span>
+                            </DropdownMenuItem>
+                          )}
 
                           <DropdownMenuItem
                             disabled={!!event.caseId}
@@ -859,7 +857,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                 {tagsPreview && <EventTagSummary eventId={event.id} className="mt-1" />}
 
                 <div className="flex items-center gap-1.5 flex-wrap mt-2">
-                  <PriorityBadge priority={event.priority} size="sm" />
+                  <EventRiskLevel event={event} />
                   <StatusBadge status={event.state} size="sm" />
                   {event.caseId && (
                     <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border">
@@ -971,6 +969,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
       )}
 
       <EventTagsDialog eventId={tagEventId} onClose={() => setTagEventId(null)} />
+      <AcknowledgeDialog event={allEvents.find((item) => item.id === ackEventId) ?? null} onClose={() => setAckEventId(null)} />
     </div>
   );
 };

@@ -13,6 +13,7 @@ import { tagsApi } from './store';
 import { AssetsTools } from '@/features/assets/AssetsTools';
 import { assetsApi, assetsPreview } from '@/features/assets/store';
 import { SitesTools } from '@/features/sites/SitesTools';
+import { eventRiskStore } from '@/features/eventRisk/store';
 import { sitesApi, sitesPreview } from '@/features/sites/store';
 import type { ConnectionCheckResult, FailureKind } from './types';
 
@@ -135,7 +136,8 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
                 tagsApi.resetToSeed();
                 sitesApi.resetToSeed();
                 assetsApi.resetToSeed();
-                addToast('success', 'Tag, site and asset data reset to the seed.');
+                eventRiskStore.resetToSeed();
+                addToast('success', 'Tag, site, asset and event risk data reset to the seed.');
               }}
             >
               Reset data to seed

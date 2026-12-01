@@ -20,7 +20,18 @@ export interface FalconEvent {
   asset: string;
   assetType?: string;
   poles?: [string, string];
+  /** The AI risk level. It never changes; the level set at acknowledge lives in riskAck (TFV 342). */
   priority: 'Critical' | 'High' | 'Medium' | 'Low';
+  /** False for an event the AI did not rate. Its priority is then not shown or counted. */
+  aiRated?: false;
+  /** Risk level set when the event was acknowledged, merged in by EventsContext. */
+  riskAck?: {
+    level: 'High' | 'Medium' | 'Low' | null;
+    aiLevel: 'Critical' | 'High' | 'Medium' | 'Low' | null;
+    reason?: string;
+    by: string;
+    at: string;
+  };
   state: 'New' | 'Acknowledged' | 'In case' | 'Resolved';
   status: 'New' | 'Acknowledged' | 'In case' | 'Resolved';
   caseId: string | null;
@@ -339,5 +350,8 @@ function generateEvents(): FalconEvent[] {
   return result;
 }
 
+/** A manual report the AI did not rate, so an event with no AI level can be acknowledged (TFV 342 AC 8). */
+export const UNRATED_EVENT_ID = 'EVT-0113';
+
 // Every mock event is located in Teluk Panglima Garang, so it belongs to that site.
-export const events: FalconEvent[] = generateEvents().map((event) => ({ ...event, siteId: 'site-tpg' }));
+export const events: FalconEvent[] = generateEvents().map((event) => ({ ...event, siteId: 'site-tpg', ...(event.id === UNRATED_EVENT_ID ? { aiRated: false as const } : {}) }));

@@ -59,6 +59,19 @@ export const STATUS_RANK: Record<string, number> = {
   Resolved: 4,
 };
 
+/** The AI risk level of an event, or null when the AI did not rate it. */
+export function aiLevelOf(e: FalconEvent): FalconEvent['priority'] | null {
+  return e.aiRated === false ? null : e.priority;
+}
+
+/**
+ * The level that counts (TFV 342 FR 10): the level set at acknowledge when it exists,
+ * otherwise the AI level. The risk filter, the High tile, tab counts and sorting use it.
+ */
+export function effectivePriority(e: FalconEvent): FalconEvent['priority'] | null {
+  return e.riskAck?.level ?? aiLevelOf(e);
+}
+
 /**
  * Core filter evaluator.
  * Allows ignoring specific filters (e.g. ignoreStatus for faceted tab counts).
@@ -106,7 +119,8 @@ export function matchEvent(
   if (filters.priority && filters.priority.length > 0) {
     const raw: string[] = Array.isArray(filters.priority) ? filters.priority : (filters.priority as string).split(',');
     const norm = raw.map((p: string) => p.trim());
-    if (!norm.includes(e.priority)) return false;
+    const level = effectivePriority(e);
+    if (!level || !norm.includes(level)) return false;
   }
 
   // 4. Case filter
@@ -216,7 +230,10 @@ export function getKpiCounts(
 
   return {
     newUnack: base.filter((e) => e.state === 'New').length,
-    highAndCritical: base.filter((e) => e.priority === 'High' || e.priority === 'Critical').length,
+    highAndCritical: base.filter((e) => {
+      const level = effectivePriority(e);
+      return level === 'High' || level === 'Critical';
+    }).length,
     withoutCase: base.filter((e) => !e.caseId).length,
     todayEvents: base.filter(isEventToday).length,
   };
@@ -242,8 +259,8 @@ export function sortEvents(
       if (!difference) return parseInt(b.id.replace(/\D/g, ''), 10) - parseInt(a.id.replace(/\D/g, ''), 10);
       result = difference;
     } else if (key === 'priority') {
-      const rankA = PRIORITY_RANK[a.priority] || 99;
-      const rankB = PRIORITY_RANK[b.priority] || 99;
+      const rankA = PRIORITY_RANK[effectivePriority(a) ?? ''] || 99;
+      const rankB = PRIORITY_RANK[effectivePriority(b) ?? ''] || 99;
       result = rankA - rankB;
     } else if (key === 'status') {
       const rankA = STATUS_RANK[a.state] || 99;
@@ -293,7 +310,7 @@ export function exportEventsToCsv(eventsToExport: FalconEvent[]): void {
       `"${e.source}"`,
       e.device || 'N/A',
       e.asset,
-      e.priority,
+      effectivePriority(e) ?? 'Not rated',
       e.state === 'In case' ? 'Case Created' : e.state,
       e.caseId || 'None',
     ].join(',');

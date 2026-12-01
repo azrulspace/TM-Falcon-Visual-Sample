@@ -338,49 +338,6 @@ export function getLivePermissions(
   };
 }
 
-export interface EventRiskPermissions {
-  role: UserRole;
-  /** Whether the user role is allowed to adjust or restore AI risk assessments */
-  canAdjustRisk: boolean;
-  /** Whether the backend endpoint (or explicit Preview adapter) is connected */
-  isAdjustConnected: boolean;
-  /** Reason shown when disabled (e.g. "Not available yet" when backend endpoint is not wired) */
-  adjustDisabledReason?: string;
-  canRestoreAiRisk: boolean;
-  canViewRiskHistory: boolean;
-}
-
-/**
- * Computes RBAC + backend capability permissions for Event Detail AI Risk adjustments.
- * - Viewer / Field roles cannot adjust (Adjust control hidden).
- * - Admin / System / Operator can adjust when the endpoint (or Preview adapter) is available;
- *   otherwise the Adjust control is shown disabled with "Not available yet".
- */
-export function getEventRiskPermissions(
-  role: UserRole,
-  options?: { hasAdjustEndpoint?: boolean }
-): EventRiskPermissions {
-  const canAdjustRole = role === 'Admin' || role === 'System' || role === 'Operator';
-  const isAdjustConnected = Boolean(options?.hasAdjustEndpoint);
-
-  return {
-    role,
-    canAdjustRisk: canAdjustRole,
-    isAdjustConnected,
-    adjustDisabledReason: !canAdjustRole
-      ? 'Your role does not have permission to adjust risk assessments.'
-      : !isAdjustConnected
-      ? 'Adjusting is not available yet.'
-      : undefined,
-    canRestoreAiRisk: canAdjustRole && isAdjustConnected,
-    canViewRiskHistory: true,
-  };
-}
-
-
-
-
-
 /** Row actions of the Event inbox table. A Viewer opens events and nothing else. */
 export function getEventRowPermissions(role: UserRole) {
   return { canUseRowActions: role !== 'Viewer' };

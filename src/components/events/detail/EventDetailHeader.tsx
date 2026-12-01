@@ -9,7 +9,6 @@ import {
   Code2,
   Video,
   Check,
-  Loader2,
   AlertCircle,
   Clock,
   CheckCircle2,
@@ -37,38 +36,31 @@ import { formatEventSourceLabel } from '@/lib/eventSourceLabels';
 import { cn, formatId } from '@/lib/utils';
 import { useUiMode } from '@/hooks/useUiMode';
 import type { FalconEvent } from '@/data/events';
-import type { EventDetailViewModel, RiskLevel } from '@/types/eventDetail';
+import type { EventDetailViewModel } from '@/types/eventDetail';
+import { effectivePriority } from '@/data/eventSelectors';
+import { EventRiskLevel } from '@/features/eventRisk/EventRiskLevel';
 
 export interface EventDetailHeaderProps {
   event: FalconEvent | EventDetailViewModel;
-  effectivePriority?: RiskLevel | 'Critical';
-  isRiskAdjusted?: boolean;
-  isReviewing?: boolean;
-  isAcknowledging?: boolean;
-  onReview?: () => Promise<void> | void;
-  onAcknowledge?: () => Promise<void> | void;
+  /** The inbox event, which carries the AI level and the level set at acknowledge (TFV 342). */
+  riskEvent?: FalconEvent | null;
+  /** Opens the acknowledge dialog. Left out for roles without events.acknowledge, so the control is hidden. */
+  onAcknowledge?: () => void;
   onOpenCreateCase: () => void;
   onOpenAssign?: () => void;
   onOpenResolve?: () => void;
   onOpenVendorData?: () => void;
   onWatchLive?: () => void;
-  /** Optional navigation interceptor (e.g. unsaved changes guard on Back button) */
-  onGuardNavigate?: (proceed: () => void) => void;
   updatedNotice?: { time: string; changes: string[] } | null;
 }
 
 export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
   event,
-  effectivePriority,
-  isRiskAdjusted = false,
-  isReviewing = false,
-  isAcknowledging = false,
-  onReview,
+  riskEvent,
   onAcknowledge,
   onOpenCreateCase,
   onOpenVendorData,
   onWatchLive,
-  onGuardNavigate,
   updatedNotice,
 }) => {
   const { isTablet } = useUiMode();
@@ -99,11 +91,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
         }
       }
     };
-    if (onGuardNavigate) {
-      onGuardNavigate(proceed);
-    } else {
-      proceed();
-    }
+    proceed();
   };
 
   // Truthful device online check for "Watch live"
@@ -126,7 +114,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
       : false;
 
   // Staging event data fields (R9: shared sentence-case source label)
-  const priority = effectivePriority || event.priority || 'Low';
+  const priority = (riskEvent && effectivePriority(riskEvent)) || event.priority || 'Low';
   const source = formatEventSourceLabel(event.source);
   const status = (event as EventDetailViewModel).status || (event as FalconEvent).state || 'New';
   const isReviewed =
@@ -183,13 +171,8 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
     }
   };
 
-  const handleReviewClick = () => {
-    if (isReviewed || isReviewing) return;
-    if (onReview) {
-      void onReview();
-    } else if (onAcknowledge) {
-      void onAcknowledge();
-    }
+  const handleAcknowledgeClick = () => {
+    if (!isReviewed) onAcknowledge?.();
   };
 
   const offlineReason = rawDeviceId
@@ -234,17 +217,8 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
               {source}
             </span>
 
-            {/* Priority Badge (reflects adjusted risk level when saved) */}
-            <PriorityBadge priority={priority} size="default" />
-
-            {isRiskAdjusted && (
-              <span
-                data-testid="header-adjusted-chip"
-                className="h-6 px-2 rounded-md text-xs font-sans font-medium bg-primary/10 text-primary border border-primary/30 inline-flex items-center"
-              >
-                Adjusted
-              </span>
-            )}
+            {/* Acknowledged level, with the AI level beside it when they differ (TFV 342 FR 8) */}
+            {riskEvent ? <EventRiskLevel event={riskEvent} size="default" /> : <PriorityBadge priority={priority} size="default" />}
 
             {supportsStatus && <StatusBadge status={status} size="default" />}
 
@@ -277,26 +251,24 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
 
         {/* Staging Action Order: Review, Create case (sole primary), Watch live, Overflow */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Secondary Action: Review (matches staging header) */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleReviewClick}
-            disabled={isReviewed || isReviewing || isAcknowledging}
-            data-testid="header-review-btn"
-            className={cn(
-              isTablet ? 'h-11 px-4 text-sm gap-2' : 'h-9 px-3.5 text-xs gap-1.5',
-              'border-border hover:bg-muted text-foreground font-medium rounded-lg cursor-pointer disabled:opacity-60 disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2'
-            )}
-            title={isReviewed ? 'This event has been reviewed' : 'Mark event as reviewed (E)'}
-          >
-            {isReviewing || isAcknowledging ? (
-              <Loader2 className="size-4 animate-spin stroke-[1.5]" />
-            ) : isReviewed ? (
-              <Check className="size-4 text-emerald-500 stroke-[1.5]" />
-            ) : null}
-            <span>{isReviewed ? 'Reviewed' : 'Review'}</span>
-          </Button>
+          {/* Acknowledge opens the dialog that sets the risk level (TFV 342). Hidden without events.acknowledge. */}
+          {(onAcknowledge || isReviewed) && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleAcknowledgeClick}
+              disabled={isReviewed}
+              data-testid="header-acknowledge-btn"
+              className={cn(
+                isTablet ? 'h-11 px-4 text-sm gap-2' : 'h-9 px-3.5 text-xs gap-1.5',
+                'border-border hover:bg-muted text-foreground font-medium rounded-lg cursor-pointer disabled:opacity-60 disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2'
+              )}
+              title={isReviewed ? 'This event is acknowledged. Its risk level cannot change.' : 'Acknowledge and set the risk level (E)'}
+            >
+              {isReviewed && <Check className="size-4 text-emerald-500 stroke-[1.5]" />}
+              <span>{isReviewed ? 'Acknowledged' : 'Acknowledge'}</span>
+            </Button>
+          )}
 
           {/* Primary Action: Create case (sole primary button on page) */}
           <Button

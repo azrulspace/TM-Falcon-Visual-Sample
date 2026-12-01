@@ -1,7 +1,11 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { events as initialEventsData, type FalconEvent, type EventTimelineEntry } from '@/data/events';
 import { STAGING_EVT_0440_FALCON_EVENT } from '@/data/fixtures/evt_0440.fixture';
-import { readAllPersistedRiskAdjustments } from '@/adapters/riskAssessmentAdapter';
+import { aiLevelOf } from '@/data/eventSelectors';
+import { historyLine } from '@/features/eventRisk/rules';
+import { eventRiskStore, useEventRiskState } from '@/features/eventRisk/store';
+import type { AckLevel } from '@/features/eventRisk/types';
+import type { UserRole } from '@/lib/permissions';
 import { useToast } from './ToastContext';
 import { useOverview } from './OverviewContext';
 
@@ -31,13 +35,12 @@ interface UndoSnapshot {
   description: string;
 }
 
-export interface EventRiskOverrideMeta {
-  fromLevel: string;
-  toLevel: string;
-  aiLevel: string;
-  aiConfidence?: number | null;
+/** What the person chose in the acknowledge dialog (TFV 342). */
+export interface AcknowledgeRisk {
+  level: AckLevel | null;
+  reason: string;
   actor: string;
-  timestamp: string;
+  role: UserRole;
 }
 
 export interface EventsContextType {
@@ -45,7 +48,8 @@ export interface EventsContextType {
   activeEventId: string | null;
   setActiveEventId: (id: string | null) => void;
   activeEvent: FalconEvent | null;
-  acknowledgeEvent: (id: string) => void;
+  /** Acknowledges a New event. With `risk`, the level and reason are saved and can no longer change (TFV 342). */
+  acknowledgeEvent: (id: string, risk?: AcknowledgeRisk) => void;
   bulkAcknowledge: (ids: string[]) => void;
   createCaseForEvent: (id: string, details?: { title?: string; priority?: string; owner?: string; notes?: string }) => string;
   createCaseForGroup: (type: string, device: string | null, asset: string) => string;
@@ -56,17 +60,6 @@ export interface EventsContextType {
   addTimelineNote: (id: string, note: string, author?: string) => void;
   /** Marks an event as reviewed (staging Review button) */
   reviewEvent: (id: string) => void;
-  /** Reflects a saved user risk adjustment or restore in shared Events state */
-  updateEventRiskOverride: (
-    id: string,
-    riskLevel: 'Low' | 'Medium' | 'High',
-    isAdjusted: boolean,
-    meta?: EventRiskOverrideMeta | null
-  ) => void;
-  /** Map of eventId -> adjusted risk badge indicator for inbox rows */
-  riskAdjustedEventIds: Record<string, boolean>;
-  /** Live metadata of user risk adjustments for read-only references (e.g. linked Cases) */
-  riskAdjustmentsByEvent: Record<string, EventRiskOverrideMeta | undefined>;
   // Saved Views
   savedViews: SavedView[];
   saveView: (name: string, filters: SavedView['filters']) => void;
@@ -88,40 +81,20 @@ const EventsContext = createContext<EventsContextType | undefined>(undefined);
 const LOCAL_STORAGE_SAVED_VIEWS = 'falcon_events_saved_views';
 
 export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const initialPersisted = useMemo(() => readAllPersistedRiskAdjustments(), []);
-
-  const [events, setEvents] = useState<FalconEvent[]>(() => {
-    const base = [STAGING_EVT_0440_FALCON_EVENT, ...initialEventsData];
-    if (initialPersisted.length === 0) return base;
-    const byUpper = new Map(initialPersisted.map((p) => [p.eventId.toUpperCase(), p.adjustment.riskLevel]));
-    return base.map((e) => {
-      const override = byUpper.get(e.id.toUpperCase());
-      return override ? { ...e, priority: override } : e;
+  const [baseEvents, setEvents] = useState<FalconEvent[]>(() => [STAGING_EVT_0440_FALCON_EVENT, ...initialEventsData]);
+  // Levels set at acknowledge are kept in their own store and merged in, so every page reads them.
+  // A saved acknowledgement also means the event is acknowledged after a reload.
+  const riskDoc = useEventRiskState();
+  const events = useMemo(() => {
+    if (!riskDoc.acknowledgements.length) return baseEvents;
+    return baseEvents.map((e) => {
+      const ack = eventRiskStore.get(e.id);
+      if (!ack) return e;
+      const { eventId: _eventId, ...riskAck } = ack;
+      const acknowledged = e.state === 'New' ? { state: 'Acknowledged' as const, status: 'Acknowledged' as const, overSla: false } : {};
+      return { ...e, ...acknowledged, riskAck };
     });
-  });
-  const [riskAdjustedEventIds, setRiskAdjustedEventIds] = useState<Record<string, boolean>>(() => {
-    const map: Record<string, boolean> = {};
-    for (const p of initialPersisted) {
-      map[p.eventId.toUpperCase()] = true;
-    }
-    return map;
-  });
-  const [riskAdjustmentsByEvent, setRiskAdjustmentsByEvent] = useState<
-    Record<string, EventRiskOverrideMeta | undefined>
-  >(() => {
-    const map: Record<string, EventRiskOverrideMeta | undefined> = {};
-    for (const p of initialPersisted) {
-      map[p.eventId.toUpperCase()] = {
-        fromLevel: p.adjustment.previousLevel ?? p.adjustment.riskLevel,
-        toLevel: p.adjustment.riskLevel,
-        aiLevel: p.aiLevel,
-        aiConfidence: p.aiConfidence,
-        actor: p.adjustment.adjustedBy,
-        timestamp: p.adjustment.adjustedAt,
-      };
-    }
-    return map;
-  });
+  }, [baseEvents, riskDoc]);
   const [activeEventId, setActiveEventId] = useState<string | null>(null);
   const [undoStack, setUndoStack] = useState<UndoSnapshot[]>([]);
   const [incomingNewEventsCount, setIncomingNewEventsCount] = useState<number>(0);
@@ -208,32 +181,32 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return events.find((e) => e.id === activeEventId) || null;
   }, [events, activeEventId]);
 
-  // Acknowledge single event
-  const acknowledgeEvent = useCallback((id: string) => {
+  // Acknowledge single event. The risk level is saved first: if it is refused, nothing changes.
+  const acknowledgeEvent = useCallback((id: string, risk?: AcknowledgeRisk) => {
+    const target = baseEvents.find((e) => e.id === id);
+    const ack = risk && target ? eventRiskStore.acknowledge({ eventId: id, aiLevel: aiLevelOf(target), level: risk.level, reason: risk.reason }, { name: risk.actor, role: risk.role }) : null;
     setEvents((prev) => {
       pushUndo(`Acknowledge ${id}`, prev);
       return prev.map((e) => {
         if (e.id === id) {
-          const newEntry: EventTimelineEntry = {
-            id: `t-ack-${Date.now()}`,
-            icon: 'acknowledged',
-            text: 'Acknowledged by operator',
-            actor: 'Ahmad Syukri',
-            time: 'Just now',
-          };
+          const entries: EventTimelineEntry[] = [
+            { id: `t-ack-${Date.now()}`, icon: 'acknowledged', text: 'Acknowledged by operator', actor: risk?.actor ?? 'Ahmad Syukri', time: 'Just now' },
+          ];
+          // The risk line sits above the acknowledge line (TFV 342 FR 9).
+          if (ack) entries.unshift({ id: `t-risk-${Date.now()}`, icon: 'acknowledged', text: historyLine(ack), actor: ack.by, time: 'Just now' });
           return {
             ...e,
             state: 'Acknowledged',
             status: 'Acknowledged',
             overSla: false,
-            timeline: [newEntry, ...(e.timeline || [])],
+            timeline: [...entries, ...(e.timeline || [])],
           };
         }
         return e;
       });
     });
     addToast('success', `${id} acknowledged.`);
-  }, [addToast, pushUndo]);
+  }, [addToast, pushUndo, baseEvents]);
 
   // Bulk Acknowledge
   const bulkAcknowledge = useCallback((ids: string[]) => {
@@ -487,54 +460,6 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     addToast('success', `${id} marked as reviewed.`);
   }, [addToast, pushUndo]);
 
-  // Propagate risk assessment adjustment or restore to shared inbox & cases live reference (idempotent)
-  const updateEventRiskOverride = useCallback(
-    (
-      id: string,
-      riskLevel: 'Low' | 'Medium' | 'High',
-      isAdjusted: boolean,
-      meta?: EventRiskOverrideMeta | null
-    ) => {
-      const upper = id.toUpperCase();
-      setRiskAdjustedEventIds((prev) =>
-        prev[upper] === isAdjusted ? prev : { ...prev, [upper]: isAdjusted }
-      );
-      if (isAdjusted && meta) {
-        setRiskAdjustmentsByEvent((prev) => {
-          const existing = prev[upper];
-          if (
-            existing &&
-            existing.toLevel === meta.toLevel &&
-            existing.timestamp === meta.timestamp
-          ) {
-            return prev;
-          }
-          return { ...prev, [upper]: meta };
-        });
-      } else if (!isAdjusted) {
-        setRiskAdjustmentsByEvent((prev) => {
-          if (!prev[upper]) return prev;
-          const next = { ...prev };
-          delete next[upper];
-          return next;
-        });
-      }
-      setEvents((prev) => {
-        const target = prev.find((e) => e.id.toLowerCase() === id.toLowerCase());
-        if (!target || target.priority === riskLevel) return prev;
-        return prev.map((e) =>
-          e.id.toLowerCase() === id.toLowerCase()
-            ? {
-                ...e,
-                priority: riskLevel,
-              }
-            : e
-        );
-      });
-    },
-    []
-  );
-
   // Merge simulated incoming new events
   const mergeNewEvents = useCallback(() => {
     setIncomingNewEventsCount(0);
@@ -576,9 +501,6 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         bulkAssign,
         addTimelineNote,
         reviewEvent,
-        updateEventRiskOverride,
-        riskAdjustedEventIds,
-        riskAdjustmentsByEvent,
         savedViews,
         saveView,
         renameSavedView,

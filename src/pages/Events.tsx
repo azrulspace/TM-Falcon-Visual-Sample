@@ -6,6 +6,9 @@ import { InboxToolbar, type InboxFilters } from '@/components/events/InboxToolba
 import { EventTableView } from '@/components/events/EventTableView';
 import { EventGalleryView } from '@/components/events/EventGalleryView';
 import { BulkActionBar } from '@/components/events/BulkActionBar';
+import { useAppContext } from '@/contexts/AppContext';
+import { getRoleFromAccountLabel } from '@/lib/permissions';
+import { canAcknowledge } from '@/features/eventRisk/rules';
 import { CreateCaseDialog } from '@/components/events/dialogs/CreateCaseDialog';
 import { DismissEventDialog } from '@/components/events/dialogs/DismissEventDialog';
 import { AssignEventDialog } from '@/components/events/dialogs/AssignEventDialog';
@@ -30,6 +33,7 @@ import { resolveSiteParam } from '@/features/sites/rules';
 import { UnknownSiteNotice } from '@/features/sites/SiteNotices';
 
 export default function Events() {
+  const { accountLabel } = useAppContext();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const {
@@ -618,7 +622,7 @@ export default function Events() {
         totalCount={filteredEvents.length}
         isAllResultsSelected={selectedIds.size === filteredEvents.length && filteredEvents.length > 0}
         onSelectAllResults={handleSelectAllResults}
-        onAcknowledge={handleBulkAcknowledge}
+        onAcknowledge={canAcknowledge(getRoleFromAccountLabel(accountLabel)) ? handleBulkAcknowledge : undefined}
         onAssign={() => setBulkAssignOpen(true)}
         onCreateCase={() => {
           if (selectedIds.size > 0) {

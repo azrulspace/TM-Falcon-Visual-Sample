@@ -26,7 +26,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { PriorityBadge } from '@/components/common/PriorityBadge';
+import { useAppContext } from '@/contexts/AppContext';
+import { getRoleFromAccountLabel } from '@/lib/permissions';
+import { AcknowledgeDialog } from '@/features/eventRisk/AcknowledgeDialog';
+import { EventRiskLevel } from '@/features/eventRisk/EventRiskLevel';
+import { canAcknowledge } from '@/features/eventRisk/rules';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { DeviceChip } from '@/components/common/DeviceChip';
 import { AssetChip } from '@/components/common/AssetChip';
@@ -59,7 +63,10 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
   onOpenCreateCaseDialog,
 }) => {
   const navigate = useNavigate();
-  const { acknowledgeEvent } = useEvents();
+  const { events: allEvents } = useEvents();
+  const { accountLabel } = useAppContext();
+  const canAck = canAcknowledge(getRoleFromAccountLabel(accountLabel));
+  const [ackEventId, setAckEventId] = useState<string | null>(null);
   const { addToast } = useToast();
   const { resolvedMode, orientation } = useUiMode();
   const isTablet = resolvedMode === 'tablet';
@@ -149,7 +156,7 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
                     <Film className="size-3 fill-emerald-400/20" />
                   </div>
                 )}
-                <PriorityBadge priority={evt.priority} size="sm" />
+                <EventRiskLevel event={evt} />
               </div>
 
               {/* Bottom camera code tag */}
@@ -193,11 +200,11 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-center gap-1.5">
-                  {evt.state === 'New' && (
+                  {evt.state === 'New' && canAck && (
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => acknowledgeEvent(evt.id)}
+                      onClick={() => setAckEventId(evt.id)}
                       className={cn(
                         "gap-1 text-emerald-600 dark:text-emerald-400 border-border font-medium cursor-pointer",
                         isTablet ? "h-[44px] px-3 text-xs" : "h-7 px-2 text-[11px]"
@@ -308,6 +315,7 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
       })}
 
       <EventTagsDialog eventId={tagEventId} onClose={() => setTagEventId(null)} />
+      <AcknowledgeDialog event={allEvents.find((item) => item.id === ackEventId) ?? null} onClose={() => setAckEventId(null)} />
     </div>
   );
 };

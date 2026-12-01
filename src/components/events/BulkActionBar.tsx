@@ -15,7 +15,8 @@ export interface BulkActionBarProps {
   totalCount: number;
   isAllResultsSelected: boolean;
   onSelectAllResults: () => void;
-  onAcknowledge: () => void;
+  /** Left out for roles without events.acknowledge. Bulk acknowledge keeps each AI level (TFV 342 FR 4). */
+  onAcknowledge?: () => void;
   onAssign?: () => void;
   onCreateCase: () => void;
   onDismiss?: () => void;
@@ -75,6 +76,7 @@ export const BulkActionBar: React.FC<BulkActionBarProps> = ({
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2 flex-wrap">
+          {onAcknowledge && (
           <Button
             variant="outline"
             size="sm"
@@ -85,6 +87,7 @@ export const BulkActionBar: React.FC<BulkActionBarProps> = ({
             <CheckCheck className={`${isTablet ? 'size-4' : 'size-3.5'} text-emerald-500`} />
             <span>Acknowledge</span>
           </Button>
+          )}
 
           <Button
             variant="outline"
