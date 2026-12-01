@@ -11,7 +11,7 @@ import { readOnlySitesApi } from './readOnly';
 import { buildRecordIndex } from './records';
 import type { SitesApi, SitesDocument } from './types';
 
-type RecordCounts = (siteId: string) => { assets: number; cables: number; taggedAssets: number } | undefined;
+type RecordCounts = (siteId: string) => { assets: number; cables: number } | undefined;
 let recordCounts: RecordCounts | undefined;
 
 /** The asset register hands over its counts here, so Sites never keeps its own asset numbers. */
@@ -26,7 +26,7 @@ export const sitesApi: SitesApi = sitesPreview
       storage: createBrowserTextStorage(SITES_STORAGE_KEY),
       records: buildRecordIndex(),
       recordCounts: (siteId) => recordCounts?.(siteId),
-      taggedAssetIds: tagsPreview ? () => tagsApi.getSnapshot().assetLinks.map((link) => link.assetId) : undefined,
+      taggedEventIds: tagsPreview ? () => tagsApi.getSnapshot().eventLinks.map((link) => link.eventId) : undefined,
     })
   : readOnlySitesApi;
 

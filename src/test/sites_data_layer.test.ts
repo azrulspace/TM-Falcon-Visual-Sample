@@ -24,7 +24,7 @@ import { allOverviewEvents } from '../data/overviewStagingFixtures.ts';
 
 const records = buildRecordIndex();
 const make = (storage: TextStorage = createMemoryTextStorage(SITES_STORAGE_KEY), tagged: string[] = []) =>
-  createLocalSitesAdapter({ storage, records, latencyMs: 0, taggedAssetIds: () => tagged });
+  createLocalSitesAdapter({ storage, records, latencyMs: 0, taggedEventIds: () => tagged });
 const code = async (promise: Promise<unknown>) => {
   try {
     await promise;
@@ -100,11 +100,12 @@ test('moving a record changes both counts by one and moves the record', async ()
   assert.equal(await code(api.moveRecord({ kind: 'device', fromSiteId: BUKIT_RAJA_SITE_ID, toSiteId: DEFAULT_SITE_ID })), 'validation');
 });
 
-test('usage derives events and tagged assets from records', async () => {
-  const api = make(createMemoryTextStorage(SITES_STORAGE_KEY), ['TGP_P001', 'BRA_F001', 'TGP_P001']);
+test('usage derives events and tagged events from records', async () => {
+  const siteEvents = records.events.filter((event) => event.siteId === DEFAULT_SITE_ID).slice(0, 2).map((event) => event.id);
+  const api = make(createMemoryTextStorage(SITES_STORAGE_KEY), [...siteEvents, siteEvents[0], 'EVT_UNKNOWN']);
   assert.equal(api.getSiteUsage(DEFAULT_SITE_ID).events, 258);
-  assert.equal(api.getSiteUsage(DEFAULT_SITE_ID).taggedAssets, 1);
-  assert.equal(api.getSiteUsage(BUKIT_RAJA_SITE_ID).taggedAssets, 1);
+  assert.equal(api.getSiteUsage(DEFAULT_SITE_ID).taggedEvents, 2);
+  assert.equal(api.getSiteUsage(BUKIT_RAJA_SITE_ID).taggedEvents, 0);
 });
 
 test('mock records: every category stays within the seed except the known device conflict', () => {
@@ -170,7 +171,7 @@ test('site checks: every DATA row passes on isolated copies', async () => {
   const api = make(storage);
   const before = storage.read();
   const results = await api.runSiteChecks();
-  assert.equal(results.length, 14);
+  assert.equal(results.length, 13);
   assert.deepEqual(results.filter((row) => row.status === 'FAIL'), []);
   for (const row of results.filter((item) => item.kind === 'DATA')) assert.equal(row.status, 'PASS', row.id);
   assert.equal(storage.read(), before, 'checks never touch the real data');

@@ -1,5 +1,5 @@
 /**
- * Sites connection rows S1 to S14 (Sites run, section 6). Every DATA path runs on isolated
+ * Sites connection rows S2 to S14 (Sites run, section 6). Every DATA path runs on isolated
  * in memory copies of the site register and the tag layer, never the real data.
  */
 import { initialPoles } from '../../data/poles.ts';
@@ -7,7 +7,7 @@ import { events } from '../../data/events.ts';
 import { filterEvents } from '../../data/eventSelectors.ts';
 import { createLocalTagsAdapter } from '../tags/localAdapter.ts';
 import { createMemoryStorage } from '../tags/storage.ts';
-import { matchesTags, assetLinksOf } from '../tags/rules.ts';
+import { eventIdsWithTags } from '../tags/rules.ts';
 import { createLinkedTextStorages, type TextStorage } from '../../lib/jsonStorage.ts';
 import { DEFAULT_SITE_ID, SITES_STORAGE_KEY } from './config.ts';
 import { buildSiteEvents } from './eventData.ts';
@@ -42,12 +42,6 @@ function registerPoles(sites: SitesApi) {
   return applyRegister(initialPoles, sites.getSnapshot(), 'asset', (pole) => ({ id: pole.identifier, siteId: pole.siteId }), (pole, site) => ({ ...pole, siteId: site.id, siteName: site.name }));
 }
 
-function polesWithTag(world: World, siteId: string, tagId: string) {
-  const name = world.sites.getSite(siteId)?.name;
-  const doc = world.tags.getSnapshot();
-  return registerPoles(world.sites).filter((pole) => pole.siteName === name && matchesTags(assetLinksOf(doc, pole.identifier), [tagId], 'any'));
-}
-
 interface Row {
   id: string;
   kind: 'DATA' | 'UI';
@@ -56,20 +50,6 @@ interface Row {
 }
 
 const ROWS: Row[] = [
-  {
-    id: 'S1',
-    kind: 'DATA',
-    title: 'Assets list takes siteId and combines it with the tag filter',
-    run: async (world) => {
-      const before = polesWithTag(world, DEFAULT_SITE_ID, 'tag_monkey').length;
-      expect(before > 0, 'no monkey poles on the default site');
-      expect(polesWithTag(world, BUKIT_RAJA_SITE_ID, 'tag_monkey').length === 0, 'Bukit Raja should start with no tagged poles');
-      const pole = polesWithTag(world, DEFAULT_SITE_ID, 'tag_monkey')[0].identifier;
-      await world.sites.moveRecord({ kind: 'asset', fromSiteId: DEFAULT_SITE_ID, toSiteId: BUKIT_RAJA_SITE_ID, recordId: pole });
-      expect(polesWithTag(world, BUKIT_RAJA_SITE_ID, 'tag_monkey').length === 1, 'moved pole not found on Bukit Raja');
-      return `Site plus tag returns ${before} poles, and a moved pole appears under Bukit Raja with monkey.`;
-    },
-  },
   {
     id: 'S2',
     kind: 'DATA',
@@ -85,19 +65,22 @@ const ROWS: Row[] = [
   {
     id: 'S3',
     kind: 'DATA',
-    title: 'Tagged assets of a site come from the tag links, zero without a tag layer',
+    title: 'Tagged events of a site come from the tag links, zero without a tag layer',
     run: async (world) => {
-      const tagged = new Set(world.tags.getSnapshot().assetLinks.map((link) => link.assetId));
-      const expected = registerPoles(world.sites).filter((pole) => pole.siteId === DEFAULT_SITE_ID && tagged.has(pole.identifier)).length;
-      const count = world.sites.getSiteUsage(DEFAULT_SITE_ID).taggedAssets;
+      const tagged = new Set(world.tags.getSnapshot().eventLinks.map((link) => link.eventId));
+      const expected = events.filter((event) => event.siteId === DEFAULT_SITE_ID && tagged.has(event.id)).length;
+      const count = world.sites.getSiteUsage(DEFAULT_SITE_ID).taggedEvents;
       expect(count === expected && count > 0, `expected ${expected}, got ${count}`);
-      expect(world.factory().getSiteUsage(DEFAULT_SITE_ID).taggedAssets === 0, 'without a tag layer the count must be zero');
-      await world.tags.addAssetTag('TGP_P010', 'monkey');
-      expect(world.sites.getSiteUsage(DEFAULT_SITE_ID).taggedAssets === count + 1, 'a new tag link did not raise the count');
-      return `${count} tagged assets derived from links, zero without the tag layer.`;
+      expect(world.factory().getSiteUsage(DEFAULT_SITE_ID).taggedEvents === 0, 'without a tag layer the count must be zero');
+      const untagged = events.find((event) => event.siteId === DEFAULT_SITE_ID && !tagged.has(event.id))!;
+      await world.tags.addEventTag(untagged.id, 'monkey');
+      expect(world.sites.getSiteUsage(DEFAULT_SITE_ID).taggedEvents === count + 1, 'a new tag link did not raise the count');
+      const listed = filterEvents(events, { siteId: DEFAULT_SITE_ID, tagEventIds: [...eventIdsWithTags(world.tags.getSnapshot())] });
+      expect(listed.length === count + 1, `the inbox link lists ${listed.length} events`);
+      return `${count} tagged events derived from links, the inbox link lists the same rows, zero without the tag layer.`;
     },
   },
-  { id: 'S4', kind: 'UI', title: 'Edit page shows Tagged assets and links to the filtered list' },
+  { id: 'S4', kind: 'UI', title: 'Edit page shows Tagged events and links to the filtered Event inbox' },
   { id: 'S5', kind: 'UI', title: 'Tag popover shows the sites a tag is used in' },
   { id: 'S6', kind: 'UI', title: 'Tag Management filters by site' },
   { id: 'S7', kind: 'UI', title: 'Settings shows Sites first and Tag Management below it, for allowed roles only' },
@@ -134,9 +117,9 @@ const ROWS: Row[] = [
     kind: 'DATA',
     title: 'Moving the centre point changes no counts, tags or events',
     run: async (world) => {
-      const before = JSON.stringify([world.sites.getSiteUsage(DEFAULT_SITE_ID), world.tags.getSnapshot().assetLinks.length, events.filter((event) => event.siteId === DEFAULT_SITE_ID).length]);
+      const before = JSON.stringify([world.sites.getSiteUsage(DEFAULT_SITE_ID), world.tags.getSnapshot().eventLinks.length, events.filter((event) => event.siteId === DEFAULT_SITE_ID).length]);
       await world.sites.updateSite(DEFAULT_SITE_ID, { name: 'Teluk Panglima Garang', lat: 2.93, lng: 101.46 });
-      const after = JSON.stringify([world.sites.getSiteUsage(DEFAULT_SITE_ID), world.tags.getSnapshot().assetLinks.length, events.filter((event) => event.siteId === DEFAULT_SITE_ID).length]);
+      const after = JSON.stringify([world.sites.getSiteUsage(DEFAULT_SITE_ID), world.tags.getSnapshot().eventLinks.length, events.filter((event) => event.siteId === DEFAULT_SITE_ID).length]);
       expect(before === after, 'counts changed');
       return 'Counts, tagged assets and events are unchanged after moving the point.';
     },
@@ -214,7 +197,7 @@ export async function runSiteChecks(factory: SitesFactory): Promise<SiteCheckRes
       continue;
     }
     const tags = createLocalTagsAdapter({ storage: createMemoryStorage(), latencyMs: 0 });
-    const sites = factory({ tagged: () => tags.getSnapshot().assetLinks.map((link) => link.assetId) });
+    const sites = factory({ tagged: () => tags.getSnapshot().eventLinks.map((link) => link.eventId) });
     try {
       results.push({ id: row.id, kind: row.kind, title: row.title, status: 'PASS', reason: await row.run({ sites, tags, factory }) });
     } catch (error) {

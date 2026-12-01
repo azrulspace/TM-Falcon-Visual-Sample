@@ -36,7 +36,7 @@ export const sortByCode = <T extends { code: string; id: string }>(records: T[])
 
 export const normalizeText = (value: string) => value.trim().replace(/\s+/g, ' ');
 
-export type ListSortKey = 'code' | 'name' | 'category' | 'className' | 'site' | 'featureState' | 'tags';
+export type ListSortKey = 'code' | 'name' | 'category' | 'className' | 'site' | 'featureState';
 
 export interface ListQuery {
   search: string;
@@ -46,13 +46,6 @@ export interface ListQuery {
   /** A feature state code, NO_STATE for records without one, or empty for all. */
   featureState: string;
   status: 'active' | 'deleted';
-  /** Tag ids chosen in the tag filter. */
-  tags: string[];
-  tagMatch: 'any' | 'all';
-  /** A risk level, 'none' for not reviewed, or empty for all. */
-  risk: '' | 'Low' | 'Medium' | 'High' | 'none';
-  /** Only assets with at least one tag, as linked from a site. */
-  tagged: boolean;
   sort: ListSortKey;
   direction: 'asc' | 'desc';
   page: number;
@@ -65,17 +58,13 @@ export const DEFAULT_LIST_QUERY: ListQuery = {
   siteId: '',
   featureState: '',
   status: 'active',
-  tags: [],
-  tagMatch: 'any',
-  risk: '',
-  tagged: false,
   sort: 'code',
   direction: 'asc',
   page: 1,
   pageSize: ASSET_CFG.pageSize,
 };
 
-const SORT_KEYS: ListSortKey[] = ['code', 'name', 'category', 'className', 'site', 'featureState', 'tags'];
+const SORT_KEYS: ListSortKey[] = ['code', 'name', 'category', 'className', 'site', 'featureState'];
 const PAGE_SIZES = [10, 25, 50, 100];
 
 /**
@@ -100,10 +89,6 @@ export function parseListQuery(
       siteId: unknownSite ? '' : siteParam,
       featureState: state === NO_STATE || known.featureStates.includes(state) ? state : '',
       status: params.get('status') === 'deleted' ? 'deleted' : 'active',
-      tags: [...new Set((params.get('tags') ?? '').split(',').map((id) => id.trim()).filter(Boolean))],
-      tagMatch: params.get('tagMatch') === 'all' ? 'all' : 'any',
-      risk: (['Low', 'Medium', 'High', 'none'] as const).find((level) => level === params.get('risk')) ?? '',
-      tagged: params.get('tagged') === 'any',
       sort: sort && SORT_KEYS.includes(sort) ? sort : 'code',
       direction: params.get('dir') === 'desc' ? 'desc' : 'asc',
       page: Number.isInteger(page) && page > 0 ? page : 1,
@@ -119,10 +104,6 @@ export function buildListParams(query: ListQuery): URLSearchParams {
   if (query.siteId) params.set('siteId', query.siteId);
   if (query.featureState) params.set('featureState', query.featureState);
   if (query.status === 'deleted') params.set('status', 'deleted');
-  if (query.tags.length) params.set('tags', query.tags.join(','));
-  if (query.tags.length && query.tagMatch === 'all') params.set('tagMatch', 'all');
-  if (query.risk) params.set('risk', query.risk);
-  if (query.tagged) params.set('tagged', 'any');
   if (query.sort !== 'code') params.set('sort', query.sort);
   if (query.direction === 'desc') params.set('dir', 'desc');
   if (query.page > 1) params.set('page', String(query.page));
@@ -130,7 +111,7 @@ export function buildListParams(query: ListQuery): URLSearchParams {
   return params;
 }
 
-export const hasListFilters = (query: ListQuery) => Boolean(query.search || query.categories.length || query.siteId || query.featureState || query.tags.length || query.risk || query.tagged);
+export const hasListFilters = (query: ListQuery) => Boolean(query.search || query.categories.length || query.siteId || query.featureState);
 
 interface Listed {
   id: string;
@@ -153,10 +134,8 @@ export function queryRecords<T extends Listed>(
   labels: {
     site: (id: string) => string;
     featureState: (code: string | null) => string;
-    /** Number of tags of a record, for sorting by the Tags column. */
-    tagCount?: (id: string) => number;
   },
-  /** A further condition, such as the tag and risk filters of the asset list. */
+  /** A further condition on each record. */
   also?: (record: T) => boolean,
 ): T[] {
   const needle = query.search.trim().toLowerCase();
@@ -173,11 +152,7 @@ export function queryRecords<T extends Listed>(
   );
   if (query.sort === 'code') return query.direction === 'asc' ? matches : matches.reverse();
   const sign = query.direction === 'asc' ? 1 : -1;
-  if (query.sort === 'tags') {
-    const count = labels.tagCount ?? (() => 0);
-    return matches.sort((a, b) => (count(a.id) === count(b.id) ? 0 : count(a.id) > count(b.id) ? sign : -sign));
-  }
-  const value: Record<Exclude<ListSortKey, 'code' | 'tags'>, (record: T) => string> = {
+  const value: Record<Exclude<ListSortKey, 'code'>, (record: T) => string> = {
     name: (record) => record.name,
     category: (record) => record.categoryCode,
     className: (record) => record.className ?? '',

@@ -1,19 +1,17 @@
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useAppContext } from '@/contexts/AppContext';
-import { useAssets } from '@/contexts/AssetsContext';
 import { useToast } from '@/contexts/ToastContext';
 import { formatAbsoluteMYT } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { formatConnectionChecks } from './connectionChecks';
-import { useTagSession, useTagStorageStatus, useTags } from './hooks';
-import { assetLabel, tagErrorMessage } from './rules';
+import { useTagSession, useTagStorageStatus } from './hooks';
+import { tagErrorMessage } from './rules';
 import { tagsApi } from './store';
 import { AssetsTools } from '@/features/assets/AssetsTools';
-import { assetsApi, assetsPreview, useAssetsSnapshot } from '@/features/assets/store';
-import { DEFAULT_SITE_ID } from '@/features/sites/config';
+import { assetsApi, assetsPreview } from '@/features/assets/store';
 import { SitesTools } from '@/features/sites/SitesTools';
 import { sitesApi, sitesPreview } from '@/features/sites/store';
 import type { ConnectionCheckResult, FailureKind } from './types';
@@ -31,8 +29,6 @@ const FAILURE_OPTIONS: { value: FailureKind; label: string }[] = [
   { value: 'slow', label: 'Slow network' },
 ];
 
-const fieldClass = 'h-9 w-full rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40';
-
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2 border-b border-border px-4 py-3">
@@ -49,45 +45,18 @@ const statusClass: Record<ConnectionCheckResult['status'], string> = {
 };
 
 /**
- * Prototype tools (section 3.8): role switch, reset, failure injection, device detection,
+ * Prototype tools (section 3.8): role switch, reset, failure injection,
  * export and import, storage status and the connection checks. Available to every role.
  */
 export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { setAccountLabel } = useAppContext();
   const { role } = useTagSession();
-  const { poles } = useAssets();
-  const register = useAssetsSnapshot();
-  const { active } = useTags();
   const status = useTagStorageStatus();
   const { addToast } = useToast();
-  const [assetId, setAssetId] = useState('');
-  const [tagId, setTagId] = useState('');
   const [importError, setImportError] = useState('');
   const [checks, setChecks] = useState<ConnectionCheckResult[] | null>(null);
   const [running, setRunning] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  // The first assets of the default site, which include every seeded tagged asset.
-  const assets = useMemo(
-    () =>
-      assetsPreview
-        ? register.assets
-            .filter((asset) => !asset.deleted && asset.siteId === DEFAULT_SITE_ID)
-            .slice(0, 200)
-            .map((asset) => ({ id: asset.id, label: asset.code }))
-        : poles.filter((pole) => pole.lifecycle !== 'Deleted').map((pole) => ({ id: pole.identifier, label: pole.identifier })),
-    [poles, register],
-  );
-
-  const detect = async () => {
-    try {
-      const outcome = await tagsApi.simulateDeviceDetection(assetId, tagId);
-      const name = active.find((tag) => tag.id === tagId)?.name ?? 'Tag';
-      addToast('success', outcome === 'added' ? `${name} detected on ${assetLabel(assetId)}.` : `Last detected time updated for ${name} on ${assetLabel(assetId)}.`);
-    } catch (error) {
-      addToast('error', tagErrorMessage(error));
-    }
-  };
-
   const exportJson = () => {
     const blob = new Blob([tagsApi.exportJson()], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -195,34 +164,6 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
               </label>
             ))}
           </div>
-        </Section>
-
-        <Section title="Simulate device detection">
-          <label className="block text-xs text-muted-foreground">
-            Asset
-            <select className={cn(fieldClass, 'mt-1')} value={assetId} onChange={(event) => setAssetId(event.target.value)}>
-              <option value="">Choose an asset</option>
-              {assets.map((asset) => (
-                <option key={asset.id} value={asset.id}>
-                  {asset.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-xs text-muted-foreground">
-            Tag (active asset tags only)
-            <select className={cn(fieldClass, 'mt-1')} value={tagId} onChange={(event) => setTagId(event.target.value)}>
-              <option value="">Choose a tag</option>
-              {active.filter((tag) => tag.scopes.includes('Asset')).map((tag) => (
-                <option key={tag.id} value={tag.id}>
-                  {tag.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button size="sm" className="h-8 px-3 text-xs" disabled={!assetId || !tagId} onClick={detect}>
-            Detect as System
-          </Button>
         </Section>
 
         <Section title="Storage status">

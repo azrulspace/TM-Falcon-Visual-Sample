@@ -35,7 +35,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 
 /**
- * Keyboard combobox for picking a tag (shared by the asset, event and bulk pickers).
+ * Keyboard combobox for picking a tag on an event.
  * Suggests up to the configured number of active tags that contain the text, ignoring case.
  * Arrow keys move, Enter picks, Escape closes. Backspace on an empty field never removes tags.
  */
@@ -51,10 +51,9 @@ export function TagCombobox({
   autoFocus,
   disabled,
   inputId,
-  restrictToIds,
 }: {
   scope: PickerTarget;
-  noun: 'asset' | 'event' | 'selection';
+  noun: 'event';
   excludeIds: string[];
   /** Return false to keep the typed text, for example when a save failed. */
   onPick: (pick: TagPick) => boolean | void | Promise<boolean | void>;
@@ -66,8 +65,6 @@ export function TagCombobox({
   autoFocus?: boolean;
   disabled?: boolean;
   inputId?: string;
-  /** Only offer these tags, whatever their status (bulk remove). */
-  restrictToIds?: string[];
 }) {
   const { doc, tags } = useTags();
   const generatedId = useId();
@@ -84,14 +81,12 @@ export function TagCombobox({
   const exact = key ? tags.find((tag) => tag.nameKey === key) : undefined;
   const place = placeOf(scope);
   const words = TAG_SCOPE_WORDS[place];
-  const widenable = !restrictToIds && exact && exact.status === 'Active' && !usedOn(exact, place) ? exact : undefined;
+  const widenable = exact && exact.status === 'Active' && !usedOn(exact, place) ? exact : undefined;
 
   const options = useMemo<Option[]>(() => {
     const excluded = new Set(excludeIds);
     // Ask for extra rows so the visible list still holds the limit after excluding chosen tags.
-    const pool = restrictToIds
-      ? tags.filter((tag) => restrictToIds.includes(tag.id) && (!key || tag.nameKey.includes(key)))
-      : tagsApi.suggestTags(normalized, scope, TAG_CFG.suggestionLimit + excluded.size);
+    const pool = tagsApi.suggestTags(normalized, scope, TAG_CFG.suggestionLimit + excluded.size);
     const suggestions = pool
       .filter((tag) => !excluded.has(tag.id))
       .slice(0, TAG_CFG.suggestionLimit)
@@ -99,19 +94,19 @@ export function TagCombobox({
     const list: Option[] = suggestions.map((tag) => ({ id: tag.id, pick: { kind: 'tag', tag }, label: tag.name }));
     // An exact name that is used elsewhere can be allowed here too. It leads the list.
     if (widenable) list.unshift({ id: widenable.id, pick: { kind: 'widen', tag: widenable }, label: `Use "${widenable.name}" on ${words.many} too` });
-    if (allowCreate && !restrictToIds && normalized && !exact && normalized.length <= TAG_CFG.nameMaxLength) {
+    if (allowCreate && normalized && !exact && normalized.length <= TAG_CFG.nameMaxLength) {
       list.push({ id: `create:${key}`, pick: { kind: 'create', name: normalized }, label: `Create "${normalized}" for ${words.many} only` });
     }
     return list;
     // doc identity changes on every write, so suggestions refresh at once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, normalized, key, scope, excludeIds.join('|'), (restrictToIds ?? []).join('|'), allowCreate, exact]);
+  }, [doc, normalized, key, scope, excludeIds.join('|'), allowCreate, exact]);
 
   const passiveNotice = (() => {
     if (!normalized) return '';
     if (normalized.length > TAG_CFG.nameMaxLength) return TAG_MESSAGES.nameTooLong;
-    if (exact?.status === 'Inactive' && !restrictToIds) return TAG_MESSAGES.deactivated;
-    if (exact && excludeIds.includes(exact.id)) return noun === 'selection' ? `${exact.name} is already selected.` : `${exact.name} is already on this ${noun}.`;
+    if (exact?.status === 'Inactive') return TAG_MESSAGES.deactivated;
+    if (exact && excludeIds.includes(exact.id)) return `${exact.name} is already on this ${noun}.`;
     return '';
   })();
   const shownNotice = notice || passiveNotice;

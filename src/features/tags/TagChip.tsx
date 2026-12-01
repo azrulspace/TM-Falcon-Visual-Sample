@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Cpu, Loader2, Pause, X } from 'lucide-react';
+import { Loader2, Pause, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { formatAbsoluteMYT } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
@@ -9,12 +9,11 @@ import { useCan, useTagUsage, useTags } from './hooks';
 import { formatScopes } from './rules';
 import { TagStatusBadge } from './TagStatusBadge';
 import { TagUsageLink } from './TagUsageLink';
-import type { AssetTagLink, EventTagLink } from './types';
+import type { EventTagLink } from './types';
 
 /**
  * The one tag chip used everywhere (section 3.10 item 4).
- * Shows the current name by id, a quiet device marker for device detected links,
- * and opens a popover with status, source, usage counts and, for Admin, a link to Tag Management.
+ * Shows the current name by id and opens a popover with status, source, usage counts and, for Admin, a link to Tag Management.
  */
 export function TagChip({
   tagId,
@@ -24,7 +23,7 @@ export function TagChip({
   className,
 }: {
   tagId: string;
-  link?: AssetTagLink | EventTagLink;
+  link?: EventTagLink;
   onRemove?: () => void;
   saving?: boolean;
   className?: string;
@@ -36,8 +35,6 @@ export function TagChip({
   const { isTablet } = useUiMode();
   const tag = getTag(tagId);
   if (!tag) return null;
-  const detected = link?.source === 'Device detected';
-  const lastDetectedAt = link && 'lastDetectedAt' in link ? link.lastDetectedAt : undefined;
 
   return (
     <span
@@ -53,16 +50,11 @@ export function TagChip({
           render={
             <button
               type="button"
-              aria-label={`${tag.name}${tag.status === 'Inactive' ? ', inactive' : ''}${detected ? ', detected by a device' : ''}. Show tag details.`}
+              aria-label={`${tag.name}${tag.status === 'Inactive' ? ', inactive' : ''}. Show tag details.`}
               className={cn('inline-flex h-full min-w-0 items-center gap-1 rounded-full pl-2 outline-none focus-visible:ring-1 focus-visible:ring-primary', onRemove ? 'pr-1' : 'pr-2')}
             />
           }
         >
-          {detected && (
-            <span title="Detected by a device" className="inline-flex">
-              <Cpu className="size-3 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
-            </span>
-          )}
           {tag.status === 'Inactive' && (
             <span title="Inactive" className="inline-flex">
               <Pause className="size-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />
@@ -86,27 +78,15 @@ export function TagChip({
             <dd>{formatScopes(tag.scopes)}</dd>
             {link && (
               <>
-                <dt className="text-muted-foreground">Source</dt>
-                <dd>{link.source}</dd>
                 <dt className="text-muted-foreground">Added by</dt>
                 <dd>{link.addedBy}</dd>
                 <dt className="text-muted-foreground">Added</dt>
                 <dd>{formatAbsoluteMYT(link.addedAt)}</dd>
               </>
             )}
-            {lastDetectedAt && (
-              <>
-                <dt className="text-muted-foreground">Last detected</dt>
-                <dd>{formatAbsoluteMYT(lastDetectedAt)}</dd>
-              </>
-            )}
-            <dt className="text-muted-foreground">Assets</dt>
-            <dd>
-              <TagUsageLink kind="assets" tagId={tag.id} tagName={tag.name} count={usage.assets} />
-            </dd>
             <dt className="text-muted-foreground">Events</dt>
             <dd>
-              <TagUsageLink kind="events" tagId={tag.id} tagName={tag.name} count={usage.events} />
+              <TagUsageLink tagId={tag.id} tagName={tag.name} count={usage.events} />
             </dd>
           </dl>
           {usedIn.length > 0 && <p className="text-muted-foreground">Used in: {usedIn.map((site) => `${site.name} ${site.count}`).join(', ')}</p>}

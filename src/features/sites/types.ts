@@ -57,7 +57,8 @@ export interface SiteInput {
 
 export interface SiteUsage extends SiteStats {
   events: number;
-  taggedAssets: number;
+  /** Events of the site with at least one tag. */
+  taggedEvents: number;
 }
 
 export interface MoveRecordInput {

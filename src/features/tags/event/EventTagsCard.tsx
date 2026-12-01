@@ -91,7 +91,7 @@ export function EventTagsField({ eventId, autoFocus }: { eventId: string; autoFo
       )}
       {canTag && (
         <div className="max-w-sm">
-          <TagPicker mode="event" autoFocus={autoFocus} assignedIds={items.map(({ tag }) => tag.id)} atLimit={count >= limit} onPick={add} />
+          <TagPicker autoFocus={autoFocus} assignedIds={items.map(({ tag }) => tag.id)} atLimit={count >= limit} onPick={add} />
         </div>
       )}
       <SaveErrorNotice error={error} onRetry={error?.retry} />

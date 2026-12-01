@@ -36,10 +36,7 @@ import { formatCoordinates } from '@/lib/geo';
 import { formatOverviewPopupMYT, formatOverviewRelativeMYT } from '@/lib/dateTime';
 import { getLastContactFreshness } from '@/data/deviceSelectors';
 import type { AssetMapFeature } from '@/data/assetMapData';
-import { AssetRiskBadge } from '@/features/tags/asset/AssetRiskBadge';
-import { AssetTagsCard } from '@/features/tags/asset/AssetTagsCard';
 import { AssetReference } from '@/features/assets/AssetReference';
-import { tagsPreview } from '@/features/tags/store';
 
 export interface AssetMapInspectorProps {
   feature: AssetMapFeature | null;
@@ -239,12 +236,6 @@ export const AssetMapInspector: React.FC<AssetMapInspectorProps> = ({
           <DefinitionRow label="Site">
             <span className="truncate">{feature.site}</span>
           </DefinitionRow>
-
-          {tagsPreview && feature.assetType !== 'ROL' && (
-            <DefinitionRow label="Risk">
-              <AssetRiskBadge assetId={feature.id} />
-            </DefinitionRow>
-          )}
 
           {renderCoordinatesRow(feature.coordinates, feature.hasLocation)}
         </dl>
@@ -701,12 +692,6 @@ export const AssetMapInspector: React.FC<AssetMapInspectorProps> = ({
       {/* Content-sized scrollable body */}
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-1">
         {feature.kind === 'asset' && renderPointAssetBody()}
-        {/* Passive protection takes no tags yet */}
-        {feature.kind === 'asset' && feature.assetType !== 'ROL' && tagsPreview && (
-          <div className="py-3">
-            <AssetTagsCard key={feature.id} assetId={feature.id} />
-          </div>
-        )}
         {feature.kind === 'cable' && renderCableBody()}
         {feature.kind === 'device' && renderDeviceBody()}
         {feature.kind === 'event' && renderEventBody()}

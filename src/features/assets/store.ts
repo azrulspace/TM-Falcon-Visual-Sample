@@ -4,8 +4,6 @@
  */
 import { useSyncExternalStore } from 'react';
 import { createBrowserTextStorage } from '@/lib/jsonStorage';
-import { assetLinksOf, setAssetDirectory } from '@/features/tags/rules';
-import { tagsApi, tagsPreview } from '@/features/tags/store';
 import { provideRecordCounts, sitesApi } from '@/features/sites/store';
 import { ASSETS_STORAGE_KEY } from './config';
 import { createLocalAssetsAdapter } from './localAdapter';
@@ -23,24 +21,11 @@ export const assetsApi: AssetsApi = assetsPreview
     })
   : readOnlyAssetsApi;
 
-/** Tells the tag layer which assets are deleted and what each one is called. */
-function publishAssetDirectory() {
-  const hidden = new Set(assetsApi.getSnapshot().assets.filter((asset) => asset.deleted).map((asset) => asset.id));
-  setAssetDirectory({ hidden, label: (id) => assetsApi.getSnapshot().assetById.get(id)?.code ?? id });
-}
-
 if (assetsPreview) {
-  publishAssetDirectory();
-  assetsApi.subscribe(publishAssetDirectory);
   provideRecordCounts((siteId) => {
     const snapshot = assetsApi.getSnapshot();
     const counts = cachedCounts(snapshot);
-    const tags = tagsPreview ? tagsApi.getSnapshot() : undefined;
-    return {
-      assets: counts.assetsBySite[siteId] ?? 0,
-      cables: counts.cablesBySite[siteId] ?? 0,
-      taggedAssets: tags ? snapshot.assets.filter((asset) => asset.siteId === siteId && !asset.deleted && assetLinksOf(tags, asset.id).length > 0).length : 0,
-    };
+    return { assets: counts.assetsBySite[siteId] ?? 0, cables: counts.cablesBySite[siteId] ?? 0 };
   });
 }
 

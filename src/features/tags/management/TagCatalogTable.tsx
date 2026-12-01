@@ -9,7 +9,7 @@ import { useUiMode } from '@/hooks/useUiMode';
 import { formatAbsoluteMYT } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { TAG_CFG, TAG_SCOPE_WORDS, type TagPlace } from '../config';
-import { useCan, useTagState, useAssetDirectory } from '../hooks';
+import { useCan, useTagState } from '../hooks';
 import { useSiteTagIds, useSites } from '@/features/sites/hooks';
 import { SiteFilterSelect } from '@/features/sites/SiteFilter';
 import { UnknownSiteNotice } from '@/features/sites/SiteNotices';
@@ -98,7 +98,6 @@ export function TagCatalogTable({
   loadState: { status: 'loading' | 'ready' | 'error'; message?: string; retry: () => void };
 }) {
   const doc = useTagState();
-  const directory = useAssetDirectory();
   const canManage = useCan('tagmanagement.edit');
   const { isTablet } = useUiMode();
   const { addToast } = useToast();
@@ -112,7 +111,7 @@ export function TagCatalogTable({
       ),
     // The document identity changes on every write, so the list refreshes everywhere at once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [doc, directory, query.q, query.source, query.status, query.scope, query.sort, query.dir],
+    [doc, query.q, query.source, query.status, query.scope, query.sort, query.dir],
   );
   const { sites } = useSites();
   const siteMissing = Boolean(query.site) && !sites.some((site) => site.id === query.site);
@@ -255,7 +254,6 @@ export function TagCatalogTable({
                     <SortHeader label="Name" field="name" sortKey={query.sort} direction={query.dir} onSort={sortBy} className="pl-4" />
                     <SortHeader label="Source" field="source" sortKey={query.sort} direction={query.dir} onSort={sortBy} />
                     <SortHeader label="Used on" field="scopes" sortKey={query.sort} direction={query.dir} onSort={sortBy} />
-                    <SortHeader label="Assets" field="assets" sortKey={query.sort} direction={query.dir} onSort={sortBy} />
                     <SortHeader label="Events" field="events" sortKey={query.sort} direction={query.dir} onSort={sortBy} />
                     <SortHeader label="Status" field="status" sortKey={query.sort} direction={query.dir} onSort={sortBy} />
                     <SortHeader label="Last changed" field="updated" sortKey={query.sort} direction={query.dir} onSort={sortBy} />
@@ -287,10 +285,7 @@ export function TagCatalogTable({
                           <TagScopeChips scopes={row.scopes} />
                         </td>
                         <td className="px-2 py-2">
-                          <TagUsageLink kind="assets" tagId={row.id} tagName={row.name} count={row.assetCount} />
-                        </td>
-                        <td className="px-2 py-2">
-                          <TagUsageLink kind="events" tagId={row.id} tagName={row.name} count={row.eventCount} />
+                          <TagUsageLink tagId={row.id} tagName={row.name} count={row.eventCount} />
                         </td>
                         <td className="px-2 py-2">
                           <TagStatusBadge status={row.status} />

@@ -28,10 +28,10 @@ import type { Site, SiteAudit, SiteFailureKind, SiteInput, SiteRecordKind, Sites
 export interface LocalSitesOptions {
   storage: TextStorage;
   records: SiteRecordIndex;
-  /** Ids of assets with at least one tag. Leave out when there is no tag layer. */
-  taggedAssetIds?: () => string[];
+  /** Ids of events with at least one tag. Leave out when there is no tag layer. */
+  taggedEventIds?: () => string[];
   /** Live counts of a site from the asset register. They replace the counts held in the document. */
-  recordCounts?: (siteId: string) => { assets: number; cables: number; taggedAssets: number } | undefined;
+  recordCounts?: (siteId: string) => { assets: number; cables: number } | undefined;
   now?: () => Date;
   latencyMs?: number;
 }
@@ -212,12 +212,12 @@ export function createLocalSitesAdapter(options: LocalSitesOptions): SitesApi {
 
     getSiteUsage(id) {
       const stats = liveStats(id, doc.sites.find((site) => site.id === id)?.baselineStats ?? { devices: 0, assets: 0, cables: 0 });
-      const live = options.recordCounts?.(id);
-      const tagged = new Set(options.taggedAssetIds?.() ?? []);
+      const tagged = new Set(options.taggedEventIds?.() ?? []);
+      const siteEvents = records.events.filter((event) => event.siteId === id);
       return {
         ...stats,
-        events: records.events.filter((event) => event.siteId === id).length,
-        taggedAssets: live?.taggedAssets ?? records.records.filter((record) => record.kind === 'asset' && tagged.has(record.id) && recordSiteId(doc, 'asset', record.id, record.siteId) === id).length,
+        events: siteEvents.length,
+        taggedEvents: siteEvents.filter((event) => tagged.has(event.id)).length,
       };
     },
 
@@ -274,7 +274,7 @@ export function createLocalSitesAdapter(options: LocalSitesOptions): SitesApi {
         createLocalSitesAdapter({
           storage: checkOptions?.storage ?? createMemoryTextStorage(SITES_STORAGE_KEY),
           records,
-          taggedAssetIds: checkOptions?.tagged,
+          taggedEventIds: checkOptions?.tagged,
           now,
           latencyMs: 0,
         }),

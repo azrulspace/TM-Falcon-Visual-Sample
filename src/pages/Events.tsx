@@ -14,7 +14,7 @@ import { LightboxModal } from '@/components/events/dialogs/LightboxModal';
 import { useEvents } from '@/contexts/EventsContext';
 import { useAssets } from '@/contexts/AssetsContext';
 import { useToast } from '@/contexts/ToastContext';
-import { SearchX, History, ArrowLeft } from 'lucide-react';
+import { SearchX, History, ArrowLeft, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatId } from '@/lib/utils';
 import type { FalconEvent } from '@/data/events';
@@ -22,7 +22,7 @@ import { filterEvents, sortEvents, exportEventsToCsv, type EventFilterState } fr
 import { getEventsForPole } from '@/data/poleSelectors';
 import { TAG_CFG } from '@/features/tags/config';
 import { PreviewNotice } from '@/features/tags/PreviewNotice';
-import { eventLinksOf, parseTagParam, resolveUrlTagIds, taggedEventIds } from '@/features/tags/rules';
+import { ANY_TAG_PARAM, eventIdsWithTags, eventLinksOf, parseTagParam, resolveUrlTagIds, taggedEventIds } from '@/features/tags/rules';
 import { tagsPreview, useTagState } from '@/features/tags/store';
 import { UnknownTagsNotice } from '@/features/tags/TagFilter';
 import { useSites } from '@/features/sites/hooks';
@@ -272,13 +272,15 @@ export default function Events() {
   // Tag filter (Run 3). Unknown and deleted ids are ignored, merged ids follow the survivor.
   const tagDoc = useTagState();
   const urlTags = useMemo(() => resolveUrlTagIds(tagDoc, tagsPreview ? parseTagParam(filters.tags) : []), [tagDoc, filters.tags]);
-  const scanCapped = urlTags.valid.length > 0 && events.length > TAG_CFG.eventInboxTagScanCap;
+  // tags=any (from the Sites "Tagged events" link) lists events with at least one tag.
+  const anyTag = tagsPreview && filters.tags === ANY_TAG_PARAM;
+  const scanCapped = (anyTag || urlTags.valid.length > 0) && events.length > TAG_CFG.eventInboxTagScanCap;
   const tagEventIds = useMemo(() => {
-    if (!urlTags.valid.length) return undefined;
-    const tagged = new Set(taggedEventIds(tagDoc, urlTags.valid));
+    if (!anyTag && !urlTags.valid.length) return undefined;
+    const tagged = anyTag ? eventIdsWithTags(tagDoc) : new Set(taggedEventIds(tagDoc, urlTags.valid));
     // Events are newest first, so the cap keeps the latest ones.
     return events.slice(0, TAG_CFG.eventInboxTagScanCap).flatMap((event) => (tagged.has(event.id) ? [event.id] : []));
-  }, [tagDoc, urlTags, events]);
+  }, [tagDoc, urlTags, events, anyTag]);
 
   // Site filter (S2). An unknown or deleted site id falls back to every site, with a notice.
   const { sites } = useSites();
@@ -517,6 +519,14 @@ export default function Events() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-col gap-2">
               <UnknownTagsNotice show={urlTags.ignored.length > 0} />
+              {anyTag && (
+                <span className="inline-flex h-7 w-fit items-center gap-1 rounded-full border border-primary bg-primary/10 pl-2.5 pr-1.5 text-xs font-medium text-primary">
+                  Has any tag
+                  <button type="button" aria-label="Remove has any tag filter" onClick={() => setFilters((f) => ({ ...f, tags: undefined }))} className="flex size-4 items-center justify-center rounded-full hover:bg-primary/15">
+                    <X className="size-3" />
+                  </button>
+                </span>
+              )}
               {scanCapped && (
                 <p role="status" className="text-xs text-muted-foreground">
                   Showing tag matches from the latest {TAG_CFG.eventInboxTagScanCap} events.
@@ -536,7 +546,7 @@ export default function Events() {
               </div>
               <div className="flex flex-col gap-1">
                 <h3 className="font-semibold text-base text-foreground">
-                  {urlTags.valid.length ? 'No events have the selected tags.' : 'No matching events found'}
+                  {urlTags.valid.length || anyTag ? 'No events have the selected tags.' : 'No matching events found'}
                 </h3>
                 <p className="text-xs text-muted-foreground max-w-sm">
                   No telemetry alerts match your current filter selection or search query.

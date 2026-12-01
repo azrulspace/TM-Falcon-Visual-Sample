@@ -24,8 +24,6 @@ export interface AssetMapLayersContentProps {
   onSetGroupLayers: (group: 'data' | 'assets' | 'cables', visible: boolean) => void;
   onClose?: () => void;
   showHeader?: boolean;
-  /** Extra filter groups under the layer lists, for example the tag filter. */
-  footer?: React.ReactNode;
 }
 
 /**
@@ -41,7 +39,6 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
   onSetGroupLayers,
   onClose,
   showHeader = true,
-  footer,
 }) => {
   const hiddenSet = new Set(hiddenLayerKeys);
 
@@ -355,7 +352,6 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
           </div>
         </section>
 
-        {footer && <section className="space-y-2 border-t border-border pt-3" aria-label="Tag filter">{footer}</section>}
       </div>
     </div>
   );

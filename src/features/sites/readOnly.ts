@@ -15,7 +15,7 @@ export const readOnlySitesApi: SitesApi = {
   updateSite: unavailable,
   updateGrouping: unavailable,
   deleteSite: unavailable,
-  getSiteUsage: (id) => ({ ...(seed.sites.find((site) => site.id === id)?.baselineStats ?? { devices: 0, assets: 0, cables: 0 }), events: 0, taggedAssets: 0 }),
+  getSiteUsage: (id) => ({ ...(seed.sites.find((site) => site.id === id)?.baselineStats ?? { devices: 0, assets: 0, cables: 0 }), events: 0, taggedEvents: 0 }),
   listSiteAudit: () => [],
   subscribe: () => () => {},
   getSnapshot: () => seed,

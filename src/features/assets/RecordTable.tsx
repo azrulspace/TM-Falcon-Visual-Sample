@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { PinnedScroll, pinProps, type PinnedColumns } from '@/components/common/PinnedScroll';
 import { PlainHeader, SortHeader, TableEmpty, TableError, TableLoading, TablePagination } from '@/components/common/TableParts';
-import { Checkbox } from '@/components/ui/checkbox';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 
@@ -14,15 +13,6 @@ export interface RecordColumn<T, K extends string = never> {
   controls?: boolean;
   className?: string;
   render: (record: T) => ReactNode;
-}
-
-/** Row checkboxes, for lists with bulk actions. */
-export interface RecordSelection<T> {
-  selected: ReadonlySet<string>;
-  label: (record: T) => string;
-  onToggle: (id: string) => void;
-  /** Selects or clears every row on the page. */
-  onTogglePage: (ids: string[], select: boolean) => void;
 }
 
 /**
@@ -46,7 +36,6 @@ export function RecordTable<T extends { id: string }, K extends string = never>(
   noun,
   onPage,
   onPageSize,
-  selection,
   pinLeft = [],
   pinRight = [],
 }: Partial<PinnedColumns> & {
@@ -66,21 +55,12 @@ export function RecordTable<T extends { id: string }, K extends string = never>(
   noun: [string, string];
   onPage: (page: number) => void;
   onPageSize: (size: number) => void;
-  selection?: RecordSelection<T>;
 }) {
   const { isTablet, orientation, viewportWidth } = useUiMode();
   const cards = (isTablet && orientation === 'portrait') || viewportWidth < 768;
   const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
-  const pageIds = rows.map((row) => row.id);
-  const chosen = selection ? pageIds.filter((id) => selection.selected.has(id)).length : 0;
   const pins = { pinLeft, pinRight };
   const pin = (id: string) => pinProps(id, pins);
-  const box = (row: T) =>
-    selection && (
-      <label className={cn('flex cursor-pointer items-center justify-center', isTablet ? 'size-11' : 'size-7')} onClick={stop}>
-        <Checkbox checked={selection.selected.has(row.id)} onCheckedChange={() => selection.onToggle(row.id)} aria-label={`Select ${selection.label(row)}`} className="size-4" />
-      </label>
-    );
 
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs">
@@ -95,8 +75,7 @@ export function RecordTable<T extends { id: string }, K extends string = never>(
           ) : cards ? (
             <ul aria-label={label} className="divide-y divide-border">
               {rows.map((row) => (
-                <li key={row.id} className={cn('space-y-2 p-3 text-xs', selection?.selected.has(row.id) && 'bg-primary/10')} onClick={() => onOpen?.(row)}>
-                  {box(row)}
+                <li key={row.id} className="space-y-2 p-3 text-xs" onClick={() => onOpen?.(row)}>
                   {columns.map((column) =>
                     column.controls ? (
                       <div key={column.key} className="flex justify-end" onClick={stop}>
@@ -117,18 +96,6 @@ export function RecordTable<T extends { id: string }, K extends string = never>(
               <table aria-label={label} className="pin_table pin_table_muted w-full text-xs">
                 <thead className="sticky top-0 z-10 bg-muted">
                   <tr>
-                    {selection && (
-                      <th scope="col" {...pin('select')} className={cn('px-2 py-2.5', isTablet ? 'w-14 min-w-14' : 'w-11 min-w-11')}>
-                        <label className={cn('flex cursor-pointer items-center justify-center', isTablet ? 'size-11' : 'size-7')}>
-                          <Checkbox
-                            checked={chosen > 0 && chosen === pageIds.length ? true : chosen > 0 ? 'indeterminate' : false}
-                            onCheckedChange={() => selection.onTogglePage(pageIds, chosen < pageIds.length)}
-                            aria-label="Select all rows on this page"
-                            className="size-4"
-                          />
-                        </label>
-                      </th>
-                    )}
                     {columns.map((column, index) => {
                       const className = cn(index === 0 && 'pl-4', column.className);
                       if (column.sort && sortKey && onSort)
@@ -147,14 +114,8 @@ export function RecordTable<T extends { id: string }, K extends string = never>(
                       key={row.id}
                       data-record={row.id}
                       onClick={() => onOpen?.(row)}
-                      data-row={selection?.selected.has(row.id) ? 'selected' : undefined}
                       className={cn('transition-colors', onOpen && 'cursor-pointer', isTablet ? 'h-14' : 'h-11')}
                     >
-                      {selection && (
-                        <td {...pin('select')} className={cn('px-2 py-2', isTablet ? 'w-14 min-w-14' : 'w-11 min-w-11')} onClick={stop}>
-                          {box(row)}
-                        </td>
-                      )}
                       {columns.map((column, index) => (
                         <td key={column.key} {...pin(column.key)} onClick={column.controls ? stop : undefined} className={cn('whitespace-nowrap px-2 py-2', index === 0 && 'pl-4', column.className)}>
                           {column.render(row)}

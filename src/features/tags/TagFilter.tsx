@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, X } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useUiMode } from '@/hooks/useUiMode';
@@ -14,8 +14,6 @@ interface TagFilterProps {
   place: TagPlace;
   selected: string[];
   onChange: (ids: string[]) => void;
-  match?: 'any' | 'all';
-  onMatchChange?: (match: 'any' | 'all') => void;
   /** Optional number of items per tag in the current scope. */
   counts?: Map<string, number>;
   /** Open the popover on first render (command palette entry). */
@@ -23,7 +21,7 @@ interface TagFilterProps {
 }
 
 /** The searchable checkbox list. Used inside the popover, or inline inside another panel. */
-export function TagFilterPanel({ place, selected, onChange, match, onMatchChange, counts }: TagFilterProps) {
+export function TagFilterPanel({ place, selected, onChange, counts }: TagFilterProps) {
   const { tags } = useTags();
   const { isTablet } = useUiMode();
   const [search, setSearch] = useState('');
@@ -50,22 +48,6 @@ export function TagFilterPanel({ place, selected, onChange, match, onMatchChange
         placeholder="Search tags"
         className="h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
       />
-      {match && onMatchChange && (
-        <div role="radiogroup" aria-label="Tag matching" className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted p-0.5">
-          {(['any', 'all'] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              role="radio"
-              aria-checked={match === mode}
-              onClick={() => onMatchChange(mode)}
-              className={cn('h-7 rounded-md font-medium', match === mode ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}
-            >
-              Match {mode}
-            </button>
-          ))}
-        </div>
-      )}
       <ul aria-label="Tags" className="max-h-60 overflow-auto">
         {options.map((tag) => (
           <li key={tag.id}>
@@ -84,11 +66,10 @@ export function TagFilterPanel({ place, selected, onChange, match, onMatchChange
 }
 
 /**
- * Multi select tag filter shared by the Poles list and the Event inbox (section 3.2 item 7).
- * Lists active and inactive tags, because items keep deactivated tags.
- * Pass `match` and `onMatchChange` to offer "Match any" or "Match all" (assets only).
+ * Multi select tag filter of the Event inbox (FR 12 to FR 14). Lists active and inactive tags,
+ * because events keep deactivated tags. Several tags match any of them.
  */
-export function TagFilter({ place, selected, onChange, match, onMatchChange, counts, defaultOpen }: TagFilterProps) {
+export function TagFilter({ place, selected, onChange, counts, defaultOpen }: TagFilterProps) {
   const { tags } = useTags();
   const { isTablet } = useUiMode();
   const names = selected.flatMap((id) => tags.filter((tag) => tag.id === id).map((tag) => tag.name));
@@ -112,34 +93,9 @@ export function TagFilter({ place, selected, onChange, match, onMatchChange, cou
         <ChevronDown className="size-3 opacity-60" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 border border-border bg-popover p-2 text-xs">
-        <TagFilterPanel place={place} selected={selected} onChange={onChange} match={match} onMatchChange={onMatchChange} counts={counts} />
+        <TagFilterPanel place={place} selected={selected} onChange={onChange} counts={counts} />
       </PopoverContent>
     </Popover>
-  );
-}
-
-/** Selected tags as removable chips in a filter summary row. */
-export function TagFilterChips({ selected, onChange, match }: { selected: string[]; onChange: (ids: string[]) => void; match?: 'any' | 'all' }) {
-  const { getTag } = useTags();
-  if (!selected.length) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-xs" aria-label="Selected tag filters" role="group">
-      <span className="text-muted-foreground">{match === 'all' ? 'Has all of:' : 'Has any of:'}</span>
-      {selected.map((id) => {
-        const name = getTag(id)?.name ?? id;
-        return (
-          <span key={id} className="inline-flex h-7 items-center gap-1 rounded-full border border-primary bg-primary/10 pl-2.5 pr-1.5 font-medium text-primary">
-            {name}
-            <button type="button" aria-label={`Remove ${name} filter`} onClick={() => onChange(selected.filter((item) => item !== id))} className="flex size-4 items-center justify-center rounded-full hover:bg-primary/15">
-              <X className="size-3" />
-            </button>
-          </span>
-        );
-      })}
-      <button type="button" onClick={() => onChange([])} className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
-        Clear tags
-      </button>
-    </div>
   );
 }
 

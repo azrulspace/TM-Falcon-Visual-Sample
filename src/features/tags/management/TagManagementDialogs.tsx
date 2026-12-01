@@ -237,7 +237,7 @@ function ScopeForm({ tagId, onClose }: { tagId: string; onClose: () => void }) {
       {blocked.map(({ place, count }) => (
         <div key={place} role="alert" className="space-y-1.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-destructive">
           <p>{scopeInUseMessage(tag.name, place, count)}</p>
-          <Link to={tagUsageHref(place === 'Asset' ? 'assets' : 'events', tag.id)} className="text-link underline hover:text-link-hover">
+          <Link to={tagUsageHref(tag.id)} className="text-link underline hover:text-link-hover">
             View the {TAG_SCOPE_WORDS[place].many} with {tag.name}
           </Link>
         </div>

@@ -2,12 +2,10 @@ import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/contexts/ToastContext';
-import { DEFAULT_SITE_ID } from '@/features/sites/config';
 import { sitesApi } from '@/features/sites/store';
 import { tagsApi, tagsPreview } from '@/features/tags/store';
 import { cn } from '@/lib/utils';
 import { formatAssetChecks, runAssetChecks } from './assetChecks';
-import { toAssetSaveError } from './rules';
 import { assetsApi } from './store';
 import type { AssetFailureKind } from './types';
 
@@ -38,34 +36,7 @@ interface Group {
 
 const count = (rows: Row[], status: Row['status']) => rows.filter((row) => row.status === status).length;
 
-async function addDemoAssets(): Promise<string> {
-  const snapshot = assetsApi.getSnapshot();
-  const site = sitesApi.getSite(DEFAULT_SITE_ID)!;
-  const taken = new Set(snapshot.assets.map((asset) => asset.code));
-  const tags = tagsPreview ? tagsApi.getSnapshot().tags.filter((tag) => tag.status === 'Active' && tag.scopes.includes('Asset')) : [];
-  const codes: string[] = [];
-  for (let number = 1; codes.length < 5; number += 1) {
-    const code = `DEMO_${String(number).padStart(3, '0')}`;
-    if (taken.has(code)) continue;
-    const index = codes.length;
-    const asset = await assetsApi.createAsset({
-      code,
-      name: code,
-      categoryCode: 'FDP',
-      siteId: site.id,
-      parentId: null,
-      featureStateCode: 'ASB',
-      lat: Number((site.lat + index * 0.0004).toFixed(6)),
-      lng: Number((site.lng + index * 0.0004).toFixed(6)),
-      note: 'Demo asset',
-    });
-    if (tags.length) await tagsApi.addAssetTags(asset.id, [tags[index % tags.length].id, tags[(index + 1) % tags.length].id]);
-    codes.push(code);
-  }
-  return `Added ${codes[0]} to ${codes[codes.length - 1]} with tags.`;
-}
-
-/** Asset entries of Prototype tools: failures, demo assets and "Run asset checks". */
+/** Asset entries of Prototype tools: failures and "Run asset checks". */
 export function AssetsTools() {
   const { addToast } = useToast();
   const [failure, setFailure] = useState<AssetFailureKind>('none');
@@ -79,17 +50,6 @@ export function AssetsTools() {
       if (tagsPreview) next.push({ name: 'Tag connection checks', rows: await tagsApi.runConnectionChecks() });
       next.push({ name: 'Site checks', rows: await sitesApi.runSiteChecks() });
       setGroups(next);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const demo = async () => {
-    setBusy(true);
-    try {
-      addToast('success', await addDemoAssets());
-    } catch (error) {
-      addToast('error', toAssetSaveError(error).message);
     } finally {
       setBusy(false);
     }
@@ -120,9 +80,6 @@ export function AssetsTools() {
       <section className="space-y-2 border-b border-border px-4 py-3">
         <h3 className="text-xs font-semibold text-foreground">Assets</h3>
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" className="h-8 px-3 text-xs" disabled={busy} onClick={demo}>
-            Add 5 demo assets with tags
-          </Button>
           <Button size="sm" className="h-8 px-3 text-xs" disabled={busy} onClick={runChecks}>
             Run asset checks
           </Button>

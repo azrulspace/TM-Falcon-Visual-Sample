@@ -20,7 +20,7 @@ import { useListQuery } from './useListQuery';
 import type { Asset, Cable } from './types';
 
 type Row = Asset | Cable;
-const PIN_LEFT = ['select', 'code'];
+const PIN_LEFT = ['code'];
 const PIN_RIGHT = ['actions'];
 export type RegisterColumn<T> = RecordColumn<T, ListSortKey>;
 
@@ -42,11 +42,6 @@ export function RegisterList<T extends Row>({
   extraColumns,
   stateFilter = false,
   action,
-  trailingColumns,
-  filters,
-  notices,
-  bulk,
-  rowMenu,
 }: {
   tab: RegisterTab;
   intro: string;
@@ -63,16 +58,6 @@ export function RegisterList<T extends Row>({
   extraColumns?: RegisterColumn<T>[];
   stateFilter?: boolean;
   action?: ReactNode;
-  /** Columns shown after Feature state. */
-  trailingColumns?: RegisterColumn<T>[];
-  /** More filters in the filter bar. */
-  filters?: (query: ListQuery, update: (patch: Partial<ListQuery>) => void) => ReactNode;
-  /** Chips and notices under the filter bar. */
-  notices?: (query: ListQuery, update: (patch: Partial<ListQuery>) => void) => ReactNode;
-  /** The bulk action bar. Giving it adds row checkboxes for editors on the Active list. */
-  bulk?: (selection: { ids: string[]; total: number; selectAll: () => void; clear: () => void }) => ReactNode;
-  /** More items for the row menu, shown above Edit. */
-  rowMenu?: (record: T) => ReactNode;
 }) {
   const { query, unknownSite, update, onSort, clear, sites, featureStates, categoryOptions } = useListQuery(categoryCodes);
   const matches = useRows(query);
@@ -84,13 +69,6 @@ export function RegisterList<T extends Row>({
   const navigate = useNavigate();
   const runRestore = useRestore();
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
-  // A change of filters starts a new selection. Paging and sorting keep it.
-  const filterKey = [query.search, query.categories, query.siteId, query.featureState, query.status, query.tags, query.tagMatch, query.risk, query.tagged].join('|');
-  const [selection, setSelection] = useState<{ key: string; ids: Set<string> }>({ key: filterKey, ids: new Set() });
-  const selected = selection.key === filterKey ? selection.ids : new Set<string>();
-  const select = (ids: Set<string>) => setSelection({ key: filterKey, ids });
-  // Records deleted or filtered away since they were chosen drop out of the selection.
-  const selectedIds = selected.size ? matches.filter((record) => selected.has(record.id)).map((record) => record.id) : [];
   const { rows, page } = pageOf(matches, query.page, query.pageSize);
   const deleted = query.status === 'deleted';
   const item = cn('cursor-pointer gap-2', isTablet && 'min-h-[44px] text-sm');
@@ -118,7 +96,6 @@ export function RegisterList<T extends Row>({
         sort: 'featureState',
         render: (record) => <span className={record.featureStateCode ? undefined : 'text-muted-foreground'}>{label(record.featureStateCode)}</span>,
       },
-      ...(trailingColumns ?? []),
     ];
     if (canEdit)
       list.push({
@@ -142,7 +119,6 @@ export function RegisterList<T extends Row>({
                 }
               />
               <DropdownMenuContent align="end" className="z-50 w-44 border border-border bg-popover text-xs">
-                {rowMenu?.(record)}
                 <DropdownMenuItem className={item} onClick={() => onEdit(record)}>
                   <Pencil className="size-3.5 text-muted-foreground" />
                   Edit
@@ -156,7 +132,7 @@ export function RegisterList<T extends Row>({
           ),
       });
     return list;
-  }, [extraColumns, trailingColumns, rowMenu, pathOf, site, label, canEdit, isTablet, item, onEdit, deleteTarget, restore, runRestore]);
+  }, [extraColumns, pathOf, site, label, canEdit, isTablet, item, onEdit, deleteTarget, restore, runRestore]);
 
   return (
     <RegisterShell tab={tab} intro={intro} action={action}>
@@ -175,11 +151,9 @@ export function RegisterList<T extends Row>({
               options={[{ value: '', label: 'All feature state' }, ...featureStates.map((state) => ({ value: state.code, label: state.name })), { value: NO_STATE, label: 'Not set' }]}
             />
           )}
-          {filters?.(query, update)}
         </div>
-        {notices?.(query, update)}
         <RecordTable
-          pinLeft={PIN_LEFT.filter((id) => id !== 'select' || Boolean(bulk && canEdit && !deleted))}
+          pinLeft={PIN_LEFT}
           pinRight={canEdit ? PIN_RIGHT : []}
           label={`${deleted ? 'Deleted ' : ''}${noun[1]}`}
           rows={rows}
@@ -209,30 +183,8 @@ export function RegisterList<T extends Row>({
           noun={noun}
           onPage={(next) => update({ page: next })}
           onPageSize={(pageSize) => update({ pageSize })}
-          selection={
-            bulk && canEdit && !deleted
-              ? {
-                  selected: new Set(selectedIds),
-                  label: (record) => record.code,
-                  onToggle: (id) => {
-                    const next = new Set(selected);
-                    if (!next.delete(id)) next.add(id);
-                    select(next);
-                  },
-                  onTogglePage: (ids, on) => {
-                    const next = new Set(selected);
-                    ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
-                    select(next);
-                  },
-                }
-              : undefined
-          }
         />
       </div>
-      {bulk &&
-        canEdit &&
-        !deleted &&
-        bulk({ ids: selectedIds, total: matches.length, selectAll: () => select(new Set(matches.map((record) => record.id))), clear: () => select(new Set()) })}
       <DeleteRecordDialog target={deleting} onClose={() => setDeleting(null)} />
     </RegisterShell>
   );

@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DeviceChip } from '@/components/common/DeviceChip';
 import { AssetChip } from '@/components/common/AssetChip';
-import { AssetTagSummary } from '@/features/tags/asset/AssetTagSummary';
-import { tagsPreview } from '@/features/tags/store';
 import { formatEventDate, formatRelativeTime } from '@/lib/dateTime';
 import {
   Popover,
@@ -112,7 +110,6 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
             <span className="text-xs text-muted-foreground font-normal shrink-0">Affected asset</span>
             <span className="flex flex-wrap items-center justify-end gap-1.5">
               <AssetChip assetId={assetId} />
-              {tagsPreview && <AssetTagSummary asset={assetId} emptyLabel={null} />}
             </span>
           </div>
         )}

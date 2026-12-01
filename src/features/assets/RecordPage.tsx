@@ -26,8 +26,6 @@ export function RecordPage<T extends Asset | Cable>({
   record,
   parent,
   notFound,
-  headerExtra,
-  withTags,
   onEdit,
   deleteTarget,
   restore,
@@ -36,10 +34,6 @@ export function RecordPage<T extends Asset | Cable>({
   record: T | undefined;
   parent: { label: string; to: string };
   notFound: string;
-  /** Shown next to the category badge. */
-  headerExtra?: ReactNode;
-  /** The timeline also holds tag and risk entries. */
-  withTags?: boolean;
   onEdit: (record: T) => void;
   deleteTarget: (record: T) => DeleteTarget;
   restore: (record: T) => Promise<unknown>;
@@ -98,7 +92,6 @@ export function RecordPage<T extends Asset | Cable>({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <CategoryBadge code={record.categoryCode} />
-            {headerExtra}
           </div>
         </div>
         {canEdit && !record.deleted && (
@@ -147,7 +140,7 @@ export function RecordPage<T extends Asset | Cable>({
         </TabsList>
         <TabsContent value="details">{children(record)}</TabsContent>
         <TabsContent value="timeline">
-          <RecordTimeline entityId={record.id} withTags={withTags} />
+          <RecordTimeline entityId={record.id} />
         </TabsContent>
       </Tabs>
       <DeleteRecordDialog target={deleting} onClose={() => setDeleting(null)} />

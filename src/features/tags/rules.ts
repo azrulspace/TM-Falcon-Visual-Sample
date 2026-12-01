@@ -406,9 +406,16 @@ export function resolveUrlTagIds(doc: TagsDocument, ids: string[]) {
 }
 
 /** Where a usage count leads (integration contract, section 3.10 item 3). */
-export function tagUsageHref(kind: 'assets' | 'events', tagId: string): string {
-  const tags = encodeURIComponent(tagId);
-  return kind === 'assets' ? `/assets?tags=${tags}` : `/events?tags=${tags}`;
+export function tagUsageHref(tagId: string): string {
+  return `/events?tags=${encodeURIComponent(tagId)}`;
+}
+
+/** Value of the `tags` URL parameter meaning "has at least one tag" (Sites, Tagged events). */
+export const ANY_TAG_PARAM = 'any';
+
+/** Event ids that have at least one tag. */
+export function eventIdsWithTags(doc: TagsDocument): Set<string> {
+  return new Set(indexOf(doc).eventLinksByEvent.keys());
 }
 
 /** Parses the comma separated `tags` URL parameter. */
@@ -416,7 +423,7 @@ export function parseTagParam(value: string | null | undefined): string[] {
   return (value ?? '')
     .split(',')
     .map((part) => part.trim())
-    .filter(Boolean);
+    .filter((part) => part && part !== ANY_TAG_PARAM);
 }
 
 /** Result lines of a bulk action, and the plain text used by "Copy summary". */

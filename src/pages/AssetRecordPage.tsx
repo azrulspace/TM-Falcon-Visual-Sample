@@ -1,13 +1,10 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { assetDeleteTarget } from '@/features/assets/actions';
-import { ASSET_CFG, ASSET_MESSAGES, TAGGABLE_KINDS } from '@/features/assets/config';
+import { ASSET_CFG, ASSET_MESSAGES } from '@/features/assets/config';
 import { assetsApi, useAsset, useCategories, useFeatureStates, useSiteLabel } from '@/features/assets/hooks';
 import { assetPath } from '@/features/assets/paths';
 import { DetailCard, NotSet, RecordPage } from '@/features/assets/RecordPage';
 import type { Asset } from '@/features/assets/types';
-import { AssetRiskCard } from '@/features/tags/asset/AssetRiskCard';
-import { AssetTagsCard } from '@/features/tags/asset/AssetTagsCard';
-import { AssetTagSummary } from '@/features/tags/asset/AssetTagSummary';
 import { formatEventDate } from '@/lib/dateTime';
 
 function AssetDetails({ asset }: { asset: Asset }) {
@@ -15,10 +12,8 @@ function AssetDetails({ asset }: { asset: Asset }) {
   const { label } = useFeatureStates();
   const site = useSiteLabel();
   const parent = useAsset(asset.parentId ?? undefined);
-  const taggable = TAGGABLE_KINDS.includes(category?.kind ?? 'Asset');
   return (
-    <div className="space-y-5">
-      <DetailCard
+    <DetailCard
         title="Asset"
         items={[
           { label: 'Code', value: <span className="font-mono">{asset.code}</span> },
@@ -48,13 +43,6 @@ function AssetDetails({ asset }: { asset: Asset }) {
           { label: 'Updated', value: formatEventDate(asset.updatedAt) },
         ]}
       />
-      {taggable && (
-        <div className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-2">
-          <AssetTagsCard assetId={asset.id} readOnly={asset.deleted} />
-          <AssetRiskCard assetId={asset.id} readOnly={asset.deleted} />
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -69,8 +57,6 @@ export default function AssetRecordPage() {
       record={asset}
       parent={{ label: 'Assets', to: '/assets' }}
       notFound={ASSET_MESSAGES.assetNotFound}
-      withTags
-      headerExtra={asset && <AssetTagSummary asset={asset.id} max={3} emptyLabel={null} />}
       onEdit={(record) => navigate(`${assetPath(record.id)}/edit`)}
       deleteTarget={assetDeleteTarget}
       restore={(record) => assetsApi.restoreAsset(record.id)}

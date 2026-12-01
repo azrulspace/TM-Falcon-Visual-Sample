@@ -72,7 +72,7 @@ function useSiteRecords() {
   }, [register]);
 }
 
-/** "Used in" line of a tag: items using it per site (S5). */
+/** "Used in" line of a tag: events using it per site (S5). */
 export function useTagSites(tagId: string) {
   const sites = useSitesState();
   const tags = useTagState();
@@ -82,10 +82,9 @@ export function useTagSites(tagId: string) {
 
 /** Tag ids used on a site, or undefined when no site is chosen (S6). */
 export function useSiteTagIds(siteId: string | undefined) {
-  const sites = useSitesState();
   const tags = useTagState();
   const records = useSiteRecords();
-  return useMemo(() => (siteId ? tagIdsOfSite(sites, records, tags, siteId) : undefined), [sites, records, tags, siteId]);
+  return useMemo(() => (siteId ? tagIdsOfSite(records, tags, siteId) : undefined), [records, tags, siteId]);
 }
 
 export { sitesApi, useSitesState };

@@ -39,8 +39,6 @@ export interface AssetMapToolbarProps {
   onToggleLayer: (key: keyof AssetMapLayerState) => void;
   onSetGroupLayers: (group: 'data' | 'assets' | 'cables', visible: boolean) => void;
   onBasemapChange: (mode: BasemapMode) => void;
-  /** Extra filter group inside the Layers panel. */
-  layersFooter?: React.ReactNode;
 }
 
 /**
@@ -58,7 +56,6 @@ export const AssetMapToolbar: React.FC<AssetMapToolbarProps> = ({
   onToggleLayer,
   onSetGroupLayers,
   onBasemapChange,
-  layersFooter,
 }) => {
   const { resolvedMode, orientation, viewportWidth } = useUiMode();
   const isTablet = resolvedMode === 'tablet' || viewportWidth < 1280;
@@ -175,7 +172,6 @@ export const AssetMapToolbar: React.FC<AssetMapToolbarProps> = ({
             onToggleLayer={onToggleLayer}
             onSetGroupLayers={onSetGroupLayers}
             onClose={() => closeAndReturnFocus('layers')}
-            footer={layersFooter}
           />
         </div>
       )}
@@ -257,7 +253,6 @@ export const AssetMapToolbar: React.FC<AssetMapToolbarProps> = ({
                 onToggleLayer={onToggleLayer}
                 onSetGroupLayers={onSetGroupLayers}
                 showHeader={false}
-                footer={layersFooter}
               />
             </div>
           </SheetContent>

@@ -7,9 +7,6 @@ import { useCallback, useMemo } from 'react';
 import { useAppContext } from '@/contexts/AppContext';
 import { useSimulatedLoad } from '@/hooks/useSimulatedLoad';
 import { useSites } from '@/features/sites/hooks';
-import { useAssetDirectory, useTagFilter } from '@/features/tags/hooks';
-import { assetLinksOf, currentReviewOf } from '@/features/tags/rules';
-import { tagsPreview, useTagState } from '@/features/tags/store';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { countRecords, getAssetRegisterPermissions, queryProtections, queryRecords, stateLabel, type ListQuery } from './rules';
 import { assetsApi, useAssetsSnapshot } from './store';
@@ -33,41 +30,16 @@ export function useFeatureStates() {
   return useMemo(() => ({ featureStates, label: (code: string | null) => stateLabel(featureStates, code) }), [featureStates]);
 }
 
-function useRecordQuery<K extends 'assets' | 'cables'>(kind: K, query: ListQuery, also?: (record: { id: string }) => boolean) {
+function useRecordQuery<K extends 'assets' | 'cables'>(kind: K, query: ListQuery) {
   const snapshot = useAssetsSnapshot();
   const site = useSiteLabel();
   const { label } = useFeatureStates();
   const records = snapshot[kind];
-  const tags = useTagState();
-  // Only a sort by tags depends on the tag layer.
-  const tagSort = query.sort === 'tags' ? tags : null;
-  return useMemo(() => {
-    const tagCount = tagSort ? (id: string) => assetLinksOf(tagSort, id).length : undefined;
-    return queryRecords<(typeof records)[number]>(records, query, { site, featureState: label, tagCount }, also);
-  }, [records, query, site, label, also, tagSort]);
-}
-
-/** The tag and risk filters, read from the one tag layer. A merged tag in an address means its survivor. */
-function useTagCondition(query: ListQuery) {
-  const doc = useTagState();
-  const directory = useAssetDirectory();
-  const { tags, tagMatch, risk, tagged } = query;
-  const matching = useTagFilter(tags, tagMatch);
-  return useMemo(() => {
-    if (!tagsPreview || (!tags.length && !risk && !tagged)) return undefined;
-    return (record: { id: string }) =>
-      (!matching || matching(record.id)) &&
-      (!tagged || assetLinksOf(doc, record.id).length > 0) &&
-      (!risk || (currentReviewOf(doc, record.id)?.level ?? 'none') === risk);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, directory, matching, risk, tagged]);
+  return useMemo(() => queryRecords<(typeof records)[number]>(records, query, { site, featureState: label }), [records, query, site, label]);
 }
 
 /** Assets that match the list query, filtered and sorted, before paging. */
-export function useAssets(query: ListQuery) {
-  const condition = useTagCondition(query);
-  return useRecordQuery('assets', query, condition) as ReturnType<typeof useAssetsSnapshot>['assets'];
-}
+export const useAssets = (query: ListQuery) => useRecordQuery('assets', query) as ReturnType<typeof useAssetsSnapshot>['assets'];
 export const useCables = (query: ListQuery) => useRecordQuery('cables', query) as ReturnType<typeof useAssetsSnapshot>['cables'];
 
 export function usePassiveProtections(query: Pick<ListQuery, 'search' | 'siteId' | 'status'>) {
