@@ -1,16 +1,14 @@
 /**
- * Entities and the TagsApi interface (shared contract, sections 3.3 and 3.4).
+ * Entities and the TagsApi interface. Tags exist for events only (TFV 333, TFV 334).
  * Pages read through hooks and write through TagsApi only.
  * Counts are never stored: they are derived from links.
  */
-import type { RiskLevel, TagPlace } from './config.ts';
 import type { UserRole } from '../../lib/permissions.ts';
 
-export type TagSource = 'Starting list' | 'User created' | 'Device detected';
-export type TagStatus = 'Active' | 'Inactive' | 'Pending';
+export type TagSource = 'Starting list' | 'User created';
+export type TagStatus = 'Active' | 'Inactive';
 /** Merged and Deleted are tombstones: kept for history, hidden from lists and pickers. */
 export type TagLifecycle = TagStatus | 'Merged' | 'Deleted';
-export type TagLinkSource = 'Manual' | 'Device detected';
 
 export interface Tag {
   id: string;
@@ -20,8 +18,6 @@ export interface Tag {
   nameKey: string;
   source: TagSource;
   status: TagLifecycle;
-  /** Places this tag can be used. Never empty. */
-  scopes: TagPlace[];
   /** Only for Merged tombstones: the surviving tag. */
   mergedIntoId?: string;
   createdAt: string;
@@ -31,34 +27,12 @@ export interface Tag {
   updatedBy: string;
 }
 
-export interface AssetTagLink {
-  assetId: string;
-  tagId: string;
-  source: TagLinkSource;
-  addedAt: string;
-  /** User name, or System for device detections. */
-  addedBy: string;
-  /** Device detected links only. */
-  lastDetectedAt?: string;
-}
-
+/** A tag on an event. Always added by a person, so no source field is needed. */
 export interface EventTagLink {
   eventId: string;
   tagId: string;
-  /** Always Manual in this phase. */
-  source: 'Manual';
   addedAt: string;
   addedBy: string;
-}
-
-export interface RiskReview {
-  id: string;
-  assetId: string;
-  level: RiskLevel;
-  reviewedAt: string;
-  reviewedBy: string;
-  acknowledged: true;
-  note?: string;
 }
 
 export type AuditAction =
@@ -68,15 +42,8 @@ export type AuditAction =
   | 'tag.deactivated'
   | 'tag.reactivated'
   | 'tag.deleted'
-  | 'tag.approved'
-  | 'tag.rejected'
-  | 'tag.scope.changed'
-  | 'asset.tag.added'
-  | 'asset.tag.removed'
   | 'event.tag.added'
-  | 'event.tag.removed'
-  | 'risk.reviewed'
-  | 'bulk.applied';
+  | 'event.tag.removed';
 
 export interface AuditEntry {
   id: string;
@@ -84,35 +51,14 @@ export interface AuditEntry {
   actor: string;
   action: AuditAction;
   tagId?: string;
-  assetId?: string;
   eventId?: string;
   before?: string;
   after?: string;
   mergeId?: string;
-  bulkId?: string;
   /** Tag name at the moment of the change, so tombstones still read well. */
   tagName?: string;
-}
-
-export interface SkippedAsset {
-  assetId: string;
-  reason: string;
-}
-
-export interface BulkAction {
-  id: string;
-  at: string;
-  actor: string;
-  kind: 'add' | 'remove';
-  tagId: string;
-  requestedAssetIds: string[];
-  appliedAssetIds: string[];
-  /** Add: assets that already had the tag. */
-  alreadyTaggedAssetIds: string[];
-  /** Remove: assets that did not have the tag and were not changed. */
-  notTaggedAssetIds: string[];
-  skippedAssets: SkippedAsset[];
-  summary: string;
+  /** Merge entries of the catalog: how many events moved to the survivor. */
+  events?: number;
 }
 
 /** The single JSON document stored under falcon.tags.v1. */
@@ -122,24 +68,18 @@ export interface TagsDocument {
   revision: number;
   lastWriteAt: string;
   tags: Tag[];
-  assetLinks: AssetTagLink[];
   eventLinks: EventTagLink[];
-  /** Every saved review, newest last. The current review is the latest per asset. */
-  riskReviews: RiskReview[];
   /** Append only. Newest first. */
   audit: AuditEntry[];
-  bulkActions: BulkAction[];
 }
 
-export type TagRow = Tag & { assetCount: number; eventCount: number };
+export type TagRow = Tag & { eventCount: number };
 
-export type TagSortKey = 'name' | 'source' | 'scopes' | 'assets' | 'events' | 'status' | 'updated';
+export type TagSortKey = 'name' | 'source' | 'events' | 'status' | 'updated';
 
 export interface ListTagsFilters {
   source?: TagSource;
   status?: TagStatus;
-  /** Only tags that can be used there. */
-  scope?: TagPlace;
 }
 
 export interface ListTagsSort {
@@ -162,10 +102,9 @@ export interface ListTagsResult {
 
 export interface AuditFilter {
   tagId?: string;
-  assetId?: string;
   eventId?: string;
-  /** Only entries about the catalog (no asset or event). */
-  scope?: 'tag' | 'asset' | 'event';
+  /** Only entries about the catalog (no event), or only entries about events. */
+  scope?: 'tag' | 'event';
   actions?: AuditAction[];
   actor?: string;
   /** Inclusive dates in YYYY MM DD form (MYT). */
@@ -175,16 +114,12 @@ export interface AuditFilter {
   search?: string;
 }
 
-/** Where a picker is used. Bulk pickers work on assets. */
-export type PickerTarget = 'asset' | 'event' | 'bulk';
+/** A tag id or a typed name. */
+export type TagReference = string;
 
-/** A tag id or typed name. `widen` picks an existing tag and lets it be used in this place too. */
-export type TagReference = string | { widen: string };
-
-export interface AddTagsResult {
-  added: Tag[];
-  created: Tag[];
-  alreadyPresent: Tag[];
+export interface AddTagResult {
+  tag: Tag;
+  created: boolean;
 }
 
 export type FailureKind = 'none' | 'fail' | 'conflict' | 'slow';
@@ -219,51 +154,29 @@ export type TagErrorCode =
   | 'not_found'
   | 'in_use'
   | 'already_present'
-  | 'scope'
   | 'failure';
 
 export interface TagsApi {
   // Catalog
   listTags(query?: string, filters?: ListTagsFilters, sort?: ListTagsSort, page?: ListTagsPage): ListTagsResult;
   getTag(id: string): Tag | undefined;
-  createTag(name: string, source?: TagSource, scopes?: TagPlace[]): Promise<Tag>;
-  /** Changes where a tag can be used. A place in use cannot be removed. */
-  setTagScopes(id: string, scopes: TagPlace[]): Promise<Tag>;
+  createTag(name: string, source?: TagSource): Promise<Tag>;
   renameTag(id: string, name: string): Promise<Tag>;
-  mergeTags(sourceIds: string[], survivorId: string): Promise<{ mergeId: string; assets: number; events: number }>;
-  setTagStatus(id: string, status: 'Active' | 'Inactive'): Promise<Tag>;
-  deleteTag(id: string): Promise<void>;
-  approveTag(id: string): Promise<Tag>;
-  rejectTag(id: string): Promise<void>;
-  getTagUsage(id: string): { assets: number; events: number };
-  suggestTags(text: string, target: PickerTarget, limit?: number): Tag[];
-
-  // Asset tags
-  listAssetTags(assetId: string): AssetTagLink[];
-  addAssetTag(assetId: string, reference: TagReference): Promise<AddTagsResult>;
-  /** Several tags in one atomic write (multi select picker). */
-  addAssetTags(assetId: string, references: TagReference[]): Promise<AddTagsResult>;
-  removeAssetTag(assetId: string, tagId: string): Promise<AssetTagLink>;
-  /** Undo of a removal. Restores the original link and its source. */
-  restoreAssetTag(link: AssetTagLink): Promise<void>;
-  bulkAssetTags(kind: 'add' | 'remove', assetIds: string[], reference: TagReference): Promise<BulkAction>;
-  /** Same result as bulkAssetTags without writing anything. */
-  previewBulkAssetTags(kind: 'add' | 'remove', assetIds: string[], reference: TagReference): BulkAction;
-  getTaggedAssetIds(tagIds: string[], match: 'any' | 'all'): string[];
-  getBulkAction(id: string): BulkAction | undefined;
+  mergeTags(sourceIds: string[], survivorId: string): Promise<{ mergeId: string; events: number }>;
+  setTagStatus(id: string, status: TagStatus): Promise<Tag>;
+  /** Follows TAG_CFG.deleteInUseBehavior: "block" refuses a tag in use, "remove" takes it off every event first. */
+  deleteTag(id: string): Promise<{ removedFrom: number }>;
+  getTagUsage(id: string): { events: number };
+  suggestTags(text: string, limit?: number): Tag[];
 
   // Event tags
   listEventTags(eventId: string): EventTagLink[];
-  addEventTag(eventId: string, reference: TagReference): Promise<AddTagsResult>;
+  addEventTag(eventId: string, reference: TagReference): Promise<AddTagResult>;
   removeEventTag(eventId: string, tagId: string): Promise<EventTagLink>;
+  /** Undo of a removal. Restores the original link. */
   restoreEventTag(link: EventTagLink): Promise<void>;
   /** Any of match only (FR 13). */
   getTaggedEventIds(tagIds: string[]): string[];
-
-  // Risk review
-  getRiskReview(assetId: string): RiskReview | undefined;
-  saveRiskReview(assetId: string, level: RiskLevel, note?: string, acknowledged?: boolean): Promise<RiskReview>;
-  listRiskHistory(assetId: string): RiskReview[];
 
   // Audit
   listAudit(filter?: AuditFilter): AuditEntry[];
@@ -279,7 +192,6 @@ export interface TagsApi {
   resetToSeed(): void;
   setRole(role: UserRole, actorName: string): void;
   injectFailure(kind: FailureKind): void;
-  simulateDeviceDetection(assetId: string, tagId: string): Promise<'added' | 'updated'>;
   runConnectionChecks(): Promise<ConnectionCheckResult[]>;
   exportJson(): string;
   importJson(text: string): void;

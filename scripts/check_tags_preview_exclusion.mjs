@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 // Strings that only exist in the local tags and assets adapters and their seeds.
 // If any appears in the production bundle, the prototype data leaked.
-const markers = ['tag_fence_damage', 'audit_seed_', 'Repeated monkey activity near the cable.', 'Detection can only use an existing active tag.', 'BRA-KLG 144C_J_A', 'BIG_NEPS_JNT_DATA'];
+const tagMarkers = ['water ingress', 'audit_seed_', 'loose cover', 'Choose at least two tags to merge.', 'This tag is no longer on the event.'];
+const markers = [...tagMarkers, 'KLG 144C_J_A', 'BIG_NEPS_JNT_DATA'];
 const directory = fileURLToPath(new URL('../dist/assets/', import.meta.url));
 const bundle = readdirSync(directory)
   .filter((name) => name.endsWith('.js'))

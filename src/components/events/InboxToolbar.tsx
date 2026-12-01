@@ -906,7 +906,6 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
 
         {tagsPreview && (
           <TagFilter
-            place="Event"
             key={tagFilterKey ?? 'tag-filter'}
             defaultOpen={tagFilterKey !== null}
             selected={tagFilterIds}
@@ -1156,7 +1155,7 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({
             {tagsPreview && (
               <div>
                 <h4 className="font-semibold text-foreground mb-2">Tags</h4>
-                <TagFilterPanel place="Event" selected={tagFilterIds} onChange={setTagFilter} counts={tagCounts} />
+                <TagFilterPanel selected={tagFilterIds} onChange={setTagFilter} counts={tagCounts} />
               </div>
             )}
           </div>

@@ -19,7 +19,6 @@ export function TagPicker({
 }) {
   return (
     <TagCombobox
-      scope="event"
       noun="event"
       label="Add a tag to this event"
       excludeIds={assignedIds}

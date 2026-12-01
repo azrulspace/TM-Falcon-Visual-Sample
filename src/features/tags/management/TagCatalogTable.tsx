@@ -8,7 +8,6 @@ import { useToast } from '@/contexts/ToastContext';
 import { useUiMode } from '@/hooks/useUiMode';
 import { formatAbsoluteMYT } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
-import { TAG_CFG, TAG_SCOPE_WORDS, type TagPlace } from '../config';
 import { useCan, useTagState } from '../hooks';
 import { useSiteTagIds, useSites } from '@/features/sites/hooks';
 import { SiteFilterSelect } from '@/features/sites/SiteFilter';
@@ -16,19 +15,17 @@ import { UnknownSiteNotice } from '@/features/sites/SiteNotices';
 import { tagErrorMessage } from '../rules';
 import { tagsApi } from '../store';
 import { TagRelativeTime } from '../TagRelativeTime';
-import { TagScopeChips } from '../TagScopeParts';
 import { TagStatusBadge } from '../TagStatusBadge';
 import { TagUsageLink } from '../TagUsageLink';
 import type { TagRow, TagSortKey, TagSource, TagStatus } from '../types';
 import { PlainHeader, SortHeader, TableEmpty, TableError, TableLoading, TablePagination, tagFieldClass } from './TableParts';
 
-export type CatalogAction = 'create' | 'rename' | 'scope' | 'merge' | 'deactivate' | 'delete';
+export type CatalogAction = 'create' | 'rename' | 'merge' | 'deactivate' | 'delete';
 
 export interface CatalogQuery {
   q: string;
   source: TagSource | '';
   status: TagStatus | '';
-  scope: TagPlace | '';
   /** Site register id (optional filter, tags used on that site). */
   site: string;
   sort: TagSortKey;
@@ -37,7 +34,7 @@ export interface CatalogQuery {
   size: number;
 }
 
-const SOURCES: TagSource[] = ['Starting list', 'User created', 'Device detected'];
+const SOURCES: TagSource[] = ['Starting list', 'User created'];
 
 function SearchField({ value, onCommit }: { value: string; onCommit: (value: string) => void }) {
   const [text, setText] = useState(value);
@@ -106,12 +103,12 @@ export function TagCatalogTable({
     () =>
       tagsApi.listTags(
         query.q,
-        { source: query.source || undefined, status: query.status || undefined, scope: query.scope || undefined },
+        { source: query.source || undefined, status: query.status || undefined },
         { key: query.sort, direction: query.dir },
       ),
     // The document identity changes on every write, so the list refreshes everywhere at once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [doc, query.q, query.source, query.status, query.scope, query.sort, query.dir],
+    [doc, query.q, query.source, query.status, query.sort, query.dir],
   );
   const { sites } = useSites();
   const siteMissing = Boolean(query.site) && !sites.some((site) => site.id === query.site);
@@ -123,8 +120,7 @@ export function TagCatalogTable({
   const rows = matching.slice((page - 1) * query.size, page * query.size);
   const liveIds = new Set(matching.map((row) => row.id));
   const selection = selected.filter((id) => liveIds.has(id));
-  const filtered = Boolean(query.q || query.source || query.status || query.scope || siteTagIds);
-  const showPending = TAG_CFG.approvalRequiredForNewFreeTextTags || doc.tags.some((tag) => tag.status === 'Pending');
+  const filtered = Boolean(query.q || query.source || query.status || siteTagIds);
 
   const sortBy = (field: TagSortKey) =>
     onQuery({ sort: field, dir: query.sort === field && query.dir === 'asc' ? 'desc' : 'asc' });
@@ -133,16 +129,6 @@ export function TagCatalogTable({
     try {
       await tagsApi.setTagStatus(row.id, 'Active');
       addToast('success', `Reactivated ${row.name}.`);
-    } catch (error) {
-      addToast('error', tagErrorMessage(error));
-    }
-  };
-
-  const decide = async (row: TagRow, approve: boolean) => {
-    try {
-      if (approve) await tagsApi.approveTag(row.id);
-      else await tagsApi.rejectTag(row.id);
-      addToast('success', approve ? `Approved ${row.name}.` : `Rejected ${row.name}.`);
     } catch (error) {
       addToast('error', tagErrorMessage(error));
     }
@@ -165,19 +151,10 @@ export function TagCatalogTable({
           <option value="">All statuses</option>
           <option>Active</option>
           <option>Inactive</option>
-          {showPending && <option>Pending</option>}
-        </select>
-        <select aria-label="Used on" value={query.scope} onChange={(event) => onQuery({ scope: event.target.value })} className={tagFieldClass}>
-          <option value="">All scopes</option>
-          {TAG_CFG.tagScopes.map((place) => (
-            <option key={place} value={place}>
-              {TAG_SCOPE_WORDS[place].label}
-            </option>
-          ))}
         </select>
         <SiteFilterSelect value={siteMissing ? undefined : query.site || undefined} onChange={(id) => onQuery({ site: id ?? '' })} className="w-auto" />
         {filtered && (
-          <Button variant="ghost" size="sm" className="h-8 px-2.5 text-xs" onClick={() => onQuery({ q: '', source: '', status: '', scope: '', site: '' })}>
+          <Button variant="ghost" size="sm" className="h-8 px-2.5 text-xs" onClick={() => onQuery({ q: '', source: '', status: '', site: '' })}>
             Clear filters
           </Button>
         )}
@@ -227,7 +204,7 @@ export function TagCatalogTable({
             icon={<SearchX className="size-5" />}
             title="No tags match your search."
             action={
-              <Button size="sm" variant="outline" className="h-8 px-3 text-xs" onClick={() => onQuery({ q: '', source: '', status: '', scope: '', site: '' })}>
+              <Button size="sm" variant="outline" className="h-8 px-3 text-xs" onClick={() => onQuery({ q: '', source: '', status: '', site: '' })}>
                 Clear filters
               </Button>
             }
@@ -253,7 +230,6 @@ export function TagCatalogTable({
                     )}
                     <SortHeader label="Name" field="name" sortKey={query.sort} direction={query.dir} onSort={sortBy} className="pl-4" />
                     <SortHeader label="Source" field="source" sortKey={query.sort} direction={query.dir} onSort={sortBy} />
-                    <SortHeader label="Used on" field="scopes" sortKey={query.sort} direction={query.dir} onSort={sortBy} />
                     <SortHeader label="Events" field="events" sortKey={query.sort} direction={query.dir} onSort={sortBy} />
                     <SortHeader label="Status" field="status" sortKey={query.sort} direction={query.dir} onSort={sortBy} />
                     <SortHeader label="Last changed" field="updated" sortKey={query.sort} direction={query.dir} onSort={sortBy} />
@@ -282,9 +258,6 @@ export function TagCatalogTable({
                         <td className="px-2 py-2 pl-4 text-sm font-semibold text-foreground">{row.name}</td>
                         <td className="px-2 py-2 text-muted-foreground">{row.source}</td>
                         <td className="px-2 py-2">
-                          <TagScopeChips scopes={row.scopes} />
-                        </td>
-                        <td className="px-2 py-2">
                           <TagUsageLink tagId={row.id} tagName={row.name} count={row.eventCount} />
                         </td>
                         <td className="px-2 py-2">
@@ -308,24 +281,14 @@ export function TagCatalogTable({
                               <MoreHorizontal className="size-4" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-52 text-xs">
-                              {canManage && row.status === 'Pending' && (
-                                <>
-                                  <DropdownMenuItem onClick={() => decide(row, true)}>Approve</DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => decide(row, false)}>Reject</DropdownMenuItem>
-                                  <DropdownMenuSeparator />
-                                </>
-                              )}
                               {canManage && (
                                 <>
                                   <DropdownMenuItem onClick={() => onAction('rename', [row.id])}>Rename</DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => onAction('scope', [row.id])}>Change where it is used</DropdownMenuItem>
                                   <DropdownMenuItem onClick={() => onAction('merge', [row.id])}>Merge into another tag</DropdownMenuItem>
                                   {row.status === 'Inactive' ? (
                                     <DropdownMenuItem onClick={() => reactivate(row)}>Reactivate</DropdownMenuItem>
                                   ) : (
-                                    <DropdownMenuItem disabled={row.status === 'Pending'} onClick={() => onAction('deactivate', [row.id])}>
-                                      Deactivate
-                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => onAction('deactivate', [row.id])}>Deactivate</DropdownMenuItem>
                                   )}
                                   <DropdownMenuItem onClick={() => onAction('delete', [row.id])}>Delete</DropdownMenuItem>
                                   <DropdownMenuSeparator />

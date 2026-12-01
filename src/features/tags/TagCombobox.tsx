@@ -1,19 +1,19 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { TAG_CFG, TAG_MESSAGES, TAG_SCOPE_WORDS } from './config';
+import { TAG_CFG, TAG_MESSAGES } from './config';
 import { useTags } from './hooks';
-import { normalizeTagName, placeOf, tagNameKey, usedOn } from './rules';
+import { normalizeTagName, tagNameKey } from './rules';
 import { tagsApi } from './store';
-import type { PickerTarget, Tag, TagReference } from './types';
+import type { Tag, TagReference } from './types';
 
-/** `widen` is an existing tag that is not used in this place yet. Picking it adds the place. */
-export type TagPick = { kind: 'tag'; tag: Tag } | { kind: 'widen'; tag: Tag } | { kind: 'create'; name: string };
+/** An existing tag, or a new name that creates a tag at once (FR 4). */
+export type TagPick = { kind: 'tag'; tag: Tag } | { kind: 'create'; name: string };
 
 export const pickName = (pick: TagPick) => (pick.kind === 'create' ? pick.name : pick.tag.name);
 
 /** What the adapter is asked to add for a pick. */
-export const pickReference = (pick: TagPick): TagReference => (pick.kind === 'create' ? pick.name : pick.kind === 'widen' ? { widen: pick.tag.id } : pick.tag.id);
+export const pickReference = (pick: TagPick): TagReference => (pick.kind === 'create' ? pick.name : pick.tag.id);
 
 interface Option {
   id: string;
@@ -40,7 +40,6 @@ function Highlight({ text, query }: { text: string; query: string }) {
  * Arrow keys move, Enter picks, Escape closes. Backspace on an empty field never removes tags.
  */
 export function TagCombobox({
-  scope,
   noun,
   excludeIds,
   onPick,
@@ -52,7 +51,6 @@ export function TagCombobox({
   disabled,
   inputId,
 }: {
-  scope: PickerTarget;
   noun: 'event';
   excludeIds: string[];
   /** Return false to keep the typed text, for example when a save failed. */
@@ -79,28 +77,23 @@ export function TagCombobox({
   const normalized = normalizeTagName(text);
   const key = tagNameKey(text);
   const exact = key ? tags.find((tag) => tag.nameKey === key) : undefined;
-  const place = placeOf(scope);
-  const words = TAG_SCOPE_WORDS[place];
-  const widenable = exact && exact.status === 'Active' && !usedOn(exact, place) ? exact : undefined;
 
   const options = useMemo<Option[]>(() => {
     const excluded = new Set(excludeIds);
     // Ask for extra rows so the visible list still holds the limit after excluding chosen tags.
-    const pool = tagsApi.suggestTags(normalized, scope, TAG_CFG.suggestionLimit + excluded.size);
+    const pool = tagsApi.suggestTags(normalized, TAG_CFG.suggestionLimit + excluded.size);
     const suggestions = pool
       .filter((tag) => !excluded.has(tag.id))
       .slice(0, TAG_CFG.suggestionLimit)
       .sort((a, b) => Number(b.nameKey === key) - Number(a.nameKey === key));
     const list: Option[] = suggestions.map((tag) => ({ id: tag.id, pick: { kind: 'tag', tag }, label: tag.name }));
-    // An exact name that is used elsewhere can be allowed here too. It leads the list.
-    if (widenable) list.unshift({ id: widenable.id, pick: { kind: 'widen', tag: widenable }, label: `Use "${widenable.name}" on ${words.many} too` });
     if (allowCreate && normalized && !exact && normalized.length <= TAG_CFG.nameMaxLength) {
-      list.push({ id: `create:${key}`, pick: { kind: 'create', name: normalized }, label: `Create "${normalized}" for ${words.many} only` });
+      list.push({ id: `create:${key}`, pick: { kind: 'create', name: normalized }, label: `Create "${normalized}"` });
     }
     return list;
     // doc identity changes on every write, so suggestions refresh at once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, normalized, key, scope, excludeIds.join('|'), allowCreate, exact]);
+  }, [doc, normalized, key, excludeIds.join('|'), allowCreate, exact]);
 
   const passiveNotice = (() => {
     if (!normalized) return '';

@@ -4,14 +4,12 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
-import { TAG_MESSAGES, type TagPlace } from './config';
+import { TAG_MESSAGES } from './config';
 import { useTags } from './hooks';
-import { tagNameKey, usedOn } from './rules';
+import { tagNameKey } from './rules';
 import type { Tag } from './types';
 
 interface TagFilterProps {
-  /** Only tags used in this place are listed. */
-  place: TagPlace;
   selected: string[];
   onChange: (ids: string[]) => void;
   /** Optional number of items per tag in the current scope. */
@@ -21,12 +19,12 @@ interface TagFilterProps {
 }
 
 /** The searchable checkbox list. Used inside the popover, or inline inside another panel. */
-export function TagFilterPanel({ place, selected, onChange, counts }: TagFilterProps) {
+export function TagFilterPanel({ selected, onChange, counts }: TagFilterProps) {
   const { tags } = useTags();
   const { isTablet } = useUiMode();
   const [search, setSearch] = useState('');
   const options = tags
-    .filter((tag) => tag.status !== 'Pending' && usedOn(tag, place) && tag.nameKey.includes(tagNameKey(search)))
+    .filter((tag) => tag.nameKey.includes(tagNameKey(search)))
     .sort((a, b) => Number(a.status === 'Inactive') - Number(b.status === 'Inactive') || a.nameKey.localeCompare(b.nameKey));
   const toggle = (tag: Tag) => onChange(selected.includes(tag.id) ? selected.filter((id) => id !== tag.id) : [...selected, tag.id]);
 
@@ -69,7 +67,7 @@ export function TagFilterPanel({ place, selected, onChange, counts }: TagFilterP
  * Multi select tag filter of the Event inbox (FR 12 to FR 14). Lists active and inactive tags,
  * because events keep deactivated tags. Several tags match any of them.
  */
-export function TagFilter({ place, selected, onChange, counts, defaultOpen }: TagFilterProps) {
+export function TagFilter({ selected, onChange, counts, defaultOpen }: TagFilterProps) {
   const { tags } = useTags();
   const { isTablet } = useUiMode();
   const names = selected.flatMap((id) => tags.filter((tag) => tag.id === id).map((tag) => tag.name));
@@ -93,7 +91,7 @@ export function TagFilter({ place, selected, onChange, counts, defaultOpen }: Ta
         <ChevronDown className="size-3 opacity-60" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 border border-border bg-popover p-2 text-xs">
-        <TagFilterPanel place={place} selected={selected} onChange={onChange} counts={counts} />
+        <TagFilterPanel selected={selected} onChange={onChange} counts={counts} />
       </PopoverContent>
     </Popover>
   );

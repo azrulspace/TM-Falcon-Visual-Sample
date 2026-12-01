@@ -13,11 +13,12 @@ const free = 'EVT-0001';
 
 test('FR 1 to 4: suggestions, add existing, create new, existing name in any case', async () => {
   const api = make();
-  assert.ok(api.suggestTags('', 'event').length <= TAG_CFG.suggestionLimit);
+  assert.ok(api.suggestTags('').length <= TAG_CFG.suggestionLimit);
   await api.addEventTag(free, 'tag_theft');
   const created = await api.addEventTag(free, 'ladder');
-  assert.equal(created.created[0].source, 'User created');
-  assert.ok(api.suggestTags('ladd', 'event').some((tag) => tag.name === 'ladder'));
+  assert.equal(created.created, true);
+  assert.equal(created.tag.source, 'User created');
+  assert.ok(api.suggestTags('ladd').some((tag) => tag.name === 'ladder'));
   const count = api.getSnapshot().tags.length;
   await api.addEventTag(free, 'MONKEY');
   assert.equal(api.getSnapshot().tags.length, count);
@@ -26,7 +27,7 @@ test('FR 1 to 4: suggestions, add existing, create new, existing name in any cas
 test('FR 5, 9 and 10: duplicate, limit and deactivated tag add nothing', async () => {
   const api = make();
   await assert.rejects(api.addEventTag(SEED_EVENTS.monkey, 'Monkey'), { message: 'monkey is already on this event.' });
-  await api.addEventTag(SEED_EVENTS.nearLimit, 'crowd');
+  await api.addEventTag(SEED_EVENTS.nearLimit, 'loose cover');
   await assert.rejects(api.addEventTag(SEED_EVENTS.nearLimit, 'monkeys'), { message: TAG_MESSAGES.eventLimit });
   await assert.rejects(api.addEventTag(free, 'cctv PRESENT'), { message: TAG_MESSAGES.deactivated });
   assert.equal(api.listEventTags(free).length, 0);

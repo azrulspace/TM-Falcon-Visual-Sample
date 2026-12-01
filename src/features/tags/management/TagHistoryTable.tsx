@@ -4,12 +4,12 @@ import { Button } from '@/components/ui/button';
 import { formatAbsoluteMYT } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { useTagState } from '../hooks';
-import { AUDIT_ACTION_LABELS, describeTag, filterAudit, getTagById, isTombstone } from '../rules';
+import { AUDIT_ACTION_LABELS, describeTag, filterAudit, getTagById, isTombstone, plural } from '../rules';
 import { TagRelativeTime } from '../TagRelativeTime';
 import type { AuditAction, AuditEntry } from '../types';
 import { PlainHeader, TableEmpty, TableError, TableLoading, TablePagination, tagFieldClass } from './TableParts';
 
-const CATALOG_ACTIONS: AuditAction[] = ['tag.created', 'tag.renamed', 'tag.scope.changed', 'tag.merged', 'tag.deactivated', 'tag.reactivated', 'tag.deleted', 'tag.approved', 'tag.rejected'];
+const CATALOG_ACTIONS: AuditAction[] = ['tag.created', 'tag.renamed', 'tag.merged', 'tag.deactivated', 'tag.reactivated', 'tag.deleted'];
 
 export interface HistoryQuery {
   action: AuditAction | '';
@@ -57,10 +57,7 @@ export function TagHistoryTable({
   const filtered = Boolean(query.action || query.user || query.from || query.to || query.tag);
   const focusTag = query.tag ? getTagById(doc, query.tag) : undefined;
 
-  const mergeScope = (entry: AuditEntry) => {
-    const linked = doc.audit.filter((item) => item.mergeId === entry.mergeId);
-    return { assets: linked.filter((item) => item.assetId).length, events: linked.filter((item) => item.eventId).length };
-  };
+  const mergedEvents = (entry: AuditEntry) => doc.audit.filter((item) => item.mergeId === entry.mergeId && item.eventId).length;
 
   return (
     <div className="space-y-3">
@@ -140,7 +137,7 @@ export function TagHistoryTable({
                     const tag = entry.tagId ? getTagById(doc, entry.tagId) : undefined;
                     const isMerge = entry.action === 'tag.merged' && entry.mergeId;
                     const open = expanded === entry.id;
-                    const scope = isMerge ? mergeScope(entry) : null;
+                    const moved = isMerge ? mergedEvents(entry) : 0;
                     return (
                       <Fragment key={entry.id}>
                         <tr className="h-12 hover:bg-muted">
@@ -171,10 +168,10 @@ export function TagHistoryTable({
                           <td className="px-2 py-2">{entry.before || <Empty />}</td>
                           <td className="px-2 py-2">{entry.after || <Empty />}</td>
                         </tr>
-                        {isMerge && open && scope && (
+                        {isMerge && open && (
                           <tr id={`merge-${entry.id}`} className="bg-muted">
                             <td colSpan={6} className="px-4 py-3 text-muted-foreground">
-                              {scope.assets} {scope.assets === 1 ? 'asset' : 'assets'} and {scope.events} {scope.events === 1 ? 'event' : 'events'} moved to {entry.after}. Merge id{' '}
+                              {plural(moved, 'event')} moved to {entry.after}. Merge id{' '}
                               <span className="font-mono text-foreground">{entry.mergeId}</span>.
                             </td>
                           </tr>

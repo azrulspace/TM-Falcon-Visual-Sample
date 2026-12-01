@@ -1,30 +1,12 @@
 import { useId, useMemo, useState } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/contexts/ToastContext';
 import { cn } from '@/lib/utils';
-import { TAG_CFG, TAG_MESSAGES, TAG_SCOPE_WORDS, type TagPlace } from '../config';
+import { TAG_CFG, TAG_MESSAGES } from '../config';
 import { useTagState } from '../hooks';
-import {
-  blockedScopeRemovals,
-  findDuplicate,
-  formatScopes,
-  inUseMessage,
-  isTagsError,
-  mergeImpact,
-  normalizeTagName,
-  orderScopes,
-  scopeInUseMessage,
-  tagErrorMessage,
-  tagUsage,
-  tagUsageAll,
-  tagUsageHref,
-  validateTagName,
-  visibleTags,
-} from '../rules';
-import { TagScopeFields } from '../TagScopeParts';
+import { findDuplicate, inUseMessage, isTagsError, mergeImpact, normalizeTagName, plural, tagErrorMessage, tagUsage, validateTagName, visibleTags } from '../rules';
 import { tagsApi } from '../store';
 import { TagDialogContent } from '../TagDialogContent';
 import type { CatalogAction } from './TagCatalogTable';
@@ -93,8 +75,6 @@ function NameForm({
   const tag = tagId ? doc.tags.find((item) => item.id === tagId) : undefined;
   const [name, setName] = useState(tag?.name ?? '');
   const [touched, setTouched] = useState(false);
-  const [scopes, setScopes] = useState<TagPlace[]>([...TAG_CFG.tagScopes]);
-  const [submitted, setSubmitted] = useState(false);
   const save = useSave();
   const fieldId = useId();
   const live = visibleTags(doc);
@@ -106,11 +86,10 @@ function NameForm({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setTouched(true);
-    setSubmitted(true);
-    if (validation || (mode === 'create' && !scopes.length) || save.saving) return;
+    if (validation || save.saving) return;
     const ok = await save.run(async () => {
       if (mode === 'create') {
-        const created = await tagsApi.createTag(name, 'User created', scopes);
+        const created = await tagsApi.createTag(name, 'User created');
         addToast('success', `Created tag ${created.name}.`);
       } else if (tag) {
         const renamed = await tagsApi.renameTag(tag.id, name);
@@ -126,8 +105,8 @@ function NameForm({
         <DialogTitle>{mode === 'create' ? 'Create tag' : 'Rename tag'}</DialogTitle>
         <DialogDescription>
           {mode === 'create'
-            ? 'New tags are active at once and can be used on assets and events.'
-            : `This changes the name on ${usage?.assets ?? 0} assets and ${usage?.events ?? 0} events.`}
+            ? 'New tags are active at once and can be used on events.'
+            : `This changes the name on ${plural(usage?.events ?? 0, 'event')}.`}
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-1.5">
@@ -171,17 +150,6 @@ function NameForm({
           )}
         </p>
       </div>
-      {mode === 'create' && (
-        <TagScopeFields
-          id={`${fieldId}-scope`}
-          value={scopes}
-          onChange={(next) => {
-            setScopes(next);
-            save.reset();
-          }}
-          showError={submitted || scopes.length === 0}
-        />
-      )}
       <SaveError state={save} />
       <DialogFooter>
         <Button type="button" variant="outline" className="h-9 px-3.5 text-xs" onClick={onClose}>
@@ -195,66 +163,6 @@ function NameForm({
   );
 }
 
-/** "Change where it is used". A place the tag is still on cannot be removed. */
-function ScopeForm({ tagId, onClose }: { tagId: string; onClose: () => void }) {
-  const doc = useTagState();
-  const { addToast } = useToast();
-  const save = useSave();
-  const fieldId = useId();
-  const tag = doc.tags.find((item) => item.id === tagId);
-  const [scopes, setScopes] = useState<TagPlace[]>(() => tag?.scopes ?? []);
-  if (!tag) return null;
-  const blocked = blockedScopeRemovals(doc, tag.id, scopes);
-  const changed = formatScopes(scopes) !== formatScopes(tag.scopes);
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!changed || !scopes.length || blocked.length || save.saving) return;
-    const ok = await save.run(async () => {
-      await tagsApi.setTagScopes(tag.id, scopes);
-    });
-    if (ok) {
-      addToast('success', `${tag.name} can be used on ${formatScopes(scopes, 'and')}.`);
-      onClose();
-    }
-  };
-  return (
-    <form onSubmit={submit} className="space-y-4 text-xs" noValidate>
-      <DialogHeader>
-        <DialogTitle>Change where it is used</DialogTitle>
-        <DialogDescription className="text-xs text-foreground">
-          Pickers and filters offer {tag.name} only in the places you choose.
-        </DialogDescription>
-      </DialogHeader>
-      <TagScopeFields
-        id={fieldId}
-        value={scopes}
-        onChange={(next) => {
-          setScopes(next);
-          save.reset();
-        }}
-        showError
-      />
-      {blocked.map(({ place, count }) => (
-        <div key={place} role="alert" className="space-y-1.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-destructive">
-          <p>{scopeInUseMessage(tag.name, place, count)}</p>
-          <Link to={tagUsageHref(tag.id)} className="text-link underline hover:text-link-hover">
-            View the {TAG_SCOPE_WORDS[place].many} with {tag.name}
-          </Link>
-        </div>
-      ))}
-      <SaveError state={save} />
-      <DialogFooter>
-        <Button type="button" variant="outline" className="h-9 px-3.5 text-xs" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!changed || !scopes.length || blocked.length > 0 || save.saving} className="h-9 px-4 text-xs font-semibold">
-          {save.saving ? 'Saving' : save.retryable ? 'Retry' : 'Save changes'}
-        </Button>
-      </DialogFooter>
-    </form>
-  );
-}
-
 function MergeForm({ initialIds, onClose, onViewHistory }: { initialIds: string[]; onClose: () => void; onViewHistory: () => void }) {
   const doc = useTagState();
   const { addToast } = useToast();
@@ -262,10 +170,7 @@ function MergeForm({ initialIds, onClose, onViewHistory }: { initialIds: string[
   const live = useMemo(() => visibleTags(doc), [doc]);
   const [ids, setIds] = useState(initialIds);
   const selected = ids.flatMap((id) => live.filter((tag) => tag.id === id));
-  const usageOf = (id: string) => {
-    const usage = tagUsage(doc, id);
-    return usage.assets + usage.events;
-  };
+  const usageOf = (id: string) => tagUsage(doc, id).events;
   const defaultSurvivor = [...selected].sort((a, b) => usageOf(b.id) - usageOf(a.id))[0]?.id ?? '';
   const [chosen, setChosen] = useState('');
   const survivorId = selected.some((tag) => tag.id === chosen) ? chosen : defaultSurvivor;
@@ -289,7 +194,7 @@ function MergeForm({ initialIds, onClose, onViewHistory }: { initialIds: string[
     <div className="space-y-4 text-xs">
       <DialogHeader>
         <DialogTitle>Merge tags</DialogTitle>
-        <DialogDescription>Every asset and event using these tags moves to the tag you keep. The others are retired.</DialogDescription>
+        <DialogDescription>Every event using these tags moves to the tag you keep. The others are retired.</DialogDescription>
       </DialogHeader>
       {others.length > 0 && (
         <label className="block space-y-1.5">
@@ -312,14 +217,11 @@ function MergeForm({ initialIds, onClose, onViewHistory }: { initialIds: string[
         <fieldset className="space-y-1.5">
           <legend className="mb-1.5 font-semibold text-foreground">Tag to keep</legend>
           {selected.map((tag) => {
-            const usage = tagUsage(doc, tag.id);
             return (
               <label key={tag.id} className={cn('flex min-h-10 cursor-pointer items-center gap-2 rounded-md border px-3', survivorId === tag.id ? 'border-primary bg-primary/10' : 'border-border')}>
                 <input type="radio" name="merge-survivor" checked={survivorId === tag.id} onChange={() => setChosen(tag.id)} />
                 <span className="font-semibold text-foreground">{tag.name}</span>
-                <span className="text-muted-foreground">
-                  {usage.assets} assets, {usage.events} events
-                </span>
+                <span className="text-muted-foreground">{plural(usageOf(tag.id), 'event')}</span>
                 {ids.length > initialIds.length && !initialIds.includes(tag.id) && (
                   <button type="button" className="ml-auto text-muted-foreground hover:text-foreground" onClick={() => setIds((current) => current.filter((id) => id !== tag.id))}>
                     Remove
@@ -332,10 +234,7 @@ function MergeForm({ initialIds, onClose, onViewHistory }: { initialIds: string[
       )}
       {survivor && selected.length >= 2 && (
         <p className="rounded-lg border border-border bg-muted p-3 text-foreground" aria-live="polite">
-          {impact.assets} assets and {impact.events} events will use {survivor.name}. Assets or events that have more than one of these tags will show it once.
-          <span className="mt-1 block">
-            {survivor.name} can be used on {formatScopes(orderScopes(selected.flatMap((tag) => tag.scopes)), 'and')}.
-          </span>
+          {plural(impact.events, 'event')} will use {survivor.name}. Events that have more than one of these tags will show it once.
         </p>
       )}
       <SaveError state={save} />
@@ -370,7 +269,7 @@ function DeactivateForm({ tagId, onClose }: { tagId: string; onClose: () => void
     <div className="space-y-4 text-xs">
       <DialogHeader>
         <DialogTitle>Deactivate tag</DialogTitle>
-        <DialogDescription className="text-xs text-foreground">{tag.name} will no longer be suggested. Existing assets and events keep it.</DialogDescription>
+        <DialogDescription className="text-xs text-foreground">{tag.name} will no longer be suggested. Existing events keep it.</DialogDescription>
       </DialogHeader>
       <SaveError state={save} />
       <DialogFooter>
@@ -391,8 +290,9 @@ function DeleteForm({ tagId, onClose, onSwitch }: { tagId: string; onClose: () =
   const save = useSave();
   const tag = doc.tags.find((item) => item.id === tagId);
   if (!tag) return null;
-  const usage = tagUsageAll(doc, tag.id);
-  const blocked = (usage.assets > 0 || usage.events > 0) && !TAG_CFG.allowDeleteTagInUse;
+  const { events } = tagUsage(doc, tag.id);
+  const blocked = events > 0 && TAG_CFG.deleteInUseBehavior === 'block';
+  const removeFirst = events > 0 && TAG_CFG.deleteInUseBehavior === 'remove';
   const submit = async () => {
     const ok = await save.run(async () => {
       await tagsApi.deleteTag(tag.id);
@@ -407,7 +307,7 @@ function DeleteForm({ tagId, onClose, onSwitch }: { tagId: string; onClose: () =
       <DialogHeader>
         <DialogTitle>{blocked ? 'Tag in use' : 'Delete tag'}</DialogTitle>
         <DialogDescription className="text-xs text-foreground">
-          {blocked ? inUseMessage(tag.name, usage.assets, usage.events) : `Delete ${tag.name}? This cannot be undone.`}
+          {blocked ? inUseMessage(tag.name, events) : removeFirst ? `${tag.name} is used by ${plural(events, 'event')}. Deleting it removes it from those events. This cannot be undone.` : `Delete ${tag.name}? This cannot be undone.`}
         </DialogDescription>
       </DialogHeader>
       <SaveError state={save} />
@@ -432,7 +332,7 @@ function DeleteForm({ tagId, onClose, onSwitch }: { tagId: string; onClose: () =
               Cancel
             </Button>
             <Button type="button" variant="destructive" disabled={save.saving} className="h-9 px-4 text-xs font-semibold" onClick={submit}>
-              {save.saving ? 'Saving' : save.retryable ? 'Retry' : 'Delete tag'}
+              {save.saving ? 'Saving' : save.retryable ? 'Retry' : removeFirst ? `Remove from ${plural(events, 'event')} and delete` : 'Delete tag'}
             </Button>
           </>
         )}
@@ -466,7 +366,6 @@ export function TagManagementDialogs({
         <TagDialogContent finalFocus={returnFocus}>
           {action.action === 'create' && <NameForm key={action.key} mode="create" onClose={onClose} onFocusTag={onFocusTag} />}
           {action.action === 'rename' && <NameForm key={action.key} mode="rename" tagId={action.ids[0]} onClose={onClose} onFocusTag={onFocusTag} />}
-          {action.action === 'scope' && <ScopeForm key={action.key} tagId={action.ids[0]} onClose={onClose} />}
           {action.action === 'merge' && <MergeForm key={action.key} initialIds={action.ids} onClose={onClose} onViewHistory={onViewHistory} />}
           {action.action === 'deactivate' && <DeactivateForm key={action.key} tagId={action.ids[0]} onClose={onClose} />}
           {action.action === 'delete' && <DeleteForm key={action.key} tagId={action.ids[0]} onClose={onClose} onSwitch={onSwitch} />}

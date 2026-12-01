@@ -6,7 +6,6 @@ import { cn } from '@/lib/utils';
 import { useUiMode } from '@/hooks/useUiMode';
 import { useTagSites } from '@/features/sites/hooks';
 import { useCan, useTagUsage, useTags } from './hooks';
-import { formatScopes } from './rules';
 import { TagStatusBadge } from './TagStatusBadge';
 import { TagUsageLink } from './TagUsageLink';
 import type { EventTagLink } from './types';
@@ -63,7 +62,6 @@ export function TagChip({
           <span className="truncate" title={tag.name}>
             {tag.name}
           </span>
-          {tag.status === 'Pending' && <span className="text-muted-foreground">(pending)</span>}
           {saving && <Loader2 className="size-3 shrink-0 animate-spin text-muted-foreground" aria-label="Saving" />}
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 border border-border text-xs">
@@ -74,8 +72,6 @@ export function TagChip({
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
             <dt className="text-muted-foreground">Tag source</dt>
             <dd>{tag.source}</dd>
-            <dt className="text-muted-foreground">Used on</dt>
-            <dd>{formatScopes(tag.scopes)}</dd>
             {link && (
               <>
                 <dt className="text-muted-foreground">Added by</dt>
