@@ -15,10 +15,10 @@ check('site link asset tab', p.url().includes('/assets?siteId=') && (await main(
 await go(p, '/settings/sites'); await p.getByRole('link', { name: /15,658 cables on Bukit/ }).click(); await p.waitForTimeout(900);
 check('site link cable tab', p.url().includes('/cables?siteId=') && (await main(p)).includes('15,658 cables'), p.url());
 await go(p, '/settings/sites/site-tpg/edit', 1500);
-const tagged = (await main(p)).match(/Tagged assets:\s*([\d,]+) of ([\d,]+)/);
-check('tagged row', Boolean(tagged) && tagged[2] === '2,596', (await main(p)).slice(-300));
-await p.getByRole('link', { name: new RegExp(`${tagged?.[1]} of`) }).click(); await p.waitForTimeout(900);
-check('tagged link rows', (await main(p)).includes(`${tagged?.[1]} assets`), (await main(p)).match(/[\d,]+ assets?/)?.[0]);
+const tagged = (await main(p)).match(/Tagged events:\s*([\d,]+) of ([\d,]+)/);
+check('tagged events row', Boolean(tagged) && !(await main(p)).includes('Tagged assets'), (await main(p)).slice(-300));
+await p.getByRole('link', { name: new RegExp(`${tagged?.[1]} of`) }).click(); await p.waitForTimeout(1500);
+check('tagged link opens the inbox', p.url().includes('/events?') && p.url().includes('tags=any') && (await p.getByText('Has any tag').count()) === 1, p.url());
 // site delete blocked by derived counts
 await go(p, '/settings/sites'); await p.getByRole('button', { name: 'Delete site Bukit Raja' }).click(); await p.waitForTimeout(400);
 check('delete blocked', (await dialog(p).innerText()).includes('7,053 assets'), await dialog(p).innerText());
@@ -29,7 +29,7 @@ await go(p, '/assets/TGP_P001'); check('rename on detail', (await main(p)).inclu
 // asset map
 await go(p, '/assets/maps?feature=TPG_C001', 4000);
 let body = await p.locator('body').innerText();
-check('map asset inspector', body.includes('TPG_C001') && body.includes('Panglima Hub') && body.includes('Risk') && body.includes('High') && body.includes('monkey') && body.includes('As-Built / In Service'), body.slice(-900));
+check('map asset inspector', body.includes('TPG_C001') && body.includes('Panglima Hub') && body.includes('In Service') && !body.includes('Not reviewed') && !/\d+ of 20/.test(body), body.slice(-900));
 await p.getByRole('button', { name: /Open in Assets/ }).click(); await p.waitForTimeout(900);
 check('map to detail', p.url().endsWith('/assets/TGP_P001'), p.url());
 await go(p, '/assets/maps?feature=TPG_C001A_FD1', 4000); body = await p.locator('body').innerText();

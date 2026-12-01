@@ -28,7 +28,7 @@
     {
       "id": "5.2 keyboard opens New site with Name focused",
       "status": "PASS",
-      "note": "http://localhost:4190/settings/sites/new"
+      "note": "http://localhost:5191/settings/sites/new"
     },
     {
       "id": "5.2 empty messages",
@@ -146,24 +146,19 @@
       "note": "Banner and disabled fields."
     },
     {
-      "id": "S4 tagged assets row",
+      "id": "S4 tagged events row",
       "status": "PASS",
-      "note": "9 of 2,597, 9 rows."
+      "note": "Tagged events:\n19 of 258, 19 rows in the Event inbox."
     },
     {
       "id": "S5 popover sites",
       "status": "PASS",
-      "note": "Used in: Bukit Raja 3, Teluk Panglima Garang 13"
+      "note": "Used in: Teluk Panglima Garang 8"
     },
     {
       "id": "S6 Tag Management site filter",
       "status": "PASS",
       "note": "Bukit Raja 0 rows for monkeys, Teluk Panglima Garang lists it."
-    },
-    {
-      "id": "S1 site and tag filter on Assets",
-      "status": "PASS",
-      "note": "Default site 2 rows, Bukit Raja none."
     },
     {
       "id": "S2 site filter on Event inbox",
@@ -178,7 +173,7 @@
     {
       "id": "5.1 count links filter the lists",
       "status": "PASS",
-      "note": "http://localhost:4190/assets/inventory?siteId=site-unassigned"
+      "note": "http://localhost:5191/assets/inventory?siteId=site-unassigned"
     },
     {
       "id": "S13 grouping and window change the popup",
@@ -188,7 +183,7 @@
     {
       "id": "S10 moving the point keeps counts",
       "status": "PASS",
-      "note": "9 of 2,597"
+      "note": "19 of 258"
     },
     {
       "id": "S8 rename shows everywhere",
@@ -213,7 +208,7 @@
     {
       "id": "Run site checks",
       "status": "PASS",
-      "note": "Site checks: 14 passed, 0 failed, 0 skipped."
+      "note": "Site checks: 13 passed, 0 failed, 0 skipped."
     },
     {
       "id": "S11 reset updates the open page",
@@ -221,14 +216,14 @@
       "note": "Seed names are back."
     },
     {
-      "id": "S14 Operator has no access",
+      "id": "S14 Operator has no access to Sites",
       "status": "PASS",
-      "note": "access denied true, menu entries 0"
+      "note": "access denied true, Sites entries 0, Tag Management entries 1"
     },
     {
-      "id": "S14 Viewer has no access",
+      "id": "S14 Viewer has no access to Sites",
       "status": "PASS",
-      "note": "access denied true, menu entries 0"
+      "note": "access denied true, Sites entries 0, Tag Management entries 0"
     },
     {
       "id": "Map fallback keeps the fields usable",
@@ -237,13 +232,12 @@
     }
   ],
   "checks": [
-    "S1 | PASS | DATA | Assets list takes siteId and combines it with the tag filter | Site plus tag returns 5 poles, and a moved pole appears under Bukit Raja with monkey.",
     "S2 | PASS | DATA | Event inbox takes siteId and combines it with tags, risk level, status and search | 2 events match site, tag, High, New and search together.",
-    "S3 | PASS | DATA | Tagged assets of a site come from the tag links, zero without a tag layer | 9 tagged assets derived from links, zero without the tag layer.",
-    "S4 | PASS | UI | Edit page shows Tagged assets and links to the filtered list | The edit page shows Tagged assets and links to the Assets list filtered by site and any tag.",
+    "S3 | PASS | DATA | Tagged events of a site come from the tag links, zero without a tag layer | 19 tagged events derived from links, the inbox link lists the same rows, zero without the tag layer.",
+    "S4 | PASS | UI | Edit page shows Tagged events and links to the filtered Event inbox | The edit page shows Tagged events and links to the Event inbox filtered by site and any tag.",
     "S5 | PASS | UI | Tag popover shows the sites a tag is used in | The tag popover shows Used in with each site and its count.",
     "S6 | PASS | UI | Tag Management filters by site | Tag Management has a Site filter for tags used on that site.",
-    "S7 | PASS | UI | Settings shows Sites first and Tag Management below it, for allowed roles only | The Settings group lists Sites first and Tag Management below it. Operator and Viewer see neither.",
+    "S7 | PASS | UI | Settings shows Sites first and Tag Management below it, for allowed roles only | The Settings group lists Sites first and Tag Management below it. Operator sees Tag Management only, Viewer sees neither.",
     "S8 | PASS | DATA | Renaming a site changes its name everywhere at once | Pole records and every subscriber read the new name by site id.",
     "S9 | PASS | DATA | Deleting an empty site removes it, and its URL id reports that it no longer exists | Removed from every list, and the old URL id resolves as missing.",
     "S10 | PASS | DATA | Moving the centre point changes no counts, tags or events | Counts, tagged assets and events are unchanged after moving the point.",

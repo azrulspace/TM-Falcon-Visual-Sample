@@ -185,12 +185,11 @@ record('5.3 system site read only', (await page.getByText('System site. It canno
 
 // S4, S5, S6
 await open(page, '/settings/sites/site-tpg/edit');
-const taggedLink = page.getByRole('link', { name: /of 2,597/ });
-const taggedText = await taggedLink.innerText();
-await taggedLink.click();
-await settle(page, 1200);
+const taggedRow = (await page.locator('main').innerText()).match(/Tagged events:\s*([\d,]+) of ([\d,]+)/);
+await page.getByRole('link', { name: new RegExp(`^${taggedRow?.[1]} of`) }).click();
+await settle(page, 1500);
 const taggedRows = await page.locator('tbody tr').count();
-record('S4 tagged assets row', taggedRows === Number(taggedText.split(' ')[0]) && (await page.getByText('Has any tag').count()) === 1, `${taggedText}, ${taggedRows} rows.`);
+record('S4 tagged events row', Boolean(taggedRow) && taggedRows === Number(taggedRow[1]) && page.url().includes('tags=any') && (await page.getByText('Has any tag').count()) === 1, `${taggedRow?.[0]}, ${taggedRows} rows in the Event inbox.`);
 await open(page, '/events/EVT-0257');
 await page.getByRole('button', { name: /monkey.*Show tag details/ }).first().click();
 const usedIn = (await page.locator('[data-slot=popover-content]').innerText()).split('\n').find((line) => line.startsWith('Used in'));
@@ -202,11 +201,7 @@ await page.getByLabel('Site', { exact: true }).selectOption('site-tpg');
 await settle(page, 400);
 record('S6 Tag Management site filter', none === 0 && (await page.locator('[data-tag-row]').count()) > 0, `Bukit Raja ${none} rows for monkeys, Teluk Panglima Garang lists it.`);
 
-// S1, S2, S9
-await open(page, '/assets?siteId=site-tpg&tags=tag_monkeys');
-const siteTagRows = await page.locator('tbody tr').count();
-await open(page, '/assets?siteId=site-bukit-raja&tags=tag_monkeys');
-record('S1 site and tag filter on Assets', siteTagRows > 0 && (await page.getByText('No assets match your filters.').count()) === 1, `Default site ${siteTagRows} rows, Bukit Raja none.`);
+// S2, S9
 await open(page, '/events?siteId=site-tpg&tags=tag_monkey&priority=High&tab=new&q=monkey');
 const eventRows = await page.locator('tbody tr').count();
 await open(page, '/events?siteId=site-bukit-raja');
@@ -238,12 +233,13 @@ await page.screenshot({ path: `${out}/sites_popup.png` });
 
 // S8 and S10
 await open(page, '/settings/sites/site-tpg/edit');
-const usageBefore = await page.getByRole('link', { name: /of 2,597/ }).innerText();
+const taggedEvents = page.getByRole('link', { name: /^\d+ of \d+$/ });
+const usageBefore = await taggedEvents.innerText();
 await name.fill('Panglima Hub');
 await page.getByLabel('Latitude').fill('2.93');
 await saveButton.click();
 await settle(page, 900);
-record('S10 moving the point keeps counts', (await page.getByRole('link', { name: /of 2,597/ }).innerText()) === usageBefore, usageBefore);
+record('S10 moving the point keeps counts', (await taggedEvents.innerText()) === usageBefore, usageBefore);
 const header = (await page.locator('header').first().innerText()).includes('Panglima Hub');
 await open(page, '/assets?q=TPG_C001');
 const poles = (await page.locator('tbody').innerText()).includes('Panglima Hub');
@@ -298,7 +294,7 @@ await page.getByRole('button', { name: 'Run site checks' }).click();
 await page.waitForSelector('text=/Site checks: \\d+ passed/');
 const summary = await page.getByText(/Site checks: \d+ passed/).innerText();
 const checks = (await page.getByRole('list', { name: 'Site check results' }).locator('li').allInnerTexts()).map((text) => text.replace(/\n+/g, ' | '));
-record('Run site checks', summary.includes('0 failed') && checks.length === 14, summary);
+record('Run site checks', summary.includes('0 failed') && checks.length === 13, summary);
 await page.screenshot({ path: `${out}/sites_checks.png` });
 await page.keyboard.press('Escape');
 await settle(page, 300);
@@ -314,8 +310,11 @@ for (const role of ['Operator', 'Viewer']) {
   const deniedNew = (await other.page.getByText('You do not have access to this page.').count()) === 1;
   await other.page.keyboard.press('Meta+k');
   await settle(other.page, 400);
-  const listed = (await other.page.getByRole('option', { name: /^Sites/ }).count()) + (await other.page.getByRole('option', { name: /^Tag Management/ }).count());
-  record(`S14 ${role} has no access`, denied && deniedNew && listed === 0, `access denied ${denied}, menu entries ${listed}`);
+  const listed = await other.page.getByRole('option', { name: /^Sites/ }).count();
+  // Tag Management is open to Admin and Operator (TFV 334), so only a Viewer must not see it.
+  const tagEntry = await other.page.getByRole('option', { name: /^Tag Management/ }).count();
+  const tagOk = role === 'Operator' ? tagEntry > 0 : tagEntry === 0;
+  record(`S14 ${role} has no access to Sites`, denied && deniedNew && listed === 0 && tagOk, `access denied ${denied}, Sites entries ${listed}, Tag Management entries ${tagEntry}`);
   await other.context.close();
 }
 

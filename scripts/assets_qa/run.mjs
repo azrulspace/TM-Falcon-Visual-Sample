@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-const walks = ['asset_tab', 'cable_tab', 'second_tab', 'protection', 'categories', 'feature_states', 'import', 'asset_tags', 'asset_detail', 'connections', 'prototype_tools', 'keyboard'];
+const walks = ['asset_tab', 'cable_tab', 'second_tab', 'protection', 'categories', 'feature_states', 'import', 'asset_detail', 'connections', 'prototype_tools', 'keyboard'];
 const results = [];
 for (const walk of walks) {
   const run = spawnSync(process.execPath, [fileURLToPath(new URL(`./${walk}.mjs`, import.meta.url))], { encoding: 'utf8', env: process.env });

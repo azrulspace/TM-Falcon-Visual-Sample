@@ -42,14 +42,8 @@
     "completed": true
   },
   {
-    "walk": "asset_tags",
-    "passed": 21,
-    "failed": [],
-    "completed": true
-  },
-  {
     "walk": "asset_detail",
-    "passed": 14,
+    "passed": 8,
     "failed": [],
     "completed": true
   },
@@ -61,13 +55,13 @@
   },
   {
     "walk": "prototype_tools",
-    "passed": 6,
+    "passed": 4,
     "failed": [],
     "completed": true
   },
   {
     "walk": "keyboard",
-    "passed": 9,
+    "passed": 8,
     "failed": [],
     "completed": true
   }
