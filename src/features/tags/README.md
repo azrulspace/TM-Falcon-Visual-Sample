@@ -4,7 +4,7 @@ Shared tag layer for TM FALCON (shared contract version 2). Front end only: ever
 
 ## Run it
 
-`npm run dev` turns the local adapter on. Data is saved in this browser under `falcon.tags.v1` (localStorage) and a second tab updates on its own. Start with `VITE_TAGS_PREVIEW=false npm run dev` to see the production behaviour (read only, "Not available yet"). Production builds never bundle the local adapter or the seed; `npm run build` checks this.
+`npm run dev` turns the local adapter on. Data is saved in this browser under `falcon.tags.v1` (localStorage) and a second tab updates on its own. Start with `VITE_TAGS_PREVIEW=false npm run dev` to see the production behaviour (read only, "Not available yet"). `npm run build` never bundles the local adapter or the seed and checks this. `npm run build:demo` (mode `demo`, set in `.env.demo`) includes the prototype data of tags, sites and assets and checks that it is there. Vercel runs the demo build (`vercel.json`), so the public site works like `npm run dev`, with each visitor's changes saved in their own browser.
 
 Open the user menu, then **Prototype tools**, to switch role (Admin, Operator, Viewer), reset to the seed, inject a failure, conflict or slow network, simulate a device detection, export or import the JSON, read the storage status and run the connection checks.
 

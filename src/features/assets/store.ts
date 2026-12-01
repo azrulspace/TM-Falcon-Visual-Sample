@@ -1,6 +1,6 @@
 /**
- * The single AssetsApi instance. Development builds use the local adapter in this browser
- * (turn off with VITE_ASSETS_PREVIEW=false). Production builds use the read only adapter.
+ * The single AssetsApi instance. Development and the demo build use the local adapter in this browser
+ * (turn off with VITE_ASSETS_PREVIEW=false). Other builds use the read only adapter.
  */
 import { useSyncExternalStore } from 'react';
 import { createBrowserTextStorage } from '@/lib/jsonStorage';
@@ -13,7 +13,7 @@ import { cachedCounts } from './rules';
 import { readOnlyAssetsApi } from './readOnly';
 import type { AssetsApi, AssetsSnapshot } from './types';
 
-export const assetsPreview = import.meta.env.DEV && import.meta.env.VITE_ASSETS_PREVIEW !== 'false';
+export const assetsPreview = (import.meta.env.DEV || import.meta.env.VITE_DEMO_DATA === 'true') && import.meta.env.VITE_ASSETS_PREVIEW !== 'false';
 
 export const assetsApi: AssetsApi = assetsPreview
   ? createLocalAssetsAdapter({

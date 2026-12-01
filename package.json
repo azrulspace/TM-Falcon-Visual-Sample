@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/check_tags_preview_exclusion.mjs",
+    "build:demo": "tsc -b && vite build --mode demo && node scripts/check_tags_preview_exclusion.mjs --included",
     "lint": "oxlint",
     "test": "node --test src/test/*.test.ts",
     "preview": "vite preview"

@@ -1,6 +1,6 @@
 /**
- * The single SitesApi instance. Development builds use the local adapter in this browser
- * (turn off with VITE_SITES_PREVIEW=false). Production builds use the read only adapter.
+ * The single SitesApi instance. Development and the demo build use the local adapter in this browser
+ * (turn off with VITE_SITES_PREVIEW=false). Other builds use the read only adapter.
  */
 import { useSyncExternalStore } from 'react';
 import { createBrowserTextStorage } from '@/lib/jsonStorage';
@@ -19,7 +19,7 @@ export function provideRecordCounts(counts: RecordCounts) {
   recordCounts = counts;
 }
 
-export const sitesPreview = import.meta.env.DEV && import.meta.env.VITE_SITES_PREVIEW !== 'false';
+export const sitesPreview = (import.meta.env.DEV || import.meta.env.VITE_DEMO_DATA === 'true') && import.meta.env.VITE_SITES_PREVIEW !== 'false';
 
 export const sitesApi: SitesApi = sitesPreview
   ? createLocalSitesAdapter({
