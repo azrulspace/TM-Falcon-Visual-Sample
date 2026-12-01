@@ -294,11 +294,12 @@ function DeleteForm({ tagId, onClose, onSwitch }: { tagId: string; onClose: () =
   const blocked = events > 0 && TAG_CFG.deleteInUseBehavior === 'block';
   const removeFirst = events > 0 && TAG_CFG.deleteInUseBehavior === 'remove';
   const submit = async () => {
+    let removedFrom = 0;
     const ok = await save.run(async () => {
-      await tagsApi.deleteTag(tag.id);
+      ({ removedFrom } = await tagsApi.deleteTag(tag.id));
     });
     if (ok) {
-      addToast('success', `Deleted ${tag.name}.`);
+      addToast('success', removedFrom ? `Removed ${tag.name} from ${plural(removedFrom, 'event')} and deleted it.` : `Deleted ${tag.name}.`);
       onClose();
     }
   };
@@ -307,9 +308,17 @@ function DeleteForm({ tagId, onClose, onSwitch }: { tagId: string; onClose: () =
       <DialogHeader>
         <DialogTitle>{blocked ? 'Tag in use' : 'Delete tag'}</DialogTitle>
         <DialogDescription className="text-xs text-foreground">
-          {blocked ? inUseMessage(tag.name, events) : removeFirst ? `${tag.name} is used by ${plural(events, 'event')}. Deleting it removes it from those events. This cannot be undone.` : `Delete ${tag.name}? This cannot be undone.`}
+          {blocked ? inUseMessage(tag.name, events) : `Delete ${tag.name}? This cannot be undone.`}
         </DialogDescription>
       </DialogHeader>
+      {removeFirst && (
+        <div role="alert" className="flex items-start gap-2 rounded-lg border border-status-warning-border bg-status-warning-tint px-3 py-2 text-status-warning">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <p>
+            {tag.name} is used by {plural(events, 'event')}. Deleting it removes it from every one of them, and their history keeps a removal line.
+          </p>
+        </div>
+      )}
       <SaveError state={save} />
       <DialogFooter>
         {blocked ? (

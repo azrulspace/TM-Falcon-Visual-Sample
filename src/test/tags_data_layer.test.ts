@@ -206,3 +206,36 @@ test('every connection check passes on an isolated copy', async () => {
   assert.deepEqual(rows.filter((row) => row.status === 'FAIL').map((row) => `${row.id} ${row.reason}`), []);
   assert.equal(storage.read(), before);
 });
+
+test('delete in use with the "remove" rule takes the tag off every event first', async () => {
+  const config = TAG_CFG as { deleteInUseBehavior: 'block' | 'remove' };
+  config.deleteInUseBehavior = 'remove';
+  try {
+    const { api } = fresh();
+    const monkey = byName(api, 'monkey');
+    const events = api.getTaggedEventIds([monkey.id]);
+    const result = await api.deleteTag(monkey.id);
+    assert.equal(result.removedFrom, events.length);
+    assert.equal(api.getTaggedEventIds([monkey.id]).length, 0);
+    assert.equal(api.getTag(monkey.id)?.status, 'Deleted');
+    for (const eventId of events) assert.ok(api.listAudit({ eventId }).some((entry) => entry.action === 'event.tag.removed' && entry.tagId === monkey.id), eventId);
+    assert.equal(api.listAudit({ tagId: monkey.id }).find((entry) => entry.action === 'tag.deleted')?.events, events.length);
+  } finally {
+    config.deleteInUseBehavior = 'block';
+  }
+});
+
+test('Tag Management rules: rename and merge copy counts, create appears in suggestions at once', async () => {
+  const { api } = fresh();
+  const created = await api.createTag('nest box');
+  assert.equal(created.source, 'User created');
+  assert.equal(created.status, 'Active');
+  assert.ok(api.suggestTags('nest').some((tag) => tag.id === created.id));
+  assert.equal(await code(api.createTag('NEST BOX')), 'duplicate');
+  assert.equal(await code(api.createTag('x'.repeat(41))), 'validation');
+  assert.equal(await code(api.createTag('   ')), 'validation');
+  api.setRole('Operator', 'Operator (sample)');
+  const merged = await api.mergeTags(['tag_monkeys', 'tag_monkey', 'tag_theft'], 'tag_monkey');
+  assert.ok(merged.events > 0);
+  assert.equal(api.listAudit({ tagId: 'tag_theft' }).find((entry) => entry.action === 'tag.merged')?.actor, 'Operator (sample)');
+});
