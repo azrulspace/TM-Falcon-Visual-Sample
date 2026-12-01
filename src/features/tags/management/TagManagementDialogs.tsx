@@ -9,6 +9,7 @@ import { useTagState } from '../hooks';
 import { findDuplicate, inUseMessage, isTagsError, mergeImpact, normalizeTagName, plural, tagErrorMessage, tagUsage, validateTagName, visibleTags } from '../rules';
 import { tagsApi } from '../store';
 import { TagDialogContent } from '../TagDialogContent';
+import { openTagEvents } from '../tagEventsRequest';
 import type { CatalogAction } from './TagCatalogTable';
 
 interface SaveState {
@@ -308,7 +309,23 @@ function DeleteForm({ tagId, onClose, onSwitch }: { tagId: string; onClose: () =
       <DialogHeader>
         <DialogTitle>{blocked ? 'Tag in use' : 'Delete tag'}</DialogTitle>
         <DialogDescription className="text-xs text-foreground">
-          {blocked ? inUseMessage(tag.name, events) : `Delete ${tag.name}? This cannot be undone.`}
+          {blocked ? (
+            <>
+              {inUseMessage(tag.name, events)}{' '}
+              <button
+                type="button"
+                className="cursor-pointer rounded text-link underline hover:text-link-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                onClick={() => {
+                  onClose();
+                  openTagEvents(tag.id, () => document.getElementById(`tag-actions-${tag.id}`));
+                }}
+              >
+                View events
+              </button>
+            </>
+          ) : (
+            `Delete ${tag.name}? This cannot be undone.`
+          )}
         </DialogDescription>
       </DialogHeader>
       {removeFirst && (

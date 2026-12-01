@@ -9,8 +9,8 @@ export interface UiIntegration {
 }
 
 export const UI_INTEGRATIONS: Record<string, UiIntegration> = {
-  C8: { status: 'PASS', reason: 'The Events count in Tag Management opens the Event inbox with tags=<id>, with the same number of rows.' },
-  C12: { status: 'PASS', reason: 'TagChip opens a popover with status, source, the events count and, for Admin and Operator, Open in Tag Management.' },
+  C8: { status: 'PASS', reason: 'The Events count opens the events dialog. View opens the event and View all opens the Event inbox with tags=<id>.' },
+  C12: { status: 'PASS', reason: 'TagChip opens a popover with status, source, an events count that opens the events dialog and, for Admin and Operator, Open in Tag Management.' },
   C13: { status: 'PASS', reason: 'Prototype tools write through the adapter, and every page subscribes through hooks.' },
   C14: { status: 'PASS', reason: 'Saving, error with Retry and conflict with Reload states are shown in every tag dialog.' },
   C16: { status: 'PASS', reason: 'Global search lists tags and opens the events that use them.' },

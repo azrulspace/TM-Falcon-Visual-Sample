@@ -19,9 +19,99 @@
   },
   {
     "story": "TFV 334",
-    "id": "Events link",
+    "id": "Short list",
     "status": "PASS",
-    "note": "8 in Tag Management, 8 in the inbox."
+    "note": "No search and no Show 10 more."
+  },
+  {
+    "story": "TFV 334",
+    "id": "Count opens dialog",
+    "status": "PASS",
+    "note": "monkey 23 events tagged monkey Events with this tag, newest first. Showing 10 of 23 events. EVT-0257 41d ago Monkey near cable High In case View EVT-0253 32m ag"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog rows",
+    "status": "PASS",
+    "note": "first 10, all 23 of 23, sorted true, search true"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog row content",
+    "status": "PASS",
+    "note": "{\"thumb\":true,\"view\":\"/events/EVT-0257\",\"text\":\"EVT-0257\\n41d ago\\n\\nMonkey near cable\\n\\nHigh\\nIn case\\nView\",\"focusable\":true}"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog search",
+    "status": "PASS",
+    "note": "1 row for EVT-0253"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog keyboard",
+    "status": "PASS",
+    "note": "trapped true, focus View 23 events tagged monkey"
+  },
+  {
+    "story": "TFV 334",
+    "id": "View opens event",
+    "status": "PASS",
+    "note": "detail true, new tab true, back at http://localhost:5191/settings/tags"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Row Enter",
+    "status": "PASS",
+    "note": "http://localhost:5191/events/EVT-0252"
+  },
+  {
+    "story": "TFV 334",
+    "id": "View all",
+    "status": "PASS",
+    "note": "23 in the dialog, 23 in the inbox."
+  },
+  {
+    "story": "TFV 334",
+    "id": "Row menu",
+    "status": "PASS",
+    "note": "opened true, monkey 23 events tagged monkey Events with this tag, newest first. Showing 10 of 23 events. EVT-0257 41d ago Monkey near, focus Actions for monkey"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Delete blocked link",
+    "status": "PASS",
+    "note": "rows ok true, Tag in use monkey is used by 23 events and cannot be deleted. View events Close Deactivate instead Merge instead Close, focus Actions for monkey"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Popover event detail",
+    "status": "PASS",
+    "note": "opened true, focus monkey. Show tag details., url http://localhost:5191/events/EVT-0257"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Popover inbox",
+    "status": "PASS",
+    "note": "opened true, focus monkey. Show tag details., url http://localhost:5191/events?tags=tag_monkey"
+  },
+  {
+    "story": "TFV 334",
+    "id": "View all from inbox",
+    "status": "PASS",
+    "note": "23 of 23, http://localhost:5191/events?tags=tag_monkey"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Zero count",
+    "status": "PASS",
+    "note": "1 rows with a plain 0"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Inactive hint",
+    "status": "PASS",
+    "note": "CCTV present 2 events tagged CCTV present Inactive. Events keep this tag. Showing 2 of 2 events. EVT-0256 20m ago Monkey"
   },
   {
     "story": "TFV 334",
@@ -69,7 +159,7 @@
     "story": "TFV 334",
     "id": "AC 13",
     "status": "PASS",
-    "note": "Tag in use construction is used by 6 events and cannot be deleted. Close Deactivate instead Merge instead Close"
+    "note": "Tag in use construction is used by 6 events and cannot be deleted. View events Close Deactivate instead Merge instead Close"
   },
   {
     "story": "TFV 334",
@@ -141,7 +231,7 @@
     "story": "TFV 333",
     "id": "AC 11",
     "status": "PASS",
-    "note": "Event history Audit trail for EVT-0254, newest first All Risk Tags Tag added: drone Operator (sample), Dec 1, 2026, 11:57 AM MYT Tag added: theft Operator (samp"
+    "note": "Event history Audit trail for EVT-0254, newest first All Risk Tags Tag added: drone Operator (sample), Dec 1, 2026, 2:02 PM MYT Tag added: theft Operator (sampl"
   },
   {
     "story": "TFV 333",
@@ -219,7 +309,7 @@
     "story": "TFV 342",
     "id": "AC 4",
     "status": "PASS",
-    "note": "EVT-0256 · Monkey near cable Edge service Low (AI: High) Prototype: saved in this browser Updated at 10:57:54 am"
+    "note": "EVT-0256 · Monkey near cable Edge service Low (AI: High) Prototype: saved in this browser Updated at 01:03:12 pm"
   },
   {
     "story": "TFV 342",
@@ -243,7 +333,7 @@
     "story": "TFV 342",
     "id": "AC 8",
     "status": "PASS",
-    "note": "EVT-0113 · Camera fault Manual Medium (AI: not rated) Prototype: saved in this browser Updated at 10:58:08 am"
+    "note": "EVT-0113 · Camera fault Manual Medium (AI: not rated) Prototype: saved in this browser Updated at 01:03:26 pm"
   },
   {
     "story": "TFV 342",

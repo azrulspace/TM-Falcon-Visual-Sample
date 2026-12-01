@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, Pause, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -7,7 +8,7 @@ import { useUiMode } from '@/hooks/useUiMode';
 import { useTagSites } from '@/features/sites/hooks';
 import { useCan, useTagUsage, useTags } from './hooks';
 import { TagStatusBadge } from './TagStatusBadge';
-import { TagUsageLink } from './TagUsageLink';
+import { TagUsageButton } from './TagUsageButton';
 import type { EventTagLink } from './types';
 
 /**
@@ -19,12 +20,15 @@ export function TagChip({
   link,
   onRemove,
   saving = false,
+  eventsLink = true,
   className,
 }: {
   tagId: string;
   link?: EventTagLink;
   onRemove?: () => void;
   saving?: boolean;
+  /** False where the events of this tag are already listed, so the count is plain text. */
+  eventsLink?: boolean;
   className?: string;
 }) {
   const { getTag } = useTags();
@@ -32,6 +36,8 @@ export function TagChip({
   const usedIn = useTagSites(tagId);
   const canManage = useCan('tagmanagement.view');
   const { isTablet } = useUiMode();
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const tag = getTag(tagId);
   if (!tag) return null;
 
@@ -44,10 +50,11 @@ export function TagChip({
         className,
       )}
     >
-      <Popover>
+      <Popover open={detailsOpen} onOpenChange={setDetailsOpen}>
         <PopoverTrigger
           render={
             <button
+              ref={trigger}
               type="button"
               aria-label={`${tag.name}${tag.status === 'Inactive' ? ', inactive' : ''}. Show tag details.`}
               className={cn('inline-flex h-full min-w-0 items-center gap-1 rounded-full pl-2 outline-none focus-visible:ring-1 focus-visible:ring-primary', onRemove ? 'pr-1' : 'pr-2')}
@@ -82,7 +89,13 @@ export function TagChip({
             )}
           </dl>
           <p className="text-foreground">
-            Used on <TagUsageLink tagId={tag.id} tagName={tag.name} count={usage.events} /> {usage.events === 1 ? 'event' : 'events'}
+            Used on{' '}
+            {eventsLink ? (
+              <TagUsageButton tagId={tag.id} tagName={tag.name} count={usage.events} onOpen={() => setDetailsOpen(false)} returnFocus={() => trigger.current} />
+            ) : (
+              <span className="font-mono tabular-nums">{usage.events}</span>
+            )}{' '}
+            {usage.events === 1 ? 'event' : 'events'}
           </p>
           {usedIn.length > 0 && <p className="text-muted-foreground">Used in: {usedIn.map((site) => `${site.name} ${site.count}`).join(', ')}</p>}
           {tag.status === 'Inactive' && <p className="text-muted-foreground">This tag is deactivated. It is no longer suggested.</p>}

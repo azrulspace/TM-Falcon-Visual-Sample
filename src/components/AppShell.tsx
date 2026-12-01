@@ -46,6 +46,7 @@ import { assetsPreview } from '@/features/assets/store';
 import { sitesPreview } from '@/features/sites/store';
 import { tagsPreview } from '@/features/tags/store';
 import { PrototypeToolsSheet } from '@/features/tags/PrototypeToolsSheet';
+import { TagEventsDialog } from '@/features/tags/TagEventsDialog';
 import { OVERVIEW_Z_INDEX } from './overview/overviewLayers';
 
 export const AppShell = ({ children }: { children: React.ReactNode }) => {
@@ -717,6 +718,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
         {/* Global Search Dialog */}
         <GlobalSearchCommand open={searchOpen} onOpenChange={setSearchOpen} />
         {(tagsPreview || sitesPreview || assetsPreview) && <PrototypeToolsSheet open={prototypeToolsOpen} onOpenChange={setPrototypeToolsOpen} />}
+        {tagsPreview && <TagEventsDialog />}
 
         {/* Main Body with Sidebar + Viewport */}
         <div className="flex flex-1 min-h-0 overflow-hidden relative">

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { MoreHorizontal, Plus, Search, SearchX, Tags, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -13,11 +12,12 @@ import { useCan, useTagState } from '../hooks';
 import { useSiteTagIds, useSites } from '@/features/sites/hooks';
 import { SiteFilterSelect } from '@/features/sites/SiteFilter';
 import { UnknownSiteNotice } from '@/features/sites/SiteNotices';
-import { tagErrorMessage, tagUsageHref } from '../rules';
+import { tagErrorMessage } from '../rules';
 import { tagsApi } from '../store';
 import { TagRelativeTime } from '../TagRelativeTime';
 import { TagStatusBadge } from '../TagStatusBadge';
-import { TagUsageLink } from '../TagUsageLink';
+import { TagUsageButton } from '../TagUsageButton';
+import { openTagEvents } from '../tagEventsRequest';
 import type { TagRow, TagSortKey, TagSource, TagStatus } from '../types';
 import { PlainHeader, SortHeader, TableEmpty, TableError, TableLoading, TablePagination, tagFieldClass } from './TableParts';
 
@@ -99,7 +99,6 @@ export function TagCatalogTable({
   const canManage = useCan('tagmanagement.edit');
   const { isTablet } = useUiMode();
   const { addToast } = useToast();
-  const navigate = useNavigate();
   const [selected, setSelected] = useState<string[]>([]);
   const result = useMemo(
     () =>
@@ -260,7 +259,7 @@ export function TagCatalogTable({
                         <td className="px-2 py-2 pl-4 text-sm font-semibold text-foreground">{row.name}</td>
                         <td className="px-2 py-2 text-muted-foreground">{row.source}</td>
                         <td className="px-2 py-2">
-                          <TagUsageLink tagId={row.id} tagName={row.name} count={row.eventCount} />
+                          <TagUsageButton tagId={row.id} tagName={row.name} count={row.eventCount} />
                         </td>
                         <td className="px-2 py-2">
                           <TagStatusBadge status={row.status} />
@@ -296,7 +295,9 @@ export function TagCatalogTable({
                                   <DropdownMenuSeparator />
                                 </>
                               )}
-                              <DropdownMenuItem onClick={() => navigate(tagUsageHref(row.id))}>View events</DropdownMenuItem>
+                              <DropdownMenuItem disabled={!row.eventCount} onClick={() => openTagEvents(row.id, () => document.getElementById(`tag-actions-${row.id}`))}>
+                                View events
+                              </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => onViewHistory(row.id)}>View history</DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>

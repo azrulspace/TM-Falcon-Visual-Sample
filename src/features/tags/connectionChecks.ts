@@ -4,7 +4,8 @@
  * UI rows also run their data path here, and report the screen status from uiIntegrations.
  */
 import { TAG_CFG, TAG_MESSAGES } from './config.ts';
-import { describeAudit, describeTag, inUseMessage, isTagsError, resolveUrlTagIds } from './rules.ts';
+import { describeAudit, describeTag, inUseMessage, isTagsError, parseTagParam, resolveUrlTagIds, tagUsageHref } from './rules.ts';
+import { canViewTagEvents, listTagEvents, tagEventHref } from './tagEvents.ts';
 import { createLinkedMemoryStorages, createMemoryStorage, type TagsStorage } from './storage.ts';
 import { SEED_EVENTS } from './seed.ts';
 import { events, type FalconEvent } from '../../data/events.ts';
@@ -161,11 +162,23 @@ const ROWS: Row[] = [
   {
     id: 'C8',
     kind: 'UI',
-    title: 'Tag Management events count links to the Event inbox with the same number of rows',
+    title: 'Events count opens a dialog with the same rows, View opens the event, View all opens the filtered inbox',
     run: async (fresh) => {
       const api = fresh();
-      for (const row of api.listTags().items) expect(api.getTaggedEventIds([row.id]).length === row.eventCount, `${row.name} count differs from the filter`);
-      return 'Every count equals the size of the filter result used by the linked inbox.';
+      for (const row of api.listTags().items) {
+        const listed = listTagEvents(api.getTaggedEventIds([row.id]), events);
+        expect(listed.length === row.eventCount, `${row.name} dialog rows differ from the count`);
+        expect(listed.every((event) => tagEventHref(event.id) === `/events/${event.id}`), `${row.name} View leads to another event`);
+        const tagIds = parseTagParam(new URL(tagUsageHref(row.id), 'http://local').searchParams.get('tags'));
+        const inbox = filterEvents(events, { tagEventIds: api.getTaggedEventIds(tagIds) });
+        expect(inbox.length === row.eventCount, `${row.name} View all shows another number of events`);
+      }
+      const monkey = findByName(api, 'monkey')!;
+      const monkeys = findByName(api, 'monkeys')!;
+      await api.mergeTags([monkey.id, monkeys.id], monkey.id);
+      expect(!canViewTagEvents(api.getTag(monkeys.id)), 'a merged tag can still open the dialog');
+      expect(listTagEvents(api.getTaggedEventIds([monkey.id]), events).length === api.getTagUsage(monkey.id).events, 'the list did not follow the merge');
+      return 'Every count equals the dialog rows and the filtered inbox, View opens the listed event, merged tags cannot open it.';
     },
   },
   {

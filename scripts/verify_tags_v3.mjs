@@ -19,9 +19,11 @@ async function session(account = 'Admin (sample)', width = 1440) {
   const context = await browser.newContext({ viewport: { width, height: 950 } });
   await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
   await context.addInitScript((label) => {
-    if (!sessionStorage.getItem('walk')) {
+    // A tab opened from the walk shares localStorage, so it must not clear it again.
+    if (!sessionStorage.getItem('walk') && !localStorage.getItem('walk')) {
       localStorage.clear();
       localStorage.setItem('ds_account', label);
+      localStorage.setItem('walk', '1');
       sessionStorage.setItem('walk', '1');
     }
   }, account);
@@ -37,6 +39,165 @@ const open = async (page, path, ms = 1800) => {
 const dialog = (page) => page.locator('[data-slot=dialog-content], [data-slot=sheet-content]').last();
 const rowsOf = (page) => page.locator('[data-tag-row]');
 const inboxCount = async (page) => Number(((await page.locator('main').first().innerText()).match(/Showing \d+ to \d+ of (\d+)/) ?? [])[1] ?? (await page.locator('tbody tr').count()));
+
+/** Events dialog of a tag: the count opens it, rows equal the count, View and View all lead to the right place. */
+async function eventsDialogChecks(page, S) {
+  const eventRows = () => dialog(page).locator('[data-tag-event]');
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.id ?? document.activeElement?.tagName);
+  const monkeyRow = page.locator('[data-tag-row=tag_monkey]');
+  // With 10 events or fewer there is no search field and no "Show 10 more".
+  await monkeyRow.getByRole('button', { name: /tagged monkey$/ }).click();
+  await page.waitForTimeout(900);
+  const short = (await dialog(page).getByRole('searchbox').count()) === 0 && (await dialog(page).getByRole('button', { name: 'Show 10 more' }).count()) === 0;
+  record(S, 'Short list', short, 'No search and no Show 10 more.');
+  await page.keyboard.press('Escape');
+  // Give monkey 23 events so the long list can be checked. The first write stores the seed.
+  await page.locator('[data-tag-row=tag_bird_nest]').waitFor();
+  await page.evaluate(() => localStorage.removeItem('falcon.tags.v1'));
+  await page.getByRole('button', { name: 'Create tag' }).first().click();
+  await dialog(page).getByLabel('Tag name').fill('walk seed');
+  await dialog(page).getByRole('button', { name: 'Create tag' }).click();
+  await page.waitForTimeout(800);
+  const original = await page.evaluate(() => localStorage.getItem('falcon.tags.v1'));
+  await page.evaluate(() => {
+    const doc = JSON.parse(localStorage.getItem('falcon.tags.v1'));
+    const used = new Set(doc.eventLinks.filter((link) => link.tagId === 'tag_monkey').map((link) => link.eventId));
+    for (let number = 180; used.size < 23; number -= 1) {
+      const eventId = `EVT-0${number}`;
+      if (used.has(eventId)) continue;
+      used.add(eventId);
+      doc.eventLinks.push({ eventId, tagId: 'tag_monkey', addedAt: new Date().toISOString(), addedBy: 'Admin (sample)' });
+    }
+    doc.revision += 1;
+    localStorage.setItem('falcon.tags.v1', JSON.stringify(doc));
+  });
+  await page.reload();
+  await page.waitForTimeout(1800);
+  const trigger = monkeyRow.getByRole('button', { name: /^View \d+ events? tagged monkey$/ });
+  const count = Number(await trigger.innerText());
+  const before = page.url();
+  await trigger.click();
+  await page.waitForTimeout(900);
+  const text = await dialog(page).innerText();
+  record(S, 'Count opens dialog', page.url() === before && text.includes(`${count} events`) && text.includes(`View all ${count} in Event inbox`), text.replace(/\s+/g, ' ').slice(0, 160));
+  await page.screenshot({ path: `${out}/tfv334_events_dialog.png` });
+  const first = await eventRows().count();
+  const searchShown = (await dialog(page).getByRole('searchbox', { name: 'Search by ID or type' }).count()) === 1;
+  while (await dialog(page).getByRole('button', { name: 'Show 10 more' }).count()) await dialog(page).getByRole('button', { name: 'Show 10 more' }).click();
+  const ids = await eventRows().evaluateAll((items) => items.map((item) => item.dataset.tagEvent));
+  const sorted = ids.every((id, index) => index === 0 || ids[index - 1] > id);
+  record(S, 'Dialog rows', first === Math.min(10, count) && ids.length === count && sorted && searchShown === count > 10, `first ${first}, all ${ids.length} of ${count}, sorted ${sorted}, search ${searchShown}`);
+  const parts = await eventRows().first().evaluate((row) => ({ thumb: Boolean(row.querySelector('img')), view: row.querySelector('a')?.getAttribute('href'), text: row.innerText, focusable: row.tabIndex === 0 }));
+  record(S, 'Dialog row content', parts.thumb && parts.focusable && parts.view === `/events/${ids[0]}` && /Critical|High|Medium|Low|Not rated/.test(parts.text) && /New|Acknowledged|In case|Resolved/.test(parts.text), JSON.stringify(parts).slice(0, 200));
+  await dialog(page).getByRole('searchbox', { name: 'Search by ID or type' }).fill(ids[1]);
+  await page.waitForTimeout(200);
+  const one = await eventRows().count();
+  await dialog(page).getByRole('searchbox', { name: 'Search by ID or type' }).fill('zzzz');
+  await page.waitForTimeout(200);
+  record(S, 'Dialog search', one === 1 && (await dialog(page).getByText('No events match your search.').count()) === 1, `${one} row for ${ids[1]}`);
+  await dialog(page).getByRole('searchbox', { name: 'Search by ID or type' }).fill('');
+  for (let step = 0; step < 6; step += 1) await page.keyboard.press('Tab');
+  const trapped = await page.evaluate(() => Boolean(document.activeElement?.closest('[data-slot=dialog-content]')));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  const back = await focused();
+  record(S, 'Dialog keyboard', trapped && (await dialog(page).count()) === 0 && /^View \d+ events tagged monkey$/.test(back), `trapped ${trapped}, focus ${back}`);
+  // View, then Back
+  await trigger.click();
+  await page.waitForTimeout(900);
+  const popup = page.context().waitForEvent('page', { timeout: 5000 }).catch(() => null);
+  await eventRows().first().getByRole('link').click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
+  const tab = await popup;
+  const newTab = Boolean(tab) && (await dialog(page).count()) === 1;
+  await tab?.close();
+  await eventRows().nth(1).getByRole('link', { name: `View ${ids[1]}` }).click();
+  await page.waitForTimeout(1500);
+  const detail = page.url().endsWith(`/events/${ids[1]}`) && (await dialog(page).count()) === 0;
+  await page.goBack();
+  await page.waitForTimeout(1200);
+  record(S, 'View opens event', detail && newTab && page.url() === before && (await dialog(page).count()) === 0, `detail ${detail}, new tab ${newTab}, back at ${page.url()}`);
+  await trigger.click();
+  await page.waitForTimeout(900);
+  await eventRows().nth(2).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(1500);
+  record(S, 'Row Enter', page.url().endsWith(`/events/${ids[2]}`), page.url());
+  await page.goBack();
+  await page.waitForTimeout(1200);
+  // View all
+  await trigger.click();
+  await page.waitForTimeout(900);
+  await dialog(page).getByRole('link', { name: `View all ${count} in Event inbox` }).click();
+  await page.waitForTimeout(1800);
+  const inboxRows = await inboxCount(page);
+  record(S, 'View all', page.url().includes('/events?tags=tag_monkey') && inboxRows === count && (await dialog(page).count()) === 0, `${count} in the dialog, ${inboxRows} in the inbox.`);
+  // Row menu
+  await open(page, '/settings/tags');
+  await page.click('#tag-actions-tag_monkey');
+  await page.getByRole('menuitem', { name: 'View events' }).click();
+  await page.waitForTimeout(900);
+  const menuText = (await dialog(page).innerText()).replace(/\s+/g, ' ').slice(0, 120);
+  const menuOpened = menuText.includes(`${count} events`);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  const menuFocus = await focused();
+  record(S, 'Row menu', menuOpened && /Actions for monkey/.test(menuFocus), `opened ${menuOpened}, ${menuText}, focus ${menuFocus}`);
+  // Delete blocked message
+  await page.click('#tag-actions-tag_monkey');
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.waitForTimeout(400);
+  const blocked = await dialog(page).innerText();
+  await dialog(page).getByRole('button', { name: 'View events' }).click();
+  await page.waitForTimeout(900);
+  const fromDelete = (await eventRows().count()) === Math.min(10, count) && (await page.locator('[data-slot=dialog-content]').count()) === 1;
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  record(S, 'Delete blocked link', /monkey is used by \d+ events and cannot be deleted\. View events/.test(blocked) && fromDelete && /Actions for monkey/.test(await focused()), `rows ok ${fromDelete}, ${blocked.replace(/\s+/g, ' ').slice(0, 120)}, focus ${await focused()}`);
+  // Chip popover on the event detail and in the inbox
+  for (const [where, path] of [['event detail', `/events/${ids[0]}`], ['inbox', '/events?tags=tag_monkey']]) {
+    await open(page, path, 2500);
+    // In the inbox the chip sits in the popover of the Tags cell.
+    if (where === 'inbox') await page.locator('[data-tag-cell]').filter({ visible: true }).first().click();
+    const chip = page.getByRole('button', { name: /^monkey\. Show tag details/ }).filter({ visible: true }).first();
+    await chip.click();
+    await page.waitForTimeout(400);
+    await page.getByRole('button', { name: `View ${count} events tagged monkey` }).click();
+    await page.waitForTimeout(900);
+    const opened = (await eventRows().count()) === Math.min(10, count) && page.url().includes(path);
+    await page.screenshot({ path: `${out}/tfv334_events_from_${where.replace(' ', '_')}.png` });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(600);
+    const chipFocus = await focused();
+    const returned = where === 'inbox' ? /^\d+ tags? on EVT|^monkey\. Show tag details/.test(chipFocus) : /^monkey\. Show tag details/.test(chipFocus);
+    record(S, `Popover ${where}`, opened && (await page.locator('[data-slot=dialog-content]').count()) === 0 && returned, `opened ${opened}, focus ${chipFocus}, url ${page.url()}`);
+  }
+  // View all while already on the inbox
+  await open(page, '/events', 2500);
+  await page.locator('[data-tag-cell][aria-label*="monkey"]').filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: /^monkey\. Show tag details/ }).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: `View ${count} events tagged monkey` }).click();
+  await page.waitForTimeout(900);
+  await dialog(page).getByRole('link', { name: `View all ${count} in Event inbox` }).click();
+  await page.waitForTimeout(1500);
+  const sameInbox = await inboxCount(page);
+  record(S, 'View all from inbox', page.url().includes('tags=tag_monkey') && sameInbox === count, `${sameInbox} of ${count}, ${page.url()}`);
+  // Zero, inactive, live update and a narrow tablet
+  await open(page, '/settings/tags');
+  const zero = await page.locator('[data-tag-row]').evaluateAll((items) => items.map((item) => [...item.querySelectorAll('td')].find((cell) => cell.textContent === '0')).filter(Boolean).map((cell) => cell.querySelectorAll('a,button').length));
+  record(S, 'Zero count', zero.length > 0 && zero.every((links) => links === 0), `${zero.length} rows with a plain 0`);
+  await page.locator('[data-tag-row=tag_cctv_present]').getByRole('button', { name: /tagged CCTV present/ }).click().catch(() => {});
+  await page.waitForTimeout(900);
+  const inactive = (await dialog(page).count()) ? await dialog(page).innerText() : 'no dialog';
+  record(S, 'Inactive hint', inactive.includes('Inactive. Events keep this tag.'), inactive.replace(/\s+/g, ' ').slice(0, 120));
+  await page.keyboard.press('Escape');
+  await page.evaluate((json) => {
+    const doc = JSON.parse(json);
+    doc.revision = JSON.parse(localStorage.getItem('falcon.tags.v1')).revision + 1;
+    doc.tags = doc.tags.filter((tag) => tag.name !== 'walk seed');
+    doc.audit = doc.audit.filter((entry) => entry.tagName !== 'walk seed');
+    localStorage.setItem('falcon.tags.v1', JSON.stringify(doc));
+  }, original);
+}
 
 async function tfv334() {
   const S = 'TFV 334';
@@ -61,13 +222,7 @@ async function tfv334() {
   };
   record(S, 'AC 5', Object.values(parts).every(Boolean), JSON.stringify(parts));
   await page.screenshot({ path: `${out}/tfv334_list.png` });
-  // Events count link equals the inbox rows
-  const monkeyRow = page.locator('[data-tag-row=tag_monkey]');
-  const monkeyCount = Number(await monkeyRow.getByRole('link').first().innerText());
-  await monkeyRow.getByRole('link').first().click();
-  await page.waitForTimeout(1800);
-  const inboxRows = await inboxCount(page);
-  record(S, 'Events link', page.url().includes('/events?tags=tag_monkey') && inboxRows === monkeyCount, `${monkeyCount} in Tag Management, ${inboxRows} in the inbox.`);
+  await eventsDialogChecks(page, S);
   await open(page, '/settings/tags');
   await page.getByLabel('Search tags').fill('zzz');
   await page.waitForTimeout(600);

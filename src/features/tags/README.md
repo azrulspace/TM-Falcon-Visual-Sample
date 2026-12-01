@@ -21,6 +21,7 @@ Open the user menu, then **Prototype tools**, to switch role (Admin, Operator, V
 | `readOnly.ts` | Adapter used when no service exists |
 | `connectionChecks.ts`, `uiIntegrations.ts` | Connection checks run from Prototype tools |
 | `store.ts` | `tagsApi` (the single instance), `tagsPreview`, `useTagState` |
+| `tagEvents.ts`, `tagEventsRequest.ts` | Pure list and search of the events of a tag, and which tag the events dialog shows |
 | `hooks.ts` | `useTags`, `useTagUsage`, `useEventTags`, `useTagAudit`, `useCan`, `useTagSession`, `useTagsLoad` |
 
 ## Components for other screens
@@ -29,7 +30,8 @@ Open the user menu, then **Prototype tools**, to switch role (Admin, Operator, V
 | --- | --- |
 | `TagChip` | The only tag chip. Current name by id, popover with status, source, the events count and, for Admin and Operator, a link to Tag Management, optional remove button and saving state |
 | `TagStatusBadge` | Active neutral, Inactive muted, tombstones struck through |
-| `TagUsageLink` | An events count that opens the Event inbox already filtered by the tag. Zero shows a plain 0 |
+| `TagUsageButton` | An events count that opens the events dialog of the tag. Zero shows a plain 0 |
+| `TagEventsDialog` | The events of one tag with search, "Show 10 more", "View" and "View all N in Event inbox". Mounted once by `AppShell`, opened with `openTagEvents(tagId, returnFocus)` |
 | `TagCell` (`EventTagCell`) | The Tags column of the Event inbox: fixed width, two chips and "+N", all tags in a popover |
 | `TagPicker`, `TagCombobox` | Event tag picking with suggestions and "Create" |
 | `TagFilter`, `TagFilterPanel`, `UnknownTagsNotice` | Event inbox Tags filter, any of match |
