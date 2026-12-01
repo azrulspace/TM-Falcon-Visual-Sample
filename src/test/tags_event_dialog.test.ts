@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { events } from '../data/events.ts';
+import { getCapturedInstant } from '../lib/dateTime.ts';
 import { canViewTagEvents, listTagEvents, searchTagEvents, tagEventHref, TAG_EVENTS_STEP } from '../features/tags/tagEvents.ts';
 import { createLocalTagsAdapter } from '../features/tags/localAdapter.ts';
 import { createMemoryStorage } from '../features/tags/storage.ts';
@@ -12,9 +13,32 @@ test('the events dialog lists exactly the events counted in Tag Management', () 
   for (const row of api.listTags().items) assert.equal(listTagEvents(api.getTaggedEventIds([row.id]), events).length, row.eventCount, row.name);
 });
 
-test('tagged events are listed newest captured first', () => {
-  const ids = ['EVT-0200', 'EVT-0258', 'EVT-0230'];
-  assert.deepEqual(listTagEvents(ids, events).map((event) => event.id), ['EVT-0258', 'EVT-0230', 'EVT-0200']);
+const NOW = new Date('2026-12-01T12:00:00+08:00');
+
+test('tagged events are listed by captured time, newest first, whatever the id order', () => {
+  const at = (id: string, captured: string) => ({ ...events[0], id, captured });
+  const mixed = [
+    at('EVT-0009', '2026-10-21T12:00:00+08:00'), // 41 days before NOW
+    at('EVT-0001', '44m ago'),
+    at('EVT-0005', '2d ago'),
+    at('EVT-0003', '1h 10m ago'),
+    at('EVT-0002', '2026-12-01T11:30:00+08:00'), // 30 minutes before NOW
+    at('EVT-0004', '44m ago'),
+  ];
+  const order = listTagEvents(mixed.map((event) => event.id), mixed, NOW).map((event) => event.id);
+  assert.deepEqual(order, ['EVT-0002', 'EVT-0004', 'EVT-0001', 'EVT-0003', 'EVT-0005', 'EVT-0009']);
+});
+
+test('seed events: 44m ago comes before a stored date that is 41 days old', () => {
+  const list = listTagEvents(['EVT-0257', 'EVT-0250'], events, NOW);
+  assert.deepEqual(list.map((event) => event.captured), [events.find((event) => event.id === 'EVT-0250')!.captured, '2026-10-20T15:06:00+08:00']);
+});
+
+test('a capture age is counted back from now and is not exact, a stored date is', () => {
+  assert.deepEqual(getCapturedInstant('1h 10m ago', NOW), { date: new Date('2026-12-01T10:50:00+08:00'), exact: false });
+  assert.deepEqual(getCapturedInstant('2d ago', NOW), { date: new Date('2026-11-29T12:00:00+08:00'), exact: false });
+  assert.equal(getCapturedInstant('2026-10-20T15:06:00+08:00', NOW)?.exact, true);
+  assert.equal(getCapturedInstant('not supplied', NOW), null);
 });
 
 test('search matches the id or the type and ignores spacing', () => {

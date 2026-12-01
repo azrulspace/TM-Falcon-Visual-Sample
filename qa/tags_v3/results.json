@@ -27,7 +27,7 @@
     "story": "TFV 334",
     "id": "Count opens dialog",
     "status": "PASS",
-    "note": "monkey 23 events tagged monkey Events with this tag, newest first. Showing 10 of 23 events. EVT-0257 41d ago Monkey near cable High In case View EVT-0253 32m ag"
+    "note": "Events tagged monkey monkey 23 events Events with this tag, newest first. Showing 10 of 23 events. EVT-0253 32m ago Monkey near cable Critical New View EVT-0252"
   },
   {
     "story": "TFV 334",
@@ -39,13 +39,13 @@
     "story": "TFV 334",
     "id": "Dialog row content",
     "status": "PASS",
-    "note": "{\"thumb\":true,\"view\":\"/events/EVT-0257\",\"text\":\"EVT-0257\\n41d ago\\n\\nMonkey near cable\\n\\nHigh\\nIn case\\nView\",\"focusable\":true}"
+    "note": "{\"thumb\":true,\"view\":\"/events/EVT-0253\",\"text\":\"EVT-0253\\n32m ago\\n\\nMonkey near cable\\n\\nCritical\\nNew\\nView\",\"focusable\":true}"
   },
   {
     "story": "TFV 334",
     "id": "Dialog search",
     "status": "PASS",
-    "note": "1 row for EVT-0253"
+    "note": "1 row for EVT-0252"
   },
   {
     "story": "TFV 334",
@@ -63,7 +63,7 @@
     "story": "TFV 334",
     "id": "Row Enter",
     "status": "PASS",
-    "note": "http://localhost:5191/events/EVT-0252"
+    "note": "http://localhost:5191/events/EVT-0249"
   },
   {
     "story": "TFV 334",
@@ -75,7 +75,7 @@
     "story": "TFV 334",
     "id": "Row menu",
     "status": "PASS",
-    "note": "opened true, monkey 23 events tagged monkey Events with this tag, newest first. Showing 10 of 23 events. EVT-0257 41d ago Monkey near, focus Actions for monkey"
+    "note": "opened true, Events tagged monkey monkey 23 events Events with this tag, newest first. Showing 10 of 23 events. EVT-0253 32m ago Monk, focus Actions for monkey"
   },
   {
     "story": "TFV 334",
@@ -87,7 +87,7 @@
     "story": "TFV 334",
     "id": "Popover event detail",
     "status": "PASS",
-    "note": "opened true, focus monkey. Show tag details., url http://localhost:5191/events/EVT-0257"
+    "note": "opened true, focus monkey. Show tag details., url http://localhost:5191/events/EVT-0253"
   },
   {
     "story": "TFV 334",
@@ -111,7 +111,85 @@
     "story": "TFV 334",
     "id": "Inactive hint",
     "status": "PASS",
-    "note": "CCTV present 2 events tagged CCTV present Inactive. Events keep this tag. Showing 2 of 2 events. EVT-0256 20m ago Monkey"
+    "note": "Events tagged CCTV present CCTV present 2 events Inactive. Events keep this tag. Showing 2 of 2 events. EVT-0256 20m ago"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog 1 counts",
+    "status": "PASS",
+    "note": "first 1, all 1, search 0, more 0, named true"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog 1 order",
+    "status": "PASS",
+    "note": "EVT-0215"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog 1 layout",
+    "status": "PASS",
+    "note": "{\"heights\":[84],\"thumbs\":[\"56x40 1px 6px\"],\"neutral\":true,\"listBorder\":\"0px\",\"top\":17,\"bottom\":17,\"primary\":true,\"arrows\":true,\"beside\":true,\"closers\":1}"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog 1 focus return",
+    "status": "PASS",
+    "note": "View 1 event tagged monkey"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog 3 counts",
+    "status": "PASS",
+    "note": "first 3, all 3, search 0, more 0, named true"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog 3 order",
+    "status": "PASS",
+    "note": "EVT-0250 EVT-0215 EVT-0257"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog 3 layout",
+    "status": "PASS",
+    "note": "{\"heights\":[84],\"thumbs\":[\"56x40 1px 6px\"],\"neutral\":true,\"listBorder\":\"0px\",\"top\":17,\"bottom\":17,\"primary\":true,\"arrows\":true,\"beside\":true,\"closers\":1}"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog time tooltips",
+    "status": "PASS",
+    "note": "About 01 Dec 2026, 13:37:09 MYT | 20 Oct 2026, 15:06:00 MYT"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog 3 focus return",
+    "status": "PASS",
+    "note": "View 3 events tagged monkey"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog 25 counts",
+    "status": "PASS",
+    "note": "first 10, all 25, search 1, more 1, named true"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog 25 order",
+    "status": "PASS",
+    "note": "EVT-0250 EVT-0215 EVT-0180 EVT-0179 EVT-0178 EVT-0177 EVT-0176 EVT-0175 EVT-0174 EVT-0173 EVT-0172 EVT-0171 EVT-0170 EVT-0169 EVT-0168 EVT-0167 EVT-0166 EVT-0165 EVT-0164 EVT-0163 EVT-0162 EVT-0161 EV"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog 25 layout",
+    "status": "PASS",
+    "note": "{\"heights\":[84],\"thumbs\":[\"56x40 1px 6px\"],\"neutral\":true,\"listBorder\":\"0px\",\"top\":17,\"bottom\":17,\"primary\":true,\"arrows\":true,\"beside\":true,\"closers\":1}"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Dialog 25 focus return",
+    "status": "PASS",
+    "note": "View 25 events tagged monkey"
   },
   {
     "story": "TFV 334",
@@ -231,7 +309,7 @@
     "story": "TFV 333",
     "id": "AC 11",
     "status": "PASS",
-    "note": "Event history Audit trail for EVT-0254, newest first All Risk Tags Tag added: drone Operator (sample), Dec 1, 2026, 2:02 PM MYT Tag added: theft Operator (sampl"
+    "note": "Event history Audit trail for EVT-0254, newest first All Risk Tags Tag added: drone Operator (sample), Dec 1, 2026, 2:22 PM MYT Tag added: theft Operator (sampl"
   },
   {
     "story": "TFV 333",
@@ -309,7 +387,7 @@
     "story": "TFV 342",
     "id": "AC 4",
     "status": "PASS",
-    "note": "EVT-0256 · Monkey near cable Edge service Low (AI: High) Prototype: saved in this browser Updated at 01:03:12 pm"
+    "note": "EVT-0256 · Monkey near cable Edge service Low (AI: High) Prototype: saved in this browser Updated at 01:23:25 pm"
   },
   {
     "story": "TFV 342",
@@ -333,7 +411,7 @@
     "story": "TFV 342",
     "id": "AC 8",
     "status": "PASS",
-    "note": "EVT-0113 · Camera fault Manual Medium (AI: not rated) Prototype: saved in this browser Updated at 01:03:26 pm"
+    "note": "EVT-0113 · Camera fault Manual Medium (AI: not rated) Prototype: saved in this browser Updated at 01:23:39 pm"
   },
   {
     "story": "TFV 342",

@@ -107,6 +107,21 @@ export function parseDate(dateInput: string | number | Date | null | undefined):
   return null;
 }
 
+/**
+ * The moment a capture time stands for, so mixed values sort together. A stored date is exact.
+ * Text such as "44m ago", "1h 10m ago" or "2d ago" is an age counted back from `now`, so it is not exact.
+ */
+export function getCapturedInstant(captured: string, now: Date = getServerNow()): { date: Date; exact: boolean } | null {
+  const text = captured.trim().toLowerCase();
+  const age = text.match(/^(?:(\d+)d\s*)?(?:(\d+)h\s*)?(?:(\d+)m\s*)?ago$/);
+  if (text === 'just now' || age?.slice(1).some(Boolean)) {
+    const [days, hours, minutes] = [1, 2, 3].map((group) => Number(age?.[group] ?? 0));
+    return { date: new Date(now.getTime() - ((days * 24 + hours) * 60 + minutes) * 60_000), exact: false };
+  }
+  const date = parseDate(captured);
+  return date ? { date, exact: true } : null;
+}
+
 export interface RelativeTimeCalculation {
   text: string;
   isClockMismatch: boolean;

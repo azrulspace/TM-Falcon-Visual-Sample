@@ -37,6 +37,8 @@ export interface StatusBadgeProps {
   className?: string;
   size?: 'sm' | 'default';
   showIcon?: boolean;
+  /** `neutral` draws a plain outline, for lists where only the risk level carries colour. */
+  tone?: 'status' | 'neutral';
 }
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({
@@ -45,6 +47,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   className,
   size = 'default',
   showIcon = true,
+  tone = 'status',
 }) => {
   const norm = (status || '').toLowerCase().trim();
 
@@ -100,6 +103,8 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
     Icon = Info;
     if (norm === 'planned') text = label || 'Planned';
   }
+
+  if (tone === 'neutral') styles = 'bg-transparent text-foreground border-border';
 
   return (
     <span

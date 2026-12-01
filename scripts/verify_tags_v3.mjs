@@ -40,6 +40,89 @@ const dialog = (page) => page.locator('[data-slot=dialog-content], [data-slot=sh
 const rowsOf = (page) => page.locator('[data-tag-row]');
 const inboxCount = async (page) => Number(((await page.locator('main').first().innerText()).match(/Showing \d+ to \d+ of (\d+)/) ?? [])[1] ?? (await page.locator('tbody tr').count()));
 
+/** Minutes shown by the first "ago" text of a row, for example "1h 10m ago" or "41d ago". */
+const rowAge = (text) => {
+  const [, days = 0, hours = 0, minutes = 0] = text.match(/(?:(\d+)d )?(?:(\d+)h )?(?:(\d+)m )?ago/) ?? [];
+  return (Number(days) * 24 + Number(hours)) * 60 + Number(minutes);
+};
+const isNewestFirst = (texts) => texts.slice(1).every((text, index) => rowAge(texts[index]) <= rowAge(text));
+
+/** Layout of the events dialog with 1, 3 and 25 events. */
+async function dialogLayoutChecks(page, S) {
+  const eventRows = () => dialog(page).locator('[data-tag-event]');
+  const three = ['EVT-0257', 'EVT-0250', 'EVT-0215'];
+  const many = [...three, 'EVT-0258', ...Array.from({ length: 21 }, (_, index) => `EVT-0${180 - index}`)];
+  for (const [total, eventIds] of [[1, ['EVT-0215']], [3, three], [25, many]]) {
+    await page.evaluate((ids) => {
+      const doc = JSON.parse(localStorage.getItem('falcon.tags.v1'));
+      doc.eventLinks = doc.eventLinks.filter((link) => link.tagId !== 'tag_monkey');
+      doc.eventLinks.push(...ids.map((eventId) => ({ eventId, tagId: 'tag_monkey', addedAt: new Date().toISOString(), addedBy: 'Admin (sample)' })));
+      doc.revision += 1;
+      localStorage.setItem('falcon.tags.v1', JSON.stringify(doc));
+    }, eventIds);
+    await open(page, '/settings/tags?q=monkey');
+    const trigger = page.getByRole('button', { name: new RegExp(`^View ${total} events? tagged monkey$`) });
+    await trigger.click();
+    await page.waitForTimeout(900);
+    const box = page.getByRole('dialog', { name: 'Events tagged monkey' });
+    const named = (await box.count()) === 1;
+    const first = await eventRows().count();
+    const search = await box.getByRole('searchbox', { name: 'Search by ID or type' }).count();
+    const more = await box.getByRole('button', { name: 'Show 10 more' }).count();
+    await page.screenshot({ path: `${out}/tfv334_dialog_${total}.png` });
+    const layout = await box.evaluate((element) => {
+      const rows = [...element.querySelectorAll('[data-tag-event]')];
+      const style = (node) => getComputedStyle(node);
+      const thumbs = rows.map((row) => row.querySelector('img').parentElement);
+      const badges = rows.map((row) => row.querySelector('[data-tag-event] > div:nth-of-type(3) > span:last-child'));
+      const list = element.querySelector('ul').parentElement;
+      const outer = element.getBoundingClientRect();
+      const title = element.querySelector('[data-slot=dialog-title]').getBoundingClientRect();
+      const primary = element.querySelector('[data-slot=dialog-footer] a');
+      return {
+        heights: [...new Set(rows.map((row) => Math.round(row.getBoundingClientRect().height)))],
+        thumbs: [...new Set(thumbs.map((node) => `${node.offsetWidth}x${node.offsetHeight} ${style(node).borderTopWidth} ${style(node).borderTopLeftRadius}`))],
+        neutral: badges.every((badge) => style(badge).backgroundColor === 'rgba(0, 0, 0, 0)'),
+        listBorder: style(list).borderTopWidth,
+        top: Math.round(title.top - outer.top),
+        bottom: Math.round(outer.bottom - primary.getBoundingClientRect().bottom),
+        primary: primary.className.includes('bg-primary'),
+        arrows: rows.every((row) => row.querySelector('a svg')),
+        beside: rows.find((row) => row.dataset.tagEvent === 'EVT-0215')?.innerText.includes('(AI: High)'),
+      };
+    });
+    const closers = await box.getByRole('button', { name: 'Close' }).count();
+    while (await box.getByRole('button', { name: 'Show 10 more' }).count()) await box.getByRole('button', { name: 'Show 10 more' }).click();
+    const texts = await eventRows().allInnerTexts();
+    const order = await eventRows().evaluateAll((items) => items.map((item) => item.dataset.tagEvent));
+    const long = total > 10;
+    const countsOk = first === Math.min(10, total) && texts.length === total && search === Number(long) && more === Number(long);
+    record(S, `Dialog ${total} counts`, countsOk && named, `first ${first}, all ${texts.length}, search ${search}, more ${more}, named ${named}`);
+    // EVT 0257 is stored with a date weeks old, so it belongs after every recent event.
+    const dated = total === 1 || order.indexOf('EVT-0257') > order.indexOf('EVT-0250');
+    record(S, `Dialog ${total} order`, isNewestFirst(texts) && dated, order.join(' ').slice(0, 200));
+    const layoutOk =
+      layout.heights.every((height) => height >= 82 && height <= 88) && layout.thumbs.length === 1 && layout.thumbs[0] === '56x40 1px 6px' && layout.neutral && layout.listBorder === '0px' && Math.abs(layout.top - layout.bottom) <= 1 && layout.primary && layout.arrows && layout.beside && closers === 1;
+    record(S, `Dialog ${total} layout`, layoutOk, JSON.stringify({ ...layout, closers }));
+    if (total === 3) {
+      const tip = async (eventId) => {
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(300);
+        await box.locator(`[data-tag-event=${eventId}]`).getByText(/ago$/).hover();
+        await page.waitForTimeout(700);
+        return (await page.locator('[data-slot=tooltip-content]').last().innerText()).trim();
+      };
+      const recent = await tip('EVT-0250');
+      const stored = await tip('EVT-0257');
+      record(S, 'Dialog time tooltips', /^About .*\d{4}.*MYT/.test(recent) && !stored.startsWith('About') && /2026.*MYT/.test(stored), `${recent} | ${stored}`);
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+    const focus = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    record(S, `Dialog ${total} focus return`, (await dialog(page).count()) === 0 && focus === `View ${total} ${total === 1 ? 'event' : 'events'} tagged monkey`, focus);
+  }
+}
+
 /** Events dialog of a tag: the count opens it, rows equal the count, View and View all lead to the right place. */
 async function eventsDialogChecks(page, S) {
   const eventRows = () => dialog(page).locator('[data-tag-event]');
@@ -85,7 +168,7 @@ async function eventsDialogChecks(page, S) {
   const searchShown = (await dialog(page).getByRole('searchbox', { name: 'Search by ID or type' }).count()) === 1;
   while (await dialog(page).getByRole('button', { name: 'Show 10 more' }).count()) await dialog(page).getByRole('button', { name: 'Show 10 more' }).click();
   const ids = await eventRows().evaluateAll((items) => items.map((item) => item.dataset.tagEvent));
-  const sorted = ids.every((id, index) => index === 0 || ids[index - 1] > id);
+  const sorted = isNewestFirst(await eventRows().allInnerTexts());
   record(S, 'Dialog rows', first === Math.min(10, count) && ids.length === count && sorted && searchShown === count > 10, `first ${first}, all ${ids.length} of ${count}, sorted ${sorted}, search ${searchShown}`);
   const parts = await eventRows().first().evaluate((row) => ({ thumb: Boolean(row.querySelector('img')), view: row.querySelector('a')?.getAttribute('href'), text: row.innerText, focusable: row.tabIndex === 0 }));
   record(S, 'Dialog row content', parts.thumb && parts.focusable && parts.view === `/events/${ids[0]}` && /Critical|High|Medium|Low|Not rated/.test(parts.text) && /New|Acknowledged|In case|Resolved/.test(parts.text), JSON.stringify(parts).slice(0, 200));
@@ -190,6 +273,7 @@ async function eventsDialogChecks(page, S) {
   const inactive = (await dialog(page).count()) ? await dialog(page).innerText() : 'no dialog';
   record(S, 'Inactive hint', inactive.includes('Inactive. Events keep this tag.'), inactive.replace(/\s+/g, ' ').slice(0, 120));
   await page.keyboard.press('Escape');
+  await dialogLayoutChecks(page, S);
   await page.evaluate((json) => {
     const doc = JSON.parse(json);
     doc.revision = JSON.parse(localStorage.getItem('falcon.tags.v1')).revision + 1;

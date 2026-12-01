@@ -4,6 +4,7 @@
  */
 import { sortEvents } from '../../data/eventSelectors.ts';
 import type { FalconEvent } from '../../data/events.ts';
+import { getCapturedInstant, getServerNow } from '../../lib/dateTime.ts';
 import { isTombstone } from './rules.ts';
 import type { Tag } from './types.ts';
 
@@ -15,10 +16,11 @@ export function canViewTagEvents(tag: Pick<Tag, 'status'> | undefined): boolean 
   return Boolean(tag) && !isTombstone(tag!);
 }
 
-/** Tagged events, newest captured first (the same order as the Event inbox). */
-export function listTagEvents(taggedIds: string[], events: FalconEvent[]): FalconEvent[] {
+/** Tagged events, newest captured time first. Equal times keep the newest id first. */
+export function listTagEvents(taggedIds: string[], events: FalconEvent[], now: Date = getServerNow()): FalconEvent[] {
   const wanted = new Set(taggedIds);
-  return sortEvents(events.filter((event) => wanted.has(event.id)), 'captured', 'desc');
+  const time = (event: FalconEvent) => getCapturedInstant(event.captured, now)?.date.getTime() ?? 0;
+  return sortEvents(events.filter((event) => wanted.has(event.id)), 'captured', 'desc').sort((a, b) => time(b) - time(a));
 }
 
 const searchKey = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');

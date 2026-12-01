@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarX, Search, SearchX } from 'lucide-react';
+import { ArrowRight, CalendarX, Search, SearchX } from 'lucide-react';
 import { RelativeTime } from '@/components/common/RelativeTime';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { TableEmpty, TableError, TableLoading, tableFieldClass } from '@/components/common/TableParts';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useEvents } from '@/contexts/EventsContext';
 import type { FalconEvent } from '@/data/events';
 import { EventRiskLevel } from '@/features/eventRisk/EventRiskLevel';
 import { useUiMode } from '@/hooks/useUiMode';
-import { cn } from '@/lib/utils';
+import { formatAbsoluteMYT, getCapturedInstant } from '@/lib/dateTime';
+import { cn, formatId } from '@/lib/utils';
 import { useTags, useTagsLoad } from './hooks';
 import { plural, tagUsageHref, taggedEventIds } from './rules';
 import { TagChip } from './TagChip';
@@ -19,6 +21,18 @@ import { listTagEvents, searchTagEvents, tagEventHref, TAG_EVENTS_STEP } from '.
 import { closeTagEvents, useTagEventsRequest } from './tagEventsRequest';
 
 const isNewTabClick = (event: React.MouseEvent) => event.metaKey || event.ctrlKey || event.shiftKey;
+
+/** Relative capture time with the absolute time in a tooltip. "About" marks a time worked out from a stored age. */
+function CapturedTime({ captured }: { captured: string }) {
+  const instant = getCapturedInstant(captured);
+  if (!instant || instant.exact) return <RelativeTime date={captured} />;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className="text-xs tabular-nums text-muted-foreground">{captured}</span>} />
+      <TooltipContent className="font-mono text-xs">About {formatAbsoluteMYT(instant.date)}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 function EventRow({ event }: { event: FalconEvent }) {
   const navigate = useNavigate();
@@ -41,21 +55,23 @@ function EventRow({ event }: { event: FalconEvent }) {
       onKeyDown={(key) => {
         if (key.key === 'Enter' && key.target === key.currentTarget) openEvent();
       }}
-      className="flex cursor-pointer items-center gap-3 px-3 py-2.5 outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary"
+      className="flex min-h-[84px] cursor-pointer items-center gap-3 px-2 py-2 outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary"
     >
-      <img src={event.snapshots[0]} alt="" loading="lazy" className="h-10 w-14 shrink-0 rounded-md border border-border bg-muted object-cover" />
+      <div className="h-10 w-14 shrink-0 overflow-hidden rounded-[6px] border border-border bg-muted max-sm:hidden">
+        <img src={event.snapshots[0]} alt="" loading="lazy" className="size-full object-cover" />
+      </div>
       <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-mono font-semibold text-foreground">{event.id}</span>
-          <RelativeTime date={event.captured} />
+        <div className="flex flex-wrap items-center gap-x-2">
+          <span className="whitespace-nowrap font-mono text-xs font-semibold text-primary">{formatId(event.id)}</span>
+          <CapturedTime captured={event.captured} />
         </div>
-        <p className="truncate text-muted-foreground" title={`${event.type}. ${event.detection}`}>
+        <p className="truncate text-foreground" title={event.type}>
           {event.type}
         </p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <EventRiskLevel event={event} />
-          <StatusBadge status={event.state} size="sm" />
-        </div>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2">
+        <EventRiskLevel event={event} />
+        <StatusBadge status={event.state} size="sm" tone="neutral" />
       </div>
       <Link
         to={href}
@@ -63,9 +79,10 @@ function EventRow({ event }: { event: FalconEvent }) {
         onClick={(click) => {
           if (!isNewTabClick(click)) closeTagEvents();
         }}
-        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}
+        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0 gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}
       >
         View
+        <ArrowRight className="size-3.5" />
       </Link>
     </li>
   );
@@ -89,13 +106,14 @@ function TagEvents({ tagId }: { tagId: string }) {
 
   return (
     <div className="min-w-0 space-y-3 text-xs">
-      <DialogHeader className="pr-8">
+      <DialogHeader className="gap-2 pr-8">
+        <DialogTitle>
+          <span className="text-xs font-semibold text-muted-foreground">Events tagged</span>
+          <span className="sr-only"> {tag?.name}</span>
+        </DialogTitle>
         <div className="flex flex-wrap items-center gap-2">
           <TagChip tagId={tagId} eventsLink={false} />
-          <DialogTitle className="text-sm font-semibold text-foreground">
-            {plural(total, 'event')}
-            <span className="sr-only"> tagged {tag?.name}</span>
-          </DialogTitle>
+          <span className="text-sm font-semibold text-foreground">{plural(total, 'event')}</span>
         </div>
         <DialogDescription className={cn('text-xs', tag?.status !== 'Inactive' && 'sr-only')}>
           {tag?.status === 'Inactive' ? 'Inactive. Events keep this tag.' : 'Events with this tag, newest first.'}
@@ -129,7 +147,7 @@ function TagEvents({ tagId }: { tagId: string }) {
           <p className="sr-only" role="status">
             Showing {Math.min(shown, matching.length)} of {plural(matching.length, 'event')}.
           </p>
-          <div className="max-h-[50dvh] overflow-y-auto rounded-lg border border-border">
+          <div className="-mx-2 max-h-[50dvh] overflow-y-auto">
             {matching.length === 0 && query ? (
               <TableEmpty icon={<SearchX className="size-5" />} title="No events match your search." />
             ) : (
@@ -151,16 +169,14 @@ function TagEvents({ tagId }: { tagId: string }) {
         </>
       )}
 
-      <DialogFooter>
-        {total > 0 && (
-          <Link to={tagUsageHref(tagId)} onClick={(click) => !isNewTabClick(click) && closeTagEvents()} className={cn(buttonVariants({ variant: 'secondary' }), control)}>
+      {total > 0 && (
+        // No footer band, so the space below the button equals the space above the title.
+        <DialogFooter className="m-0 rounded-none border-t-0 bg-transparent p-0">
+          <Link to={tagUsageHref(tagId)} onClick={(click) => !isNewTabClick(click) && closeTagEvents()} className={cn(buttonVariants(), control, 'font-semibold')}>
             View all {total} in Event inbox
           </Link>
-        )}
-        <Button type="button" variant="outline" className={control} onClick={closeTagEvents}>
-          Close
-        </Button>
-      </DialogFooter>
+        </DialogFooter>
+      )}
     </div>
   );
 }
