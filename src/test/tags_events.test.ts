@@ -70,3 +70,17 @@ test('FR 13 to 16: any of filter, combined filters, deactivated tags, tab counts
   assert.equal(getStatusCounts(events, { tagEventIds: ids }).all, ids.length);
   assert.deepEqual(filterEvents(events, { tagEventIds: [] }), []);
 });
+
+test('TFV 334 FR 13: event history keeps rename and merge lines readable, also after removal', async () => {
+  const api = make();
+  await api.addEventTag(free, 'drone');
+  await api.removeEventTag(free, 'tag_drone');
+  await api.renameTag('tag_drone', 'quadcopter');
+  await api.addEventTag(free, 'monkeys');
+  await api.mergeTags(['tag_monkeys'], 'tag_monkey');
+  const doc = api.getSnapshot();
+  const lines = filterAudit(doc, { eventId: free }).map((entry) => describeAudit(doc, entry));
+  assert.ok(lines.includes('Tag renamed from drone to quadcopter'), lines.join(' | '));
+  assert.ok(lines.includes('Tag removed: quadcopter'), lines.join(' | '));
+  assert.ok(lines.includes('monkeys, merged into monkey'), lines.join(' | '));
+});

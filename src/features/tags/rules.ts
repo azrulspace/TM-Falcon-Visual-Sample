@@ -259,7 +259,10 @@ const TAG_ACTIONS = new Set(['tag.created', 'tag.renamed', 'tag.merged', 'tag.de
  */
 export function filterAudit(doc: TagsDocument, filter: AuditFilter = {}): AuditEntry[] {
   const search = filter.search ? tagNameKey(filter.search) : '';
-  const linkedTagIds = filter.eventId ? new Set(eventLinksOf(doc, filter.eventId).map((link) => link.tagId)) : undefined;
+  // Tags the event has today or had before, so a rename stays readable after the tag was removed.
+  const linkedTagIds = filter.eventId
+    ? new Set([...eventLinksOf(doc, filter.eventId).map((link) => link.tagId), ...doc.audit.flatMap((entry) => (entry.eventId === filter.eventId && entry.tagId ? [entry.tagId] : []))])
+    : undefined;
   return doc.audit.filter((entry) => {
     if (filter.scope === 'tag' && (!TAG_ACTIONS.has(entry.action) || entry.eventId)) return false;
     if (filter.scope === 'event' && !entry.eventId) return false;

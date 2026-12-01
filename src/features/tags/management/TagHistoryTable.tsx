@@ -166,7 +166,9 @@ export function TagHistoryTable({
                             {tag && isTombstone(tag) ? (entry.tagName ?? tag.name) : describeTag(doc, entry.tagId, entry.tagName)}
                           </td>
                           <td className="px-2 py-2">{entry.before || <Empty />}</td>
-                          <td className="px-2 py-2">{entry.after || <Empty />}</td>
+                          <td className="px-2 py-2">
+                            {isMerge ? `${entry.after} (${plural(entry.events ?? moved, 'event')})` : entry.after || <Empty />}
+                          </td>
                         </tr>
                         {isMerge && open && (
                           <tr id={`merge-${entry.id}`} className="bg-muted">

@@ -70,7 +70,7 @@ export function TagChip({
             <TagStatusBadge status={tag.status} />
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
-            <dt className="text-muted-foreground">Tag source</dt>
+            <dt className="text-muted-foreground">Source</dt>
             <dd>{tag.source}</dd>
             {link && (
               <>
@@ -80,11 +80,10 @@ export function TagChip({
                 <dd>{formatAbsoluteMYT(link.addedAt)}</dd>
               </>
             )}
-            <dt className="text-muted-foreground">Events</dt>
-            <dd>
-              <TagUsageLink tagId={tag.id} tagName={tag.name} count={usage.events} />
-            </dd>
           </dl>
+          <p className="text-foreground">
+            Used on <TagUsageLink tagId={tag.id} tagName={tag.name} count={usage.events} /> {usage.events === 1 ? 'event' : 'events'}
+          </p>
           {usedIn.length > 0 && <p className="text-muted-foreground">Used in: {usedIn.map((site) => `${site.name} ${site.count}`).join(', ')}</p>}
           {tag.status === 'Inactive' && <p className="text-muted-foreground">This tag is deactivated. It is no longer suggested.</p>}
           {canManage && (
