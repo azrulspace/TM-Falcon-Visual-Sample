@@ -1,0 +1,266 @@
+[
+  {
+    "story": "TFV 334",
+    "id": "AC 1",
+    "status": "PASS",
+    "note": "/settings/sites| /settings/tags|page"
+  },
+  {
+    "story": "TFV 334",
+    "id": "AC 2",
+    "status": "PASS",
+    "note": "Active item and page title."
+  },
+  {
+    "story": "TFV 334",
+    "id": "AC 5",
+    "status": "PASS",
+    "note": "{\"header\":true,\"columns\":true,\"count\":true,\"filters\":true,\"pagination\":true}"
+  },
+  {
+    "story": "TFV 334",
+    "id": "Events link",
+    "status": "PASS",
+    "note": "8 in Tag Management, 8 in the inbox."
+  },
+  {
+    "story": "TFV 334",
+    "id": "AC 6",
+    "status": "PASS",
+    "note": "Empty state, then monkey and monkeys."
+  },
+  {
+    "story": "TFV 334",
+    "id": "AC 7",
+    "status": "PASS",
+    "note": "Listed true, suggested true."
+  },
+  {
+    "story": "TFV 334",
+    "id": "AC 8",
+    "status": "PASS",
+    "note": "Create tag New tags are active at once and can be used on events. Tag name 6 of 40 A tag with this name already exists. View monkey Cancel Create tag Close"
+  },
+  {
+    "story": "TFV 334",
+    "id": "AC 9",
+    "status": "PASS",
+    "note": ""
+  },
+  {
+    "story": "TFV 334",
+    "id": "AC 10",
+    "status": "PASS",
+    "note": "x Tag to keep monkeys 2 events monkey 8 events 9 events will use monkey. Events that have more than one of these tags will show it once. Cancel Merge tags Close"
+  },
+  {
+    "story": "TFV 334",
+    "id": "AC 11",
+    "status": "PASS",
+    "note": "EVT 0235 had monkey and monkeys, now shows monkey 1 time."
+  },
+  {
+    "story": "TFV 334",
+    "id": "AC 12",
+    "status": "PASS",
+    "note": "kept true, not offered true"
+  },
+  {
+    "story": "TFV 334",
+    "id": "AC 13",
+    "status": "PASS",
+    "note": "Tag in use construction is used by 6 events and cannot be deleted. Close Deactivate instead Merge instead Close"
+  },
+  {
+    "story": "TFV 334",
+    "id": "AC 14",
+    "status": "PASS",
+    "note": "Falcon Settings Tag Management Tag Management Prototype: saved in this browser Keep tags consistent across events. Create tag Tags History Action All actions Created Renamed Merged Deactivated Reactivated Deleted User All users Admin (sample) Aisha Rahman Daniel Tan Priya Nair From To 8 changes WHEN"
+  },
+  {
+    "story": "TFV 334",
+    "id": "AC 3",
+    "status": "PASS",
+    "note": "Viewer sidebar has no Tag Management."
+  },
+  {
+    "story": "TFV 334",
+    "id": "AC 4",
+    "status": "PASS",
+    "note": "Access denied on the URL."
+  },
+  {
+    "story": "TFV 334",
+    "id": "Operator edits",
+    "status": "PASS",
+    "note": "Operator sees Create tag and row actions."
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 1",
+    "status": "PASS",
+    "note": "monkey suggested for mon."
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 2",
+    "status": "PASS",
+    "note": "monkey shows on the event."
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 3",
+    "status": "PASS",
+    "note": "option true, next user true"
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 5",
+    "status": "PASS",
+    "note": "Each tag shows once."
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 4",
+    "status": "PASS",
+    "note": "Existing monkey added, no new tag."
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 6",
+    "status": "PASS",
+    "note": "Gone from the event, kept in the tag list."
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 7",
+    "status": "PASS",
+    "note": "Three tags added, risk level still High."
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 11",
+    "status": "PASS",
+    "note": "Event history Audit trail for EVT-0254, newest first All Risk Tags Tag added: drone Operator (sample), Dec 1, 2026, 11:57 AM MYT Tag added: theft Operator (samp"
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 9",
+    "status": "PASS",
+    "note": "21st tag blocked."
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 10",
+    "status": "PASS",
+    "note": "Deactivated name adds nothing."
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 12",
+    "status": "PASS",
+    "note": "9 rows, 9 expected."
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 13",
+    "status": "PASS",
+    "note": "12 rows, union 12."
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 14",
+    "status": "PASS",
+    "note": "4 High rows tagged monkey."
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 15",
+    "status": "PASS",
+    "note": "2 events keep CCTV present."
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 16",
+    "status": "PASS",
+    "note": "Empty state shown."
+  },
+  {
+    "story": "TFV 333",
+    "id": "Inbox column",
+    "status": "PASS",
+    "note": "No tags, Add tags action and the inactive chip."
+  },
+  {
+    "story": "TFV 333",
+    "id": "AC 8",
+    "status": "PASS",
+    "note": "Viewer sees chips only."
+  },
+  {
+    "story": "TFV 342",
+    "id": "AC 1",
+    "status": "PASS",
+    "note": "checked High"
+  },
+  {
+    "story": "TFV 342",
+    "id": "AC 2",
+    "status": "PASS",
+    "note": "Acknowledged and stays High."
+  },
+  {
+    "story": "TFV 342",
+    "id": "AC 3",
+    "status": "PASS",
+    "note": "Blocked."
+  },
+  {
+    "story": "TFV 342",
+    "id": "AC 4",
+    "status": "PASS",
+    "note": "EVT-0256 · Monkey near cable Edge service Low (AI: High) Prototype: saved in this browser Updated at 10:57:54 am"
+  },
+  {
+    "story": "TFV 342",
+    "id": "AC 5",
+    "status": "PASS",
+    "note": "Event history Audit trail for EVT-0256, newest first All Risk Set at acknowledge by Operator AI: High, changed to Low by Operator. Reason: The animal left and the cable is intact. High Low Operator, D"
+  },
+  {
+    "story": "TFV 342",
+    "id": "AC 6",
+    "status": "PASS",
+    "note": "EVT 0256 listed under Low."
+  },
+  {
+    "story": "TFV 342",
+    "id": "AC 7",
+    "status": "PASS",
+    "note": "High tile 171 then 170."
+  },
+  {
+    "story": "TFV 342",
+    "id": "AC 8",
+    "status": "PASS",
+    "note": "EVT-0113 · Camera fault Manual Medium (AI: not rated) Prototype: saved in this browser Updated at 10:58:08 am"
+  },
+  {
+    "story": "TFV 342",
+    "id": "AC 9",
+    "status": "PASS",
+    "note": "Read only after acknowledge."
+  },
+  {
+    "story": "TFV 342",
+    "id": "AC 10",
+    "status": "PASS",
+    "note": "no control true, sees levels true"
+  },
+  {
+    "story": "All",
+    "id": "No console errors",
+    "status": "PASS",
+    "note": ""
+  }
+]

@@ -7,6 +7,12 @@ import { TAG_CFG, TAG_MESSAGES } from './config.ts';
 import { describeAudit, describeTag, inUseMessage, isTagsError, resolveUrlTagIds } from './rules.ts';
 import { createLinkedMemoryStorages, createMemoryStorage, type TagsStorage } from './storage.ts';
 import { SEED_EVENTS } from './seed.ts';
+import { events, type FalconEvent } from '../../data/events.ts';
+import { filterEvents, getKpiCounts } from '../../data/eventSelectors.ts';
+import { EVENT_RISK_MESSAGES, EVENT_RISK_STORAGE_KEY } from '../eventRisk/config.ts';
+import { createEventRiskStore } from '../eventRisk/localAdapter.ts';
+import { historyLine, levelText } from '../eventRisk/rules.ts';
+import { createMemoryTextStorage } from '../../lib/jsonStorage.ts';
 import { UI_INTEGRATIONS } from './uiIntegrations.ts';
 import type { ConnectionCheckResult, TagsApi } from './types.ts';
 
@@ -29,6 +35,10 @@ async function rejects(promise: Promise<unknown>, code: string): Promise<string>
 }
 
 const findByName = (api: TagsApi, name: string) => api.getSnapshot().tags.find((tag) => tag.name === name && tag.status !== 'Merged' && tag.status !== 'Deleted');
+
+const OPERATOR = { name: 'Operator (sample)', role: 'Operator' as const };
+/** An isolated store of acknowledged levels built from its seed. */
+const riskStore = () => createEventRiskStore(createMemoryTextStorage(EVENT_RISK_STORAGE_KEY));
 
 interface Row {
   id: string;
@@ -339,7 +349,90 @@ const ROWS: Row[] = [
       return 'Asset links, risk reviews and bulk actions dropped, Device detected became User created, Pending became Active.';
     },
   },
+  {
+    id: 'R1',
+    kind: 'DATA',
+    title: 'The acknowledged level shows with the AI level beside it',
+    run: async () => {
+      const store = riskStore();
+      const ack = store.acknowledge({ eventId: 'EVT-0258', aiLevel: 'High', level: 'Low', reason: 'No contact with the cable.' }, OPERATOR);
+      expect(levelText(ack.aiLevel, ack) === 'Low (AI: High)', levelText(ack.aiLevel, ack));
+      expect(levelText(null, { level: 'Medium' }) === 'Medium (AI: not rated)', 'not rated text is wrong');
+      return 'Reads "Low (AI: High)" and "Medium (AI: not rated)".';
+    },
+  },
+  {
+    id: 'R2',
+    kind: 'DATA',
+    title: 'Reason is optional at the AI level and required when the level changes',
+    run: async () => {
+      const store = riskStore();
+      store.acknowledge({ eventId: 'EVT-0258', aiLevel: 'High', level: 'High', reason: '' }, OPERATOR);
+      let message = '';
+      try {
+        store.acknowledge({ eventId: 'EVT-0256', aiLevel: 'High', level: 'Low', reason: ' ' }, OPERATOR);
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message === EVENT_RISK_MESSAGES.reasonRequired, `got "${message}"`);
+      return `Kept High with no reason; Low without a reason is blocked with "${message}"`;
+    },
+  },
+  {
+    id: 'R3',
+    kind: 'DATA',
+    title: 'The risk filter and the High count use the effective level',
+    run: async () => {
+      const merged: FalconEvent[] = events.map((event) => (event.id === 'EVT-0258' ? { ...event, riskAck: { level: 'Low', aiLevel: 'High', by: 'Operator', at: '' } } : event));
+      expect(filterEvents(merged, { priority: ['Low'] }).some((event) => event.id === 'EVT-0258'), 'not listed under Low');
+      expect(!filterEvents(merged, { priority: ['High'] }).some((event) => event.id === 'EVT-0258'), 'still listed under High');
+      expect(getKpiCounts(merged).highAndCritical === getKpiCounts(events).highAndCritical - 1, 'High count did not drop by one');
+      return 'Listed under Low, not under High, and the High count drops by one.';
+    },
+  },
+  {
+    id: 'R4',
+    kind: 'DATA',
+    title: 'The risk level cannot change after acknowledge',
+    run: async () => {
+      const store = riskStore();
+      let message = '';
+      try {
+        store.acknowledge({ eventId: 'EVT-0215', aiLevel: 'High', level: 'Medium', reason: 'Try again' }, OPERATOR);
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message === EVENT_RISK_MESSAGES.alreadyAcknowledged && store.get('EVT-0215')?.level === 'Low', 'the level changed');
+      return `Refused with "${message}"`;
+    },
+  },
+  {
+    id: 'R5',
+    kind: 'DATA',
+    title: 'The event history line reads AI level, new level, user and reason',
+    run: async () => {
+      const ack = riskStore().get('EVT-0215')!;
+      const line = historyLine(ack);
+      expect(line.startsWith('AI: High, changed to Low by Daniel Tan. Reason: '), line);
+      return line;
+    },
+  },
+  {
+    id: 'R6',
+    kind: 'DATA',
+    title: 'Sites "Tagged events" link lists the same number of events',
+    run: async (fresh) => {
+      const api = fresh();
+      const tagged = new Set(api.getSnapshot().eventLinks.map((link) => link.eventId));
+      const siteId = 'site-tpg';
+      const count = events.filter((event) => event.siteId === siteId && tagged.has(event.id)).length;
+      const rows = filterEvents(events, { siteId, tagEventIds: [...tagged] }).length;
+      expect(count > 0 && rows === count, `count ${count}, rows ${rows}`);
+      return `${count} tagged events on the site and ${rows} rows in the linked inbox.`;
+    },
+  },
 ];
+
 
 /** Runs every row. `factory` builds an isolated adapter from the snapshot (or on a given storage). */
 export async function runConnectionChecks(factory: Factory, snapshot: string): Promise<ConnectionCheckResult[]> {

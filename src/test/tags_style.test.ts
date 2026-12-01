@@ -16,6 +16,7 @@ test('Tag, site and asset screens use the project style contract', () => {
     ...tsxFiles('src/features/tags'),
     ...tsxFiles('src/features/sites'),
     ...tsxFiles('src/features/assets'),
+    ...tsxFiles('src/features/eventRisk'),
     'src/pages/AssetRegister.tsx',
     'src/pages/AssetRecordPage.tsx',
     'src/pages/AssetFormPage.tsx',
