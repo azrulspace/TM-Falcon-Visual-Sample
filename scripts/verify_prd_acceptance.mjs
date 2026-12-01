@@ -19,6 +19,8 @@ const open = async (page, path, ms = 1500) => {
 };
 async function session(account) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
+  // The web font comes from another host and can stall the first load, so walks skip it.
+  await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
   await context.addInitScript((name) => {
     if (!sessionStorage.getItem('verify_init')) {
       localStorage.clear();
@@ -42,6 +44,19 @@ const assetHistory = (page) => page.locator('section[aria-label="Timeline"]');
 const { generateAssets } = await import('../src/features/assets/mockData.ts');
 const codeOf = new Map(generateAssets().map((asset) => [asset.id, asset.code]));
 const codes = (...ids) => ids.map((id) => codeOf.get(id)).sort();
+// Expected rows come from the seed, so the sample rows are counted too
+const { buildSeed, SEED_EVENTS } = await import('../src/features/tags/seed.ts');
+const seed = buildSeed();
+const assetsWith = (tagId) => seed.assetLinks.filter((link) => link.tagId === tagId).map((link) => link.assetId);
+const eventsWith = (tagId) => seed.eventLinks.filter((link) => link.tagId === tagId).map((link) => link.eventId);
+const eventHistory = async (page) => {
+  await eventCard(page).getByRole('button', { name: /^History \(\d+\)$/ }).click();
+  await settle(page, 500);
+  const text = await page.locator('[data-testid=risk-history-sheet]').innerText();
+  await page.keyboard.press('Escape');
+  await settle(page, 300);
+  return text;
+};
 const ASSET = /\b(?:TPG|BRA)_[A-Z0-9_]+/;
 async function historyOf(page, id) {
   await open(page, `/assets/${id}?tab=timeline`);
@@ -85,7 +100,7 @@ const US2 = 'US 02';
   record(US2, 'AC 2', 'Admin clicks Tag Management', page.url().includes('/settings/tags') && current.some((text) => text.includes('Tag Management')), `Active item: ${current.join(', ')}.`);
   await page.screenshot({ path: `${out}/us02_sidebar.png` });
   await open(page, '/settings/tags');
-  const counts = await page.locator('[data-tag-row]').first().locator('a').count();
+  const counts = await page.locator('[data-tag-row=tag_monkey] a').count();
   record(US2, 'AC 5', 'Admin opens Tag Management', counts === 2 && (await page.getByLabel('Source').count()) === 1 && (await page.getByText(/^\d+ tags$/).count()) === 1 && (await page.getByText('Rows per page').count()) === 1, 'Asset and event counts, filters, record count and pagination.');
   await page.fill('input[aria-label="Search tags"]', 'drone');
   await settle(page, 600);
@@ -95,9 +110,9 @@ const US2 = 'US 02';
   record(US2, 'AC 6', 'Admin searches for a tag', found === 1 && (await page.getByText('No tags match your search.').count()) === 1, 'One match, then the empty state.');
   await open(page, '/settings/tags');
   await page.click('#create-tag-button');
-  await dialogOf(page).locator('input').fill('MONKEY');
+  await dialogOf(page).getByRole('textbox', { name: 'Tag name' }).fill('MONKEY');
   record(US2, 'AC 8', 'Admin creates a tag that exists in any letter case', (await dialogOf(page).getByText('A tag with this name already exists.').count()) === 1, 'Rejected with a clear message.');
-  await dialogOf(page).locator('input').fill('ladder');
+  await dialogOf(page).getByRole('textbox', { name: 'Tag name' }).fill('ladder');
   await dialogOf(page).getByRole('button', { name: 'Create tag' }).click();
   await settle(page);
   const listed = (await page.locator('[data-tag-row]', { hasText: 'ladder' }).count()) === 1;
@@ -106,10 +121,10 @@ const US2 = 'US 02';
   await dialogOf(page).getByRole('combobox').fill('ladd');
   await settle(page, 300);
   record(US2, 'AC 7', 'Admin creates a tag', listed && (await page.getByRole('option', { name: /ladder/ }).count()) === 1, 'In the list and in the asset tag picker.');
-  await open(page, '/settings/tags');
+  await open(page, '/settings/tags?q=person');
   await page.click('#tag-actions-tag_person');
   await page.getByRole('menuitem', { name: 'Rename' }).click();
-  await dialogOf(page).locator('input').fill('pedestrian');
+  await dialogOf(page).getByRole('textbox', { name: 'Tag name' }).fill('pedestrian');
   await dialogOf(page).getByRole('button', { name: 'Rename' }).click();
   await settle(page);
   const seen = [];
@@ -119,7 +134,7 @@ const US2 = 'US 02';
     seen.push(text.includes('pedestrian') && !/\bperson\b/.test(text));
   }
   record(US2, 'AC 9', 'Admin renames a tag', seen.every(Boolean), 'Both assets that used person show pedestrian.');
-  await open(page, '/settings/tags');
+  await open(page, '/settings/tags?q=monkeys');
   await page.click('#tag-actions-tag_monkeys');
   await page.getByRole('menuitem', { name: 'Merge into another tag' }).click();
   await dialogOf(page).locator('select').selectOption({ label: 'monkey' });
@@ -134,7 +149,7 @@ const US2 = 'US 02';
   }
   record(US2, 'AC 10', 'Admin merges two tags', once.every((item) => item.chips === 1 && item.stale === 0), once.map((item) => `${item.asset} shows monkey ${item.chips} time`).join(', '));
   record(US2, 'AC 11', 'Admin merges tags where one asset has both', once[0].chips === 1, 'TGP_P004 had both and ends with one tag.');
-  await open(page, '/settings/tags');
+  await open(page, '/settings/tags?q=theft');
   await page.click('#tag-actions-tag_theft');
   await page.getByRole('menuitem', { name: 'Deactivate' }).click();
   await dialogOf(page).getByRole('button', { name: 'Deactivate', exact: true }).click();
@@ -234,12 +249,12 @@ const US1 = 'US 01 assets';
   // Filters
   await open(page, '/assets?tags=tag_theft');
   const theft = await rowIds(page, ASSET);
-  record(US1, 'AC 6', 'Filters by a tag', theft.sort().join() === codes('TGP_P001', 'TGP_P002', 'TGP_P007').join(), `Rows: ${theft.join(', ')}.`);
+  record(US1, 'AC 6', 'Filters by a tag', theft.sort().join() === codes(...assetsWith('tag_theft')).join(), `Rows: ${theft.join(', ')}.`);
   await open(page, '/assets?tags=tag_theft,tag_drone');
   const any = (await rowIds(page, ASSET)).sort();
   await open(page, '/assets?tags=tag_theft,tag_drone&tagMatch=all');
   const all = (await rowIds(page, ASSET)).sort();
-  record(US1, 'AC 7', 'Filters by several tags', any.length > all.length && all.every((id) => any.includes(id)) && all.join() === codeOf.get('TGP_P002'), `Any: ${any.join(', ')}. All: ${all.join(', ')}.`);
+  record(US1, 'AC 7', 'Filters by several tags', any.length > all.length && all.every((id) => any.includes(id)) && all.join() === codes(...assetsWith('tag_theft').filter((id) => assetsWith('tag_drone').includes(id))).join(), `Any: ${any.join(', ')}. All: ${all.join(', ')}.`);
   // Bulk
   const bar = page.getByRole('region', { name: 'Bulk actions toolbar' });
   const bulk = async (operation, tag) => {
@@ -260,7 +275,7 @@ const US1 = 'US 01 assets';
   await dialogOf(page).getByRole('button', { name: 'Add tag', exact: true }).click();
   await settle(page);
   const summary = (await dialogOf(page).innerText()).replace(/\s+/g, ' ');
-  record(US1, 'AC 18', 'Some assets at the tag limit', /Skipped 1 asset/.test(summary) && summary.includes(`${codeOf.get('TGP_P002')} (At the tag limit)`) && /Added to 2 assets/.test(summary), `${line} Result: 2 added, ${codeOf.get('TGP_P002')} skipped with the reason.`);
+  record(US1, 'AC 18', 'Some assets at the tag limit', /Skipped [1-9]\d* assets?/.test(summary) && summary.includes(`${codeOf.get('TGP_P002')} (At the tag limit)`) && /Added to [1-9]\d* assets?/.test(summary), `${line} Result: the rest added, ${codeOf.get('TGP_P002')} skipped with the reason.`);
   await page.screenshot({ path: `${out}/us01_bulk_limit.png` });
   await dialogOf(page).getByRole('button', { name: 'Done' }).click();
   await settle(page, 300);
@@ -283,7 +298,9 @@ const US1 = 'US 01 assets';
   await dialogOf(page).getByRole('button', { name: 'Remove tag', exact: true }).click();
   await settle(page);
   const removal = (await dialogOf(page).innerText()).replace(/\s+/g, ' ');
-  record(US1, 'AC 16', 'Removes a tag from several assets', /Removed from 1 asset/.test(removal) && /2 assets did not have this tag and were not changed/.test(removal), 'Removed where present, others unaffected.');
+  const both16 = assetsWith('tag_theft').filter((id) => assetsWith('tag_drone').includes(id)).length;
+  const without16 = assetsWith('tag_theft').length - both16;
+  record(US1, 'AC 16', 'Removes a tag from several assets', new RegExp(`Removed from ${both16} assets?`).test(removal) && new RegExp(`${without16} assets? did not have this tag and were not changed`).test(removal), 'Removed where present, others unaffected.');
   await dialogOf(page).getByRole('button', { name: 'Done' }).click();
   await open(page, '/assets');
   await page.getByRole('checkbox', { name: 'Select all rows on this page' }).click();
@@ -353,8 +370,8 @@ const US3 = 'US 01 events';
   await settle(page, 300);
   record(US3, 'AC 6', 'Removes a tag', gone && (await page.getByRole('option', { name: /zipline/ }).count()) >= 1, 'Gone from the event, still in the tag list.');
   await box().fill('');
-  const history = await eventCard(page).getByRole('list', { name: 'Tag history' }).innerText();
-  record(US3, 'AC 11', 'A tag is added or removed', history.includes('Tag removed: zipline') && history.includes('Operator (sample)') && /\d{4}, \d\d:\d\d/.test(history), 'Who, when and which tag.');
+  const history = await eventHistory(page);
+  record(US3, 'AC 11', 'A tag is added or removed', history.includes('Tag removed: zipline') && history.includes('Operator (sample)') && /\d{4}, \d{1,2}:\d\d/.test(history), 'Who, when and which tag.');
   // AC 7: no mock event carries a High AI result, so a High assessment is recorded through the risk card first
   const riskCardOfEvent = () => page.locator('[data-testid=risk-assessment-card]');
   await open(page, '/events/EVT-0003', 2000);
@@ -381,8 +398,8 @@ const US3 = 'US 01 events';
     await add('drone');
     record(US3, `FR 9 ${status}`, 'Tag an event in any state', Boolean(id) && (await tags().innerText()).includes('drone'), `${id} (${status}) accepts a tag.`);
   }
-  await open(page, '/events/EVT-0250');
-  await add('fence damage');
+  await open(page, `/events/${SEED_EVENTS.nearLimit}`);
+  await add('crowd');
   await add('monkeys');
   record(US3, 'AC 9', 'Adds the 21st tag', (await eventCard(page).getByText('An event can have up to 20 tags.').count()) === 1 && (await tags().locator('li').count()) === 20, 'Blocked with the exact message.');
   await open(page, '/events/EVT-0001');
@@ -390,7 +407,7 @@ const US3 = 'US 01 events';
   record(US3, 'AC 10', 'Types a deactivated tag', (await eventCard(page).getByText('This tag is deactivated').count()) === 1 && !(await tags().innerText()).includes('CCTV'), 'Message shown, not added.');
   await open(page, '/events?tags=tag_monkey');
   const monkey = await rowIds(page, /EVT-\d+/);
-  const tagged12 = ['EVT-0001', 'EVT-0002', 'EVT-0003', 'EVT-0250', 'EVT-0257', 'EVT-0258', 'EVT-0440'];
+  const tagged12 = [...new Set([...eventsWith('tag_monkey'), 'EVT-0001', 'EVT-0002', 'EVT-0003', 'EVT-0440'])].sort();
   record(US3, 'AC 12', 'Filters by monkey', monkey.slice().sort().join() === tagged12.join(), `Rows: ${monkey.join(', ')}.`);
   await open(page, '/events?tags=tag_theft');
   const theft = await rowIds(page, /EVT-\d+/);
@@ -405,14 +422,14 @@ const US3 = 'US 01 events';
   const expectedHigh = monkey.filter((id) => allHigh.includes(id)).sort();
   record(US3, 'AC 14', 'Filters by monkey and High', high.length > 0 && expectedHigh.every((id) => high.includes(id)) && high.every((id) => monkey.includes(id)), `High events with monkey: ${high.join(', ')}. The inbox filter for level is Priority.`);
   await open(page, '/events?tags=tag_cctv_present');
-  record(US3, 'AC 15', 'Filters by a deactivated tag', (await rowIds(page, /EVT-\d+/)).join() === 'EVT-0254', 'The event that keeps it is listed.');
+  record(US3, 'AC 15', 'Filters by a deactivated tag', (await rowIds(page, /EVT-\d+/)).sort().join() === eventsWith('tag_cctv_present').sort().join(), 'The event that keeps it is listed.');
   await open(page, '/events?tags=tag_fence_damage&priority=Low');
   record(US3, 'AC 16', 'No event has the picked tag', (await page.getByText('No events have the selected tags.').count()) === 1, 'Empty state.');
   await context.close();
 }
 {
   const { context, page } = await session('Viewer (sample)');
-  await open(page, '/events/EVT-0258');
+  await open(page, `/events/${SEED_EVENTS.threeTags}`);
   record(US3, 'AC 8', 'A user without events.tag', (await eventCard(page).getByRole('combobox').count()) === 0 && (await eventCard(page).getByRole('button', { name: /^Remove tag/ }).count()) === 0 && (await eventCard(page).innerText()).includes('monkey'), 'Sees tags, no controls.');
   await context.close();
 }

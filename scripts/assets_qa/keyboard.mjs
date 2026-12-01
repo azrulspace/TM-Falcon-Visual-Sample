@@ -19,7 +19,7 @@ check('row menu opens dialog by keyboard', (await dialog(p).innerText()).include
 check('dialog takes focus', await p.evaluate(() => Boolean(document.activeElement?.closest('[role=dialog]'))), await focused());
 for (let i = 0; i < 8; i++) {
   await p.keyboard.press('Tab');
-  await p.waitForTimeout(80); // a person's pace, so focus guards settle
+  await p.waitForTimeout(200); // a person's pace, so focus guards settle
 }
 check('focus stays in dialog', await p.evaluate(() => Boolean(document.activeElement?.closest('[role=dialog]'))), await focused());
 await p.keyboard.press('Escape');

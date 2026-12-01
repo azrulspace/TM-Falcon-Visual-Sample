@@ -33,7 +33,7 @@
     {
       "id": "Merge with no duplicates",
       "status": "PASS",
-      "note": "6 assets and 4 events will use monkey. Assets or events that have more than one of these tags will show it once. monkey now has 6 assets."
+      "note": "9 assets and 9 events will use monkey. Assets or events that have more than one of these tags will show it once.\nmonkey can be used on Assets and Events. monkey now has 9 assets."
     },
     {
       "id": "Asset that had both tags shows the survivor once",
@@ -43,12 +43,12 @@
     {
       "id": "Deactivate keeps existing assets",
       "status": "PASS",
-      "note": "theft will no longer be suggested. Existing assets and events keep it. theft still on 3 assets."
+      "note": "theft will no longer be suggested. Existing assets and events keep it. theft still on 6 assets."
     },
     {
       "id": "Delete in use is blocked with counts",
       "status": "PASS",
-      "note": "construction is used by 3 assets and 1 event and cannot be deleted."
+      "note": "construction is used by 6 assets and 4 events and cannot be deleted."
     },
     {
       "id": "History records who, when, before and after",
@@ -63,7 +63,7 @@
     {
       "id": "Connection checks run from Prototype tools",
       "status": "PASS",
-      "note": "24 passed, 0 failed, 1 skipped."
+      "note": "30 passed, 0 failed, 0 skipped."
     },
     {
       "id": "Operator sees access denied",
@@ -73,16 +73,16 @@
   ],
   "checks": [
     "C1\nPASS\nDATA\n\nCreated tag appears in the asset picker, event picker, bulk dialog and both filters\n\nVisible in all three pickers and in the filter list straight after creation.",
-    "C2\nPASS\nDATA\n\nFree text tag typed on an asset appears in Tag Management and event suggestions\n\nListed as User created and suggested on events.",
-    "C3\nPASS\nDATA\n\nFree text tag typed on an event appears in Tag Management and asset suggestions\n\nListed as User created and suggested on assets.",
+    "C2\nPASS\nDATA\n\nFree text tag typed on an asset appears in Tag Management for assets only\n\nListed as User created, suggested on assets and not on events.",
+    "C3\nPASS\nDATA\n\nFree text tag typed on an event appears in Tag Management for events only\n\nListed as User created, suggested on events and not on assets.",
     "C4\nPASS\nDATA\n\nRename reaches asset chips, event chips, filters, history and Tag Management\n\nEvery view resolves the tag by id and shows macaque.",
-    "C5\nPASS\nDATA\n\nMerge moves links with no duplicates, counts add up, one history entry per item\n\n6 assets and 4 events carry monkey once, history linked by one mergeId.",
+    "C5\nPASS\nDATA\n\nMerge moves links with no duplicates, counts add up, one history entry per item\n\n9 assets and 9 events carry monkey once, history linked by one mergeId.",
     "C6\nPASS\nDATA\n\nDeactivated tag leaves suggestions, stays on items and in filters\n\nHidden from pickers, kept on items and in filters, typing it adds nothing.",
     "C7\nPASS\nDATA\n\nReactivated tag returns to suggestions and pickers\n\nCCTV present is suggested again on assets and events.",
-    "C8\nPASS\nDATA\n\nDelete is blocked for a used tag with the counts, allowed when unused\n\nBlocked with \"monkey is used by 5 assets and 3 events and cannot be deleted.\" Unused tag deleted as a tombstone.",
+    "C8\nPASS\nDATA\n\nDelete is blocked for a used tag with the counts, allowed when unused\n\nBlocked with \"monkey is used by 8 assets and 8 events and cannot be deleted.\" Unused tag deleted as a tombstone.",
     "C9\nPASS\nUI\n\nTag Management counts link to filtered lists with the same number of rows\n\nEvery count equals the size of the filter result used by the linked list. Tag Management count links open the Asset tab and the Event inbox with tags=<id>, with the same number of rows.",
     "C10\nPASS\nDATA\n\nEvent tag changes touch nothing else\n\nAsset tags and risk reviews are unchanged. The tags store has no write path to event risk or inbox counts.",
-    "C11\nPASS\nDATA\n\nAsset tag changes change no risk or event data, bulk shares one bulkId\n\n3 asset entries share bulkId bulk_mx3jmmsr_163r6. Risk and event data unchanged.",
+    "C11\nPASS\nDATA\n\nAsset tag changes change no risk or event data, bulk shares one bulkId\n\n3 asset entries share bulkId bulk_mx3yhjlr_1hypd. Risk and event data unchanged.",
     "C12\nPASS\nDATA\n\nSaving a risk review changes only review data and writes one history entry\n\nOne risk.reviewed entry, nothing else changed.",
     "C13\nPASS\nDATA\n\nViewer cannot write, Operator tags but cannot manage, Admin can do everything\n\nViewer refused, Operator tags assets and events only, Admin creates tags.",
     "C14\nPASS\nDATA\n\nReload keeps data and a second tab updates after a change\n\nA new adapter on the same storage keeps the tag, and the other tab refreshed through the storage event.",
@@ -96,7 +96,12 @@
     "C22\nPASS\nUI\n\nPrototype tools actions update every open page immediately\n\nDetection and reset notify every subscriber. Role switching updates through the account label. Prototype tools write through the adapter, and every page subscribes through hooks.",
     "C23\nPASS\nUI\n\nFailure, conflict and slow network show error and loading states with retry\n\nFailure rejects once then retry succeeds, conflict rejects with the reload message, slow network is applied. Saving, error with Retry and conflict with Reload states are shown in every tag dialog.",
     "C24\nPASS\nDATA\n\nURL filters with unknown, merged or deleted ids show a notice and fall back\n\nMerged id resolves to its survivor, unknown and deleted ids are ignored and reported.",
-    "C25\nSKIPPED\nUI\n\nEvent activity shows tag added and tag removed entries\n\nPage section not found: the event page renders no activity timeline. Tag history is shown in the event Tags card."
+    "C25\nPASS\nUI\n\nEvent history shows tag added and tag removed entries\n\nOne entry per change, newest first. The event history panel lists tag changes with the tag icon and a Tags filter, opened from the History link of the Tags card.",
+    "C26\nPASS\nUI\n\nAsset pickers and filters never show event only tags\n\n8 event only tags stay out of asset suggestions, and typing one adds nothing without widening. The asset picker, bulk picker, Asset tab filter and Asset Maps filter ask for asset tags only.",
+    "C27\nPASS\nUI\n\nEvent pickers and filters never show asset only tags\n\n11 asset only tags stay out of event suggestions, and typing one adds nothing without widening. The event picker and the Event inbox filter ask for event tags only.",
+    "C28\nPASS\nDATA\n\nWidening a tag from a picker updates Tag Management and the other picker at once\n\nBoth places show at once, with one history entry from Assets to Assets, Events.",
+    "C29\nPASS\nDATA\n\nRemoving a place is blocked while the tag is in use there\n\nBlocked with \"monkey is on 8 events. Remove it from those events first, or keep Events selected.\" An unused place can be removed.",
+    "C30\nPASS\nDATA\n\nMerge gives the survivor every place of the merged tags\n\nThe survivor can be used on Assets and Events."
   ],
   "errors": []
 }

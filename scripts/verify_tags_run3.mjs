@@ -26,6 +26,8 @@ const watch = (page) => {
 
 async function session(account, width = 1440, theme = 'dark') {
   const context = await browser.newContext({ viewport: { width, height: 1100 } });
+  // The web font comes from another host and can stall the first load, so walks skip it.
+  await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
   await context.addInitScript(([name, mode]) => {
     if (!sessionStorage.getItem('verify_init')) {
       if (!localStorage.getItem('verify_seeded')) {
@@ -41,6 +43,18 @@ async function session(account, width = 1440, theme = 'dark') {
   watch(page);
   return { context, page };
 }
+
+// Tag changes are read from the event history panel
+const historyOf = async (target) => {
+  await target.locator('section[aria-labelledby^=event-tags]').getByRole('button', { name: /^History \(\d+\)$/ }).click();
+  await settle(target, 500);
+  const text = await target.locator('[data-testid=risk-history-sheet]').innerText();
+  await target.keyboard.press('Escape');
+  await settle(target, 300);
+  return text;
+};
+const { buildSeed, SEED_EVENTS } = await import('../src/features/tags/seed.ts');
+const withCctv = buildSeed().eventLinks.filter((link) => link.tagId === 'tag_cctv_present').length;
 
 const operator = await session('Operator (sample)');
 const page = operator.page;
@@ -65,7 +79,7 @@ await settle(page);
 record('AC 2 picking an existing tag adds it at once', (await list.innerText()).includes('monkey'), 'Added with the keyboard.');
 await box.fill('zipline');
 await settle(page, 200);
-const createOption = await page.getByRole('option', { name: 'Create "zipline"' }).count();
+const createOption = await page.getByRole('option', { name: 'Create "zipline" for events only' }).count();
 await box.press('Enter');
 await settle(page);
 record('AC 3 new tag is created and added', createOption === 1 && (await list.innerText()).includes('zipline'), 'Create "zipline" saved with Enter.');
@@ -93,7 +107,7 @@ const removed = (await page.getByText('Removed zipline.').count()) === 1 && !(aw
 await page.getByRole('button', { name: 'Undo' }).first().click();
 await settle(page);
 record('AC 6 remove saves at once with undo', removed && (await list.innerText()).includes('zipline'), 'Removed zipline, Undo restored it.');
-const historyText = await card.getByRole('list', { name: 'Tag history' }).innerText();
+const historyText = await historyOf(page);
 record('AC 11 event history', historyText.includes('Tag removed: zipline') && historyText.includes('Tag added: zipline') && historyText.includes('Operator (sample)'), 'Added and removed entries with user and time.');
 const riskAfter = await riskText();
 if (riskAfter !== riskBefore) console.log(JSON.stringify({ riskBefore, riskAfter }));
@@ -101,8 +115,8 @@ record('AC 7 risk untouched by tag writes', riskBefore.length > 0 && riskAfter =
 await card.scrollIntoViewIfNeeded();
 await page.screenshot({ path: `${out}/run3_event_tags.png` });
 
-await open(page, '/events/EVT-0250');
-await box.fill('fence damage');
+await open(page, `/events/${SEED_EVENTS.nearLimit}`);
+await box.fill('crowd');
 await box.press('Enter');
 await settle(page);
 await box.fill('monkeys');
@@ -126,7 +140,7 @@ await open(page, '/events?tags=tag_monkey,tag_theft&priority=High&tab=new');
 const combined = await page.locator('tbody tr').allInnerTexts();
 record('AC 14 combined with other filters', combined.length > 0 && combined.length < rows + 1 && combined.every((text) => text.includes('High') && text.includes('New')), `${combined.length} rows match tags, High and New.`);
 await open(page, '/events?tags=tag_cctv_present');
-record('AC 15 deactivated tag filter', (await page.locator('tbody tr').count()) === 1 && (await page.locator('tbody').innerText()).includes('0254'), 'EVT-0254 keeps the deactivated tag.');
+record('AC 15 deactivated tag filter', (await page.locator('tbody tr').count()) === withCctv && (await page.locator('tbody').innerText()).includes(SEED_EVENTS.withInactive.slice(4)), 'Events keep the deactivated tag.');
 await open(page, '/events?tags=tag_fence_damage&priority=Low');
 record('AC 16 empty state', (await page.getByText('No events have the selected tags.').count()) === 1, 'Exact empty text.');
 await page.getByRole('button', { name: 'Clear all filters' }).click();
@@ -166,20 +180,22 @@ record('C9 counts equal filtered rows', mismatches.length === 0, mismatches.join
 
 // Rename and merge reach events (C4, C5)
 await open(a, '/settings/tags');
+await open(a, '/settings/tags?q=person');
 await a.click('#tag-actions-tag_person');
 await a.getByRole('menuitem', { name: 'Rename' }).click();
-await a.fill('[data-slot=dialog-content] input', 'pedestrian');
+await a.getByRole('textbox', { name: 'Tag name' }).fill('pedestrian');
 await a.click('[data-slot=dialog-content] button[type=submit]');
 await settle(a);
+await open(a, '/settings/tags?q=monkeys');
 await a.click('#tag-actions-tag_monkeys');
 await a.getByRole('menuitem', { name: 'Merge into another tag' }).click();
 await a.locator('[data-slot=dialog-content] select').selectOption({ label: 'monkey' });
 await a.getByRole('button', { name: 'Merge tags' }).click();
 await settle(a);
-await open(a, '/events/EVT-0253');
-record('C4 rename reaches event chips', (await a.locator('section[aria-labelledby^=event-tags]').innerText()).includes('pedestrian'), 'EVT-0253 shows pedestrian.');
-await open(a, '/events/EVT-0255');
-const merged = await a.locator('section[aria-labelledby^=event-tags]').innerText();
+await open(a, `/events/${SEED_EVENTS.person}`);
+record('C4 rename reaches event chips', (await a.locator('section[aria-labelledby^=event-tags]').innerText()).includes('pedestrian'), 'The event shows pedestrian.');
+await open(a, `/events/${SEED_EVENTS.mergeCandidate}`);
+const merged = await historyOf(a);
 record('C5 merge reaches events and history', merged.includes('monkeys, merged into monkey'), 'History reads merged into.');
 await open(a, '/events?tags=tag_monkeys');
 record('Merged id in a URL resolves to the survivor', (await a.locator('tbody tr').count()) >= 4, 'tag_monkeys shows the monkey events.');
@@ -238,13 +254,13 @@ await settle(a, 1000);
 record('C16 filter command opens the inbox filter', a.url().includes('/events') && (await a.getByText('Filter by tag').count()) === 1, a.url());
 
 // C21 pole events tab: tag the first listed event, then look for the chip
-await open(a, '/assets/TGP_P005?tab=events');
+await open(a, '/assets/poles/TGP_P005?tab=events');
 const firstHref = await a.locator('table a[href^="/events/"]').first().getAttribute('href');
 await open(a, firstHref);
 await field.fill('on pole');
 await field.press('Enter');
 await settle(a);
-await open(a, '/assets/TGP_P005?tab=events');
+await open(a, '/assets/poles/TGP_P005?tab=events');
 record('C21 pole Events tab chips', (await a.locator('table').getByText('on pole').count()) === 1, `${firstHref} shows its tag in the table.`);
 
 // C18 overview popup
@@ -270,13 +286,13 @@ await a.getByRole('button', { name: 'Run connection checks' }).click();
 await a.waitForSelector('text=/\\d+ passed, \\d+ failed, \\d+ skipped\\./');
 const summary = await a.getByText(/\d+ passed, \d+ failed, \d+ skipped\./).innerText();
 const checks = (await a.locator('li', { has: a.locator('.font-mono') }).allInnerTexts()).map((text) => text.replace(/\n+/g, ' | '));
-record('Connection checks C1 to C25', summary.includes('0 failed') && checks.length === 25, summary);
+record('Connection checks C1 to C30', summary.includes('0 failed') && checks.length === 30, summary);
 await a.screenshot({ path: `${out}/run3_connection_checks.png` });
 await admin.context.close();
 
 // Viewer (AC 8 and C13)
 const viewer = await session('Viewer (sample)', 1180, 'light');
-await open(viewer.page, '/events/EVT-0258');
+await open(viewer.page, `/events/${SEED_EVENTS.threeTags}`);
 const viewerCard = viewer.page.locator('section[aria-labelledby^=event-tags]');
 record('AC 8 viewer sees chips without controls', (await viewerCard.getByRole('combobox').count()) === 0 && (await viewerCard.getByRole('button', { name: /^Remove tag/ }).count()) === 0 && (await viewerCard.innerText()).includes('monkey'), 'No combobox and no remove control.');
 await viewer.context.close();

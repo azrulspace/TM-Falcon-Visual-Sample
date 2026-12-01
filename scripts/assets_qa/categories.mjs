@@ -8,14 +8,14 @@ check('save disabled', await card.getByRole('button', { name: 'Save' }).isDisabl
 await card.getByLabel('Name').fill('Remote Terminal');
 check('unique name', (await card.innerText()).includes('This name is already used.') && await card.getByRole('button', { name: 'Save' }).isDisabled());
 await card.getByLabel('Name').fill('Street cabinet');
-await card.getByRole('button', { name: /^Colour of FDC/ }).click(); await p.getByRole('radio', { name: 'red' }).click();
+await card.getByRole('button', { name: /^Colour for FDC,/ }).click(); await p.getByRole('radio', { name: 'red' }).click(); await p.getByRole('button', { name: 'Done' }).click();
 await card.getByRole('button', { name: /^Icon of FDC/ }).click(); await p.getByRole('menuitemradio', { name: 'antenna' }).click(); await p.waitForTimeout(300);
 await p.keyboard.press('Escape');
 await card.getByRole('button', { name: 'Save' }).click(); await p.waitForTimeout(800);
 check('saved', (await p.getByText('Category saved.').count()) === 1);
 await go(p, '/assets?q=BRA_C001');
 const badge = p.locator('tbody tr').first().locator('[data-slot=badge]');
-check('list badge', (await badge.getAttribute('class')).includes('text-category-red') && (await badge.getAttribute('title')) === 'Street cabinet');
+check('list badge', (await badge.getAttribute('style')).includes('var(--category-red)') && (await badge.getAttribute('title')) === 'Street cabinet');
 check('filter label', (await p.getByLabel('Category').innerText()).includes('FDC, Street cabinet'));
 await p.locator('tbody tr a').first().click(); await p.waitForTimeout(700);
 check('detail name', (await main(p)).includes('Street cabinet'));

@@ -26,6 +26,8 @@ const open = async (page, path, ms = 1400) => {
 };
 async function session(account, width = 1440, theme = 'dark') {
   const context = await browser.newContext({ viewport: { width, height: 1100 } });
+  // The web font comes from another host and can stall the first load, so walks skip it.
+  await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
   await context.addInitScript(([name, mode]) => {
     if (!sessionStorage.getItem('verify_init')) {
       localStorage.clear();
@@ -192,17 +194,18 @@ record('S4 tagged assets row', taggedRows === Number(taggedText.split(' ')[0]) &
 await open(page, '/events/EVT-0257');
 await page.getByRole('button', { name: /monkey.*Show tag details/ }).first().click();
 const usedIn = (await page.locator('[data-slot=popover-content]').innerText()).split('\n').find((line) => line.startsWith('Used in'));
-record('S5 popover sites', /Used in: Teluk Panglima Garang \d+/.test(usedIn ?? ''), usedIn ?? 'missing');
-await open(page, '/settings/tags?siteId=site-bukit-raja');
+record('S5 popover sites', /^Used in: .*Teluk Panglima Garang \d+/.test(usedIn ?? ''), usedIn ?? 'missing');
+// monkeys sits only on seeded Teluk Panglima Garang records
+await open(page, '/settings/tags?siteId=site-bukit-raja&q=monkeys');
 const none = await page.locator('[data-tag-row]').count();
 await page.getByLabel('Site', { exact: true }).selectOption('site-tpg');
 await settle(page, 400);
-record('S6 Tag Management site filter', none === 0 && (await page.locator('[data-tag-row]').count()) > 0, `Bukit Raja ${none} tags, Teluk Panglima Garang listed.`);
+record('S6 Tag Management site filter', none === 0 && (await page.locator('[data-tag-row]').count()) > 0, `Bukit Raja ${none} rows for monkeys, Teluk Panglima Garang lists it.`);
 
 // S1, S2, S9
-await open(page, '/assets?siteId=site-tpg&tags=tag_monkey');
+await open(page, '/assets?siteId=site-tpg&tags=tag_monkeys');
 const siteTagRows = await page.locator('tbody tr').count();
-await open(page, '/assets?siteId=site-bukit-raja&tags=tag_monkey');
+await open(page, '/assets?siteId=site-bukit-raja&tags=tag_monkeys');
 record('S1 site and tag filter on Assets', siteTagRows > 0 && (await page.getByText('No assets match your filters.').count()) === 1, `Default site ${siteTagRows} rows, Bukit Raja none.`);
 await open(page, '/events?siteId=site-tpg&tags=tag_monkey&priority=High&tab=new&q=monkey');
 const eventRows = await page.locator('tbody tr').count();

@@ -153,17 +153,17 @@
     {
       "id": "S5 popover sites",
       "status": "PASS",
-      "note": "Used in: Teluk Panglima Garang 8"
+      "note": "Used in: Bukit Raja 3, Teluk Panglima Garang 13"
     },
     {
       "id": "S6 Tag Management site filter",
       "status": "PASS",
-      "note": "Bukit Raja 0 tags, Teluk Panglima Garang listed."
+      "note": "Bukit Raja 0 rows for monkeys, Teluk Panglima Garang lists it."
     },
     {
       "id": "S1 site and tag filter on Assets",
       "status": "PASS",
-      "note": "Default site 5 rows, Bukit Raja none."
+      "note": "Default site 2 rows, Bukit Raja none."
     },
     {
       "id": "S2 site filter on Event inbox",

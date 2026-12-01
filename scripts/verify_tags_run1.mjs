@@ -15,6 +15,8 @@ const record = (id, pass, note) => results.push({ id, status: pass ? 'PASS' : 'F
 
 async function session(account, width = 1440, theme = 'dark') {
   const context = await browser.newContext({ viewport: { width, height: 1000 } });
+  // The web font comes from another host and can stall the first load, so walks skip it.
+  await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
   await context.addInitScript(([name, mode]) => {
     if (!sessionStorage.getItem('verify_init')) {
       localStorage.clear();
@@ -25,7 +27,7 @@ async function session(account, width = 1440, theme = 'dark') {
   }, [account, theme]);
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(String(error)));
-  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  page.on('console', (message) => message.type() === 'error' && !/Failed to load resource/.test(message.text()) && errors.push(message.text()));
   return { context, page };
 }
 
@@ -35,7 +37,7 @@ await page.goto(base + '/settings/tags', { waitUntil: 'networkidle' });
 await page.waitForSelector('[data-tag-row]');
 
 // AC: list with counts
-const firstRow = page.locator('[data-tag-row]').first();
+const firstRow = page.locator('[data-tag-row=tag_monkey]');
 record('List with asset and event counts', (await firstRow.locator('a').count()) === 2, 'Each row has an assets link and an events link.');
 
 // AC: search and empty state
@@ -47,22 +49,23 @@ await page.waitForTimeout(400);
 
 // AC: create, duplicate in any letter case rejected
 await page.click('#create-tag-button');
-await page.fill('[data-slot=dialog-content] input', 'THEFT');
+await page.getByRole('textbox', { name: 'Tag name' }).fill('THEFT');
 const duplicate = await page.locator('[data-slot=dialog-content] [role=alert]').first().innerText();
 record('Duplicate name rejected in any letter case', duplicate.includes('A tag with this name already exists.'), duplicate);
-await page.fill('[data-slot=dialog-content] input', 'x'.repeat(41));
+await page.getByRole('textbox', { name: 'Tag name' }).fill('x'.repeat(41));
 const tooLong = await page.locator('[data-slot=dialog-content] [role=alert]').first().innerText();
 record('Name longer than 40 characters rejected', tooLong.includes('Tag names can have up to 40 characters.'), tooLong);
-await page.fill('[data-slot=dialog-content] input', 'ladder');
+await page.getByRole('textbox', { name: 'Tag name' }).fill('ladder');
 await page.click('[data-slot=dialog-content] button[type=submit]');
 await page.waitForTimeout(600);
 record('Create tag', (await page.locator('[data-tag-row]', { hasText: 'ladder' }).count()) === 1, 'ladder appears in the list.');
 await page.screenshot({ path: `${out}/run1_catalog.png` });
 
 // AC: rename propagates to an asset
+await page.goto(base + '/settings/tags?q=person', { waitUntil: 'networkidle' });
 await page.click('#tag-actions-tag_person');
 await page.getByRole('menuitem', { name: 'Rename' }).click();
-await page.fill('[data-slot=dialog-content] input', 'pedestrian');
+await page.getByRole('textbox', { name: 'Tag name' }).fill('pedestrian');
 await page.click('[data-slot=dialog-content] button[type=submit]');
 await page.waitForTimeout(600);
 await page.goto(base + '/assets/TGP_P007', { waitUntil: 'networkidle' });
@@ -70,7 +73,7 @@ await page.waitForTimeout(600);
 record('Rename reaches assets', (await page.getByText('pedestrian').count()) > 0, 'Pole TGP_P007 shows pedestrian.');
 
 // AC: merge where one asset has both tags
-await page.goto(base + '/settings/tags', { waitUntil: 'networkidle' });
+await page.goto(base + '/settings/tags?q=monkeys', { waitUntil: 'networkidle' });
 await page.waitForSelector('[data-tag-row]');
 await page.click('#tag-actions-tag_monkeys');
 await page.getByRole('menuitem', { name: 'Merge into another tag' }).click();
@@ -78,15 +81,19 @@ await page.locator('[data-slot=dialog-content] select').selectOption({ label: 'm
 const preview = await page.locator('[data-slot=dialog-content] p[aria-live=polite]').innerText();
 await page.getByRole('button', { name: 'Merge tags' }).click();
 await page.waitForTimeout(600);
+await page.goto(base + '/settings/tags?q=monkey', { waitUntil: 'networkidle' });
+await page.waitForSelector('[data-tag-row=tag_monkey]');
 const monkeyAssets = Number(await page.locator('[data-tag-row=tag_monkey] a').first().innerText());
-record('Merge with no duplicates', preview.includes('will show it once') && monkeyAssets === 6, `${preview} monkey now has ${monkeyAssets} assets.`);
+const { buildSeed } = await import('../src/features/tags/seed.ts');
+const expectedAssets = new Set(buildSeed().assetLinks.filter((link) => ['tag_monkey', 'tag_monkeys'].includes(link.tagId)).map((link) => link.assetId)).size;
+record('Merge with no duplicates', preview.includes('will show it once') && monkeyAssets === expectedAssets, `${preview} monkey now has ${monkeyAssets} assets.`);
 await page.goto(base + '/assets/TGP_P004', { waitUntil: 'networkidle' });
 await page.waitForTimeout(600);
 const chips = await page.locator('section', { hasText: 'Tags' }).first().getByText('monkey', { exact: true }).count();
 record('Asset that had both tags shows the survivor once', chips === 1, `TGP_P004 shows monkey ${chips} time(s).`);
 
 // AC: deactivate keeps existing, delete in use blocked
-await page.goto(base + '/settings/tags', { waitUntil: 'networkidle' });
+await page.goto(base + '/settings/tags?q=theft', { waitUntil: 'networkidle' });
 await page.waitForSelector('[data-tag-row]');
 await page.click('#tag-actions-tag_theft');
 await page.getByRole('menuitem', { name: 'Deactivate' }).click();
@@ -95,6 +102,7 @@ await page.getByRole('button', { name: 'Deactivate', exact: true }).click();
 await page.waitForTimeout(600);
 const theftAssets = Number(await page.locator('[data-tag-row=tag_theft] a').first().innerText());
 record('Deactivate keeps existing assets', deactivateText.includes('Existing assets and events keep it.') && theftAssets > 0, `${deactivateText} theft still on ${theftAssets} assets.`);
+await page.goto(base + '/settings/tags?q=construction', { waitUntil: 'networkidle' });
 await page.click('#tag-actions-tag_construction');
 await page.getByRole('menuitem', { name: 'Delete' }).click();
 const deleteText = await page.locator('[data-slot=dialog-description]').innerText();

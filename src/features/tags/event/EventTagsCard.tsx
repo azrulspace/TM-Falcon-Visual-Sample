@@ -110,7 +110,16 @@ export function EventTagsCard({ eventId, onOpenHistory }: { eventId: string; onO
   const changes = useTagAudit({ eventId }).length;
   const { isTablet } = useUiMode();
   return (
-    <section aria-labelledby={`event-tags-${eventId}`} data-testid="event-tags-card" className="shrink-0 rounded-xl border border-border bg-card shadow-xs">
+    <section
+      aria-labelledby={`event-tags-${eventId}`}
+      data-testid="event-tags-card"
+      className="shrink-0 rounded-xl border border-border bg-card shadow-xs"
+      // Buttons keep the focus in the field. Closing the open suggestion list would move the
+      // column under the pointer and the click would be lost.
+      onMouseDown={(event) => {
+        if ((event.target as HTMLElement).closest('button')) event.preventDefault();
+      }}
+    >
       <div className="flex min-h-12 items-center gap-1.5 border-b border-border px-4 py-2">
         <Tags className="size-4 text-primary" />
         <h3 id={`event-tags-${eventId}`} className="text-sm font-semibold text-foreground">

@@ -75,7 +75,7 @@
       "id": "AC 13",
       "scenario": "Admin deletes a tag in use",
       "status": "PASS",
-      "note": "Agreed prototype rule: blocked. \"construction is used by 3 assets and 1 event and cannot be deleted.\""
+      "note": "Agreed prototype rule: blocked. \"construction is used by 6 assets and 4 events and cannot be deleted.\""
     },
     {
       "story": "US 02",
@@ -222,28 +222,28 @@
       "id": "AC 6",
       "scenario": "Filters by a tag",
       "status": "PASS",
-      "note": "Rows: TPG_C001, TPG_C001A, TPG_C001A_DP0005."
+      "note": "Rows: BRA_C001A_DP0007, BRA_C001A_DP0008, BRA_C001A_DP0011, TPG_C001, TPG_C001A, TPG_C001A_DP0005."
     },
     {
       "story": "US 01 assets",
       "id": "AC 7",
       "scenario": "Filters by several tags",
       "status": "PASS",
-      "note": "Any: TPG_C001, TPG_C001A, TPG_C001A_DP0004, TPG_C001A_DP0005. All: TPG_C001A."
+      "note": "Any: BRA_C001A, BRA_C001A_DP0007, BRA_C001A_DP0008, BRA_C001A_DP0009, BRA_C001A_DP0011, TPG_C001, TPG_C001A, TPG_C001A_DP0004, TPG_C001A_DP0005. All: BRA_C001A_DP0007, BRA_C001A_DP0008, BRA_C001A_DP0011, TPG_C001A."
     },
     {
       "story": "US 01 assets",
       "id": "AC 18",
       "scenario": "Some assets at the tag limit",
       "status": "PASS",
-      "note": "This will apply to 3 assets. 1 asset at the tag limit will be skipped. Result: 2 added, TPG_C001A skipped with the reason."
+      "note": "This will apply to 6 assets. 2 assets at the tag limit will be skipped. Result: the rest added, TPG_C001A skipped with the reason."
     },
     {
       "story": "US 01 assets",
       "id": "AC 17",
       "scenario": "Some assets already have the tag",
       "status": "PASS",
-      "note": "Added to 1 asset. Already tagged 2 assets. Skipped 0 assets."
+      "note": "Added to 1 asset. Already tagged 5 assets. Skipped 0 assets."
     },
     {
       "story": "US 01 assets",
@@ -397,21 +397,21 @@
       "id": "AC 12",
       "scenario": "Filters by monkey",
       "status": "PASS",
-      "note": "Rows: EVT-0440, EVT-0258, EVT-0257, EVT-0250, EVT-0003, EVT-0002, EVT-0001."
+      "note": "Rows: EVT-0440, EVT-0257, EVT-0253, EVT-0252, EVT-0250, EVT-0249, EVT-0238, EVT-0237, EVT-0230, EVT-0003, EVT-0002, EVT-0001."
     },
     {
       "story": "US 01 events",
       "id": "AC 13",
       "scenario": "Filters by monkey and theft",
       "status": "PASS",
-      "note": "8 events, each once."
+      "note": "14 events, each once."
     },
     {
       "story": "US 01 events",
       "id": "AC 14",
       "scenario": "Filters by monkey and High",
       "status": "PASS",
-      "note": "High events with monkey: EVT-0258, EVT-0257, EVT-0250, EVT-0003. The inbox filter for level is Priority."
+      "note": "High events with monkey: EVT-0257, EVT-0250, EVT-0230, EVT-0003. The inbox filter for level is Priority."
     },
     {
       "story": "US 01 events",

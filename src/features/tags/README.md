@@ -29,7 +29,9 @@ Open the user menu, then **Prototype tools**, to switch role (Admin, Operator, V
 | --- | --- |
 | `TagChip` | The only tag chip. Current name by id, device marker, popover with counts and an Admin link to Tag Management, optional remove button and saving state |
 | `TagStatusBadge` | Active neutral, Inactive muted, Pending warning, tombstones struck through |
-| `TagUsageLink` | A count that opens the Asset tab (`tags`) or the Event inbox (`tags`) already filtered |
+| `TagUsageLink` | A count that opens the Asset tab (`tags`) or the Event inbox (`tags`) already filtered. Reads "Not used on events" for a place outside the tag scope |
+| `TagCell` (`AssetTagCell`, `EventTagCell`) | The Tags column of both tables: fixed width, two chips and "+N", all tags in a popover |
+| `TagScopeChips`, `TagScopeFields` | Where a tag is used, and the "Use on" checkbox group |
 | `PreviewNotice` (also `PrototypeChip`) | Honesty chip "Prototype: saved in this browser" |
 | `TagDialogContent` | Dialog on desktop, bottom sheet on tablet |
 | `TagRelativeTime` | Relative time that ticks every minute |
@@ -42,9 +44,17 @@ Open the user menu, then **Prototype tools**, to switch role (Admin, Operator, V
 | --- | --- |
 | Asset tab (`/assets`) | `tags` (comma separated tag ids), `tagMatch` (`any` or `all`), `risk` (`Low`, `Medium`, `High`, `none`), `tagged=any` |
 | Event inbox | `tags` (comma separated tag ids), any of match only |
-| Tag Management | `tab`, `q`, `source`, `status`, `sort`, `dir`, `page`, `size`; history: `action`, `user`, `from`, `to`, `tag` |
+| Tag Management | `tab`, `q`, `source`, `status`, `scope` (`Asset`, `Event`), `sort`, `dir`, `page`, `size`; history: `action`, `user`, `from`, `to`, `tag` |
 
 Unknown and deleted ids are ignored with the notice "Some tags in this link no longer exist." A merged id resolves to its survivor (`resolveUrlTagIds`).
+
+## Scopes
+
+Every tag has `scopes`, a set built from `TAG_CFG.tagScopes` (`Asset`, `Event`). Add a place there, with its words in `TAG_SCOPE_WORDS` and its icon in `TagScopeParts`; checkboxes, chips and the filter follow. Counting links for a new place needs one more entry in `blockedScopeRemovals`.
+
+Pickers and filters offer only tags of their place. A name typed in a picker creates a tag for that place alone. An existing tag of another place is added with `{ widen: id }`, which records `tag.scope.changed`. A place in use cannot be removed (`setTagScopes`), and a merge gives the survivor every place. Names stay unique across places.
+
+Schema version 3. Version 2 data is migrated on read: every tag keeps every place.
 
 ## Permissions
 
