@@ -267,7 +267,7 @@ export const LocationCard: React.FC<LocationCardProps> = ({
         <div className="flex items-center gap-2">
           <MapPin className="size-4 text-primary shrink-0 stroke-[1.5]" />
           <h2 id="location-card-heading" className="text-sm font-semibold text-foreground">
-            Location
+            Event location
           </h2>
         </div>
 

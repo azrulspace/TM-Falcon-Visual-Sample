@@ -57,7 +57,8 @@ export function useEventDetail({ eventId, listContextIds }: UseEventDetailOption
     const found = events.find((e) => e.id.toLowerCase() === cleanId);
 
     // 1. Canonical Staging Detail Fixtures (EVT-0440 and state variants)
-    const stagingDetail = STAGING_DETAIL_FIXTURES[cleanId];
+    // Fixtures only stand in for events the seed does not have (E2: the seed now carries EVT 0440).
+    const stagingDetail = found ? undefined : STAGING_DETAIL_FIXTURES[cleanId];
     if (stagingDetail) {
       const merged: EventDetailDTO = {
         ...stagingDetail,
@@ -119,19 +120,8 @@ export function useEventDetail({ eventId, listContextIds }: UseEventDetailOption
     }
 
     // 2. Legacy canonical EVT-0258 fixture
-    if (cleanId === 'evt-0258') {
-      return {
-        ...EVT_0258_FIXTURE,
-        ...(found
-          ? {
-              state: found.state,
-              status: found.state,
-              caseId: found.caseId,
-              assignee: found.assignee,
-              timeline: found.timeline || EVT_0258_FIXTURE.timeline,
-            }
-          : {}),
-      };
+    if (cleanId === 'evt-0258' && !found) {
+      return EVT_0258_FIXTURE;
     }
 
     // 3. Overview staging fixtures (EVT-0394..EVT-0365) — truthful: NO fabricated asset/poles

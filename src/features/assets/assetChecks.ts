@@ -121,10 +121,10 @@ const ROWS: Array<{ id: string; title: string; run: (w: World) => Promise<string
     run: async (w) => {
       const { assetById } = w.assets.getSnapshot();
       const named = events.filter((event) => event.asset?.startsWith('AST'));
-      expect(named.length > 0, 'no event names an asset');
+      // Staging camera events (E2) name no asset, so an empty list is valid.
       const missing = named.filter((event) => !assetById.has(event.asset));
       expect(!missing.length, `${missing.length} events name an asset the register does not hold`);
-      return `${named.length} events link to a register asset. Cable span references keep their own page.`;
+      return named.length ? `${named.length} events link to a register asset. Cable span references keep their own page.` : 'No event names an asset (staging camera events).';
     },
   },
   {

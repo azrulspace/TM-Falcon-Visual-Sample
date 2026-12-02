@@ -107,8 +107,8 @@ export function toFalconEvent(e: SeedEvent, ack?: SeedAcknowledgement): FalconEv
     type: e.type,
     device: e.deviceId,
     deviceStatus: e.deviceStatus,
-    asset: e.asset,
-    assetType: 'Utility pole',
+    // Staging camera events name no affected asset.
+    asset: '',
     priority,
     ...(level ? {} : { aiRated: false as const }),
     riskLevel: level,
