@@ -1,7 +1,7 @@
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { Pause } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { cn } from '@/lib/utils';
+import { cn, EMPTY_VALUE } from '@/lib/utils';
 import { useEventTags, type ResolvedLink } from './hooks';
 import { plural } from './rules';
 import { TagChip } from './TagChip';
@@ -24,7 +24,13 @@ function TagCell({ items, subject, className }: { items: ResolvedLink<EventTagLi
   const quiet = useRef(false);
 
   const width = cn('block w-[200px]', className);
-  if (!items.length) return <span className={cn(width, 'text-muted-foreground')}>No tags</span>;
+  // An empty cell shows the empty value placeholder, not text repeated on every row.
+  if (!items.length)
+    return (
+      <span className={cn(width, 'font-mono text-xs text-muted-foreground')} aria-label="No tags">
+        {EMPTY_VALUE}
+      </span>
+    );
 
   const rest = items.length - SHOWN;
   const focusPopup = () => window.setTimeout(() => (popupRef.current?.querySelector('button') ?? popupRef.current)?.focus(), 30);
