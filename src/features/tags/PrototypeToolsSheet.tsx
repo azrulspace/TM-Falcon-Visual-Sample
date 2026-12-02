@@ -13,6 +13,7 @@ import { tagsApi } from './store';
 import { AssetsTools } from '@/features/assets/AssetsTools';
 import { assetsApi, assetsPreview } from '@/features/assets/store';
 import { SitesTools } from '@/features/sites/SitesTools';
+import { EventsTools } from '@/components/events/EventsTools';
 import { eventRiskStore } from '@/features/eventRisk/store';
 import { sitesApi, sitesPreview } from '@/features/sites/store';
 import type { ConnectionCheckResult, FailureKind } from './types';
@@ -185,6 +186,8 @@ export function PrototypeToolsSheet({ open, onOpenChange }: { open: boolean; onO
         {assetsPreview && <AssetsTools />}
 
         {sitesPreview && <SitesTools />}
+
+        <EventsTools />
 
         <Section title="Connection checks">
           <div className="flex flex-wrap items-center gap-2">
