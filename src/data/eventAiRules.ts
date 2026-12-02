@@ -106,3 +106,29 @@ export const percent = (value: number) => `${Math.round(value * 100)}%`;
 export function formatProbabilities(p: NonNullable<EventAiRecord['probabilities']>): string {
   return `High ${percent(p.High)} · Medium ${percent(p.Medium)} · Low ${percent(p.Low)}`;
 }
+
+export interface AiSectionModel {
+  status: 'done' | 'failed';
+  /** "Low", "Medium", "High" or "Not rated". Null when failed. */
+  badge: string | null;
+  summary: string | null;
+  /** Muted note: the error. */
+  note: string | null;
+  /** Grid rows in order. criteria is never shown here. */
+  rows: Array<{ label: 'Probabilities' | 'Confidence' | 'Risk model' | 'Summary model'; value: string }>;
+}
+
+/**
+ * What the AI risk section renders for a record (SCRUM 438 scope item 4). Null when the event
+ * has no ai keys. Failed: no badge and no grid. A failed summary hides the Summary model row.
+ */
+export function aiSectionModel(ai: EventAiRecord | null | undefined): AiSectionModel | null {
+  if (!ai) return null;
+  if (ai.status === 'failed') return { status: 'failed', badge: null, summary: null, note: ai.error, rows: [] };
+  const rows: AiSectionModel['rows'] = [];
+  if (ai.probabilities) rows.push({ label: 'Probabilities', value: formatProbabilities(ai.probabilities) });
+  if (ai.confidence !== null) rows.push({ label: 'Confidence', value: percent(ai.confidence) });
+  if (ai.model) rows.push({ label: 'Risk model', value: ai.model });
+  if (ai.summary && ai.summaryModel) rows.push({ label: 'Summary model', value: ai.summaryModel });
+  return { status: 'done', badge: ai.level ? levelLabel(ai.level) : 'Not rated', summary: ai.summary, note: ai.summary ? null : ai.error, rows };
+}

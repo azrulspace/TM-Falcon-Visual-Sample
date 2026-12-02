@@ -38,7 +38,7 @@ import { useUiMode } from '@/hooks/useUiMode';
 import type { FalconEvent } from '@/data/events';
 import type { EventDetailViewModel } from '@/types/eventDetail';
 import { effectivePriority } from '@/data/eventSelectors';
-import { EventRiskLevel } from '@/features/eventRisk/EventRiskLevel';
+import { RiskBadgeWithAi } from '@/components/common/AiRiskSection';
 
 export interface EventDetailHeaderProps {
   event: FalconEvent | EventDetailViewModel;
@@ -199,6 +199,16 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
         <span className="font-mono text-foreground font-semibold">
           {formatId(event.id)}
         </span>
+        {!isFromOverview && (
+          <button
+            type="button"
+            onClick={handleBack}
+            className={cn('ml-auto inline-flex items-center gap-1.5 font-medium hover:text-primary rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary', isTablet ? 'min-h-[44px]' : 'min-h-[32px]')}
+          >
+            <ArrowLeft className="size-3.5" strokeWidth={1.5} />
+            Back to Event inbox
+          </button>
+        )}
       </div>
 
       {/* 2. Main Title Row & Staging Actions */}
@@ -218,7 +228,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
             </span>
 
             {/* Acknowledged level, with the AI level beside it when they differ (TFV 342 FR 8) */}
-            {riskEvent ? <EventRiskLevel event={riskEvent} size="default" /> : <PriorityBadge priority={priority} size="default" />}
+            {riskEvent ? <RiskBadgeWithAi event={riskEvent} /> : <PriorityBadge priority={priority} size="default" />}
 
             {supportsStatus && <StatusBadge status={status} size="default" />}
 

@@ -5,7 +5,6 @@ import { EvidenceViewer } from '@/components/evidence/EvidenceViewer';
 import { LocationCard } from '@/components/events/detail/LocationCard';
 import { KeyFactsCard } from '@/components/events/detail/KeyFactsCard';
 import { DetectionSpecificationCard } from '@/components/events/detail/DetectionSpecificationCard';
-import { RiskAssessmentCard } from '@/components/events/detail/RiskAssessmentCard';
 import { RiskHistorySheet } from '@/components/events/detail/RiskHistorySheet';
 import { VendorDataCard } from '@/components/events/detail/VendorDataCard';
 import { AlertHistoryCard } from '@/components/events/detail/AlertHistoryCard';
@@ -23,7 +22,6 @@ import { useEvents } from '@/contexts/EventsContext';
 import { useAppContext } from '@/contexts/AppContext';
 import { useEventDetail } from '@/hooks/useEventDetail';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
-import { aiLevelOf } from '@/data/eventSelectors';
 import type { FalconEvent } from '@/data/events';
 import { AcknowledgeDialog } from '@/features/eventRisk/AcknowledgeDialog';
 import { canAcknowledge, historyLine } from '@/features/eventRisk/rules';
@@ -32,7 +30,7 @@ import { Briefcase, ArrowLeft, Video, AlertTriangle } from 'lucide-react';
 import { formatEventDate } from '@/lib/dateTime';
 import { formatId } from '@/lib/utils';
 import { useUiMode } from '@/hooks/useUiMode';
-import type { EventDetailViewModel, LinkedCaseReference, RiskHistoryEntry } from '@/types/eventDetail';
+import type { EventDetailViewModel, RiskHistoryEntry } from '@/types/eventDetail';
 
 export default function EventDetail() {
   const { id: routeId } = useParams<{ id: string }>();
@@ -78,16 +76,13 @@ export default function EventDetail() {
   const [ackOpen, setAckOpen] = useState(false);
 
   // Risk assessment (TFV 342): the AI level never changes; the level set at acknowledge is read only.
-  const riskTitleRef = useRef<HTMLHeadingElement>(null);
   const riskHistoryTriggerRef = useRef<HTMLButtonElement>(null);
   const [historySheetOpen, setHistorySheetOpen] = useState(() => new URLSearchParams(window.location.search).get('openHistory') === '1');
   // The history panel opens on every change from the risk card, and on Tags from the Tags card.
   const [historyFilter, setHistoryFilter] = useState<'all' | 'tags'>('all');
   const historyReturnRef = useRef<HTMLButtonElement | null>(null);
   const aiRisk = viewModel?.aiRisk ?? null;
-  const aiLevel = rawEvent ? aiLevelOf(rawEvent) : null;
   const riskAck = rawEvent?.riskAck ?? null;
-  const linkedCase: LinkedCaseReference | null = event?.caseId ? { id: event.caseId, status: 'Open' } : null;
   const riskHistory = useMemo<RiskHistoryEntry[]>(() => {
     const entries: RiskHistoryEntry[] = [];
     if (riskAck)
@@ -391,22 +386,7 @@ export default function EventDetail() {
               onWatchLive={handleWatchLive}
             />
 
-            <RiskAssessmentCard
-              aiRisk={aiRisk}
-              aiLevel={aiLevel}
-              acknowledgement={riskAck}
-              linkedCase={linkedCase}
-              historyCount={riskHistory.length}
-              onOpenHistory={() => {
-                setHistoryFilter('all');
-                historyReturnRef.current = riskHistoryTriggerRef.current;
-                setHistorySheetOpen(true);
-              }}
-              titleRef={riskTitleRef}
-              historyTriggerRef={riskHistoryTriggerRef}
-            />
-
-            {/* Narrow screens: Tags follow the risk assessment. */}
+            {/* Narrow screens: Tags follow the evidence. */}
             {!hasRail && tagsCard}
 
             {/* Single-column mobile/tablet inline operational context (<1280px) */}
@@ -419,14 +399,23 @@ export default function EventDetail() {
               <LocationCard event={event} defaultCollapsed={isPortrait} />
             </div>
 
-            <DetectionSpecificationCard event={event} />
+            <DetectionSpecificationCard
+              event={event}
+              aiEvent={rawEvent}
+              historyTriggerRef={riskHistoryTriggerRef}
+              onOpenHistory={() => {
+                setHistoryFilter('all');
+                historyReturnRef.current = riskHistoryTriggerRef.current;
+                setHistorySheetOpen(true);
+              }}
+            />
 
             {/* Single-column conditional Alert history (<1280px) */}
             <div className="xl:hidden">
               <AlertHistoryCard event={event} />
             </div>
 
-            <VendorDataCard event={event} />
+            <VendorDataCard event={event} sourceEvent={rawEvent} />
           </div>
 
           {/* Sticky Right Rail (>=1280px) */}
