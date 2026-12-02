@@ -5,6 +5,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { EVENT_SEED_PROFILE } from '@/data/events';
 import { EVENTS_CFG, type EventConnectionState, type EventSeedProfile } from '@/data/eventsConfig';
 import { runEventChecks, type EventCheck } from '@/data/eventChecks';
+import { runEventDetailChecks } from '@/data/eventDetailChecks';
 import { EVENT_RISK_STORAGE_KEY } from '@/features/eventRisk/config';
 import { setEventConnection, useEventConnection } from '@/hooks/useEventConnection';
 import { cn } from '@/lib/utils';
@@ -17,8 +18,11 @@ interface CheckSet {
   run: () => EventCheck[];
 }
 
-/** Check sets run from Prototype tools. E2 adds the event detail checks here. */
-export const EVENT_CHECK_SETS: CheckSet[] = [{ id: 'inbox', button: 'Run event checks', run: () => runEventChecks() }];
+/** Check sets run from Prototype tools: inbox (E1) and event detail (E2). */
+export const EVENT_CHECK_SETS: CheckSet[] = [
+  { id: 'inbox', button: 'Run event checks', run: () => runEventChecks() },
+  { id: 'detail', button: 'Run event detail checks', run: () => runEventDetailChecks() },
+];
 
 /** Events entries of Prototype tools (E1): seed profile, connection state and the event checks. */
 export function EventsTools() {
