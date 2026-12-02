@@ -51,26 +51,10 @@ export const navigationConfig: NavSection[] = [
       },
       {
         id: 'event-inbox',
-        label: 'Event inbox',
+        label: 'Event',
         icon: Radio,
         route: '/events',
-        badge: 3,
-        description: 'Incoming sensor alerts and AI video detection incidents',
-        children: [
-          {
-            id: 'unacknowledged-events',
-            label: 'Unacknowledged',
-            icon: AlertTriangle,
-            route: '/events?filter=new',
-            badge: 3,
-          },
-          {
-            id: 'event-history',
-            label: 'Event history',
-            icon: History,
-            route: '/events?filter=history',
-          },
-        ],
+        description: 'Camera alarms with their AI risk level',
       },
       {
         id: 'cases',

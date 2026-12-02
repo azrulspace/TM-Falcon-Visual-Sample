@@ -1,12 +1,13 @@
 import React, { useMemo } from 'react';
-import { AlertCircle, ShieldAlert, FileQuestion, Activity } from 'lucide-react';
+import { ClipboardList, ShieldAlert, Briefcase, Activity } from 'lucide-react';
 import { useEvents } from '@/contexts/EventsContext';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
-import { getKpiCounts } from '@/data/eventSelectors';
+import { getInboxCounts } from '@/data/eventSelectors';
 import type { FalconEvent } from '@/data/events';
 
-export type QuickFilterKey = 'new' | 'high_priority' | 'without_case' | 'today';
+/** Total clears every filter; the other cards set one filter (E1). */
+export type QuickFilterKey = 'total' | 'high_risk' | 'with_case' | 'last_24h';
 
 export interface SummaryStripProps {
   eventsOverride?: FalconEvent[];
@@ -29,7 +30,7 @@ export const SummaryStrip: React.FC<SummaryStripProps> = ({
 
   // Single source of truth calculation from eventSelectors.ts
   const kpis = useMemo(() => {
-    return getKpiCounts(dataset);
+    return getInboxCounts(dataset);
   }, [dataset]);
 
   const cells: {
@@ -40,32 +41,32 @@ export const SummaryStrip: React.FC<SummaryStripProps> = ({
     activeClass: string;
   }[] = [
     {
-      key: 'new',
-      label: 'New (unacknowledged)',
-      value: kpis.newUnack,
-      icon: <AlertCircle className="size-4 text-amber-500 shrink-0" />,
-      activeClass: 'bg-amber-500/10 ring-1 ring-inset ring-amber-500/50',
+      key: 'total',
+      label: 'Total events',
+      value: kpis.total,
+      icon: <ClipboardList className="size-4 text-muted-foreground shrink-0" />,
+      activeClass: 'bg-primary/10 ring-1 ring-inset ring-primary/40',
     },
     {
-      key: 'high_priority',
-      label: 'High & Critical priority',
-      value: kpis.highAndCritical,
-      icon: <ShieldAlert className="size-4 text-orange-500 shrink-0" />,
-      activeClass: 'bg-orange-500/10 ring-1 ring-inset ring-orange-500/50',
+      key: 'high_risk',
+      label: 'High risk',
+      value: kpis.highRisk,
+      icon: <ShieldAlert className="size-4 text-severity-critical shrink-0" />,
+      activeClass: 'bg-severity-critical-tint ring-1 ring-inset ring-severity-critical',
     },
     {
-      key: 'without_case',
-      label: 'Without case',
-      value: kpis.withoutCase,
-      icon: <FileQuestion className="size-4 text-blue-500 shrink-0" />,
-      activeClass: 'bg-blue-500/10 ring-1 ring-inset ring-blue-500/50',
+      key: 'with_case',
+      label: 'With case',
+      value: kpis.withCase,
+      icon: <Briefcase className="size-4 text-status-info shrink-0" />,
+      activeClass: 'bg-status-info-tint ring-1 ring-inset ring-status-info-border',
     },
     {
-      key: 'today',
-      label: 'Today Events',
-      value: kpis.todayEvents,
-      icon: <Activity className="size-4 text-sky-400 shrink-0" />,
-      activeClass: 'bg-sky-500/10 ring-1 ring-inset ring-sky-500/50',
+      key: 'last_24h',
+      label: 'Last 24 hours',
+      value: kpis.last24h,
+      icon: <Activity className="size-4 text-muted-foreground shrink-0" />,
+      activeClass: 'bg-primary/10 ring-1 ring-inset ring-primary/40',
     },
   ];
 
@@ -84,13 +85,14 @@ export const SummaryStrip: React.FC<SummaryStripProps> = ({
           <button
             key={cell.key}
             type="button"
-            onClick={() => onSelectQuickFilter(isActive ? null : cell.key)}
+            aria-pressed={isActive}
+            onClick={() => onSelectQuickFilter(cell.key === 'total' || !isActive ? cell.key : null)}
             className={cn(
               'flex flex-col justify-center px-4 text-left transition-all cursor-pointer group shrink-0 min-h-[56px]',
               isTabletPortrait ? 'py-3 w-full' : 'h-full min-w-[190px] lg:min-w-0 lg:shrink',
               isActive ? cell.activeClass : 'hover:bg-muted/40'
             )}
-            title={`Filter by ${cell.label}`}
+            title={cell.key === 'total' ? 'Show all events' : `Filter by ${cell.label}`}
           >
             <div className="flex items-center justify-between text-xs text-muted-foreground group-hover:text-foreground">
               <span className="font-normal truncate">{cell.label}</span>

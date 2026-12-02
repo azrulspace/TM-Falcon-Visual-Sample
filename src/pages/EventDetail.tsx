@@ -18,6 +18,7 @@ import { AssignEventDialog } from '@/components/events/dialogs/AssignEventDialog
 import { ResolveEventDialog } from '@/components/events/dialogs/ResolveEventDialog';
 import { VendorDataDialog } from '@/components/events/dialogs/VendorDataDialog';
 import { KeyboardShortcutsDialog } from '@/components/events/dialogs/KeyboardShortcutsDialog';
+import { findEventByRouteId } from '@/data/events';
 import { useEvents } from '@/contexts/EventsContext';
 import { useAppContext } from '@/contexts/AppContext';
 import { useEventDetail } from '@/hooks/useEventDetail';
@@ -34,10 +35,12 @@ import { useUiMode } from '@/hooks/useUiMode';
 import type { EventDetailViewModel, LinkedCaseReference, RiskHistoryEntry } from '@/types/eventDetail';
 
 export default function EventDetail() {
-  const { id } = useParams<{ id: string }>();
+  const { id: routeId } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const { events } = useEvents();
+  // The route takes the uuid or the code (E1). Everything below works with the code.
+  const id = findEventByRouteId(events, routeId)?.id ?? routeId;
   const { accountLabel } = useAppContext();
   const { isTablet, orientation, viewportWidth } = useUiMode();
   // The right rail starts at the xl breakpoint. The Tags card is mounted in one place only.

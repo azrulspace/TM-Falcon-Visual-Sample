@@ -2,9 +2,8 @@ import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { InboxHeader } from '@/components/events/InboxHeader';
 import { SummaryStrip, type QuickFilterKey } from '@/components/events/SummaryStrip';
-import { InboxToolbar, type InboxFilters } from '@/components/events/InboxToolbar';
+import { EMPTY_INBOX_FILTERS, InboxToolbar, type InboxFilters } from '@/components/events/InboxToolbar';
 import { EventTableView } from '@/components/events/EventTableView';
-import { EventGalleryView } from '@/components/events/EventGalleryView';
 import { BulkActionBar } from '@/components/events/BulkActionBar';
 import { useAppContext } from '@/contexts/AppContext';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
@@ -21,7 +20,7 @@ import { SearchX, History, ArrowLeft, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatId } from '@/lib/utils';
 import type { FalconEvent } from '@/data/events';
-import { filterEvents, sortEvents, exportEventsToCsv, type EventFilterState } from '@/data/eventSelectors';
+import { filterEvents, sortEvents, exportEventsToCsv, parseInboxUrlState, type EventFilterState } from '@/data/eventSelectors';
 import { getEventsForPole } from '@/data/poleSelectors';
 import { TAG_CFG } from '@/features/tags/config';
 import { PreviewNotice } from '@/features/tags/PreviewNotice';
@@ -45,49 +44,40 @@ export default function Events() {
   const { addToast } = useToast();
   const scopedPoleId = searchParams.get('pole') || undefined;
 
-  // 1. Filter State (synced with URL)
-  const [filters, setFilters] = useState<InboxFilters>(() => ({
-    tab: (searchParams.get('tab') as InboxFilters['tab']) || 'all',
-    search: searchParams.get('q') || '',
-    timeRange: searchParams.get('time') || undefined,
-    priority: searchParams.get('priority') || undefined,
-    status: searchParams.get('status') || undefined,
-    caseFilter: searchParams.get('case') || undefined,
-    device: searchParams.get('device') || undefined,
-    asset: searchParams.get('asset') || undefined,
-    type: searchParams.get('type') || undefined,
-    source: searchParams.get('source') || undefined,
-    capturedBefore: searchParams.get('captured_before') || undefined,
-    fromEventId: searchParams.get('from') || undefined,
-    tags: searchParams.get('tags') || undefined,
-    siteId: searchParams.get('siteId') || undefined,
-  }));
+  // 1. Filter state, kept in the URL (E1). A stale ?priority= is ignored.
+  const readFilters = (params: URLSearchParams): InboxFilters => {
+    const url = parseInboxUrlState(params);
+    return {
+      search: url.q,
+      risk: url.risk,
+      caseFilter: url.case,
+      ack: url.ack,
+      timeRange: url.time,
+      device: params.get('device') || undefined,
+      asset: params.get('asset') || undefined,
+      capturedBefore: params.get('captured_before') || undefined,
+      fromEventId: params.get('from') || undefined,
+      tags: params.get('tags') || undefined,
+      siteId: params.get('siteId') || undefined,
+    };
+  };
+  const [filters, setFilters] = useState<InboxFilters>(() => readFilters(searchParams));
 
-  // 2. View Mode (Table and Gallery ONLY)
-  const [viewMode, setViewMode] = useState<'table' | 'gallery'>(() => {
-    return searchParams.get('view') === 'gallery' ? 'gallery' : 'table';
-  });
-
-  // 3. Sorting Config
+  // 2. Sorting: captured time, newest first, by default.
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' }>(() => {
     const rawSort = searchParams.get('sort');
     if (rawSort && rawSort.includes(':')) {
       const [key, dir] = rawSort.split(':');
-      return { key, direction: dir === 'asc' ? 'asc' : 'desc' };
+      if (key !== 'priority') return { key, direction: dir === 'asc' ? 'asc' : 'desc' };
     }
     return { key: 'captured', direction: 'desc' };
   });
 
   const handleSort = (key: string) => {
-    setSortConfig((prev) => {
-      if (prev.key === key) {
-        return { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' };
-      }
-      return { key, direction: 'desc' };
-    });
+    setSortConfig((prev) => (prev.key === key ? { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' } : { key, direction: 'desc' }));
   };
 
-  // 4. Pagination
+  // 3. Pagination
   const [currentPage, setCurrentPage] = useState<number>(() => {
     const p = parseInt(searchParams.get('page') || '1', 10);
     return isNaN(p) || p < 1 ? 1 : p;
@@ -101,163 +91,64 @@ export default function Events() {
     setCurrentPage(1);
   }, [filters]);
 
-  // Keep URL search params in sync with filter changes & navigation state
+  // Keep the URL in sync with the filters.
   useEffect(() => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
-      if (filters.tab && filters.tab !== 'all') next.set('tab', filters.tab);
-      else next.delete('tab');
-
-      if (filters.search) next.set('q', filters.search);
-      else next.delete('q');
-
-      if (filters.timeRange) next.set('time', filters.timeRange);
-      else next.delete('time');
-
-      if (filters.priority) next.set('priority', filters.priority);
-      else next.delete('priority');
-
-      if (filters.status) next.set('status', filters.status);
-      else next.delete('status');
-
-      if (filters.caseFilter) next.set('case', filters.caseFilter);
-      else next.delete('case');
-
-      if (filters.device) next.set('device', filters.device);
-      else next.delete('device');
-
-      if (filters.asset) next.set('asset', filters.asset);
-      else next.delete('asset');
-
-      if (filters.type) next.set('type', filters.type);
-      else next.delete('type');
-
-      if (filters.source) next.set('source', filters.source);
-      else next.delete('source');
-
-      if (filters.capturedBefore) next.set('captured_before', filters.capturedBefore);
-      else next.delete('captured_before');
-
-      if (filters.fromEventId) next.set('from', filters.fromEventId);
-      else next.delete('from');
-
-      if (filters.tags) next.set('tags', filters.tags);
-      else next.delete('tags');
-
-      if (filters.siteId) next.set('siteId', filters.siteId);
-      else next.delete('siteId');
-
-      if (viewMode === 'gallery') next.set('view', 'gallery');
-      else next.delete('view');
-
-      if (sortConfig.key !== 'captured' || sortConfig.direction !== 'desc') {
-        next.set('sort', `${sortConfig.key}:${sortConfig.direction}`);
-      } else {
-        next.delete('sort');
-      }
-
-      if (currentPage > 1) next.set('page', String(currentPage));
-      else next.delete('page');
-
-      if (rowsPerPage !== 50) next.set('limit', String(rowsPerPage));
-      else next.delete('limit');
-
+      const put = (key: string, value: string | undefined) => (value ? next.set(key, value) : next.delete(key));
+      put('q', filters.search || undefined);
+      put('risk', filters.risk);
+      put('case', filters.caseFilter);
+      put('ack', filters.ack);
+      put('time', filters.timeRange);
+      put('device', filters.device);
+      put('asset', filters.asset);
+      put('captured_before', filters.capturedBefore);
+      put('from', filters.fromEventId);
+      put('tags', filters.tags);
+      put('siteId', filters.siteId);
+      ['priority', 'tab', 'status', 'type', 'source', 'view', 'filter'].forEach((key) => next.delete(key));
+      put('sort', sortConfig.key !== 'captured' || sortConfig.direction !== 'desc' ? `${sortConfig.key}:${sortConfig.direction}` : undefined);
+      put('page', currentPage > 1 ? String(currentPage) : undefined);
+      put('limit', rowsPerPage !== 50 ? String(rowsPerPage) : undefined);
       return next;
     }, { replace: true });
-  }, [filters, viewMode, sortConfig, currentPage, rowsPerPage, setSearchParams]);
+  }, [filters, sortConfig, currentPage, rowsPerPage, setSearchParams]);
 
-  // Synchronize state when browser back/forward or external navigation updates searchParams
+  // Back and forward, or links from other pages, update the filters.
   useEffect(() => {
-    const urlTab = (searchParams.get('tab') as InboxFilters['tab']) || 'all';
-    const urlSearch = searchParams.get('q') || '';
-    const urlTime = searchParams.get('time') || undefined;
-    const urlPriority = searchParams.get('priority') || undefined;
-    const urlStatus = searchParams.get('status') || undefined;
-    const urlCase = searchParams.get('case') || undefined;
-    const urlDevice = searchParams.get('device') || undefined;
-    const urlAsset = searchParams.get('asset') || undefined;
-    const urlType = searchParams.get('type') || undefined;
-    const urlSource = searchParams.get('source') || undefined;
-    const urlCapturedBefore = searchParams.get('captured_before') || undefined;
-    const urlFromEventId = searchParams.get('from') || undefined;
-    const urlTagFilter = searchParams.get('tags') || undefined;
-    const urlSiteId = searchParams.get('siteId') || undefined;
-
-    setFilters((prev) => {
-      if (
-        prev.tab === urlTab &&
-        prev.search === urlSearch &&
-        prev.timeRange === urlTime &&
-        prev.priority === urlPriority &&
-        prev.status === urlStatus &&
-        prev.caseFilter === urlCase &&
-        prev.device === urlDevice &&
-        prev.asset === urlAsset &&
-        prev.type === urlType &&
-        prev.source === urlSource &&
-        prev.capturedBefore === urlCapturedBefore &&
-        prev.fromEventId === urlFromEventId &&
-        prev.tags === urlTagFilter &&
-        prev.siteId === urlSiteId
-      ) {
-        return prev;
-      }
-      return {
-        tab: urlTab,
-        search: urlSearch,
-        timeRange: urlTime,
-        priority: urlPriority,
-        status: urlStatus,
-        caseFilter: urlCase,
-        device: urlDevice,
-        asset: urlAsset,
-        type: urlType,
-        source: urlSource,
-        capturedBefore: urlCapturedBefore,
-        fromEventId: urlFromEventId,
-        tags: urlTagFilter,
-        siteId: urlSiteId,
-      };
-    });
+    const next = readFilters(searchParams);
+    setFilters((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  // Persist current inbox URL to sessionStorage so detail view back returns to exact state (Section 4.1 & 6)
+  useEffect(() => {
+    document.title = 'Event inbox - FALCON';
+  }, []);
+
+  // Persist current inbox URL to sessionStorage so detail view back returns to exact state
   useEffect(() => {
     const fullUrl = window.location.pathname + window.location.search;
     sessionStorage.setItem('last_inbox_url', fullUrl);
   }, [searchParams]);
 
-  // 5. Quick filter from SummaryStrip
-  const [activeQuickFilter, setActiveQuickFilter] = useState<QuickFilterKey | null>(null);
-
-  // Sync activeQuickFilter with filters
-  useEffect(() => {
-    if (filters.tab === 'new' && !filters.priority && !filters.caseFilter && !filters.timeRange) {
-      setActiveQuickFilter('new');
-    } else if ((filters.priority === 'High,Critical' || filters.priority === 'Critical,High') && filters.tab === 'all') {
-      setActiveQuickFilter('high_priority');
-    } else if (filters.caseFilter === 'without_case' && filters.tab === 'all') {
-      setActiveQuickFilter('without_case');
-    } else if (filters.timeRange === 'today' && filters.tab === 'all') {
-      setActiveQuickFilter('today');
-    } else {
-      setActiveQuickFilter(null);
-    }
-  }, [filters]);
+  // 4. KPI cards: Total clears every filter, the others set one filter (E1).
+  const activeQuickFilter: QuickFilterKey | null =
+    filters.risk === 'high' && !filters.caseFilter && !filters.timeRange
+      ? 'high_risk'
+      : filters.caseFilter === 'with' && !filters.risk && !filters.timeRange
+        ? 'with_case'
+        : filters.timeRange === '24h' && !filters.risk && !filters.caseFilter
+          ? 'last_24h'
+          : null;
 
   const handleSelectQuickFilter = (key: QuickFilterKey | null) => {
-    setActiveQuickFilter(key);
-    if (key === 'new') {
-      setFilters((f) => ({ ...f, tab: 'new', priority: undefined, caseFilter: undefined, timeRange: undefined }));
-    } else if (key === 'high_priority') {
-      setFilters((f) => ({ ...f, tab: 'all', priority: 'High,Critical', caseFilter: undefined, timeRange: undefined }));
-    } else if (key === 'without_case') {
-      setFilters((f) => ({ ...f, tab: 'all', priority: undefined, caseFilter: 'without_case', timeRange: undefined }));
-    } else if (key === 'today') {
-      setFilters((f) => ({ ...f, tab: 'all', priority: undefined, caseFilter: undefined, timeRange: 'today' }));
-    } else if (key === null) {
-      setFilters((f) => ({ ...f, tab: 'all', priority: undefined, caseFilter: undefined, timeRange: undefined }));
-    }
+    const base = { risk: undefined, caseFilter: undefined, timeRange: undefined } as const;
+    if (key === 'total') setFilters((f) => ({ ...EMPTY_INBOX_FILTERS, device: f.device, asset: f.asset, capturedBefore: f.capturedBefore, fromEventId: f.fromEventId }));
+    else if (key === 'high_risk') setFilters((f) => ({ ...f, ...base, risk: 'high' }));
+    else if (key === 'with_case') setFilters((f) => ({ ...f, ...base, caseFilter: 'with' }));
+    else if (key === 'last_24h') setFilters((f) => ({ ...f, ...base, timeRange: '24h' }));
+    else setFilters((f) => ({ ...f, ...base }));
   };
 
   // 6. Filter & Sorting via eventSelectors Single Source of Truth
@@ -294,16 +185,14 @@ export default function Events() {
     return {
       tagEventIds,
       siteId: siteParam.site?.id,
-      tab: filters.tab,
       search: filters.search,
-      priority: filters.priority ? filters.priority.split(',') : undefined,
-      status: filters.status ? filters.status.split(',') : undefined,
+      risk: filters.risk,
+      ack: filters.ack,
       caseFilter: filters.caseFilter,
       timeRange: filters.timeRange,
       device: filters.device,
       asset: filters.asset,
       poleScopeEventIds,
-      source: filters.source ? filters.source.split(',') : undefined,
       capturedBefore: filters.capturedBefore || searchParams.get('captured_before') || undefined,
       fromEventId: filters.fromEventId || searchParams.get('from') || undefined,
     };
@@ -509,11 +398,8 @@ export default function Events() {
         <InboxToolbar
           filters={filters}
           setFilters={setFilters}
-          viewMode={viewMode}
-          setViewMode={setViewMode}
           filteredCount={filteredEvents.length}
           tagFilterIds={urlTags.valid}
-          tagEventIds={tagEventIds}
           siteId={siteParam.site?.id}
         />
 
@@ -549,38 +435,20 @@ export default function Events() {
                 <SearchX className="size-6" />
               </div>
               <div className="flex flex-col gap-1">
-                <h3 className="font-semibold text-base text-foreground">
-                  {urlTags.valid.length || anyTag ? 'No events have the selected tags.' : 'No matching events found'}
+                <h3 className="font-semibold text-sm text-foreground">
+                  {urlTags.valid.length || anyTag ? 'No events have the selected tags.' : 'No events match these filters.'}
                 </h3>
-                <p className="text-xs text-muted-foreground max-w-sm">
-                  No telemetry alerts match your current filter selection or search query.
-                </p>
               </div>
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  setFilters({
-                    tab: 'all',
-                    search: '',
-                    timeRange: undefined,
-                    priority: undefined,
-                    status: undefined,
-                    caseFilter: undefined,
-                    device: undefined,
-                    asset: undefined,
-                    type: undefined,
-                    source: undefined,
-                    tags: undefined,
-                    siteId: undefined,
-                  })
-                }
-                className="text-xs border-border mt-2"
+                onClick={() => setFilters(EMPTY_INBOX_FILTERS)}
+                className="h-8 px-3 text-xs mt-2"
               >
-                Clear all filters
+                Clear filters
               </Button>
             </div>
-          ) : viewMode === 'table' ? (
+          ) : (
             <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
               <EventTableView
                 events={filteredEvents}
@@ -588,7 +456,7 @@ export default function Events() {
                 onToggleSelect={handleToggleSelect}
                 onSelectAllPage={handleSelectAllPage}
                 activeEventId={activeEventId}
-                onRowClick={(evt) => navigate(`/events/${evt.id}`)}
+                onRowClick={(evt) => navigate(`/events/${evt.uuid ?? evt.id}`)}
                 sortConfig={sortConfig}
                 onSort={handleSort}
                 currentPage={currentPage}
@@ -601,17 +469,6 @@ export default function Events() {
                 onOpenLightbox={(evt) => setLightboxEvent(evt)}
               />
             </div>
-          ) : (
-            <EventGalleryView
-              events={filteredEvents}
-              selectedIds={selectedIds}
-              onToggleSelect={handleToggleSelect}
-              activeEventId={activeEventId}
-              onCardClick={(evt) => navigate(`/events/${evt.id}`)}
-              onOpenAssignDialog={(id) => setAssignEventId(id)}
-              onOpenDismissDialog={(id) => setDismissEventId(id)}
-              onOpenCreateCaseDialog={(id) => setCreateCaseEventId(id)}
-            />
           )}
         </div>
       </main>

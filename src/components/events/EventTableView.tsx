@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Eye,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -71,9 +72,9 @@ export const defaultColumnVisibility: ColumnVisibility = {
   type: true,
   tags: true,
   device: true,
-  asset: true,
+  asset: false,
   priority: true,
-  status: true,
+  status: false,
   case: true,
   source: false,
   actions: true,
@@ -318,7 +319,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
               {/* Device & Asset combined in tablet mode (160px) or separate Device (120px) */}
               {columns.device && (
                 <th scope="col" className="text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-3 w-[140px]">
-                  {isTablet ? 'Device & Asset' : 'Device'}
+                  {isTablet && columns.asset ? 'Device & Asset' : 'Device'}
                 </th>
               )}
 
@@ -331,13 +332,9 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
 
               {/* Priority (110px) */}
               {columns.priority && (
-                <SortHeader
-                  label="Priority"
-                  sortKey="priority"
-                  className="w-[110px]"
-                  sortConfig={sortConfig}
-                  onSort={onSort}
-                />
+                <th scope="col" className="text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-3 w-[110px]">
+                  Risk
+                </th>
               )}
 
               {/* Status (130px) */}
@@ -384,7 +381,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                 <tr
                   key={event.id}
                   onClick={() => onRowClick(event)}
-                  onDoubleClick={() => navigate(`/events/${event.id}`)}
+                  onDoubleClick={() => navigate(`/events/${event.uuid ?? event.id}`)}
                   data-row={isSelected ? 'selected' : isActive ? 'active' : undefined}
                   className={cn('group transition-colors cursor-pointer', rowHeightClass)}
                 >
@@ -443,7 +440,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                             <span
                               onClick={(e) => {
                                 e.stopPropagation();
-                                navigate(`/events/${event.id}`);
+                                navigate(`/events/${event.uuid ?? event.id}`);
                               }}
                               className="font-mono text-xs font-semibold text-primary hover:underline cursor-pointer"
                               title={`Open ${event.id}`}
@@ -499,9 +496,11 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                     <td className="py-2 px-3 whitespace-nowrap">
                       <div className="flex flex-col gap-1">
                         <DeviceChip deviceId={event.device} status={event.deviceStatus} />
-                        <div className={isTablet ? 'block' : assetColumnFrom.merged}>
-                          <AssetChip assetId={event.asset} type={event.assetType} />
-                        </div>
+                        {columns.asset && (
+                          <div className={isTablet ? 'block' : assetColumnFrom.merged}>
+                            <AssetChip assetId={event.asset} type={event.assetType} />
+                          </div>
+                        )}
                       </div>
                     </td>
                   )}
@@ -516,7 +515,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                   {/* Priority (110px) */}
                   {columns.priority && (
                     <td className="py-2 px-3">
-                      <EventRiskLevel event={event} />
+                      <EventRiskLevel event={event} showSummary empty="placeholder" />
                     </td>
                   )}
 
@@ -569,7 +568,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                         <Tooltip>
                           <TooltipTrigger
                             render={
-                              <button type="button" aria-label={`Open ${event.id}`} className={rowButton} onClick={() => navigate(`/events/${event.id}`)}>
+                              <button type="button" aria-label={`Open ${event.id}`} className={rowButton} onClick={() => navigate(`/events/${event.uuid ?? event.id}`)}>
                                 <ChevronRight className={rowIcon} />
                               </button>
                             }
@@ -596,6 +595,14 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               <TooltipContent className="text-xs">More actions</TooltipContent>
                             </Tooltip>
                             <DropdownMenuContent align="end" className="w-52 bg-popover border border-border text-xs z-50">
+                            <DropdownMenuItem onClick={() => navigate(`/events/${event.uuid ?? event.id}`)} className="cursor-pointer gap-2">
+                              <ChevronRight className="size-3.5 text-muted-foreground" />
+                              <span>View event</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => navigate(`/events/${event.uuid ?? event.id}?review=1`)} className="cursor-pointer gap-2">
+                              <Eye className="size-3.5 text-muted-foreground" />
+                              <span>Review</span>
+                            </DropdownMenuItem>
                             {canAck && (
                               <DropdownMenuItem
                                 disabled={event.state !== 'New'}
@@ -756,7 +763,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                     <span
                       onClick={(e) => {
                         e.stopPropagation();
-                        navigate(`/events/${event.id}`);
+                        navigate(`/events/${event.uuid ?? event.id}`);
                       }}
                       className="font-mono text-xs font-semibold text-primary hover:underline"
                     >
@@ -784,7 +791,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                         } />
                         <DropdownMenuContent align="end" className="w-52 bg-popover border border-border text-xs z-50">
                           <DropdownMenuItem
-                            onClick={() => navigate(`/events/${event.id}`)}
+                            onClick={() => navigate(`/events/${event.uuid ?? event.id}`)}
                             className="cursor-pointer gap-2 min-h-[48px]"
                           >
                             <ExternalLink className="size-3.5 text-primary" />
