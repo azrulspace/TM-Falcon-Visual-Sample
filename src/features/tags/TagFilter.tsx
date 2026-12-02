@@ -1,3 +1,4 @@
+import { filterChipClass } from '@/components/common/filterChip';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -79,16 +80,12 @@ export function TagFilter({ selected, onChange, counts, defaultOpen }: TagFilter
         render={
           <button
             type="button"
-            className={cn(
-              'flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
-              isTablet ? 'h-11 px-3.5' : 'h-7 px-2.5',
-              selected.length ? 'border-primary bg-primary/10 font-semibold text-primary' : 'border-border bg-card text-muted-foreground hover:text-foreground',
-            )}
+            className={filterChipClass(Boolean(selected.length), isTablet)}
           />
         }
       >
         <span>{label}</span>
-        <ChevronDown className="size-3 opacity-60" />
+        <ChevronDown className="size-3.5 opacity-70" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 border border-border bg-popover p-2 text-xs">
         <TagFilterPanel selected={selected} onChange={onChange} counts={counts} />

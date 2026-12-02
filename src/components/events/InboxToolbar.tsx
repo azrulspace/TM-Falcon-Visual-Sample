@@ -1,6 +1,7 @@
 import { useLocation } from 'react-router-dom';
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, Filter, Search, X } from 'lucide-react';
+import { Check, ChevronDown, Filter, LayoutGrid, Search, Table as TableIcon, X } from 'lucide-react';
+import { filterChipClass } from '@/components/common/filterChip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useEvents } from '@/contexts/EventsContext';
 import { cn } from '@/lib/utils';
@@ -48,6 +49,8 @@ export interface InboxToolbarProps {
   filters: InboxFilters;
   setFilters: React.Dispatch<React.SetStateAction<InboxFilters>>;
   filteredCount: number;
+  viewMode: 'table' | 'gallery';
+  setViewMode: (mode: 'table' | 'gallery') => void;
   /** Tag ids from the URL that still exist. */
   tagFilterIds?: string[];
   /** The site id from the URL when that site still exists. */
@@ -74,11 +77,7 @@ function FilterChip<T extends string>({ label, anyLabel, value, options, onChang
         render={
           <button
             type="button"
-            className={cn(
-              'rounded-full border text-xs font-medium transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer',
-              isTablet ? 'h-11 px-4' : 'h-8 px-3',
-              current ? 'bg-primary/10 border-primary text-primary font-semibold' : 'bg-card border-border text-foreground hover:bg-muted',
-            )}
+            className={filterChipClass(Boolean(current), isTablet)}
           />
         }
       >
@@ -113,7 +112,7 @@ function FilterChip<T extends string>({ label, anyLabel, value, options, onChang
 }
 
 /** Event inbox toolbar (staging): search with the "/" shortcut, then Risk, Case, Acknowledgement and Time. */
-export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters, filteredCount, tagFilterIds = [], siteId }) => {
+export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters, filteredCount, viewMode, setViewMode, tagFilterIds = [], siteId }) => {
   const location = useLocation();
   const openRequest = (location.state as { openTagFilter?: boolean } | null)?.openTagFilter ? location.key : null;
   // Kept in state: the page rewrites the URL after mounting, which clears the navigation state.
@@ -169,48 +168,14 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
   const set = <K extends keyof InboxFilters>(key: K, value: InboxFilters[K]) => setFilters((prev) => ({ ...prev, [key]: value }));
   const clearAll = () => setFilters((prev) => ({ ...EMPTY_INBOX_FILTERS, device: prev.device, asset: prev.asset, capturedBefore: prev.capturedBefore, fromEventId: prev.fromEventId }));
 
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex justify-end">
-        <div className={cn('relative w-full', isTablet ? 'sm:w-96' : 'sm:w-80 lg:w-96')}>
-          <label htmlFor="event-inbox-search" className="sr-only">
-            Search events
-          </label>
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
-          <input
-            id="event-inbox-search"
-            ref={searchInputRef}
-            type="text"
-            value={localSearch}
-            onChange={(e) => setLocalSearch(e.target.value)}
-            placeholder="Search by ID, type or device"
-            className={cn(
-              'w-full pl-8 pr-8 text-xs bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-xs',
-              isTablet ? 'h-11 text-sm' : 'h-9',
-            )}
-          />
-          {localSearch ? (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => {
-                setLocalSearch('');
-                set('search', '');
-                searchInputRef.current?.focus();
-              }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 size-6 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : (
-            <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border bg-muted px-1.5 font-mono text-xs text-muted-foreground pointer-events-none">/</kbd>
-          )}
-        </div>
-      </div>
+  const searchHeight = isTablet ? 'h-11' : 'h-9';
 
-      <div className="flex items-center gap-2">
-        <div className="flex flex-1 items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 text-xs">
-          <span className="flex items-center gap-1.5 shrink-0 font-medium text-muted-foreground">
+  return (
+    <div className="flex flex-col">
+      {/* Row 1: filters on the left, search and view toggle on the right */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="flex shrink-0 items-center gap-1.5 pr-1 font-medium text-muted-foreground">
             <Filter className="size-3.5" />
             <span>Filter:</span>
           </span>
@@ -228,15 +193,78 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
               counts={tagCounts}
             />
           )}
-          {hasInboxFilters(filters) && (
-            <button type="button" onClick={clearAll} className="shrink-0 px-1 text-xs font-medium text-primary hover:underline">
-              Clear filters
-            </button>
-          )}
         </div>
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums" aria-live="polite">
+
+        <div className="flex w-full items-center gap-2 lg:w-auto">
+          <div className="relative min-w-0 flex-1 lg:w-80 lg:flex-none">
+            <label htmlFor="event-inbox-search" className="sr-only">
+              Search events
+            </label>
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
+            <input
+              id="event-inbox-search"
+              ref={searchInputRef}
+              type="text"
+              value={localSearch}
+              onChange={(e) => setLocalSearch(e.target.value)}
+              placeholder="Search by ID, type or device"
+              className={cn(
+                'w-full pl-8 pr-8 text-xs bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-xs',
+                searchHeight,
+                isTablet && 'text-sm',
+              )}
+            />
+            {localSearch ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setLocalSearch('');
+                  set('search', '');
+                  searchInputRef.current?.focus();
+                }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 size-6 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            ) : (
+              <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border bg-muted px-1.5 font-mono text-xs text-muted-foreground pointer-events-none">/</kbd>
+            )}
+          </div>
+          <div role="group" aria-label="View" className={cn('flex shrink-0 items-center gap-0.5 rounded-lg border border-border bg-muted p-0.5', searchHeight === 'h-11' ? 'h-12' : 'h-9')}>
+            {([
+              { mode: 'table' as const, label: 'Table view', Icon: TableIcon },
+              { mode: 'gallery' as const, label: 'Gallery view', Icon: LayoutGrid },
+            ]).map(({ mode, label, Icon }) => (
+              <button
+                key={mode}
+                type="button"
+                aria-label={label}
+                aria-pressed={viewMode === mode}
+                onClick={() => setViewMode(mode)}
+                className={cn(
+                  'flex items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                  isTablet ? 'size-11' : 'size-7',
+                  viewMode === mode ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Icon className="size-4" />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Row 2: count and Clear filters */}
+      <div className="mb-2 mt-3 flex h-6 items-center gap-3 text-xs text-muted-foreground">
+        <span className="tabular-nums" aria-live="polite">
           {filteredCount} {filteredCount === 1 ? 'event' : 'events'}
         </span>
+        {hasInboxFilters(filters) && (
+          <button type="button" onClick={clearAll} className="font-medium text-primary hover:underline">
+            Clear filters
+          </button>
+        )}
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { InboxHeader } from '@/components/events/InboxHeader';
 import { SummaryStrip, type QuickFilterKey } from '@/components/events/SummaryStrip';
 import { EMPTY_INBOX_FILTERS, InboxToolbar, type InboxFilters } from '@/components/events/InboxToolbar';
+import { EventGalleryView } from '@/components/events/EventGalleryView';
 import { EventTableView } from '@/components/events/EventTableView';
 import { BulkActionBar } from '@/components/events/BulkActionBar';
 import { useAppContext } from '@/contexts/AppContext';
@@ -23,7 +24,6 @@ import type { FalconEvent } from '@/data/events';
 import { filterEvents, sortEvents, exportEventsToCsv, parseInboxUrlState, type EventFilterState } from '@/data/eventSelectors';
 import { getEventsForPole } from '@/data/poleSelectors';
 import { TAG_CFG } from '@/features/tags/config';
-import { PreviewNotice } from '@/features/tags/PreviewNotice';
 import { ANY_TAG_PARAM, eventIdsWithTags, eventLinksOf, parseTagParam, resolveUrlTagIds, taggedEventIds } from '@/features/tags/rules';
 import { tagsPreview, useTagState } from '@/features/tags/store';
 import { UnknownTagsNotice } from '@/features/tags/TagFilter';
@@ -62,6 +62,9 @@ export default function Events() {
     };
   };
   const [filters, setFilters] = useState<InboxFilters>(() => readFilters(searchParams));
+
+  // View mode: table or gallery (?view=gallery)
+  const [viewMode, setViewMode] = useState<'table' | 'gallery'>(() => (searchParams.get('view') === 'gallery' ? 'gallery' : 'table'));
 
   // 2. Sorting: captured time, newest first, by default.
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' }>(() => {
@@ -107,13 +110,14 @@ export default function Events() {
       put('from', filters.fromEventId);
       put('tags', filters.tags);
       put('siteId', filters.siteId);
-      ['priority', 'tab', 'status', 'type', 'source', 'view', 'filter'].forEach((key) => next.delete(key));
+      ['priority', 'tab', 'status', 'type', 'source', 'filter'].forEach((key) => next.delete(key));
+      put('view', viewMode === 'gallery' ? 'gallery' : undefined);
       put('sort', sortConfig.key !== 'captured' || sortConfig.direction !== 'desc' ? `${sortConfig.key}:${sortConfig.direction}` : undefined);
       put('page', currentPage > 1 ? String(currentPage) : undefined);
       put('limit', rowsPerPage !== 50 ? String(rowsPerPage) : undefined);
       return next;
     }, { replace: true });
-  }, [filters, sortConfig, currentPage, rowsPerPage, setSearchParams]);
+  }, [filters, viewMode, sortConfig, currentPage, rowsPerPage, setSearchParams]);
 
   // Back and forward, or links from other pages, update the filters.
   useEffect(() => {
@@ -311,17 +315,16 @@ export default function Events() {
   );
 
   return (
-    <div className="flex flex-col min-h-screen bg-background text-foreground antialiased">
-      {/* 1. Page Header (INBOX_FINAL) */}
+    <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col bg-background pb-8 text-foreground antialiased">
+      {/* One wrapper: header, KPI group, controls and table share the same left and right edge. */}
       <InboxHeader filteredEvents={filteredEvents} />
 
-      {/* 2. Main Body Container (Fluid width, 24px padding, 16px gaps) */}
-      <main className="flex-1 flex flex-col p-4 sm:p-6 gap-4 max-w-[1920px] w-full mx-auto">
+      <main className="flex min-w-0 flex-1 flex-col">
         {/* Context Banner (Section 6: Alert History Scoped View) */}
         {isContextScoped && (
           <div
             data-testid="context-banner"
-            className="min-h-[44px] px-4 py-2.5 rounded-xl border border-border bg-card shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs"
+            className="mt-6 min-h-[44px] px-4 py-2.5 rounded-xl border border-border bg-card shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs"
           >
             <div className="flex items-center gap-2.5">
               <div className="size-6 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
@@ -387,27 +390,33 @@ export default function Events() {
           </div>
         )}
 
-        {/* Summary Strip (4 KPI cells matching INBOX_FINAL) */}
-        <SummaryStrip
-          eventsOverride={isContextScoped ? scopedEventsForKpis : undefined}
-          activeQuickFilter={activeQuickFilter}
-          onSelectQuickFilter={handleSelectQuickFilter}
-        />
+        {/* KPI group: 32px below the header */}
+        <div className="mt-8">
+          <SummaryStrip
+            eventsOverride={isContextScoped ? scopedEventsForKpis : undefined}
+            activeQuickFilter={activeQuickFilter}
+            onSelectQuickFilter={handleSelectQuickFilter}
+          />
+        </div>
 
-        {/* Toolbar (Quick view tabs, search with '/' shortcut, filter popovers, view mode) */}
+        {/* Controls: two rows, 24px below the KPI group */}
+        <div className="mt-6">
         <InboxToolbar
           filters={filters}
           setFilters={setFilters}
+          viewMode={viewMode}
+          setViewMode={setViewMode}
           filteredCount={filteredEvents.length}
           tagFilterIds={urlTags.valid}
           siteId={siteParam.site?.id}
         />
+        </div>
 
-        <UnknownSiteNotice show={siteParam.missing} />
-
-        {tagsPreview && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-col gap-2">
+        {(siteParam.missing || (tagsPreview && (urlTags.ignored.length > 0 || anyTag || scanCapped))) && (
+          <div className="mb-2 flex flex-col gap-2">
+            <UnknownSiteNotice show={siteParam.missing} />
+            {tagsPreview && (
+              <>
               <UnknownTagsNotice show={urlTags.ignored.length > 0} />
               {anyTag && (
                 <span className="inline-flex h-7 w-fit items-center gap-1 rounded-full border border-primary bg-primary/10 pl-2.5 pr-1.5 text-xs font-medium text-primary">
@@ -422,8 +431,8 @@ export default function Events() {
                   Showing tag matches from the latest {TAG_CFG.eventInboxTagScanCap} events.
                 </p>
               )}
-            </div>
-            <PreviewNotice className="ml-auto" />
+              </>
+            )}
           </div>
         )}
 
@@ -448,7 +457,7 @@ export default function Events() {
                 Clear filters
               </Button>
             </div>
-          ) : (
+          ) : viewMode === 'table' ? (
             <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
               <EventTableView
                 events={filteredEvents}
@@ -469,6 +478,17 @@ export default function Events() {
                 onOpenLightbox={(evt) => setLightboxEvent(evt)}
               />
             </div>
+          ) : (
+            <EventGalleryView
+              events={filteredEvents}
+              selectedIds={selectedIds}
+              onToggleSelect={handleToggleSelect}
+              activeEventId={activeEventId}
+              onCardClick={(evt) => navigate(`/events/${evt.uuid ?? evt.id}`)}
+              onOpenAssignDialog={(id) => setAssignEventId(id)}
+              onOpenDismissDialog={(id) => setDismissEventId(id)}
+              onOpenCreateCaseDialog={(id) => setCreateCaseEventId(id)}
+            />
           )}
         </div>
       </main>

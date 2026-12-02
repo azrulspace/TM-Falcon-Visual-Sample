@@ -1,10 +1,13 @@
 import React, { useCallback } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ChevronRight, Download, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useEvents } from '@/contexts/EventsContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useEventConnection } from '@/hooks/useEventConnection';
+import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
+import { exportEventsToCsv } from '@/data/eventSelectors';
 import type { FalconEvent } from '@/data/events';
 
 export interface InboxHeaderProps {
@@ -17,11 +20,16 @@ const DOT: Record<string, string> = {
   Offline: 'bg-status-offline',
 };
 
-/** Event inbox header (staging): connection chip, description and Refresh. */
-export const InboxHeader: React.FC<InboxHeaderProps> = () => {
+/**
+ * Event inbox header: breadcrumb, title with the connection chip, Refresh and Export, and the
+ * one line description. The connection chip follows the state chosen in Prototype tools.
+ */
+export const InboxHeader: React.FC<InboxHeaderProps> = ({ filteredEvents }) => {
   const { refreshEvents, isRefreshing, incomingNewEventsCount, mergeNewEvents } = useEvents();
   const { addToast } = useToast();
   const connection = useEventConnection();
+  const { isTablet } = useUiMode();
+  const button = cn('gap-1.5 font-medium', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs');
 
   const handleRefresh = useCallback(() => {
     try {
@@ -32,31 +40,53 @@ export const InboxHeader: React.FC<InboxHeaderProps> = () => {
     }
   }, [refreshEvents, mergeNewEvents, addToast]);
 
+  const handleExport = useCallback(() => {
+    if (!filteredEvents.length) {
+      addToast('info', 'No events to export for these filters.');
+      return;
+    }
+    try {
+      exportEventsToCsv(filteredEvents);
+      addToast('success', `Exported ${filteredEvents.length} events to CSV.`);
+    } catch {
+      addToast('error', 'Could not export the CSV. Try again.');
+    }
+  }, [filteredEvents, addToast]);
+
   return (
-    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-2 select-none">
-      <div className="flex flex-col gap-2">
-        <h1 className="sr-only">Event inbox</h1>
-        <span role="status" className="inline-flex w-fit items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-foreground">
-          <span className={cn('size-2 rounded-full', DOT[connection])} aria-hidden="true" />
-          {connection}
-        </span>
-        <p className="text-xs text-muted-foreground max-w-xl">
-          Events raised from accepted observations. Open an event to review its evidence and decide whether it needs a case.
-        </p>
+    <header className="flex flex-col gap-2 select-none">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <Link to="/overview" className="hover:text-foreground transition-colors">
+          Falcon
+        </Link>
+        <ChevronRight className="size-3" />
+        <span className="font-semibold text-foreground">Event inbox</span>
+      </nav>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Event inbox</h1>
+          <span role="status" className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-foreground">
+            <span className={cn('size-2 rounded-full', DOT[connection])} aria-hidden="true" />
+            {connection}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isRefreshing} className={button}>
+            <RefreshCw className={cn('size-3.5', isRefreshing ? 'animate-spin text-primary' : 'text-muted-foreground')} />
+            <span>Refresh</span>
+            {incomingNewEventsCount > 0 && (
+              <span className="ml-0.5 rounded-full border border-primary/30 bg-primary/15 px-1.5 text-xs font-bold tabular-nums text-primary">{incomingNewEventsCount} new</span>
+            )}
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExport} className={button}>
+            <Download className="size-3.5 text-muted-foreground" />
+            <span>Export</span>
+          </Button>
+        </div>
       </div>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={handleRefresh}
-        disabled={isRefreshing}
-        className="h-8 px-3 text-xs gap-1.5 font-medium shrink-0"
-      >
-        <RefreshCw className={cn('size-3.5', isRefreshing ? 'animate-spin text-primary' : 'text-muted-foreground')} />
-        <span>Refresh</span>
-        {incomingNewEventsCount > 0 && (
-          <span className="ml-0.5 rounded-full border border-primary/30 bg-primary/15 px-1.5 text-xs font-bold tabular-nums text-primary">{incomingNewEventsCount} new</span>
-        )}
-      </Button>
-    </div>
+      <p className="text-xs text-muted-foreground">
+        Events raised from accepted observations. Open an event to review its evidence and decide whether it needs a case.
+      </p>
+    </header>
   );
 };

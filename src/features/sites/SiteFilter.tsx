@@ -1,3 +1,4 @@
+import { filterChipClass } from '@/components/common/filterChip';
 import { ChevronDown } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useUiMode } from '@/hooks/useUiMode';
@@ -35,16 +36,12 @@ export function SiteFilterPill({ value, onChange }: { value?: string; onChange: 
         render={
           <button
             type="button"
-            className={cn(
-              'flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
-              isTablet ? 'h-11 px-3.5' : 'h-7 px-2.5',
-              name ? 'border-primary bg-primary/10 font-semibold text-primary' : 'border-border bg-card text-muted-foreground hover:text-foreground',
-            )}
+            className={filterChipClass(Boolean(name), isTablet)}
           />
         }
       >
         <span>{name ? `Site: ${name}` : 'Site'}</span>
-        <ChevronDown className="size-3 opacity-60" />
+        <ChevronDown className="size-3.5 opacity-70" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-60 border border-border bg-popover p-2 text-xs">
         <p className="font-semibold">Filter by site</p>
