@@ -64,7 +64,7 @@ test('Style Contract Guard: Event Detail & shared Sheet scrim contain zero forbi
     'src/components/ui/sheet.tsx',
     'src/components/common/InlineNote.tsx',
     'src/components/events/detail/EventDetailHeader.tsx',
-    'src/components/events/detail/RiskAssessmentCard.tsx',
+    'src/components/common/RiskAssessmentCard.tsx',
     'src/components/events/detail/RiskProbabilityBar.tsx',
     'src/components/events/detail/RiskHistorySheet.tsx',
     'src/components/events/detail/DetectionSpecificationCard.tsx',

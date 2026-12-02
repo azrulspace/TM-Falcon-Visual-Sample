@@ -15,13 +15,13 @@ test('aiSectionModel: a bad probability or confidence hides only that row', () =
   assert.deepEqual(m.rows.map((r) => r.label), ['Risk model', 'Summary model']);
 });
 
-test('D7: the event page and the case page render the same AI risk section', () => {
-  assert.match(readFileSync('src/components/events/detail/DetectionSpecificationCard.tsx', 'utf8'), /<AiRiskSection/);
-  assert.match(readFileSync('src/components/cases/detail/CaseSourceEventCard.tsx', 'utf8'), /<AiRiskSection/);
+test('D7: the event page and the case page render the same Risk assessment card', () => {
+  assert.match(readFileSync('src/pages/EventDetail.tsx', 'utf8'), /<RiskAssessmentCard/);
+  assert.match(readFileSync('src/components/cases/detail/CaseSourceEventCard.tsx', 'utf8'), /<RiskAssessmentCard/);
 });
 
 test('style contract: AI risk and vendor data use the 24, 14 and 12 sizes and no hex colours', () => {
-  for (const file of ['src/components/common/AiRiskSection.tsx', 'src/components/events/detail/VendorDataCard.tsx', 'src/components/events/detail/DetectionSpecificationCard.tsx']) {
+  for (const file of ['src/components/common/RiskAssessmentCard.tsx', 'src/components/common/RiskBadgeWithAi.tsx', 'src/components/events/detail/VendorDataCard.tsx']) {
     const source = readFileSync(file, 'utf8');
     assert.doesNotMatch(source, /text-(?:base|lg|xl|\[\d+px\])|#[0-9a-fA-F]{3,6}\b|shadow-(?:sm|md|lg|xl)/, file);
   }
