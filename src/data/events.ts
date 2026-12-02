@@ -57,6 +57,8 @@ export interface FalconEvent {
     lat: number;
     lng: number;
     coordinatesText: string;
+    /** Address shown on the map chip. */
+    label?: string;
   };
   /** Internal id used in links (/events/<uuid>). `id` is the display code, for example EVT 0554. */
   uuid?: string;
@@ -129,12 +131,27 @@ export function toFalconEvent(e: SeedEvent, ack?: SeedAcknowledgement): FalconEv
     unacknowledgedDuration: '',
     overSla: false,
     snapshots: snapshotFor(e),
-    rawJson: { ...e.attributes },
+    // The raw vendor payload: vendor fields first, then the attributes Edge sent.
+    rawJson: {
+      vendorCode: e.vendor.code,
+      rule: e.detectionName,
+      ruleId: e.vendor.rule.split(' · ')[1],
+      category: e.vendor.category.split(' · ')[0],
+      subCategory: e.vendor.category.split(' · ')[1],
+      vendorPriority: e.vendor.priority,
+      vendorPriorityColor: e.vendor.priorityColor,
+      state: e.vendor.state,
+      channel: e.vendor.channel.split(' · ')[0],
+      channelId: e.vendor.channel.split(' · ')[1],
+      channelType: e.vendor.channel.split(' · ')[2],
+      ...e.attributes,
+    },
     timeline,
     location: {
       lat: e.location.lat,
       lng: e.location.lng,
       coordinatesText: `${e.location.lat.toFixed(6)}, ${e.location.lng.toFixed(6)}`,
+      label: 'Jalan Manggis, Teluk Panglima Garang',
     },
   };
 }

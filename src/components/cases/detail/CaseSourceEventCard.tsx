@@ -9,7 +9,7 @@ import { AssetChip } from '@/components/common/AssetChip';
 import { DeviceChip } from '@/components/common/DeviceChip';
 import { RelativeTime } from '@/components/common/RelativeTime';
 import { useEvents } from '@/contexts/EventsContext';
-import { AiRiskSection } from '@/components/common/AiRiskSection';
+import { RiskAssessmentCard } from '@/components/common/RiskAssessmentCard';
 import { formatAbsoluteMYT, parseDate } from '@/lib/dateTime';
 import { EventRiskLevel } from '@/features/eventRisk/EventRiskLevel';
 import type { CaseWithSourceEvent } from '@/types/cases';
@@ -125,12 +125,8 @@ export const CaseSourceEventCard: React.FC<CaseSourceEventCardProps> = ({ caseDa
           </div>
         )}
       </dl>
-      {/* AI risk of the linked event, the same section as the event page (SCRUM 438 AC 7). */}
-      {liveEvent && (
-        <div className="border-t border-border p-4">
-          <AiRiskSection event={liveEvent} />
-        </div>
-      )}
+      {/* Risk assessment of the linked event, the same card as the event page (SCRUM 438 AC 7). */}
+      {liveEvent && <RiskAssessmentCard event={liveEvent} className="rounded-none border-x-0 border-b-0" />}
     </div>
   );
 };

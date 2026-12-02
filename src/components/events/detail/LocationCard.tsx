@@ -27,7 +27,7 @@ export interface LocationCardProps {
   defaultCollapsed?: boolean;
 }
 
-const DEFAULT_EVENT_ZOOM = 17;
+const DEFAULT_EVENT_ZOOM = 15.5;
 
 function getDocumentTheme(): 'dark' | 'light' {
   if (typeof document === 'undefined') return 'dark';

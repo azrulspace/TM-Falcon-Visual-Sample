@@ -687,14 +687,14 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
       </div>
 
       {/* 2. Main Stage (Always dark media stage in both dark & light themes, 1px border) */}
-      <div className="relative w-full min-h-[320px] max-h-[min(560px,60vh)] h-[440px] bg-black flex items-center justify-center overflow-hidden border-y border-border select-none">
+      <div className="relative aspect-video w-full bg-black flex items-center justify-center overflow-hidden border-y border-border select-none">
         {/* ================= SNAPSHOT TAB ================= */}
         {activeTab === 'snapshot' && (
           <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
             <img
               src={snapshotUrl}
               alt={`Event ${eventId} evidence snapshot`}
-              className="max-w-full max-h-full w-auto h-auto object-contain cursor-zoom-in transition-transform duration-100"
+              className="h-full w-full object-contain cursor-zoom-in transition-transform duration-100"
               style={{
                 transform: `scale(${zoomLevel}) translate(${pan.x}px, ${pan.y}px)`,
               }}

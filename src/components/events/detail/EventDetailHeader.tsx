@@ -25,8 +25,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
 import { StatusBadge } from '@/components/common/StatusBadge';
-import { PreviewNotice } from '@/features/tags/PreviewNotice';
-import { tagsPreview } from '@/features/tags/store';
 import { computeEventSla } from '@/config/slaPolicy';
 import { getServerNow } from '@/lib/dateTime';
 import { useToast } from '@/contexts/ToastContext';
@@ -38,7 +36,7 @@ import { useUiMode } from '@/hooks/useUiMode';
 import type { FalconEvent } from '@/data/events';
 import type { EventDetailViewModel } from '@/types/eventDetail';
 import { effectivePriority } from '@/data/eventSelectors';
-import { RiskBadgeWithAi } from '@/components/common/AiRiskSection';
+import { RiskBadgeWithAi } from '@/components/common/RiskBadgeWithAi';
 
 export interface EventDetailHeaderProps {
   event: FalconEvent | EventDetailViewModel;
@@ -199,16 +197,6 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
         <span className="font-mono text-foreground font-semibold">
           {formatId(event.id)}
         </span>
-        {!isFromOverview && (
-          <button
-            type="button"
-            onClick={handleBack}
-            className={cn('ml-auto inline-flex items-center gap-1.5 font-medium hover:text-primary rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary', isTablet ? 'min-h-[44px]' : 'min-h-[32px]')}
-          >
-            <ArrowLeft className="size-3.5" strokeWidth={1.5} />
-            Back to Event inbox
-          </button>
-        )}
       </div>
 
       {/* 2. Main Title Row & Staging Actions */}
@@ -231,9 +219,6 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
             {riskEvent ? <RiskBadgeWithAi event={riskEvent} /> : <PriorityBadge priority={priority} size="default" />}
 
             {supportsStatus && <StatusBadge status={status} size="default" />}
-
-            {/* Tag changes on this page are kept in this browser only. */}
-            {tagsPreview && <PreviewNotice />}
 
             {/* Transient Updated Chip */}
             {updatedNotice && (

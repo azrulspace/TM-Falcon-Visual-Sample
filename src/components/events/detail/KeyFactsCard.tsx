@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DeviceChip } from '@/components/common/DeviceChip';
 import { AssetChip } from '@/components/common/AssetChip';
-import { formatEventDate } from '@/lib/dateTime';
+import { formatEventDate, formatRelativeTime } from '@/lib/dateTime';
 import {
   Popover,
   PopoverContent,
@@ -46,10 +46,12 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
   const assetId = vm.affectedAsset?.id || ((event as FalconEvent).asset?.trim() || null);
 
   const capturedRaw = vm.capturedAt || vm.captured || (event as FalconEvent).captured;
-  const capturedFormatted = capturedRaw ? formatEventDate(capturedRaw) : EMPTY_VALUE;
+  const capturedFormatted = capturedRaw ? `${formatEventDate(capturedRaw)} MYT` : EMPTY_VALUE;
 
   const ingestedRaw = vm.ingestedAt || vm.receivedAt || (event as FalconEvent).receivedAt || null;
-  const ingestedFormatted = ingestedRaw ? formatEventDate(ingestedRaw) : null;
+  const ingestedFormatted = ingestedRaw ? `${formatEventDate(ingestedRaw)} MYT` : null;
+  const capturedRelative = vm.capturedRelative || (capturedRaw ? formatRelativeTime(capturedRaw) : '');
+  const ingestedRelative = vm.ingestedRelative || (ingestedRaw ? formatRelativeTime(ingestedRaw) : null);
 
   // Show assignee row ONLY when explicitly present on event record
   const currentAssignee = event.assignee || null;
@@ -144,6 +146,9 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
             <span className="text-xs font-medium text-foreground tabular-nums">
               {capturedFormatted}
             </span>
+            {capturedRelative && capturedRelative !== EMPTY_VALUE && (
+              <span className="text-xs text-muted-foreground">({capturedRelative})</span>
+            )}
 
           </div>
         </div>
@@ -156,6 +161,9 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
               <span className="text-xs font-medium text-foreground tabular-nums">
                 {ingestedFormatted}
               </span>
+              {ingestedRelative && ingestedRelative !== EMPTY_VALUE && (
+                <span className="text-xs text-muted-foreground">({ingestedRelative})</span>
+              )}
 
             </div>
           </div>

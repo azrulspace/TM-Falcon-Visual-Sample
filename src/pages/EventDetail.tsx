@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { EventDetailHeader } from '@/components/events/detail/EventDetailHeader';
 import { EvidenceViewer } from '@/components/evidence/EvidenceViewer';
+import { RiskAssessmentCard } from '@/components/common/RiskAssessmentCard';
 import { LocationCard } from '@/components/events/detail/LocationCard';
 import { KeyFactsCard } from '@/components/events/detail/KeyFactsCard';
 import { DetectionSpecificationCard } from '@/components/events/detail/DetectionSpecificationCard';
@@ -386,6 +387,20 @@ export default function EventDetail() {
               onWatchLive={handleWatchLive}
             />
 
+            {rawEvent && (
+              <RiskAssessmentCard
+                event={rawEvent}
+                canAcknowledge={canAck}
+                onAcknowledge={() => setAckOpen(true)}
+                historyTriggerRef={riskHistoryTriggerRef}
+                onOpenHistory={() => {
+                  setHistoryFilter('all');
+                  historyReturnRef.current = riskHistoryTriggerRef.current;
+                  setHistorySheetOpen(true);
+                }}
+              />
+            )}
+
             {/* Narrow screens: Tags follow the evidence. */}
             {!hasRail && tagsCard}
 
@@ -399,16 +414,7 @@ export default function EventDetail() {
               <LocationCard event={event} defaultCollapsed={isPortrait} />
             </div>
 
-            <DetectionSpecificationCard
-              event={event}
-              aiEvent={rawEvent}
-              historyTriggerRef={riskHistoryTriggerRef}
-              onOpenHistory={() => {
-                setHistoryFilter('all');
-                historyReturnRef.current = riskHistoryTriggerRef.current;
-                setHistorySheetOpen(true);
-              }}
-            />
+            <DetectionSpecificationCard event={event} />
 
             {/* Single-column conditional Alert history (<1280px) */}
             <div className="xl:hidden">
@@ -418,8 +424,8 @@ export default function EventDetail() {
             <VendorDataCard event={event} sourceEvent={rawEvent} />
           </div>
 
-          {/* Sticky Right Rail (>=1280px) */}
-          <div className="hidden xl:flex xl:col-span-4 flex-col gap-4 sticky top-6 self-start max-h-[calc(100dvh-7rem)] overflow-y-auto [&>*]:shrink-0">
+          {/* Right rail (>=1280px): starts at the same top edge as the left column */}
+          <div className="hidden xl:flex xl:col-span-4 flex-col gap-4 self-start">
             <LocationCard event={event} defaultCollapsed={false} />
             <KeyFactsCard
               event={event}
