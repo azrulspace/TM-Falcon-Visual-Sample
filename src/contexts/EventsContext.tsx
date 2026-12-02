@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { events as initialEventsData, type FalconEvent, type EventTimelineEntry } from '@/data/events';
-import { STAGING_EVT_0440_FALCON_EVENT } from '@/data/fixtures/evt_0440.fixture';
 import { aiLevelOf } from '@/data/eventSelectors';
+import { EVENTS_CFG } from '@/data/eventsConfig';
 import { historyLine } from '@/features/eventRisk/rules';
 import { eventRiskStore, useEventRiskState } from '@/features/eventRisk/store';
 import type { AckLevel } from '@/features/eventRisk/types';
@@ -81,7 +81,7 @@ const EventsContext = createContext<EventsContextType | undefined>(undefined);
 const LOCAL_STORAGE_SAVED_VIEWS = 'falcon_events_saved_views';
 
 export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [baseEvents, setEvents] = useState<FalconEvent[]>(() => [STAGING_EVT_0440_FALCON_EVENT, ...initialEventsData]);
+  const [baseEvents, setEvents] = useState<FalconEvent[]>(() => initialEventsData);
   // Levels set at acknowledge are kept in their own store and merged in, so every page reads them.
   // A saved acknowledgement also means the event is acknowledged after a reload.
   const riskDoc = useEventRiskState();
@@ -92,6 +92,7 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!ack) return e;
       const { eventId: _eventId, ...riskAck } = ack;
       const acknowledged = e.state === 'New' ? { state: 'Acknowledged' as const, status: 'Acknowledged' as const, overSla: false } : {};
+      // Seed acknowledgements already carry their history line in the timeline below.
       return { ...e, ...acknowledged, riskAck };
     });
   }, [baseEvents, riskDoc]);
@@ -112,7 +113,7 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       // fallback
     }
     return [
-      { id: 'view-critical', name: 'New and critical', isDefault: true, filters: { tab: 'new', priority: 'Critical,High' } },
+      
       { id: 'view-no-case', name: 'Without case', isDefault: false, filters: { tab: 'all', caseFilter: 'without_case' } },
       { id: 'view-today', name: 'Today', isDefault: false, filters: { tab: 'all', timeRange: 'today' } },
     ];
@@ -471,8 +472,8 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setIsRefreshing(true);
     setTimeout(() => {
       setIsRefreshing(false);
-      addToast('info', 'Event feed refreshed with latest telemetry.');
-    }, 600);
+      addToast('info', 'Events refreshed.');
+    }, EVENTS_CFG.simulatedLatencyMs);
   }, [addToast]);
 
   // Periodic incoming event simulation when live stream is active

@@ -4,7 +4,7 @@
  */
 import { initialPoles } from '../../data/poles.ts';
 import { events } from '../../data/events.ts';
-import { filterEvents } from '../../data/eventSelectors.ts';
+import { effectiveRiskKey, filterEvents } from '../../data/eventSelectors.ts';
 import { createLocalTagsAdapter } from '../tags/localAdapter.ts';
 import { createMemoryStorage } from '../tags/storage.ts';
 import { eventIdsWithTags } from '../tags/rules.ts';
@@ -56,10 +56,11 @@ const ROWS: Row[] = [
     title: 'Event inbox takes siteId and combines it with tags, risk level, status and search',
     run: async (world) => {
       const tagEventIds = world.tags.getTaggedEventIds(['tag_monkey']);
-      const found = filterEvents(events, { siteId: DEFAULT_SITE_ID, tagEventIds, priority: ['High'], tab: 'new', search: 'monkey' });
-      expect(found.length > 0 && found.every((event) => event.siteId === DEFAULT_SITE_ID && event.priority === 'High' && event.state === 'New' && tagEventIds.includes(event.id)), 'combined filter is wrong');
+      const risk = effectiveRiskKey(events.find((event) => tagEventIds.includes(event.id))!);
+      const found = filterEvents(events, { siteId: DEFAULT_SITE_ID, tagEventIds, risk, ack: 'pending', search: 'evt' });
+      expect(found.length > 0 && found.every((event) => event.siteId === DEFAULT_SITE_ID && effectiveRiskKey(event) === risk && event.state === 'New' && tagEventIds.includes(event.id)), 'combined filter is wrong');
       expect(filterEvents(events, { siteId: BUKIT_RAJA_SITE_ID }).length === 0, 'Bukit Raja has no mock events');
-      return `${found.length} events match site, tag, High, New and search together.`;
+      return `${found.length} events match site, tag, risk ${risk}, Not acknowledged and search together.`;
     },
   },
   {

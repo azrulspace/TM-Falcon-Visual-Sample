@@ -50,12 +50,12 @@ test('seed: events only, the listed tags, sample counts, every event state', () 
   assert.equal(cctv.status, 'Inactive');
   assert.ok(seed.eventLinks.some((link) => link.tagId === cctv.id), 'CCTV present is in use');
   assert.deepEqual(SAMPLE_EVENTS.map((sample) => eventLinksOf(seed, sample.id).length), [0, 1, 2, 3, 5, 0, 8, 10, 14, 17, 20, 2]);
-  assert.equal(new Set(eventLinksOf(seed, 'EVT-0249').map((link) => link.tagId)).size, 20);
+  assert.equal(new Set(eventLinksOf(seed, SAMPLE_EVENTS[10].id).map((link) => link.tagId)).size, 20);
   assert.equal(eventLinksOf(seed, SEED_EVENTS.nearLimit).length, TAG_CFG.maxTagsPerEvent - 1);
   const states = new Set<string>(seed.eventLinks.flatMap((link) => events.find((event) => event.id === link.eventId)?.state ?? []));
   for (const state of ['New', 'Acknowledged', 'Resolved']) assert.ok(states.has(state), state);
   const ids = new Set(events.map((event) => event.id));
-  assert.ok(seed.eventLinks.every((link) => ids.has(link.eventId) || link.eventId === 'EVT-0440'), 'every link uses an existing event');
+  assert.ok(seed.eventLinks.every((link) => ids.has(link.eventId)), 'every link uses an existing event');
 });
 
 test('migration from version 2: drops asset data, maps sources and statuses, never crashes', () => {

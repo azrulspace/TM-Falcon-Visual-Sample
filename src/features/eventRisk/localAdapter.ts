@@ -36,9 +36,45 @@ function parse(text: string | null): EventRiskDocument | null {
   }
 }
 
-export function createEventRiskStore(storage: TextStorage = createMemoryTextStorage(EVENT_RISK_STORAGE_KEY), now: () => Date = () => new Date()): EventRiskStore {
+/**
+ * Migration from an older schema (staging seed, E1): start from the new seed, keep user
+ * acknowledgements whose event still exists and is not already in the seed, drop the rest,
+ * and leave one audit line.
+ */
+export function migrateRiskDocument(text: string | null, seed: EventRiskDocument, existingIds: ReadonlySet<string>): EventRiskDocument | null {
+  if (!text) return null;
+  try {
+    const value = JSON.parse(text) as Partial<EventRiskDocument> & { priority?: unknown };
+    if (value.schemaVersion === EVENT_RISK_SCHEMA_VERSION || !Array.isArray(value.acknowledgements)) return null;
+    const seeded = new Set(seed.acknowledgements.map((ack) => ack.eventId.toUpperCase()));
+    const kept = value.acknowledgements.filter((ack) => existingIds.has(ack.eventId.toUpperCase()) && !seeded.has(ack.eventId.toUpperCase()));
+    const dropped = value.acknowledgements.length - kept.length;
+    return {
+      ...seed,
+      acknowledgements: [...seed.acknowledgements, ...kept],
+      migration: `Data migrated to version ${EVENT_RISK_SCHEMA_VERSION}: kept ${kept.length}, removed ${dropped} for events that no longer exist.`,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function createEventRiskStore(
+  storage: TextStorage = createMemoryTextStorage(EVENT_RISK_STORAGE_KEY),
+  now: () => Date = () => new Date(),
+  existingIds?: ReadonlySet<string>,
+): EventRiskStore {
   const listeners = new Set<() => void>();
-  let doc = parse(storage.read()) ?? buildRiskSeed(now());
+  const stored = storage.read();
+  const migrated = existingIds ? migrateRiskDocument(stored, buildRiskSeed(now()), existingIds) : null;
+  let doc = parse(stored) ?? migrated ?? buildRiskSeed(now());
+  if (migrated) {
+    try {
+      storage.write(JSON.stringify(migrated));
+    } catch {
+      // Storage can be full or blocked.
+    }
+  }
   let byEvent = new Map(doc.acknowledgements.map((ack) => [ack.eventId.toUpperCase(), ack]));
   let detach: (() => void) | null = null;
 

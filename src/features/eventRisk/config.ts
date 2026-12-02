@@ -14,7 +14,7 @@ export const EVENT_RISK_CFG = {
 } as const;
 
 export const EVENT_RISK_STORAGE_KEY = 'falcon.eventRisk.v1';
-export const EVENT_RISK_SCHEMA_VERSION = 1;
+export const EVENT_RISK_SCHEMA_VERSION = 2;
 
 /** Exact user facing messages. */
 export const EVENT_RISK_MESSAGES = {

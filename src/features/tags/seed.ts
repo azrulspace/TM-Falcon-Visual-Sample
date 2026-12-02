@@ -1,7 +1,8 @@
 /**
- * Seed data (events only). Event ids come from src/data/events.ts and the EVT 0440 fixture,
+ * Seed data (events only). Event ids come from src/data/events.ts (first rows of the inbox, newest first),
  * so the seed never becomes a second source of truth for events.
  */
+import { events } from '../../data/events.ts';
 import { TAGS_SCHEMA_VERSION } from './config.ts';
 import { tagNameKey } from './rules.ts';
 import type { AuditEntry, EventTagLink, Tag, TagSource, TagStatus, TagsDocument } from './types.ts';
@@ -12,16 +13,18 @@ const DANIEL = 'Daniel Tan';
 const PRIYA = 'Priya Nair';
 
 /** Events used by the seed. Acknowledged and dismissed (Resolved in the inbox) events show that any state can be tagged. */
+const ROWS = events.map((event) => event.id);
+const firstWithState = (state: string, fallback: number) => events.find((event, index) => index >= 19 && event.state === state)?.id ?? ROWS[fallback];
 export const SEED_EVENTS = {
-  threeTags: 'EVT-0238',
-  monkey: 'EVT-0237',
-  theft: 'EVT-0236',
-  mergeCandidate: 'EVT-0235',
-  withInactive: 'EVT-0234',
-  person: 'EVT-0233',
-  nearLimit: 'EVT-0230',
-  acknowledged: 'EVT-0216',
-  dismissed: 'EVT-0151',
+  threeTags: ROWS[12],
+  monkey: ROWS[13],
+  theft: ROWS[14],
+  mergeCandidate: ROWS[15],
+  withInactive: ROWS[16],
+  person: ROWS[17],
+  nearLimit: ROWS[18],
+  acknowledged: firstWithState('Acknowledged', 20),
+  dismissed: firstWithState('Resolved', 21),
 } as const;
 
 /** The starting list (TFV 334). */
@@ -51,20 +54,7 @@ const USER_CREATED = [
 ];
 
 /** The first twelve rows of the Event inbox (newest first) with 0 to 20 tags, so the Tags column can be checked at every size. */
-export const SAMPLE_EVENTS: ReadonlyArray<{ id: string; tags: number }> = [
-  { id: 'EVT-0440', tags: 0 },
-  { id: 'EVT-0258', tags: 1 },
-  { id: 'EVT-0257', tags: 2 },
-  { id: 'EVT-0256', tags: 3 },
-  { id: 'EVT-0255', tags: 5 },
-  { id: 'EVT-0254', tags: 0 },
-  { id: 'EVT-0253', tags: 8 },
-  { id: 'EVT-0252', tags: 10 },
-  { id: 'EVT-0251', tags: 14 },
-  { id: 'EVT-0250', tags: 17 },
-  { id: 'EVT-0249', tags: 20 },
-  { id: 'EVT-0248', tags: 2 },
-];
+export const SAMPLE_EVENTS: ReadonlyArray<{ id: string; tags: number }> = [0, 1, 2, 3, 5, 0, 8, 10, 14, 17, 20, 2].map((tags, row) => ({ id: ROWS[row], tags }));
 
 const idOf = (name: string) => `tag_${name.toLowerCase().replace(/\s+/g, '_')}`;
 
@@ -120,9 +110,9 @@ export function buildSeed(now: Date = new Date()): TagsDocument {
   const take = (from: number, count: number) => Array.from({ length: count }, (_, i) => pool[(from + i) % pool.length]);
   SAMPLE_EVENTS.forEach((sample, row) => {
     const ids =
-      sample.id === 'EVT-0257'
+      row === 2
         ? [monkey, idOf('bird nest')]
-        : sample.id === 'EVT-0256'
+        : row === 3
           ? // Leads with the deactivated tag, to show how it looks.
             [cctv, theft, idOf('vandalism')]
           : take(row * 3, sample.tags);

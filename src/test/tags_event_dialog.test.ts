@@ -29,9 +29,10 @@ test('tagged events are listed by captured time, newest first, whatever the id o
   assert.deepEqual(order, ['EVT-0002', 'EVT-0004', 'EVT-0001', 'EVT-0003', 'EVT-0005', 'EVT-0009']);
 });
 
-test('seed events: 44m ago comes before a stored date that is 41 days old', () => {
-  const list = listTagEvents(['EVT-0257', 'EVT-0250'], events, NOW);
-  assert.deepEqual(list.map((event) => event.captured), [events.find((event) => event.id === 'EVT-0250')!.captured, '2026-10-20T15:06:00+08:00']);
+test('seed events: the newest capture comes first, whatever the order asked', () => {
+  const [newest, older] = [events[0], events[200]];
+  const list = listTagEvents([older.id, newest.id], events, NOW);
+  assert.deepEqual(list.map((event) => event.id), [newest.id, older.id]);
 });
 
 test('a capture age is counted back from now and is not exact, a stored date is', () => {

@@ -61,7 +61,7 @@ describe('Phase 1 Devices Vocabulary, Freshness & Availability Invariants', () =
       DEFAULT_DEVICE_POLICY_CONFIG,
       SERVER_NOW
     );
-    assert.equal(enrichedDev004.allEventsCount, 117);
+    assert.equal(enrichedDev004.allEventsCount, initialEvents.filter((e) => e.device === 'DEV-004').length);
     assert.equal(enrichedDev004.isInstalled, true);
     assert.ok(enrichedDev004.location !== null, 'Installed DEV-004 must resolve pole location');
 

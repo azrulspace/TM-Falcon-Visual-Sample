@@ -1,22 +1,25 @@
-/** Seed acknowledgements on existing acknowledged events, so TFV 342 AC 4, AC 5 and AC 9 can be tried at once. */
+/**
+ * Seed acknowledgements, taken from the event seed (E1): every acknowledged event keeps its AI level,
+ * and the demo profile adds "Low (AI: High)" and "Medium (AI: not rated)" (TFV 342 AC 4, AC 8).
+ */
+import { EVENT_SEED_ACKNOWLEDGEMENTS } from '../../data/events.ts';
+import { DEMO_SEQS, codeOf } from '../../data/eventSeed.ts';
 import { EVENT_RISK_SCHEMA_VERSION } from './config.ts';
 import type { EventRiskDocument } from './types.ts';
 
 export const SEED_RISK_EVENTS = {
-  /** High event changed to Low with a reason (AC 4, AC 5). */
-  changed: 'EVT-0215',
-  /** Acknowledged at its AI level (AC 9). */
-  kept: 'EVT-0214',
+  /** High event changed to Low with a reason (demo profile). */
+  changed: codeOf(DEMO_SEQS.ackedLow),
+  /** Event with no AI level acknowledged as Medium (demo profile). */
+  noAi: codeOf(DEMO_SEQS.ackedNoAi),
+  /** Acknowledged at its AI level. */
+  kept: EVENT_SEED_ACKNOWLEDGEMENTS[0]?.eventId ?? codeOf(547),
 } as const;
 
-export function buildRiskSeed(now: Date = new Date()): EventRiskDocument {
-  const at = (hoursAgo: number) => new Date(now.getTime() - hoursAgo * 3_600_000).toISOString();
+export function buildRiskSeed(_now: Date = new Date()): EventRiskDocument {
   return {
     schemaVersion: EVENT_RISK_SCHEMA_VERSION,
     revision: 1,
-    acknowledgements: [
-      { eventId: SEED_RISK_EVENTS.changed, aiLevel: 'High', level: 'Low', reason: 'The monkeys moved away from the cable and no damage was found.', by: 'Daniel Tan', at: at(20) },
-      { eventId: SEED_RISK_EVENTS.kept, aiLevel: 'High', level: 'High', by: 'Aisha Rahman', at: at(30) },
-    ],
+    acknowledgements: EVENT_SEED_ACKNOWLEDGEMENTS.map((ack) => ({ ...ack })),
   };
 }

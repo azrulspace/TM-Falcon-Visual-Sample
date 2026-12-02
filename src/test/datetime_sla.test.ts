@@ -53,7 +53,7 @@ test('Time Module: relative time calculation for EVT-0258 captured Oct 20 4:28 P
   const captured = '2026-10-20T16:28:00+08:00';
   const now = '2026-10-21T08:37:00+08:00';
   const rel = formatRelativeTime(captured, now);
-  assert.equal(rel, '16h 9m ago', 'Should compute exactly 16h 9m elapsed between 16:28 Oct 20 and 08:37 Oct 21');
+  assert.equal(rel, '16h ago', 'Should compute 16 whole hours elapsed between 16:28 Oct 20 and 08:37 Oct 21');
 });
 
 test('Time Module: clock mismatch flagged when timestamp is in future by > 60s', () => {

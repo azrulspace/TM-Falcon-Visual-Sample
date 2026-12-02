@@ -21,7 +21,7 @@ test('Event Detail Adapter: EVT-0258 fixture matches LIVE_STAGING contract', () 
   // 3. Timestamps & SLA (B1, B2)
   assert.equal(vm.capturedDisplay, 'Oct 20, 2026, 4:28 PM');
   assert.equal(vm.receivedDisplay, 'Oct 20, 2026, 4:28 PM');
-  assert.equal(vm.capturedRelative, '16h 9m ago');
+  assert.equal(vm.capturedRelative, '16h ago');
   assert.ok(vm.sla !== null);
   assert.equal(vm.sla.status, 'overdue');
   assert.equal(vm.sla.targetMinutes, 30);

@@ -18,6 +18,8 @@ export interface EventRiskDocument {
   schemaVersion: number;
   revision: number;
   acknowledgements: RiskAcknowledgement[];
+  /** Audit line written once when older data was migrated. */
+  migration?: string;
 }
 
 export interface AcknowledgeInput {

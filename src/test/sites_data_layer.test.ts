@@ -103,7 +103,7 @@ test('moving a record changes both counts by one and moves the record', async ()
 test('usage derives events and tagged events from records', async () => {
   const siteEvents = records.events.filter((event) => event.siteId === DEFAULT_SITE_ID).slice(0, 2).map((event) => event.id);
   const api = make(createMemoryTextStorage(SITES_STORAGE_KEY), [...siteEvents, siteEvents[0], 'EVT_UNKNOWN']);
-  assert.equal(api.getSiteUsage(DEFAULT_SITE_ID).events, 258);
+  assert.equal(api.getSiteUsage(DEFAULT_SITE_ID).events, 309);
   assert.equal(api.getSiteUsage(DEFAULT_SITE_ID).taggedEvents, 2);
   assert.equal(api.getSiteUsage(BUKIT_RAJA_SITE_ID).taggedEvents, 0);
 });

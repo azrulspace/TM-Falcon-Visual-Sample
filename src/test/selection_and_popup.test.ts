@@ -75,9 +75,9 @@ test('URL Selection: buildSelectionQueryString formats query parameters', () => 
   assert.ok(qs.includes('id=DEV-001'));
 });
 
-test('Entity Resolution: resolves event EVT-0010 with device serial and location', () => {
-  const entity = resolveEntityData('event', 'EVT-0010');
-  assert.equal(entity.id, 'EVT-0010');
+test('Entity Resolution: resolves event EVT-0300 with device serial and location', () => {
+  const entity = resolveEntityData('event', 'EVT-0300');
+  assert.equal(entity.id, 'EVT-0300');
   assert.equal(entity.type, 'event');
   assert.ok(entity.hasLocation);
   assert.ok(entity.coordinates);

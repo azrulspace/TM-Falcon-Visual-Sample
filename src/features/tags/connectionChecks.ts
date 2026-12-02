@@ -9,7 +9,7 @@ import { canViewTagEvents, listTagEvents, tagEventHref } from './tagEvents.ts';
 import { createLinkedMemoryStorages, createMemoryStorage, type TagsStorage } from './storage.ts';
 import { SEED_EVENTS } from './seed.ts';
 import { events, type FalconEvent } from '../../data/events.ts';
-import { filterEvents, getKpiCounts } from '../../data/eventSelectors.ts';
+import { filterEvents, getInboxCounts } from '../../data/eventSelectors.ts';
 import { EVENT_RISK_MESSAGES, EVENT_RISK_STORAGE_KEY } from '../eventRisk/config.ts';
 import { createEventRiskStore } from '../eventRisk/localAdapter.ts';
 import { historyLine, levelText } from '../eventRisk/rules.ts';
@@ -37,6 +37,10 @@ async function rejects(promise: Promise<unknown>, code: string): Promise<string>
 
 const findByName = (api: TagsApi, name: string) => api.getSnapshot().tags.find((tag) => tag.name === name && tag.status !== 'Merged' && tag.status !== 'Deleted');
 
+/** Two events that are not acknowledged yet, used on isolated risk stores. */
+const OPEN_EVENTS = events.filter((event) => event.state === 'New');
+const RISK_TARGET = (OPEN_EVENTS.find((event) => event.riskLevel === 'high') ?? OPEN_EVENTS[0]).id;
+const RISK_OTHER = OPEN_EVENTS.find((event) => event.id !== RISK_TARGET)!.id;
 const OPERATOR = { name: 'Operator (sample)', role: 'Operator' as const };
 /** An isolated store of acknowledged levels built from its seed. */
 const riskStore = () => createEventRiskStore(createMemoryTextStorage(EVENT_RISK_STORAGE_KEY));
@@ -368,7 +372,7 @@ const ROWS: Row[] = [
     title: 'The acknowledged level shows with the AI level beside it',
     run: async () => {
       const store = riskStore();
-      const ack = store.acknowledge({ eventId: 'EVT-0258', aiLevel: 'High', level: 'Low', reason: 'No contact with the cable.' }, OPERATOR);
+      const ack = store.acknowledge({ eventId: RISK_TARGET, aiLevel: 'High', level: 'Low', reason: 'No contact with the cable.' }, OPERATOR);
       expect(levelText(ack.aiLevel, ack) === 'Low (AI: High)', levelText(ack.aiLevel, ack));
       expect(levelText(null, { level: 'Medium' }) === 'Medium (AI: not rated)', 'not rated text is wrong');
       return 'Reads "Low (AI: High)" and "Medium (AI: not rated)".';
@@ -380,10 +384,10 @@ const ROWS: Row[] = [
     title: 'Reason is optional at the AI level and required when the level changes',
     run: async () => {
       const store = riskStore();
-      store.acknowledge({ eventId: 'EVT-0258', aiLevel: 'High', level: 'High', reason: '' }, OPERATOR);
+      store.acknowledge({ eventId: RISK_TARGET, aiLevel: 'High', level: 'High', reason: '' }, OPERATOR);
       let message = '';
       try {
-        store.acknowledge({ eventId: 'EVT-0256', aiLevel: 'High', level: 'Low', reason: ' ' }, OPERATOR);
+        store.acknowledge({ eventId: RISK_OTHER, aiLevel: 'High', level: 'Low', reason: ' ' }, OPERATOR);
       } catch (error) {
         message = (error as Error).message;
       }
@@ -396,10 +400,12 @@ const ROWS: Row[] = [
     kind: 'DATA',
     title: 'The risk filter and the High count use the effective level',
     run: async () => {
-      const merged: FalconEvent[] = events.map((event) => (event.id === 'EVT-0258' ? { ...event, riskAck: { level: 'Low', aiLevel: 'High', by: 'Operator', at: '' } } : event));
-      expect(filterEvents(merged, { priority: ['Low'] }).some((event) => event.id === 'EVT-0258'), 'not listed under Low');
-      expect(!filterEvents(merged, { priority: ['High'] }).some((event) => event.id === 'EVT-0258'), 'still listed under High');
-      expect(getKpiCounts(merged).highAndCritical === getKpiCounts(events).highAndCritical - 1, 'High count did not drop by one');
+      // The staging profile has no High event, so the check rates the target High on its own copy.
+      const base: FalconEvent[] = events.map((event) => (event.id === RISK_TARGET ? { ...event, riskLevel: 'high', aiRated: undefined, priority: 'High' } : event));
+      const merged: FalconEvent[] = base.map((event) => (event.id === RISK_TARGET ? { ...event, riskAck: { level: 'Low', aiLevel: 'High', by: 'Operator', at: '' } } : event));
+      expect(filterEvents(merged, { risk: 'low' }).some((event) => event.id === RISK_TARGET), 'not listed under Low');
+      expect(!filterEvents(merged, { risk: 'high' }).some((event) => event.id === RISK_TARGET), 'still listed under High');
+      expect(getInboxCounts(merged).highRisk === getInboxCounts(base).highRisk - 1, 'High count did not drop by one');
       return 'Listed under Low, not under High, and the High count drops by one.';
     },
   },
@@ -409,13 +415,14 @@ const ROWS: Row[] = [
     title: 'The risk level cannot change after acknowledge',
     run: async () => {
       const store = riskStore();
+      store.acknowledge({ eventId: RISK_TARGET, aiLevel: 'High', level: 'Low', reason: 'No contact with the cable.' }, OPERATOR);
       let message = '';
       try {
-        store.acknowledge({ eventId: 'EVT-0215', aiLevel: 'High', level: 'Medium', reason: 'Try again' }, OPERATOR);
+        store.acknowledge({ eventId: RISK_TARGET, aiLevel: 'High', level: 'Medium', reason: 'Try again' }, OPERATOR);
       } catch (error) {
         message = (error as Error).message;
       }
-      expect(message === EVENT_RISK_MESSAGES.alreadyAcknowledged && store.get('EVT-0215')?.level === 'Low', 'the level changed');
+      expect(message === EVENT_RISK_MESSAGES.alreadyAcknowledged && store.get(RISK_TARGET)?.level === 'Low', 'the level changed');
       return `Refused with "${message}"`;
     },
   },
@@ -424,9 +431,9 @@ const ROWS: Row[] = [
     kind: 'DATA',
     title: 'The event history line reads AI level, new level, user and reason',
     run: async () => {
-      const ack = riskStore().get('EVT-0215')!;
+      const ack = riskStore().acknowledge({ eventId: RISK_TARGET, aiLevel: 'High', level: 'Low', reason: 'No contact with the cable.' }, OPERATOR);
       const line = historyLine(ack);
-      expect(line.startsWith('AI: High, changed to Low by Daniel Tan. Reason: '), line);
+      expect(line === `AI: High, changed to Low by ${OPERATOR.name}. Reason: No contact with the cable.`, line);
       return line;
     },
   },

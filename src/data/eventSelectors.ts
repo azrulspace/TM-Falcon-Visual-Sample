@@ -1,5 +1,5 @@
 import type { FalconEvent } from './events.ts';
-import { formatAbsoluteMYT } from '../lib/dateTime.ts';
+import { formatAbsoluteMYT, getCapturedInstant, getServerNow } from '../lib/dateTime.ts';
 
 export interface EventFilterState {
   /** Event ids matching the tag filter (any of match). Undefined when no tag filter is set. */
@@ -20,21 +20,92 @@ export interface EventFilterState {
   poleScopeEventIds?: string[];
   capturedBefore?: string; // for Alert history scoped view
   fromEventId?: string;
+  /** Effective risk level (SCRUM 438, TFV 342). none lists events with no level. */
+  risk?: InboxRisk;
+  /** Acknowledgement: pending (New), acknowledged (Acknowledged or In case), dismissed (Resolved). */
+  ack?: InboxAck;
+  /** Reference time for the time filter. Defaults to getServerNow(). */
+  now?: Date;
+}
+
+export type InboxRisk = 'high' | 'medium' | 'low' | 'none';
+export type InboxAck = 'pending' | 'acknowledged' | 'dismissed';
+export type InboxCase = 'with' | 'none';
+export type InboxTime = '24h' | '7d' | '30d';
+
+export const RISK_OPTIONS: ReadonlyArray<{ value: InboxRisk; label: string }> = [
+  { value: 'high', label: 'High' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'low', label: 'Low' },
+  { value: 'none', label: 'Not rated' },
+];
+export const CASE_OPTIONS: ReadonlyArray<{ value: InboxCase; label: string }> = [
+  { value: 'with', label: 'With case' },
+  { value: 'none', label: 'No case' },
+];
+export const ACK_OPTIONS: ReadonlyArray<{ value: InboxAck; label: string }> = [
+  { value: 'pending', label: 'Not acknowledged' },
+  { value: 'acknowledged', label: 'Acknowledged' },
+  { value: 'dismissed', label: 'Dismissed' },
+];
+export const TIME_OPTIONS: ReadonlyArray<{ value: InboxTime; label: string }> = [
+  { value: '24h', label: 'Last 24 hours' },
+  { value: '7d', label: 'Last 7 days' },
+  { value: '30d', label: 'Last 30 days' },
+];
+
+const pick = <T extends string>(options: ReadonlyArray<{ value: T }>, raw: string | null | undefined): T | undefined =>
+  options.find((option) => option.value === raw)?.value;
+
+/** Inbox URL state (E1). Unknown values and a stale ?priority= are ignored. */
+export function parseInboxUrlState(params: URLSearchParams) {
+  const rawCase = params.get('case');
+  return {
+    risk: pick(RISK_OPTIONS, params.get('risk')),
+    case: pick(CASE_OPTIONS, rawCase === 'with_case' ? 'with' : rawCase === 'without_case' ? 'none' : rawCase),
+    ack: pick(ACK_OPTIONS, params.get('ack')),
+    time: pick(TIME_OPTIONS, params.get('time') === 'today' ? '24h' : params.get('time')),
+    q: params.get('q') ?? '',
+  };
+}
+
+/** Minutes since capture, or null when the captured value cannot be read. */
+export function capturedMinutesAgo(e: Pick<FalconEvent, 'captured'>, now: Date = getServerNow()): number | null {
+  const instant = getCapturedInstant(e.captured, now);
+  return instant ? (now.getTime() - instant.date.getTime()) / 60_000 : null;
+}
+
+/** Acknowledgement state of an event. */
+export function ackStateOf(e: Pick<FalconEvent, 'state'>): InboxAck {
+  return e.state === 'New' ? 'pending' : e.state === 'Resolved' ? 'dismissed' : 'acknowledged';
+}
+
+/** The effective level in lower case (risk filter and KPI), or none. */
+export function effectiveRiskKey(e: FalconEvent): InboxRisk {
+  const level = effectivePriority(e);
+  return level === 'High' || level === 'Critical' ? 'high' : level === 'Medium' ? 'medium' : level === 'Low' ? 'low' : 'none';
+}
+
+/** Inbox KPI cards (E1). Global counts, not changed by filters. */
+export function getInboxCounts(events: FalconEvent[], now: Date = getServerNow()) {
+  return {
+    total: events.length,
+    highRisk: events.filter((e) => effectiveRiskKey(e) === 'high').length,
+    withCase: events.filter((e) => Boolean(e.caseId)).length,
+    last24h: events.filter((e) => {
+      const minutes = capturedMinutesAgo(e, now);
+      return minutes !== null && minutes <= 1440;
+    }).length,
+  };
 }
 
 /**
  * Checks whether an event occurred on "Today" (MYT operational day).
  * In mock dataset, index < 122 or timestamp within recent 24h of operational now.
  */
-export function isEventToday(event: FalconEvent): boolean {
-  const cap = event.captured.toLowerCase();
-  if (cap.includes('m ago') || cap.includes('just now')) return true;
-  if (cap.includes('h ago')) {
-    const hours = parseInt(cap.split('h')[0], 10);
-    return !isNaN(hours) && hours < 24;
-  }
-  if (event.captured.startsWith('2026-10-20')) return true; // EVT-0258 & EVT-0257 operational today
-  return false;
+export function isEventToday(event: FalconEvent, now: Date = getServerNow()): boolean {
+  const minutes = capturedMinutesAgo(event, now);
+  return minutes !== null && minutes <= 1440;
 }
 
 /**
@@ -60,7 +131,8 @@ export const STATUS_RANK: Record<string, number> = {
 };
 
 /** The AI risk level of an event, or null when the AI did not rate it. */
-export function aiLevelOf(e: FalconEvent): FalconEvent['priority'] | null {
+export function aiLevelOf(e: Pick<FalconEvent, 'priority' | 'aiRated' | 'riskLevel'>): FalconEvent['priority'] | null {
+  if (e.riskLevel !== undefined) return e.riskLevel === 'high' ? 'High' : e.riskLevel === 'medium' ? 'Medium' : e.riskLevel === 'low' ? 'Low' : null;
   return e.aiRated === false ? null : e.priority;
 }
 
@@ -68,7 +140,7 @@ export function aiLevelOf(e: FalconEvent): FalconEvent['priority'] | null {
  * The level that counts (TFV 342 FR 10): the level set at acknowledge when it exists,
  * otherwise the AI level. The risk filter, the High tile, tab counts and sorting use it.
  */
-export function effectivePriority(e: FalconEvent): FalconEvent['priority'] | null {
+export function effectivePriority(e: Pick<FalconEvent, 'priority' | 'aiRated' | 'riskLevel' | 'riskAck'>): FalconEvent['priority'] | null {
   return e.riskAck?.level ?? aiLevelOf(e);
 }
 
@@ -123,33 +195,23 @@ export function matchEvent(
     if (!level || !norm.includes(level)) return false;
   }
 
+  if (filters.risk && effectiveRiskKey(e) !== filters.risk) return false;
+  if (filters.ack && ackStateOf(e) !== filters.ack) return false;
+
   // 4. Case filter
   if (filters.caseFilter && filters.caseFilter !== 'all') {
-    if (filters.caseFilter === 'with_case' && !e.caseId) return false;
-    if (filters.caseFilter === 'without_case' && e.caseId) return false;
+    if ((filters.caseFilter === 'with_case' || filters.caseFilter === 'with') && !e.caseId) return false;
+    if ((filters.caseFilter === 'without_case' || filters.caseFilter === 'none') && e.caseId) return false;
     if (filters.caseFilter.startsWith('CAS-') && e.caseId !== filters.caseFilter) return false;
   }
 
-  // 5. Time Range filter
+  // 5. Time Range filter, from the captured instant
   if (filters.timeRange) {
     const tr = filters.timeRange.toLowerCase();
-    const cap = e.captured.toLowerCase();
-    if (tr === 'today') {
-      if (!isEventToday(e)) return false;
-    } else if (tr === '24h' || tr === 'last 24 hours') {
-      if (!cap.includes('m ago') && !cap.includes('h ago') && !cap.includes('just now') && !e.captured.startsWith('2026-10-20')) {
-        return false;
-      }
-    } else if (tr === '7d' || tr === 'last 7 days') {
-      if (cap.includes('d ago')) {
-        const days = parseInt(cap.split('d')[0], 10);
-        if (!isNaN(days) && days > 7) return false;
-      }
-    } else if (tr === '30d' || tr === 'last 30 days') {
-      if (cap.includes('d ago')) {
-        const days = parseInt(cap.split('d')[0], 10);
-        if (!isNaN(days) && days > 30) return false;
-      }
+    const limit = tr === 'today' || tr === '24h' || tr === 'last 24 hours' ? 1440 : tr === '7d' || tr === 'last 7 days' ? 7 * 1440 : tr === '30d' || tr === 'last 30 days' ? 30 * 1440 : null;
+    if (limit !== null) {
+      const minutes = capturedMinutesAgo(e, filters.now ?? getServerNow());
+      if (minutes === null || minutes > limit) return false;
     }
   }
 
@@ -166,9 +228,7 @@ export function matchEvent(
     const matchId = e.id.toLowerCase().includes(q);
     const matchType = e.type.toLowerCase().includes(q);
     const matchDevice = e.device?.toLowerCase().includes(q) || false;
-    const matchAsset = e.asset.toLowerCase().includes(q);
-    const matchRule = e.detection?.toLowerCase().includes(q) || false;
-    if (!matchId && !matchType && !matchDevice && !matchAsset && !matchRule) {
+    if (!matchId && !matchType && !matchDevice) {
       return false;
     }
   }
@@ -235,7 +295,7 @@ export function getKpiCounts(
       return level === 'High' || level === 'Critical';
     }).length,
     withoutCase: base.filter((e) => !e.caseId).length,
-    todayEvents: base.filter(isEventToday).length,
+    todayEvents: base.filter((e) => isEventToday(e)).length,
   };
 }
 
@@ -267,9 +327,10 @@ export function sortEvents(
       const rankB = STATUS_RANK[b.state] || 99;
       result = rankA - rankB;
     } else if (key === 'captured') {
-      const numA = parseInt(a.id.replace(/\D/g, ''), 10);
-      const numB = parseInt(b.id.replace(/\D/g, ''), 10);
-      result = numA - numB; // descending num = newer
+      const now = getServerNow();
+      const timeA = getCapturedInstant(a.captured, now)?.date.getTime() ?? 0;
+      const timeB = getCapturedInstant(b.captured, now)?.date.getTime() ?? 0;
+      result = timeA - timeB || parseInt(a.id.replace(/\D/g, ''), 10) - parseInt(b.id.replace(/\D/g, ''), 10);
     } else {
       const valA = ((a as any)[key] || '').toString().toLowerCase();
       const valB = ((b as any)[key] || '').toString().toLowerCase();
@@ -294,13 +355,13 @@ export function exportEventsToCsv(eventsToExport: FalconEvent[]): void {
     'Source',
     'Device',
     'Asset',
-    'Priority',
+    'Risk',
     'Status',
     'Case ID',
   ];
 
   const rows = eventsToExport.map((e) => {
-    const iso = e.captured.startsWith('2026') ? e.captured : `2026-10-20T16:28:00+08:00`;
+    const iso = getCapturedInstant(e.captured)?.date.toISOString() ?? e.captured;
     const myt = formatAbsoluteMYT(e.captured);
     return [
       e.id,

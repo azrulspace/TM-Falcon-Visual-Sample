@@ -201,10 +201,9 @@ export function getRelativeTimeCalculation(
   }
 
   if (diffHours < 24) {
-    const remainMin = diffMinutes % 60;
-    const text = remainMin > 0 ? `${diffHours}h ${remainMin}m ago` : `${diffHours}h ago`;
+    // Whole hours, as staging shows them ("16h ago").
     return {
-      text,
+      text: `${diffHours}h ago`,
       isClockMismatch: false,
       isFuture: false,
       diffMinutes,

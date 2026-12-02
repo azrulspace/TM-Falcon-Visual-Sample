@@ -3,7 +3,7 @@ import type { FalconCase } from '../types/cases.ts';
 export const initialCases: FalconCase[] = [
   {
     id: 'CAS-0007',
-    sourceEventId: 'EVT-0257',
+    sourceEventId: 'EVT-0547',
     title: 'Incident on CBL-005: Monkey near cable',
     status: 'Open',
     assignee: null,
@@ -30,7 +30,7 @@ export const initialCases: FalconCase[] = [
       {
         id: 'act-7-1',
         type: 'created',
-        text: 'Created from EVT-0257',
+        text: 'Created from EVT-0547',
         actor: 'Admin',
         timestamp: '2026-10-21T10:11:00+08:00',
       },
@@ -38,7 +38,7 @@ export const initialCases: FalconCase[] = [
   },
   {
     id: 'CAS-0006',
-    sourceEventId: 'EVT-0096',
+    sourceEventId: 'EVT-0538',
     title: 'Incident on CBL-005: Monkey near cable',
     status: 'Open',
     assignee: null,
@@ -65,7 +65,7 @@ export const initialCases: FalconCase[] = [
       {
         id: 'act-6-1',
         type: 'created',
-        text: 'Created from EVT-0096',
+        text: 'Created from EVT-0538',
         actor: 'Ahmad Syukri',
         timestamp: '2026-10-16T15:41:00+08:00',
       },
@@ -73,7 +73,7 @@ export const initialCases: FalconCase[] = [
   },
   {
     id: 'CAS-0002',
-    sourceEventId: 'EVT-0003',
+    sourceEventId: 'EVT-0520',
     title: 'Incident on AST-014: High temperature alert',
     status: 'Open',
     assignee: null,
@@ -100,7 +100,7 @@ export const initialCases: FalconCase[] = [
       {
         id: 'act-2-1',
         type: 'created',
-        text: 'Created from EVT-0003',
+        text: 'Created from EVT-0520',
         actor: 'Ahmad Syukri',
         timestamp: '2026-10-15T12:57:00+08:00',
       },
@@ -108,7 +108,7 @@ export const initialCases: FalconCase[] = [
   },
   {
     id: 'CAS-0005',
-    sourceEventId: 'EVT-0005',
+    sourceEventId: 'EVT-0497',
     title: 'Incident on CBL-002: Vibration anomaly',
     status: 'In progress',
     assignee: 'Field Team',
@@ -151,7 +151,7 @@ export const initialCases: FalconCase[] = [
       {
         id: 'act-5-1',
         type: 'created',
-        text: 'Created from EVT-0005',
+        text: 'Created from EVT-0497',
         actor: 'Ahmad Syukri',
         timestamp: '2026-10-15T11:57:00+08:00',
       },
@@ -159,7 +159,7 @@ export const initialCases: FalconCase[] = [
   },
   {
     id: 'CAS-0001',
-    sourceEventId: 'EVT-0004',
+    sourceEventId: 'EVT-0471',
     title: 'Incident on CBL-001: Person near pole',
     status: 'In progress',
     assignee: 'Field Team',
@@ -202,7 +202,7 @@ export const initialCases: FalconCase[] = [
       {
         id: 'act-1-1',
         type: 'created',
-        text: 'Created from EVT-0004',
+        text: 'Created from EVT-0471',
         actor: 'Ahmad Syukri',
         timestamp: '2026-10-15T10:57:00+08:00',
       },
@@ -210,7 +210,7 @@ export const initialCases: FalconCase[] = [
   },
   {
     id: 'CAS-0003',
-    sourceEventId: 'EVT-0002',
+    sourceEventId: 'EVT-0440',
     title: 'Incident on AST-070: Optical splice loss',
     status: 'In review',
     assignee: 'Field Team',
@@ -260,7 +260,7 @@ export const initialCases: FalconCase[] = [
       {
         id: 'act-3-1',
         type: 'created',
-        text: 'Created from EVT-0002',
+        text: 'Created from EVT-0440',
         actor: 'Ahmad Syukri',
         timestamp: '2026-10-15T09:57:00+08:00',
       },
@@ -268,7 +268,7 @@ export const initialCases: FalconCase[] = [
   },
   {
     id: 'CAS-0004',
-    sourceEventId: 'EVT-0006',
+    sourceEventId: 'EVT-0402',
     title: 'Incident on CBL-003: Tension fault',
     status: 'Closed',
     assignee: 'Field Team',
@@ -322,7 +322,7 @@ export const initialCases: FalconCase[] = [
       {
         id: 'act-4-1',
         type: 'created',
-        text: 'Created from EVT-0006',
+        text: 'Created from EVT-0402',
         actor: 'Ahmad Syukri',
         timestamp: '2026-10-15T08:57:00+08:00',
       },

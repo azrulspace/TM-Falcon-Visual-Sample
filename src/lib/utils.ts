@@ -10,3 +10,6 @@ export function formatId(id: string | null | undefined): string {
   if (/^(TPG|TGP|BRA|KLG|SHA)_/i.test(id)) return id;
   return id.replace(/_/g, '-');
 }
+
+/** The empty value placeholder used in tables and detail cards (the existing dash). */
+export const EMPTY_VALUE = '\u2014';

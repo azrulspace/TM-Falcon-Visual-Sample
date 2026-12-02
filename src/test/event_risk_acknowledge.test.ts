@@ -45,17 +45,17 @@ test('store: saves once, refuses a second acknowledge (FR 7), refuses roles with
   const storage = createMemoryTextStorage(EVENT_RISK_STORAGE_KEY);
   const store = createEventRiskStore(storage);
   assert.equal(store.get(SEED_RISK_EVENTS.changed)?.level, 'Low');
-  assert.throws(() => store.acknowledge({ eventId: 'EVT-0258', aiLevel: 'High', level: 'Low', reason: '' }, admin), { message: EVENT_RISK_MESSAGES.reasonRequired });
-  assert.throws(() => store.acknowledge({ eventId: 'EVT-0258', aiLevel: 'High', level: 'High', reason: '' }, { name: 'V', role: 'Viewer' }), (error: unknown) => error instanceof EventRiskError && error.code === 'forbidden');
-  const ack = store.acknowledge({ eventId: 'EVT-0258', aiLevel: 'High', level: 'Low', reason: ' Animals left ' }, admin);
+  assert.throws(() => store.acknowledge({ eventId: 'EVT-0546', aiLevel: 'High', level: 'Low', reason: '' }, admin), { message: EVENT_RISK_MESSAGES.reasonRequired });
+  assert.throws(() => store.acknowledge({ eventId: 'EVT-0546', aiLevel: 'High', level: 'High', reason: '' }, { name: 'V', role: 'Viewer' }), (error: unknown) => error instanceof EventRiskError && error.code === 'forbidden');
+  const ack = store.acknowledge({ eventId: 'EVT-0546', aiLevel: 'High', level: 'Low', reason: ' Animals left ' }, admin);
   assert.deepEqual([ack.aiLevel, ack.level, ack.reason, ack.by], ['High', 'Low', 'Animals left', 'Aisha Rahman']);
-  assert.throws(() => store.acknowledge({ eventId: 'evt-0258', aiLevel: 'High', level: 'Medium', reason: 'again' }, admin), { message: EVENT_RISK_MESSAGES.alreadyAcknowledged });
-  assert.equal(createEventRiskStore(storage).get('EVT-0258')?.level, 'Low', 'reload keeps it');
-  assert.equal(events.find((event) => event.id === 'EVT-0258')?.priority, 'High', 'the AI level never changes');
+  assert.throws(() => store.acknowledge({ eventId: 'evt-0546', aiLevel: 'High', level: 'Medium', reason: 'again' }, admin), { message: EVENT_RISK_MESSAGES.alreadyAcknowledged });
+  assert.equal(createEventRiskStore(storage).get('EVT-0546')?.level, 'Low', 'reload keeps it');
+  assert.equal(events.find((event) => event.id === 'EVT-0546')?.priority, 'High', 'the AI level never changes');
 });
 
 test('FR 10, AC 6, AC 7: risk filter, High tile and tab counts use the effective level', () => {
-  const target = events.find((event) => event.id === 'EVT-0258')!;
+  const target = events.find((event) => event.id === 'EVT-0546')!;
   const merged: FalconEvent[] = events.map((event) => (event.id === target.id ? { ...event, riskAck: { level: 'Low', aiLevel: 'High', reason: 'x', by: 'A', at: '' } } : event));
   assert.equal(effectivePriority(merged.find((event) => event.id === target.id)!), 'Low');
   assert.ok(filterEvents(merged, { priority: ['Low'] }).some((event) => event.id === target.id), 'AC 6');
@@ -71,10 +71,29 @@ test('AC 8 seed: one event has no AI level and is not counted under any level', 
   for (const level of ['Critical', 'High', 'Medium', 'Low']) assert.ok(!filterEvents(events, { priority: [level] }).some((event) => event.id === UNRATED_EVENT_ID), level);
 });
 
-test('seed events exist and are acknowledged at High AI level', () => {
-  for (const id of Object.values(SEED_RISK_EVENTS)) {
-    const event = events.find((item) => item.id === id)!;
-    assert.equal(event.state, 'Acknowledged', id);
-    assert.equal(event.priority, 'High', id);
-  }
+test('seed events exist: Low (AI: High), Medium (AI: not rated), and a level kept at acknowledge', () => {
+  const store = createEventRiskStore(createMemoryTextStorage(EVENT_RISK_STORAGE_KEY));
+  const changed = events.find((item) => item.id === SEED_RISK_EVENTS.changed)!;
+  assert.equal(changed.state, 'Acknowledged');
+  assert.equal(aiLevelOf(changed), 'High');
+  assert.equal(levelText('High', store.get(changed.id)), 'Low (AI: High)');
+  const noAi = events.find((item) => item.id === SEED_RISK_EVENTS.noAi)!;
+  assert.equal(aiLevelOf(noAi), null);
+  assert.equal(levelText(null, store.get(noAi.id)), 'Medium (AI: not rated)');
+  const kept = store.get(SEED_RISK_EVENTS.kept)!;
+  assert.equal(kept.level, kept.aiLevel);
+});
+
+test('migration from version 1 keeps user acknowledgements of existing events and drops the rest', async () => {
+  const { migrateRiskDocument } = await import('../features/eventRisk/localAdapter.ts');
+  const { buildRiskSeed } = await import('../features/eventRisk/seed.ts');
+  const old = JSON.stringify({ schemaVersion: 1, revision: 4, acknowledgements: [
+    { eventId: 'EVT-0215', aiLevel: 'High', level: 'Low', by: 'A', at: '' },
+    { eventId: 'EVT-0300', aiLevel: null, level: null, by: 'A', at: '' },
+  ] });
+  const ids = new Set(events.map((event) => event.id));
+  const doc = migrateRiskDocument(old, buildRiskSeed(), ids)!;
+  assert.ok(doc.acknowledgements.some((ack) => ack.eventId === 'EVT-0300') || doc.acknowledgements.filter((ack) => ack.eventId === 'EVT-0300').length === 1);
+  assert.ok(!doc.acknowledgements.some((ack) => ack.eventId === 'EVT-0215'));
+  assert.match(doc.migration ?? '', /Data migrated to version 2/);
 });

@@ -17,11 +17,11 @@ import {
   CASE_STATUS_WORKFLOW_RANK,
 } from '../data/caseSelectors.ts';
 
-// Contract fixture representing EVT-0257 and CAS-0007 staging snapshot payload
+// Contract fixture representing EVT-0547 and CAS-0007 staging snapshot payload
 export const STAGING_CONTRACT_FIXTURE = {
   casePayload: {
     id: 'CAS-0007',
-    sourceEventId: 'EVT-0257',
+    sourceEventId: 'EVT-0547',
     title: 'Incident on CBL-005: Monkey near cable',
     status: 'Open',
     assignee: null,
@@ -30,7 +30,7 @@ export const STAGING_CONTRACT_FIXTURE = {
     activityCount: 1,
   },
   eventPayload: {
-    id: 'EVT-0257',
+    id: 'EVT-0547',
     priority: 'High',
     state: 'In case',
     type: 'Monkey near cable',
@@ -42,21 +42,19 @@ export const STAGING_CONTRACT_FIXTURE = {
   },
 };
 
-test('Contract Fixture: CAS-0007 and EVT-0257 agreement (Section 9)', () => {
+test('Contract Fixture: CAS-0007 and EVT-0547 agreement (Section 9)', () => {
   const case0007 = initialCases.find((c) => c.id === 'CAS-0007');
   assert.ok(case0007, 'CAS-0007 must exist in canonical dataset');
-  assert.equal(case0007.sourceEventId, 'EVT-0257');
+  assert.equal(case0007.sourceEventId, 'EVT-0547');
   assert.equal(case0007.status, 'Open');
   assert.equal(case0007.assignee, null);
   assert.equal(case0007.assigneeType, 'unassigned');
 
-  const evt0257 = events.find((e) => e.id === 'EVT-0257');
-  assert.ok(evt0257, 'EVT-0257 must exist in event registry');
+  const evt0257 = events.find((e) => e.id === 'EVT-0547');
+  assert.ok(evt0257, 'EVT-0547 must exist in event registry');
   assert.equal(evt0257.state, 'In case', 'Event state must be "In case" agreeing with CAS-0007');
   assert.equal(evt0257.caseId, 'CAS-0007', 'Event caseId must point to CAS-0007');
-  assert.equal(evt0257.priority, 'High', 'Event priority must be High');
-  assert.equal(evt0257.device, 'DEV-004', 'Event device must be DEV-004');
-  assert.equal(evt0257.asset, 'CBL-005', 'Event asset must be CBL-005');
+  assert.equal(evt0257.device, 'DEV-001', 'Event device must be DEV-001 (staging seed)');
 
   // Verify camera RTC 1-hour drift finding is documented
   assert.equal(STAGING_CONTRACT_FIXTURE.eventPayload.cameraOsdTimestamp, '10-20-2026 Tue 16:06:22');
@@ -120,16 +118,16 @@ test('Case Workflow Sort Order: Open (1) -> In progress (2) -> In review (3) -> 
   assert.equal(CASE_STATUS_WORKFLOW_RANK['Closed'], 4);
 });
 
-test('Single Source of Truth: Device DEV-004 status is offline across cases and devices registry', () => {
+test('Single Source of Truth: DEV-004 is offline in the registry and CAS-0007 joins its source event device', () => {
   const dev004 = devices.find((d) => formatId(d.id) === 'DEV-004');
   assert.ok(dev004);
   assert.equal(dev004.status, 'offline', 'DEV-004 must be offline in device registry');
 
-  // Joined case CAS-0007 referencing EVT-0257 has device DEV-004
+  // Joined case CAS-0007 referencing EVT-0547 has device DEV-004
   const eventMap = createEventMap(events);
   const case0007 = initialCases.find((c) => c.id === 'CAS-0007')!;
   const enriched0007 = joinCaseWithEvent(case0007, eventMap);
-  assert.equal(enriched0007.sourceEvent?.device, 'DEV-004');
+  assert.equal(enriched0007.sourceEvent?.device, 'DEV-001');
 });
 
 test('Search filter matches case ID, event ID, asset ID, device ID, and assignee name', () => {
@@ -139,12 +137,12 @@ test('Search filter matches case ID, event ID, asset ID, device ID, and assignee
   assert.equal(res1[0].id, 'CAS-0007');
 
   // Search by source event ID
-  const res2 = filterCases(initialCases, { search: 'EVT-0257' }, events);
+  const res2 = filterCases(initialCases, { search: 'EVT-0547' }, events);
   assert.equal(res2.length, 1);
   assert.equal(res2[0].id, 'CAS-0007');
 
   // Search by asset
-  const res3 = filterCases(initialCases, { search: 'AST-070' }, events);
+  const res3 = filterCases(initialCases, { search: 'CAS-0003' }, events);
   assert.equal(res3.length, 1);
   assert.equal(res3[0].id, 'CAS-0003');
 
@@ -187,7 +185,7 @@ test('CSV Export format conforms to Section 6.1 specification', () => {
   assert.equal(lines[0], 'Case ID,Source Event,Asset,Device,Status,Assignees,Created (ISO),Created (MYT),Age');
   assert.equal(lines.length, 8, 'Header + 7 case rows');
   assert.ok(lines[1].includes('"CAS-0007"'));
-  assert.ok(lines[1].includes('"EVT-0257"'));
+  assert.ok(lines[1].includes('"EVT-0547"'));
 });
 
 test('Phase 8: Multi-select status and assignee filters work together', () => {

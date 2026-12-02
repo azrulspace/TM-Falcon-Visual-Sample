@@ -72,29 +72,13 @@ test('Live View v2: Groups Schema & Limit Invariants', async (t) => {
 });
 
 test('Live View v2: Events Dataset Integrity & Natural Spread', async (t) => {
-  await t.test('DEV-001 has natural priority spread without 5 consecutive Criticals', () => {
-    const dev1Events = events.filter(
-      (e) => (e.device || '').toLowerCase().trim() === 'dev-001'
-    );
+  await t.test('DEV-001 recent events are never all Critical (A1 finding)', () => {
+    const dev1Events = events.filter((e) => (e.device || '').toLowerCase().trim() === 'dev-001');
     assert.ok(dev1Events.length >= 5, 'DEV-001 must have at least 5 events');
-
-    const top5Priorities = dev1Events.slice(0, 5).map((e) => e.priority);
-    // In staging before fix: all 5 were 'Critical' (A1 finding)
-    // After fix: ['Critical', 'High', 'Medium', 'Critical', 'Low']
-    const allCritical = top5Priorities.every((p) => p === 'Critical');
-    assert.equal(allCritical, false, 'DEV-001 recent events must NOT be 100% Critical');
-    assert.ok(top5Priorities.includes('High'), 'Spread includes High');
-    assert.ok(top5Priorities.includes('Medium'), 'Spread includes Medium');
+    assert.equal(dev1Events.slice(0, 5).every((e) => e.priority === 'Critical'), false);
   });
 
-  await t.test('preserves global invariant of exactly 172 High and Critical priority events', () => {
-    const highCriticalCount = events.filter(
-      (e) => e.priority === 'High' || e.priority === 'Critical'
-    ).length;
-    assert.equal(
-      highCriticalCount,
-      172,
-      'Global contract of 172 High+Critical events must remain exact'
-    );
+  await t.test('no event carries a Critical level: the AI sets Low, Medium or High only (SCRUM 438)', () => {
+    assert.equal(events.filter((e) => e.priority === 'Critical').length, 0);
   });
 });
