@@ -53,6 +53,8 @@ export interface CaseClosureData {
 export interface FalconCase {
   id: string; // e.g. CAS-0007
   sourceEventId: string; // e.g. EVT-0257
+  /** Inherited from the source event (TFV 357). */
+  threatId?: import('../features/threats/types.ts').ThreatId;
   title: string;
   status: CaseStatus;
   assignee: string | null;

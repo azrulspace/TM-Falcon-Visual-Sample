@@ -5,6 +5,8 @@
  */
 import { AI_KEYS, aiRecordOf, riskLevelOf, type EventAiRecord, type RiskLevel } from './eventAiRules.ts';
 import { EVENTS_CFG, type EventSeedProfile } from './eventsConfig.ts';
+import { seedDeviceFor, threatOfDevice } from '../features/threats/rules.ts';
+import type { ThreatId } from '../features/threats/types.ts';
 
 export interface SeedVendor {
   code: string;
@@ -33,6 +35,8 @@ export interface SeedEvent {
   source: 'Edge service';
   detectionName: string;
   deviceId: string;
+  /** Inherited from the device and kept on the record (TFV 357). */
+  threatId: ThreatId;
   deviceStatus: 'online' | 'offline' | 'stale';
   asset: string;
   capturedAt: string;
@@ -100,8 +104,11 @@ const LOW_TYPES = [
   'People on the ground near power line',
   'Person walking near the fence line',
   'Vehicle parked near the pole',
+  'Monkeys on the ground near the pole',
+  'Bird perched on the cable',
+  'Truck parked under the line',
 ];
-const MEDIUM_TYPES = ['Person climbing near the pole base', 'Ladder leaning on the pole', 'Vehicle close to the line corridor'];
+const MEDIUM_TYPES = ['Person climbing near the pole base', 'Ladder leaning on the pole', 'Vehicle close to the line corridor', 'Monkey climbing the pole', 'Excavator digging near the cable route', 'Crane working near the line'];
 
 /** One plain sentence per activity, in the voice of the summary model. */
 const SENTENCES: Record<string, string> = {
@@ -116,6 +123,12 @@ const SENTENCES: Record<string, string> = {
   'Person climbing near the pole base': 'A person was seen climbing near the base of the pole. Check that nobody goes up the pole.',
   'Ladder leaning on the pole': 'A ladder was seen leaning on the pole. Someone may try to reach the cable.',
   'Vehicle close to the line corridor': 'A vehicle was seen close to the line corridor. A tall load could reach the cable.',
+  'Monkeys on the ground near the pole': 'Monkeys were seen on the ground near the pole. None climbed the pole or reached the cable.',
+  'Bird perched on the cable': 'A bird was seen perched on the cable. Birds do not usually damage the line.',
+  'Truck parked under the line': 'A truck was parked under the line. It did not touch the cable or the pole.',
+  'Monkey climbing the pole': 'A monkey was seen climbing the pole. It may reach the cable.',
+  'Excavator digging near the cable route': 'An excavator was seen digging close to the cable route. Check that the cable is marked.',
+  'Crane working near the line': 'A crane was seen working near the line. A raised boom could reach the cable.',
   'Monkey on the power cable': 'A monkey is sitting on the power cable close to the pole top.',
   'Person on the pole': 'A person was seen on the pole near the cable.',
   'Person climbing the pole': 'A person was seen climbing the pole towards the cable.',
@@ -136,12 +149,14 @@ export const AI_MODEL = 'openai/gpt-6-luna-decisions-20261006';
 export const AI_SUMMARY_MODEL = 'anthropic/claude-haiku-5.5';
 const BASE_LOCATION = { lat: 2.923637, lng: 101.468205 };
 
-const OTHER_DEVICES: Array<{ id: string; status: SeedEvent['deviceStatus']; asset: string }> = [
-  { id: 'DEV-002', status: 'online', asset: 'AST-003' },
-  { id: 'DEV-003', status: 'stale', asset: 'AST-004' },
-  { id: 'DEV-005', status: 'online', asset: 'AST-007' },
-  { id: 'DEV-006', status: 'online', asset: 'AST-010' },
-];
+const DEVICE_INFO: Record<string, { status: SeedEvent['deviceStatus']; asset: string }> = {
+  'DEV-001': { status: 'online', asset: 'AST-002' },
+  'DEV-002': { status: 'online', asset: 'AST-003' },
+  'DEV-003': { status: 'stale', asset: 'AST-004' },
+  'DEV-004': { status: 'offline', asset: 'AST-006' },
+  'DEV-005': { status: 'online', asset: 'AST-007' },
+  'DEV-006': { status: 'online', asset: 'AST-010' },
+};
 
 /** Stored attribute order (as Edge sends it). */
 const ATTRIBUTE_ORDER = [
@@ -195,17 +210,17 @@ type AiPlan =
   | { kind: 'done'; level: 'Low' | 'Medium' | 'High' | string; summary: boolean; error?: string };
 
 function aiAttributes(plan: AiPlan, type: string, rand: () => number): Record<string, string> {
-  const animal = /monkey/i.test(type);
-  const count = animal ? 1 : 1 + Math.floor(rand() * 3);
+  const label = /monkey|bird/i.test(type) ? 'animal' : /excavator|crane/i.test(type) ? 'machinery' : /truck|vehicle/i.test(type) ? 'vehicle' : 'person';
+  const count = label === 'person' ? 1 + Math.floor(rand() * 3) : 1;
   const detector: Record<string, string> = {
-    'detector.counts': JSON.stringify({ [animal ? 'animal' : 'person']: count }),
-    'detector.labels': animal ? 'animal' : 'person',
+    'detector.counts': JSON.stringify({ [label]: count }),
+    'detector.labels': label,
     'detector.status': 'done',
     'detector.detected': 'true',
     'detector.incidents': String(count),
     'detector.watchVersion': '1796134911843',
     'detector.schemaVersion': '9',
-    'detector.watchCategories': 'animal,person',
+    'detector.watchCategories': 'animal,person,machinery,vehicle',
   };
   if (plan.kind === 'none') return ordered(detector);
   if (plan.kind === 'failed') return ordered({ [AI_KEYS.status]: 'failed', [AI_KEYS.criteria]: '3', [AI_KEYS.error]: plan.error, ...detector });
@@ -257,8 +272,8 @@ export function generateEventSeed(profile: EventSeedProfile, now: Date): EventSe
     const receivedDelay = seq === 554 ? 18 : 1 + Math.floor(rand() * 20);
     const received = new Date(captured.getTime() + receivedDelay * 60_000);
     const uuid = seq === 554 ? 'bf2504f1-18ec-478a-8708-9b3a0975bd0a' : uuidFrom(rand);
-    const deviceRoll = rand();
-    const device = seq >= 549 || deviceRoll < 0.85 ? { id: 'DEV-001', status: 'online' as const, asset: 'AST-002' } : OTHER_DEVICES[Math.floor(rand() * OTHER_DEVICES.length)];
+    // Kept so the random sequence of the rest of the seed stays the same.
+    rand();
     const location =
       seq === 554 ? { ...BASE_LOCATION } : { lat: +(BASE_LOCATION.lat + (rand() - 0.5) * 0.02).toFixed(6), lng: +(BASE_LOCATION.lng + (rand() - 0.5) * 0.02).toFixed(6) };
 
@@ -291,6 +306,9 @@ export function generateEventSeed(profile: EventSeedProfile, now: Date): EventSe
       if (MEDIUM_TYPES.includes(type)) type = LOW_TYPES[seq % LOW_TYPES.length];
     }
 
+    // The camera follows the activity (a camera of the matching threat); the event inherits its threat.
+    const deviceId = seedDeviceFor(type, seq);
+    const device = { id: deviceId, ...(DEVICE_INFO[deviceId] ?? { status: 'online' as const, asset: 'AST-002' }) };
     const attributes = aiAttributes(plan, type, rand);
     const caseIndex = (CASE_EVENT_SEQS as readonly number[]).indexOf(seq);
     events.push({
@@ -301,6 +319,7 @@ export function generateEventSeed(profile: EventSeedProfile, now: Date): EventSe
       source: 'Edge service',
       detectionName: DETECTION_NAME,
       deviceId: device.id,
+      threatId: threatOfDevice(device.id),
       deviceStatus: device.status,
       asset: device.asset,
       capturedAt: captured.toISOString(),

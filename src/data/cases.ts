@@ -1,6 +1,8 @@
 import type { FalconCase } from '../types/cases.ts';
+import { events } from './events.ts';
+import { threatOfDevice } from '../features/threats/rules.ts';
 
-export const initialCases: FalconCase[] = [
+const CASE_RECORDS: FalconCase[] = [
   {
     id: 'CAS-0007',
     sourceEventId: 'EVT-0547',
@@ -329,5 +331,12 @@ export const initialCases: FalconCase[] = [
     ],
   },
 ];
+
+
+/** Cases inherit the threat of their source event (TFV 357), kept on the case record. */
+export const initialCases: FalconCase[] = CASE_RECORDS.map((item) => {
+  const source = events.find((event) => event.id === item.sourceEventId);
+  return { ...item, threatId: item.threatId ?? source?.threatId ?? threatOfDevice(source?.device) };
+});
 
 export const cases: FalconCase[] = initialCases;

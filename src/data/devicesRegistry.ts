@@ -1,3 +1,4 @@
+import { threatOfDevice } from '../features/threats/rules.ts';
 import type {
   DeviceRecord,
   DeviceConnectivityPeriod,
@@ -868,13 +869,14 @@ const REMAINING_FLEET_DEVICES: DeviceRecord[] = [
   },
 ];
 
+/** Every device carries exactly one threat on its record (TFV 357). */
 export const INITIAL_DEVICES_REGISTRY: DeviceRecord[] = [
   ...STAGING_CAMERAS.slice(0, 3),
   DEV_004_CAMERA,
   ...STAGING_CAMERAS.slice(3),
   ...STAGING_NOT_INSTALLED_DEVICES,
   ...REMAINING_FLEET_DEVICES,
-];
+].map((device) => ({ ...device, threatId: device.threatId ?? threatOfDevice(device.identifier) }));
 
 export const INITIAL_VENDOR_DISCOVERY_RECORDS: VendorDiscoveryRecord[] = [
   {

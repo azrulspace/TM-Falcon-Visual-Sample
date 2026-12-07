@@ -1,3 +1,4 @@
+import type { ThreatId } from '@/features/threats/types';
 import React, {
   createContext,
   useContext,
@@ -103,6 +104,8 @@ export interface RegisterDeviceInput {
   lifecycle?: DeviceLifecycleState;
   components?: string[];
   installedPoleId?: string | null;
+  /** The one threat this device monitors (TFV 357). Required for new devices. */
+  threatId?: ThreatId;
 }
 
 export interface EditDeviceInput {
@@ -1036,7 +1039,9 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const lifecycle = input.lifecycle || 'Active';
       const installedPole = input.installedPoleId?.trim() || null;
 
+      if (!input.threatId) return { ok: false, error: 'Choose the threat this device monitors.' };
       const newDevice: DeviceRecord = {
+        threatId: input.threatId,
         identifier: cleanId,
         name: input.name?.trim() || cleanId,
         type: input.type,

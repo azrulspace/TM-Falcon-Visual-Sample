@@ -148,6 +148,8 @@ export interface DeviceRecord {
   healthReports: DeviceHealthReportRecord[];
   /** Explicit test record flag if provided by backend */
   isTest?: boolean;
+  /** The one threat this device monitors (TFV 357). Events from it inherit this threat. */
+  threatId?: import('../features/threats/types.ts').ThreatId;
 }
 
 export type VendorMatchStatus = 'Registered' | 'Not registered' | 'Conflict';

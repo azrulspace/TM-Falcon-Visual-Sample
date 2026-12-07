@@ -54,7 +54,8 @@ test('Contract Fixture: CAS-0007 and EVT-0547 agreement (Section 9)', () => {
   assert.ok(evt0257, 'EVT-0547 must exist in event registry');
   assert.equal(evt0257.state, 'In case', 'Event state must be "In case" agreeing with CAS-0007');
   assert.equal(evt0257.caseId, 'CAS-0007', 'Event caseId must point to CAS-0007');
-  assert.equal(evt0257.device, 'DEV-001', 'Event device must be DEV-001 (staging seed)');
+  assert.equal(evt0257.threatId, 'animal', 'The monkey event sits on an Animal and rodent camera');
+  assert.equal(case0007.threatId, evt0257.threatId, 'The case inherits the threat of its source event');
 
   // Verify camera RTC 1-hour drift finding is documented
   assert.equal(STAGING_CONTRACT_FIXTURE.eventPayload.cameraOsdTimestamp, '10-20-2026 Tue 16:06:22');
@@ -127,7 +128,7 @@ test('Single Source of Truth: DEV-004 is offline in the registry and CAS-0007 jo
   const eventMap = createEventMap(events);
   const case0007 = initialCases.find((c) => c.id === 'CAS-0007')!;
   const enriched0007 = joinCaseWithEvent(case0007, eventMap);
-  assert.equal(enriched0007.sourceEvent?.device, 'DEV-001');
+  assert.equal(enriched0007.sourceEvent?.device, events.find((e) => e.id === 'EVT-0547')?.device);
 });
 
 test('Search filter matches case ID, event ID, asset ID, device ID, and assignee name', () => {

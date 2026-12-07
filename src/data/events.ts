@@ -2,6 +2,7 @@ import { generateSnapshotSvg } from './mockEventsGenerator.ts';
 import type { EventAiRecord, RiskLevel } from './eventAiRules.ts';
 import { generateEventSeed, type SeedAcknowledgement, type SeedEvent, type SeedVendor } from './eventSeed.ts';
 import { readSeedProfile } from './eventsConfig.ts';
+import type { ThreatId } from '../features/threats/types.ts';
 import { getServerNow } from '../lib/dateTime.ts';
 import { historyLine } from '../features/eventRisk/rules.ts';
 
@@ -75,6 +76,8 @@ export interface FalconEvent {
   vendor?: SeedVendor;
   /** Dismissed events show as Resolved in the status column. */
   dismissed?: boolean;
+  /** The one threat of the event, inherited from its device at ingest (TFV 357). */
+  threatId?: ThreatId;
 }
 
 const ACTOR_SYSTEM = 'Edge service';
@@ -108,6 +111,7 @@ export function toFalconEvent(e: SeedEvent, ack?: SeedAcknowledgement): FalconEv
     observedAt: e.observedAt,
     type: e.type,
     device: e.deviceId,
+    threatId: e.threatId,
     deviceStatus: e.deviceStatus,
     // Staging camera events name no affected asset.
     asset: '',
