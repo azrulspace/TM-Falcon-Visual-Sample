@@ -91,7 +91,7 @@ export function ThreatOverviewRow() {
         </Link>
       )}
       <div className="flex shrink-0 flex-col justify-center gap-1 px-2 text-xs">
-        <Link to="/events" className="font-medium text-primary hover:underline">
+        <Link to="/events" className="font-medium text-link hover:underline">
           All events
         </Link>
       </div>

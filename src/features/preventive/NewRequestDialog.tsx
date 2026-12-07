@@ -82,9 +82,9 @@ export function NewRequestDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>New installation request</DialogTitle>
-          <DialogDescription>Ask for rollers on a cable span. An operator approves it and arranges the date; an admin then records the installation.</DialogDescription>
+        <DialogHeader className="border-b border-border pb-3">
+          <DialogTitle className="text-sm font-semibold text-foreground">New installation request</DialogTitle>
+          <DialogDescription className="text-xs">Ask for rollers on a cable span. An operator approves it and arranges the date; an admin then records the installation.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4 text-xs">
           {error && (

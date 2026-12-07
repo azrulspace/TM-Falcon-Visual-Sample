@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
-import { Activity, BarChart3, Camera, ShieldAlert, Sparkles } from 'lucide-react';
-import { InlineNote } from '@/components/common/InlineNote';
+import { Activity, BarChart3, Camera, Info, ShieldAlert, Sparkles } from 'lucide-react';
 import { getServerNow } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import type { FalconEvent } from '@/data/events';
 import { threatAnalytics } from '../analytics';
 import { THREAT_MESSAGES } from '../config';
 import { ThreatEmptyState } from '../ThreatEmptyState';
+import { ThreatPageBar } from '../ThreatPageBar';
 import { Section } from './Section';
 
 const RISK_BAR: Record<string, string> = {
@@ -39,7 +39,7 @@ function Bars({ rows, colour }: { rows: Array<{ label: string; count: number; ke
  * Analysis and prediction page: observed counts and trends of this threat's events, then the
  * prediction slot. No prediction model exists yet, so that slot says so and shows no numbers.
  */
-export function AnalyticsTab({ events }: { events: FalconEvent[] }) {
+export function AnalyticsTab({ events, description }: { events: FalconEvent[]; description: string }) {
   const data = useMemo(() => threatAnalytics(events, [], getServerNow()), [events]);
   if (!events.length) return <ThreatEmptyState title="No observed activity" message={THREAT_MESSAGES.noEvents} />;
   const maxDay = Math.max(1, ...data.perDay.map((day) => day.count));
@@ -52,30 +52,42 @@ export function AnalyticsTab({ events }: { events: FalconEvent[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <InlineNote variant="neutral" compact>
-        {THREAT_MESSAGES.observedOnly}
-      </InlineNote>
+      <ThreatPageBar
+        description={description}
+        actions={
+          <span className="inline-flex h-6 items-center gap-1 rounded-[6px] border border-border bg-muted px-2 text-xs font-medium text-muted-foreground">
+            <Info className="size-3 shrink-0" strokeWidth={1.5} />
+            {THREAT_MESSAGES.observedOnly.replace(/\.$/, '')}
+          </span>
+        }
+      />
 
-      <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card shadow-xs lg:grid-cols-4 lg:divide-x divide-border">
-        {kpis.map((kpi, index) => (
-          <div key={kpi.label} className={cn('flex flex-col gap-1 px-4 py-3', index >= 2 && 'max-lg:border-t border-border', index % 2 === 1 && 'max-lg:border-l')}>
-            <span className="text-xs text-muted-foreground">{kpi.label}</span>
-            <span className="text-2xl font-bold tabular-nums text-foreground">{kpi.value}</span>
+      <Section title="Activity" icon={BarChart3} meta={<span className="text-xs text-muted-foreground">By captured time</span>}>
+        <dl className="grid grid-cols-2 border-b border-border lg:grid-cols-4">
+          {kpis.map((kpi, index) => (
+            <div key={kpi.label} className={cn('flex flex-col gap-1 border-border px-4 py-3', index % 2 === 1 && 'border-l', index >= 2 && 'border-t lg:border-t-0', index >= 1 && 'lg:border-l')}>
+              <dt className="text-xs text-muted-foreground">{kpi.label}</dt>
+              <dd className="text-2xl font-bold tabular-nums text-foreground">{kpi.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex flex-col gap-2 p-4">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">Events per day, last 30 days</span>
+            <span className="tabular-nums">Highest day: {maxDay}</span>
           </div>
-        ))}
-      </div>
-
-      <Section title="Events per day" icon={BarChart3} meta={<span className="text-xs text-muted-foreground">Last 30 days, by captured time</span>}>
-        <div className="p-4">
-          <div role="img" aria-label={`Events per day for the last 30 days. Highest day: ${maxDay} events.`} className="flex h-40 items-end gap-1">
+          <div role="img" aria-label={`Events per day for the last 30 days. Highest day: ${maxDay} events.`} className="relative flex h-32 items-end gap-1 border-b border-border">
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-border" />
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-border" />
             {data.perDay.map((day) => (
-              <div key={day.daysAgo} className="group relative flex h-full flex-1 items-end" title={`${day.daysAgo === 0 ? 'Today' : `${day.daysAgo}d ago`}: ${day.count} events`}>
-                <div className={cn('w-full rounded-t-sm', day.count ? 'bg-primary' : 'bg-muted')} style={{ height: `${Math.max(day.count ? 6 : 2, (day.count / maxDay) * 100)}%` }} />
+              <div key={day.daysAgo} className="group relative flex h-full flex-1 items-end justify-center" title={`${day.daysAgo === 0 ? 'Today' : `${day.daysAgo}d ago`}: ${day.count} ${day.count === 1 ? 'event' : 'events'}`}>
+                {day.count > 0 && <div className="w-full max-w-6 rounded-t-sm bg-primary opacity-60 transition-opacity group-hover:opacity-100" style={{ height: `${Math.max(6, (day.count / maxDay) * 100)}%` }} />}
               </div>
             ))}
           </div>
-          <div className="mt-2 flex justify-between text-xs text-muted-foreground">
+          <div className="flex justify-between text-xs text-muted-foreground">
             <span>30d ago</span>
+            <span>15d ago</span>
             <span>Today</span>
           </div>
         </div>
@@ -94,7 +106,7 @@ export function AnalyticsTab({ events }: { events: FalconEvent[] }) {
       </div>
 
       <Section title="Prediction" icon={Sparkles} meta={<span className="rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">Not available yet</span>}>
-        <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
+        <div className="flex flex-col items-center gap-1 px-4 py-6 text-center">
           <p className="max-w-lg text-xs text-muted-foreground">{THREAT_MESSAGES.predictionNotAvailable}</p>
         </div>
       </Section>

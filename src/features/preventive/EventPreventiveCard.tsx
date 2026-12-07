@@ -29,7 +29,7 @@ export function EventPreventiveCard({ eventId, threatId, role }: { eventId: stri
             Preventive work
           </h2>
         </div>
-        <Link to={threatPath(threatId, 'preventive', 'workflow')} className="flex items-center gap-0.5 text-xs font-medium text-primary hover:underline">
+        <Link to={threatPath(threatId, 'preventive', 'workflow')} className="flex items-center gap-0.5 text-xs font-medium text-link hover:underline">
           Open board
           <ChevronRight className="size-3.5" />
         </Link>

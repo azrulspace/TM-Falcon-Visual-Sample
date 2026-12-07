@@ -4,7 +4,7 @@ import { InboxHeader } from '@/components/events/InboxHeader';
 import { SummaryStrip, type QuickFilterKey } from '@/components/events/SummaryStrip';
 import { EMPTY_INBOX_FILTERS, InboxToolbar, type InboxFilters } from '@/components/events/InboxToolbar';
 import { EventGalleryView } from '@/components/events/EventGalleryView';
-import { EventTableView } from '@/components/events/EventTableView';
+import { defaultColumnVisibility, EventTableView } from '@/components/events/EventTableView';
 import { BulkActionBar } from '@/components/events/BulkActionBar';
 import { useAppContext } from '@/contexts/AppContext';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
@@ -42,6 +42,9 @@ export interface EventInboxProps {
   /** Scope to one threat (threat page Events tab, TFV 357 FR 9). Filters stay in the URL. */
   threatId?: ThreatId;
 }
+
+/** Threat pages have no cases (Dec 2026 structure), so their inbox drops the Case column. */
+const THREAT_COLUMNS = { ...defaultColumnVisibility, case: false };
 
 /**
  * The Event inbox. Without `threatId` it is the consolidated inbox; with it, the same screen
@@ -431,6 +434,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
           filteredCount={filteredEvents.length}
           tagFilterIds={urlTags.valid}
           siteId={siteParam.site?.id}
+          hideCase={Boolean(threatId)}
         />
         </div>
 
@@ -483,6 +487,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
             <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
               <EventTableView
                 showThreat={!threatId}
+                columns={threatId ? THREAT_COLUMNS : undefined}
                 events={filteredEvents}
                 selectedIds={selectedIds}
                 onToggleSelect={handleToggleSelect}

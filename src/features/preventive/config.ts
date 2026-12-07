@@ -36,3 +36,12 @@ export const STEP_ACTORS: Record<string, string> = {
   Recorded: 'Admin inserts the installation record',
   Completed: 'Installation complete',
 };
+
+/** Short captions for the flow stepper, where the full sentence does not fit. */
+export const STEP_SHORT: Record<string, string> = {
+  Requested: 'Field team requests',
+  Approved: 'Operator approves',
+  Scheduled: 'Operator sets the date',
+  Recorded: 'Admin records',
+  Completed: 'Installation done',
+};

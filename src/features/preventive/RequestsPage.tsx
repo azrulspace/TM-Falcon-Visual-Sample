@@ -1,19 +1,21 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Plus } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { RelativeTime } from '@/components/common/RelativeTime';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { FalconEvent } from '@/data/events';
+import { useUiMode } from '@/hooks/useUiMode';
 import { formatEventDate } from '@/lib/dateTime';
 import type { UserRole } from '@/lib/permissions';
 import { cn, EMPTY_VALUE } from '@/lib/utils';
 import { THREAT_MESSAGES } from '@/features/threats/config';
 import { canThreat } from '@/features/threats/rules';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
+import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
 import { ROW, TD, TH } from '@/features/threats/tabs/table';
 import type { ThreatDefinition } from '@/features/threats/types';
-import { PREVENTIVE_CFG, STEP_ACTORS } from './config';
+import { PREVENTIVE_CFG, STEP_ACTORS, STEP_SHORT } from './config';
 import { NewRequestDialog } from './NewRequestDialog';
 import { RequestSheet } from './RequestSheet';
 import { nextActor } from './rules';
@@ -24,8 +26,9 @@ import type { InstallationRequest, RequestStage } from './types';
  * Installation requests (Preventive, Animal and rodent): the agreed flow as a strip with counts,
  * the requests in a table, and one request at a time in a side panel. The strip filters the table.
  */
-export function RequestsPage({ threat, requests, events, role, siteIds }: { threat: ThreatDefinition; requests: InstallationRequest[]; events: FalconEvent[]; role: UserRole; siteIds: string[] }) {
+export function RequestsPage({ threat, requests, events, role, siteIds, description }: { threat: ThreatDefinition; requests: InstallationRequest[]; events: FalconEvent[]; role: UserRole; siteIds: string[]; description: string }) {
   const [params, setParams] = useSearchParams();
+  const { isTablet } = useUiMode();
   const [newOpen, setNewOpen] = useState(params.get('new') === '1');
   const stage = params.get('stage') as RequestStage | null;
   const openId = params.get('request');
@@ -48,8 +51,8 @@ export function RequestsPage({ threat, requests, events, role, siteIds }: { thre
       <TooltipTrigger
         render={
           <span className="inline-flex">
-            <Button size="sm" disabled={!canRequest} onClick={() => setNewOpen(true)} className="h-8 gap-1.5 px-3 text-xs">
-              <Plus className="size-3.5" />
+            <Button size="sm" disabled={!canRequest} onClick={() => setNewOpen(true)} className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
+              <Plus className={isTablet ? 'size-4' : 'size-3.5'} />
               New request
             </Button>
           </span>
@@ -61,44 +64,57 @@ export function RequestsPage({ threat, requests, events, role, siteIds }: { thre
 
   return (
     <div className="flex flex-col gap-4">
-      <ol aria-label="Installation flow" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+      <ThreatPageBar
+        description={description}
+        meta={
+          <>
+            {stage ? `${shown.length} ${stage.toLowerCase()} ${shown.length === 1 ? 'request' : 'requests'}.` : `${requests.length} ${requests.length === 1 ? 'request' : 'requests'}, ${counts.Rejected} rejected.`}
+            {stage && (
+              <>
+                {' '}
+                <button type="button" onClick={() => setParam('stage', null)} className="font-medium text-link hover:underline">
+                  Show all
+                </button>
+              </>
+            )}
+          </>
+        }
+        actions={newButton}
+      />
+
+      {/* The agreed flow as one stepper. Each step filters the table; the count is requests at that step. */}
+      <ol aria-label="Installation flow" className="flex overflow-x-auto rounded-xl border border-border bg-card shadow-xs no-scrollbar">
         {PREVENTIVE_CFG.requestSteps.map((step, index) => {
           const active = stage === step;
+          const last = index === PREVENTIVE_CFG.requestSteps.length - 1;
           return (
-            <li key={step} className="relative">
+            <li key={step} className={cn('relative min-w-[200px] flex-1 border-border', index > 0 && 'border-l')}>
               <button
                 type="button"
                 aria-pressed={active}
                 onClick={() => setParam('stage', active ? null : step)}
                 className={cn(
-                  'flex h-full w-full flex-col gap-1 rounded-xl border bg-card px-4 py-3 text-left shadow-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
-                  active ? 'border-primary ring-1 ring-inset ring-primary' : 'border-border',
+                  'flex h-full w-full items-center gap-3 py-3 pl-4 pr-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary',
+                  isTablet && 'min-h-16',
+                  active ? 'bg-status-info-tint ring-1 ring-inset ring-status-info-border' : 'hover:bg-muted',
                 )}
               >
-                <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                  <span className="font-mono">Step {index + 1}</span>
-                  {index < PREVENTIVE_CFG.requestSteps.length - 1 && <ArrowRight className="size-3.5" />}
+                <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-xs font-semibold', active ? 'border-status-info-border text-status-info' : 'border-border text-muted-foreground')}>{index + 1}</span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-xs font-semibold text-foreground">{step}</span>
+                  <span className="truncate text-xs text-muted-foreground" title={STEP_ACTORS[step]}>
+                    {STEP_SHORT[step]}
+                  </span>
                 </span>
-                <span className="text-xs font-semibold text-foreground">{step}</span>
-                <span className="text-xs text-muted-foreground">{STEP_ACTORS[step]}</span>
-                <span className="text-2xl font-bold tabular-nums text-foreground">{counts[step]}</span>
+                <span className="font-mono text-sm font-bold tabular-nums text-foreground">{counts[step]}</span>
               </button>
+              {!last && (
+                <ChevronRight aria-hidden="true" className="pointer-events-none absolute -right-2 top-1/2 z-10 size-4 -translate-y-1/2 rounded-full border border-border bg-card p-0.5 text-muted-foreground" />
+              )}
             </li>
           );
         })}
       </ol>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground" aria-live="polite">
-          {stage ? `${shown.length} ${stage.toLowerCase()} ${shown.length === 1 ? 'request' : 'requests'}.` : `${requests.length} requests, ${counts.Rejected} rejected.`}{' '}
-          {stage && (
-            <button type="button" onClick={() => setParam('stage', null)} className="font-medium text-primary hover:underline">
-              Show all
-            </button>
-          )}
-        </p>
-        {newButton}
-      </div>
 
       {!shown.length ? (
         <ThreatEmptyState title="No requests" message={stage ? `No requests at ${stage.toLowerCase()}.` : THREAT_MESSAGES.noRequests} action={stage ? undefined : newButton} />
@@ -121,14 +137,14 @@ export function RequestsPage({ threat, requests, events, role, siteIds }: { thre
               <tbody className="divide-y divide-border">
                 {shown.map((item) => (
                   <tr key={item.id} className={ROW} onClick={() => setParam('request', item.id)}>
-                    <td className={`${TD} font-mono font-semibold text-primary`}>{item.id}</td>
+                    <td className={`${TD} font-mono font-semibold text-link`}>{item.id}</td>
                     <td className={`${TD} font-mono text-foreground`}>{item.cableCode}</td>
                     <td className="max-w-64 truncate px-4 py-2 text-foreground" title={item.reason}>
                       {item.reason}
                     </td>
                     <td className={TD}>
                       {item.sourceEventId ? (
-                        <Link to={eventRoute(item.sourceEventId)} onClick={(e) => e.stopPropagation()} className="font-mono text-primary hover:underline">
+                        <Link to={eventRoute(item.sourceEventId)} onClick={(e) => e.stopPropagation()} className="font-mono text-link hover:underline">
                           {item.sourceEventId}
                         </Link>
                       ) : (

@@ -67,7 +67,8 @@ export function RequestSheet({ request, role, eventRoute, onOpenChange }: { requ
       if (action === 'record') {
         // The installation record becomes a roller in the asset register when the register accepts it.
         let protectionId: string | null = null;
-        let rollerCode = `Rollers on ${request.cableCode}`;
+        // Without a register roller there is no code; the record says so instead of inventing one.
+        let rollerCode = '';
         if (assetsApi.available && cable) {
           try {
             const site = getSite(cable.homeSiteId) ?? getSite(cable.siteId);
@@ -121,7 +122,7 @@ export function RequestSheet({ request, role, eventRoute, onOpenChange }: { requ
                 <dt className="text-muted-foreground">Event</dt>
                 <dd>
                   {request.sourceEventId ? (
-                    <Link to={eventRoute(request.sourceEventId)} className="font-mono font-semibold text-primary hover:underline">
+                    <Link to={eventRoute(request.sourceEventId)} className="font-mono font-semibold text-link hover:underline">
                       {request.sourceEventId}
                     </Link>
                   ) : (
@@ -137,7 +138,7 @@ export function RequestSheet({ request, role, eventRoute, onOpenChange }: { requ
                 <div className="col-span-2">
                   <dt className="text-muted-foreground">Installation record</dt>
                   <dd className="text-foreground">
-                    {request.record.rollerCode} · {request.record.lengthM} m · installed {formatEventDate(`${request.record.installedAt}T09:00:00+08:00`).split(',').slice(0, 2).join(',')}
+                    {request.record.protectionId && request.record.rollerCode ? request.record.rollerCode : 'Not in register'} · {request.record.lengthM} m · installed {formatEventDate(`${request.record.installedAt}T09:00:00+08:00`).split(',').slice(0, 2).join(',')}
                     {request.record.note && <span className="block text-muted-foreground">{request.record.note}</span>}
                   </dd>
                 </div>

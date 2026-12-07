@@ -25,6 +25,7 @@ import { DeterrentMethodsPage } from '@/features/threats/pages/DeterrentMethodsP
 import { LiveCameraPage } from '@/features/threats/pages/LiveCameraPage';
 import { canOpenPage, canThreat, canViewThreat, firstPage, isThreatId, threatById, threatOfDevice, threatPage, threatPath, threatSection, threatSections } from '@/features/threats/rules';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
+import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
 import { ThreatPageHeader, type ThreatSummaryCell } from '@/features/threats/ThreatPageHeader';
 import { AnalyticsTab } from '@/features/threats/tabs/AnalyticsTab';
 import { InstallationRecordsTab } from '@/features/threats/tabs/InstallationRecordsTab';
@@ -96,16 +97,16 @@ export default function ThreatPage() {
   else if (canThreat(role, id, 'preventive.view') && has('workflow'))
     cells.push({ key: 'workflow', label: 'Open preventive work', value: String(workflow.filter((item) => item.stage !== 'Done').length), to: threatPath(id, 'preventive', 'workflow'), icon: ListChecks, iconClass: 'text-status-info' });
 
-  // Preventive shows how much work is open: open installation requests plus open workflow items.
-  const sectionCount = (pageIds: string[]) => {
-    const open = (pageIds.includes('requests') ? requests.filter(isOpenRequest).length : 0) + (pageIds.includes('workflow') ? workflow.filter((item) => item.stage !== 'Done').length : 0);
+  // Open work per page, shown on the page tab so it matches the header cell it explains.
+  const pageCount = (pageId: string) => {
+    const open = pageId === 'requests' ? requests.filter(isOpenRequest).length : pageId === 'workflow' ? workflow.filter((item) => item.stage !== 'Done').length : 0;
     return open || undefined;
   };
   const canCreate = canCreateManualEvent(role) && manualEventsStore.available;
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-6 pb-8 animate-in fade-in duration-200">
-      <ThreatPageHeader threat={threat} cells={cells} />
+      <ThreatPageHeader threat={threat} cells={cells} sectionLabel={current.label} />
 
       <div className="flex flex-col">
         <TabNav
@@ -115,13 +116,12 @@ export default function ThreatPage() {
             key: item.id,
             label: item.label,
             route: threatPath(id, item.id, firstPage(role, id, item).id),
-            count: sectionCount(item.pages.map((entry) => entry.id)),
           }))}
         />
         {sections.length < 3 && <InlineNote variant="neutral" compact className="mb-4">{THREAT_MESSAGES.notDefined}</InlineNote>}
 
         {current.pages.length > 1 && (
-          <div role="tablist" aria-label={`${current.label} pages`} className="mb-2 flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted p-0.5 no-scrollbar">
+          <div role="tablist" aria-label={`${current.label} pages`} className="mb-4 flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted p-0.5 no-scrollbar">
             {current.pages.map((item) => {
               const active = item.id === currentPage.id;
               const locked = !canOpenPage(role, id, item);
@@ -140,39 +140,45 @@ export default function ThreatPage() {
                 >
                   {locked && <Lock className="size-3 shrink-0" aria-label="Locked" />}
                   {item.label}
+                  {pageCount(item.id) !== undefined && (
+                    <span className={cn('rounded-full px-1.5 font-mono text-xs tabular-nums', active ? 'bg-muted text-foreground' : 'bg-card text-muted-foreground')}>{pageCount(item.id)}</span>
+                  )}
                 </button>
               );
             })}
           </div>
         )}
-        <p className="mb-4 text-xs text-muted-foreground">{currentPage.description}</p>
 
         {!allowed ? (
           <ThreatEmptyState locked title="No access" message={THREAT_MESSAGES.pageLocked(currentPage.label, threat.name)} />
         ) : currentPage.id === 'live' ? (
-          <LiveCameraPage threat={threat} devices={devices} events={threatEvents} />
+          <LiveCameraPage threat={threat} devices={devices} events={threatEvents} description={currentPage.description} />
         ) : currentPage.id === 'events' ? (
           <div className="flex flex-col gap-4">
-            {canCreate && (
-              <div className="flex justify-end">
-                <Button size="sm" onClick={() => navigate(`/events/new?threat=${id}`)} className="h-8 gap-1.5 px-3 text-xs font-semibold">
-                  <Plus className="size-3.5" />
-                  Create event
-                </Button>
-              </div>
-            )}
+            <ThreatPageBar
+              description={currentPage.description}
+              meta={`${threatEvents.length} ${threatEvents.length === 1 ? 'event' : 'events'}, ${threatEvents.filter((event) => event.origin === 'manual').length} manual.`}
+              actions={
+                canCreate && (
+                  <Button size="sm" onClick={() => navigate(`/events/new?threat=${id}`)} className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
+                    <Plus className={isTablet ? 'size-4' : 'size-3.5'} />
+                    Create event
+                  </Button>
+                )
+              }
+            />
             {threatEvents.length ? <EventInbox key={id} threatId={id} /> : <ThreatEmptyState title="No events" message={THREAT_MESSAGES.noEvents} />}
           </div>
         ) : currentPage.id === 'insights' ? (
-          <AnalyticsTab events={threatEvents} />
+          <AnalyticsTab events={threatEvents} description={currentPage.description} />
         ) : currentPage.id === 'installations' ? (
-          <InstallationRecordsTab threat={threat} requests={requests} />
+          <InstallationRecordsTab threat={threat} requests={requests} description={currentPage.description} />
         ) : currentPage.id === 'methods' ? (
-          <DeterrentMethodsPage threat={threat} />
+          <DeterrentMethodsPage threat={threat} description={currentPage.description} />
         ) : currentPage.id === 'requests' ? (
-          <RequestsPage threat={threat} requests={requests} events={threatEvents} role={role} siteIds={siteIds.length ? siteIds : ['site-tpg']} />
+          <RequestsPage threat={threat} requests={requests} events={threatEvents} role={role} siteIds={siteIds.length ? siteIds : ['site-tpg']} description={currentPage.description} />
         ) : (
-          <WorkflowPage threat={threat} items={workflow} events={threatEvents} role={role} />
+          <WorkflowPage threat={threat} items={workflow} events={threatEvents} role={role} description={currentPage.description} />
         )}
       </div>
     </div>

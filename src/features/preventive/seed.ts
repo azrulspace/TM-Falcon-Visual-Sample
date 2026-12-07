@@ -47,7 +47,7 @@ export function buildPreventiveSeed(now: Date, eventIds: { animal: string[]; the
         id: 'REQ-0004', threatId: 'animal', siteId: 'site-tpg', cableCode: 'TPG_C001A_FD1', lat: null, lng: null,
         reason: 'A monkey damaged the cable cover on this span last month.', sourceEventId: null,
         stage: 'Completed', requestedBy: FIELD, requestedAt: at(240), approvedBy: OPERATOR, approvedAt: at(236), scheduledFor: day(-7), scheduledBy: OPERATOR,
-        record: { rollerCode: 'Rollers on TPG_C001A_FD1', protectionId: null, lengthM: 6, installedAt: day(-7), note: 'Six rollers fitted on both sides of the pole.', recordedBy: ADMIN, recordedAt: at(160) },
+        record: { rollerCode: '', protectionId: null, lengthM: 6, installedAt: day(-7), note: 'Six rollers fitted on both sides of the pole.', recordedBy: ADMIN, recordedAt: at(160) },
         completedBy: OPERATOR, completedAt: at(150),
         history: [
           { at: at(150), by: OPERATOR, action: 'Completed the installation' },

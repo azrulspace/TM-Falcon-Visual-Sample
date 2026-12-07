@@ -8,12 +8,14 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useToast } from '@/contexts/ToastContext';
 import type { FalconEvent } from '@/data/events';
+import { useUiMode } from '@/hooks/useUiMode';
 import { formatEventDate, getServerNow } from '@/lib/dateTime';
 import type { UserRole } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { THREAT_MESSAGES } from '@/features/threats/config';
 import { canThreat } from '@/features/threats/rules';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
+import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
 import type { ThreatDefinition } from '@/features/threats/types';
 import { PREVENTIVE_CFG } from './config';
 import { PreventiveError } from './localAdapter';
@@ -31,8 +33,11 @@ const dateText = (value: string) => formatEventDate(`${value}T09:00:00+08:00`).s
  * Workflow (Preventive): preventive work started from events (Event to workflow), on a board from
  * To do to Done. A card keeps its event, so the work can always be traced back to what was seen.
  */
-export function WorkflowPage({ threat, items, events, role }: { threat: ThreatDefinition; items: WorkflowItem[]; events: FalconEvent[]; role: UserRole }) {
+export function WorkflowPage({ threat, items, events, role, description }: { threat: ThreatDefinition; items: WorkflowItem[]; events: FalconEvent[]; role: UserRole; description: string }) {
   const { addToast } = useToast();
+  const { isTablet } = useUiMode();
+  const control = isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-2.5 text-xs';
+  const iconSize = isTablet ? 'size-4' : 'size-3.5';
   const [params, setParams] = useSearchParams();
   const fromEvent = params.get('event');
   const [open, setOpen] = useState(Boolean(fromEvent));
@@ -58,8 +63,8 @@ export function WorkflowPage({ threat, items, events, role }: { threat: ThreatDe
       <TooltipTrigger
         render={
           <span className="inline-flex">
-            <Button size="sm" disabled={!canManage} onClick={() => setOpen(true)} className="h-8 gap-1.5 px-3 text-xs">
-              <Plus className="size-3.5" />
+            <Button size="sm" disabled={!canManage} onClick={() => setOpen(true)} className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
+              <Plus className={iconSize} />
               Start workflow
             </Button>
           </span>
@@ -71,12 +76,11 @@ export function WorkflowPage({ threat, items, events, role }: { threat: ThreatDe
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground" aria-live="polite">
-          {items.filter((item) => item.stage !== 'Done').length} open, {items.filter((item) => item.stage === 'Done').length} done. An event page also has Start workflow.
-        </p>
-        {addButton}
-      </div>
+      <ThreatPageBar
+        description={description}
+        meta={`${items.filter((item) => item.stage !== 'Done').length} open, ${items.filter((item) => item.stage === 'Done').length} done.`}
+        actions={addButton}
+      />
 
       {!items.length ? (
         <ThreatEmptyState title="No preventive work" message={THREAT_MESSAGES.noWorkflow} action={addButton} />
@@ -86,9 +90,9 @@ export function WorkflowPage({ threat, items, events, role }: { threat: ThreatDe
             const column = items.filter((item) => item.stage === stage).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
             return (
               <section key={stage} aria-label={stage} className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-muted p-3">
-                <header className="flex items-center justify-between px-1">
+                <header className="flex h-6 items-center gap-2 px-1">
                   <StageBadge stage={stage} />
-                  <span className="font-mono text-xs text-muted-foreground">{column.length}</span>
+                  <span className="rounded-full bg-card px-1.5 font-mono text-xs tabular-nums text-muted-foreground">{column.length}</span>
                 </header>
                 {column.length === 0 && <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">Nothing here.</p>}
                 {column.map((item) => {
@@ -101,8 +105,8 @@ export function WorkflowPage({ threat, items, events, role }: { threat: ThreatDe
                         <span className="shrink-0 font-mono text-xs text-muted-foreground">{item.id}</span>
                       </div>
                       {item.sourceEventId && (
-                        <Link to={`/events/${event?.uuid ?? item.sourceEventId}`} className="flex items-center gap-2 rounded-md border border-border bg-muted px-2 py-1.5 text-xs hover:border-primary">
-                          <span className="font-mono font-semibold text-foreground">{item.sourceEventId}</span>
+                        <Link to={`/events/${event?.uuid ?? item.sourceEventId}`} className="flex items-center gap-2 rounded-md border border-border bg-muted px-2 py-1.5 text-xs transition-colors hover:border-border-strong">
+                          <span className="font-mono font-semibold text-link">{item.sourceEventId}</span>
                           <span className="truncate text-muted-foreground">{event?.type ?? 'Event'}</span>
                         </Link>
                       )}
@@ -120,14 +124,21 @@ export function WorkflowPage({ threat, items, events, role }: { threat: ThreatDe
                       </div>
                       {canManage && (
                         <div className="flex items-center justify-between gap-2 border-t border-border pt-2">
-                          <Button variant="ghost" size="sm" disabled={!moveStage(item.stage, -1) || busy === item.id} onClick={() => void move(item, -1)} className="h-8 gap-1 px-2 text-xs" aria-label={`Move ${item.id} back`}>
-                            <ArrowLeft className="size-3.5" />
-                            {moveStage(item.stage, -1) ?? 'Back'}
-                          </Button>
-                          <Button variant="outline" size="sm" disabled={!moveStage(item.stage, 1) || busy === item.id} onClick={() => void move(item, 1)} className="h-8 gap-1 px-2 text-xs" aria-label={`Move ${item.id} forward`}>
-                            {moveStage(item.stage, 1) ?? 'Done'}
-                            <ArrowRight className="size-3.5" />
-                          </Button>
+                          {/* Only the moves that exist are shown: no Back in To do, no forward in Done. */}
+                          {moveStage(item.stage, -1) ? (
+                            <Button variant="ghost" size="sm" disabled={busy === item.id} onClick={() => void move(item, -1)} className={cn('gap-1 text-muted-foreground', control)} aria-label={`Move ${item.id} back to ${moveStage(item.stage, -1)}`}>
+                              <ArrowLeft className={iconSize} />
+                              {moveStage(item.stage, -1)}
+                            </Button>
+                          ) : (
+                            <span />
+                          )}
+                          {moveStage(item.stage, 1) && (
+                            <Button variant="outline" size="sm" disabled={busy === item.id} onClick={() => void move(item, 1)} className={cn('gap-1 font-medium', control)} aria-label={`Move ${item.id} to ${moveStage(item.stage, 1)}`}>
+                              {moveStage(item.stage, 1)}
+                              <ArrowRight className={iconSize} />
+                            </Button>
+                          )}
                         </div>
                       )}
                     </article>
@@ -209,9 +220,9 @@ function NewWorkflowDialog({ open, onOpenChange, threat, events, sourceEventId }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Start workflow</DialogTitle>
-          <DialogDescription>Preventive work for {threat.name.toLowerCase()}. It starts in To do.</DialogDescription>
+        <DialogHeader className="border-b border-border pb-3">
+          <DialogTitle className="text-sm font-semibold text-foreground">Start workflow</DialogTitle>
+          <DialogDescription className="text-xs">Preventive work for {threat.name.toLowerCase()}. It starts in To do.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4 text-xs">
           {error && (
@@ -219,8 +230,8 @@ function NewWorkflowDialog({ open, onOpenChange, threat, events, sourceEventId }
               {error}
             </p>
           )}
-          <SelectInput label="Event" value={eventId} onChange={setEventId} options={[{ value: '', label: 'No event' }, ...options.map((event) => ({ value: event.id, label: `${event.id} · ${event.type}` }))]} />
           <TextField label="What needs to be done" value={title} onChange={setTitle} error={submitted ? errors.title : undefined} counter={`${title.length} / ${PREVENTIVE_CFG.titleMaxLength}`} />
+          <SelectInput label="From event (optional)" value={eventId} onChange={setEventId} options={[{ value: '', label: 'No event' }, ...options.map((event) => ({ value: event.id, label: `${event.id} · ${event.type}` }))]} />
           <div className="grid grid-cols-2 gap-3">
             <SelectInput label="Team" value={assignee} onChange={setAssignee} error={submitted ? errors.assignee : undefined} options={WORKFLOW_TEAMS.map((team) => ({ value: team, label: team }))} />
             <TextField label="Due date" type="date" value={dueDate} onChange={setDueDate} />

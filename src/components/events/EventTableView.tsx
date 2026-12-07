@@ -228,7 +228,8 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
     <div className="flex flex-col rounded-xl border border-border bg-card shadow-xs overflow-hidden select-none">
       {/* Scrollable Table Container with Sticky Header (Desktop >= 1024px & Tablet Landscape) */}
       <PinnedScroll label="Events table, scrolls sideways" {...pins} className={cn("min-h-[340px] max-h-[calc(100vh-320px)] overflow-y-auto", isTabletPortrait ? "hidden" : "hidden lg:block")}>
-        <table className="pin_table w-full min-w-[1472px] table-fixed text-left text-xs">
+        {/* Without the Case column (threat pages) the table is narrower and Risk gets the room for "(AI: High)". */}
+        <table className={cn('pin_table w-full table-fixed text-left text-xs', columns.case && !isTablet ? 'min-w-[1472px]' : 'min-w-[1382px]')}>
           {/* Sticky Header */}
           <thead className="sticky top-0 bg-card z-20 shadow-xs">
             <tr>
@@ -310,7 +311,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
 
               {/* Priority (110px) */}
               {columns.priority && (
-                <th scope="col" className="text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-4 w-[110px]">
+                <th scope="col" className={cn('text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-4', columns.case ? 'w-[110px]' : 'w-[150px]')}>
                   Risk
                 </th>
               )}

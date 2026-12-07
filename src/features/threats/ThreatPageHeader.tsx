@@ -17,7 +17,7 @@ export interface ThreatSummaryCell {
  * Header of a threat page: breadcrumb, icon, title, one line purpose and a summary strip that
  * stays visible in every section. Each cell opens the matching page, already filtered.
  */
-export function ThreatPageHeader({ threat, cells }: { threat: ThreatDefinition; cells: ThreatSummaryCell[] }) {
+export function ThreatPageHeader({ threat, cells, sectionLabel }: { threat: ThreatDefinition; cells: ThreatSummaryCell[]; sectionLabel?: string }) {
   return (
     <header className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -28,7 +28,17 @@ export function ThreatPageHeader({ threat, cells }: { threat: ThreatDefinition; 
           <ChevronRight className="size-3" />
           <span>Threats</span>
           <ChevronRight className="size-3" />
-          <span className="font-semibold text-foreground">{threat.name}</span>
+          {sectionLabel ? (
+            <>
+              <Link to={`/threats/${threat.id}`} className="transition-colors hover:text-foreground">
+                {threat.name}
+              </Link>
+              <ChevronRight className="size-3" />
+              <span className="font-semibold text-foreground">{sectionLabel}</span>
+            </>
+          ) : (
+            <span className="font-semibold text-foreground">{threat.name}</span>
+          )}
         </nav>
         <div className="flex items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">

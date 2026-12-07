@@ -36,8 +36,8 @@ export function RequestTracker({ request }: { request: InstallationRequest }) {
             <span
               className={cn(
                 'relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-xs font-semibold',
-                done && 'border-primary bg-primary text-primary-foreground',
-                active && 'border-primary bg-card text-primary',
+                done && 'border-brand bg-primary text-primary-foreground',
+                active && 'border-brand bg-card text-link',
                 stoppedHere && 'border-status-offline-border bg-status-offline-tint text-status-offline',
                 !done && !active && !stoppedHere && 'border-border bg-card text-muted-foreground',
               )}
@@ -48,7 +48,7 @@ export function RequestTracker({ request }: { request: InstallationRequest }) {
               <p className={cn('text-xs', active || done ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{stoppedHere ? 'Rejected' : STEP_ACTORS[step]}</p>
               {stoppedHere && request.rejectReason && <p className="text-xs text-muted-foreground">Reason: {request.rejectReason}</p>}
               {!stoppedHere && meta && <p className="text-xs text-muted-foreground">{meta}</p>}
-              {active && <p className="text-xs text-primary">Current step</p>}
+              {active && <p className="text-xs text-link">Current step</p>}
             </div>
           </li>
         );

@@ -5,12 +5,14 @@ import { RelativeTime } from '@/components/common/RelativeTime';
 import { DeviceConnectivityBadge } from '@/components/assets/devices/DeviceStateBadge';
 import { buttonVariants } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useUiMode } from '@/hooks/useUiMode';
 import { getCapturedInstant } from '@/lib/dateTime';
 import { cn, EMPTY_VALUE } from '@/lib/utils';
 import type { FalconEvent } from '@/data/events';
 import type { DeviceWithRelations } from '@/types/devices';
 import { THREAT_MESSAGES } from '../config';
 import { threatPath } from '../rules';
+import { ThreatPageBar } from '../ThreatPageBar';
 import { ThreatEmptyState } from '../ThreatEmptyState';
 import type { ThreatDefinition } from '../types';
 
@@ -18,7 +20,7 @@ import type { ThreatDefinition } from '../types';
  * Live camera page (Analysis): one card per camera of this threat, with its latest snapshot, its
  * connectivity and links to live video and to its events. One camera per device (TFV 357 AC 8).
  */
-export function LiveCameraPage({ threat, devices, events }: { threat: ThreatDefinition; devices: DeviceWithRelations[]; events: FalconEvent[] }) {
+export function LiveCameraPage({ threat, devices, events, description }: { threat: ThreatDefinition; devices: DeviceWithRelations[]; events: FalconEvent[]; description: string }) {
   const cameras = useMemo(() => devices.filter((device) => device.type === 'Camera' && device.lifecycle !== 'Retired'), [devices]);
   const latest = useMemo(() => {
     const map = new Map<string, FalconEvent>();
@@ -31,15 +33,16 @@ export function LiveCameraPage({ threat, devices, events }: { threat: ThreatDefi
     return map;
   }, [events]);
 
+  const { isTablet } = useUiMode();
   if (!cameras.length) return <ThreatEmptyState title="No cameras" message={THREAT_MESSAGES.noCameras} />;
   const online = cameras.filter((camera) => camera.connectivityState === 'online').length;
+  const control = isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs';
+  const iconSize = isTablet ? 'size-4' : 'size-3.5';
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-xs text-muted-foreground">
-        {cameras.length} {cameras.length === 1 ? 'camera watches' : 'cameras watch'} for {threat.name.toLowerCase()}. {online} online.
-      </p>
-      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
+    <div className="flex flex-col gap-4">
+      <ThreatPageBar description={description} meta={`${cameras.length} ${cameras.length === 1 ? 'camera' : 'cameras'}, ${online} online.`} />
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {cameras.map((camera) => {
           const event = latest.get(camera.identifier);
           const isOnline = camera.connectivityState === 'online';
@@ -53,23 +56,26 @@ export function LiveCameraPage({ threat, devices, events }: { threat: ThreatDefi
                     <Camera className="size-6" strokeWidth={1.5} />
                   </div>
                 )}
-                <span className="absolute left-2 top-2 rounded-md bg-card p-0.5">
+                <span className="absolute left-2 top-2 rounded-md bg-card">
                   <DeviceConnectivityBadge state={camera.connectivityState} size="sm" />
                 </span>
               </div>
               <div className="flex flex-1 flex-col gap-3 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                <div className="min-w-0">
+                  <div className="flex items-baseline justify-between gap-2">
                     <p className="font-mono text-sm font-semibold text-foreground">{camera.identifier}</p>
-                    <p className="truncate text-xs text-muted-foreground">{camera.model} · {camera.siteName ?? EMPTY_VALUE}</p>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{camera.events30dCount} events in 30 days</span>
                   </div>
-                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{camera.events30dCount} events, 30 days</span>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {camera.model} · {camera.siteName ?? EMPTY_VALUE}
+                  </p>
                 </div>
-                <div className="rounded-lg border border-border bg-muted px-3 py-2 text-xs">
+                <div className="flex flex-col gap-1 text-xs">
+                  <span className="text-muted-foreground">Latest event</span>
                   {event ? (
-                    <Link to={`/events/${event.uuid ?? event.id}`} className="flex items-center justify-between gap-2 hover:text-primary">
+                    <Link to={`/events/${event.uuid ?? event.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted px-3 py-2 transition-colors hover:border-border-strong">
                       <span className="min-w-0">
-                        <span className="block font-mono font-semibold text-foreground">{event.id}</span>
+                        <span className="block font-mono font-semibold text-link">{event.id}</span>
                         <span className="block truncate text-muted-foreground">{event.type}</span>
                       </span>
                       <span className="shrink-0 text-muted-foreground">
@@ -77,7 +83,7 @@ export function LiveCameraPage({ threat, devices, events }: { threat: ThreatDefi
                       </span>
                     </Link>
                   ) : (
-                    <span className="text-muted-foreground">No events from this camera yet.</span>
+                    <span className="rounded-lg border border-dashed border-border px-3 py-2 text-muted-foreground">No events from this camera yet.</span>
                   )}
                 </div>
                 <div className="mt-auto flex items-center gap-2">
@@ -86,13 +92,13 @@ export function LiveCameraPage({ threat, devices, events }: { threat: ThreatDefi
                       render={
                         <span className="inline-flex flex-1">
                           {isOnline ? (
-                            <Link to={`/live/single/${encodeURIComponent(camera.identifier)}`} className={cn(buttonVariants({ size: 'sm' }), 'h-8 w-full gap-1.5 text-xs')}>
-                              <Video className="size-3.5" />
+                            <Link to={`/live/single/${encodeURIComponent(camera.identifier)}`} className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), control, 'w-full gap-1.5 font-medium')}>
+                              <Video className={iconSize} />
                               Watch live
                             </Link>
                           ) : (
-                            <span aria-disabled="true" className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'h-8 w-full cursor-not-allowed gap-1.5 text-xs opacity-50')}>
-                              <Video className="size-3.5" />
+                            <span aria-disabled="true" className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), control, 'w-full cursor-not-allowed gap-1.5 font-medium opacity-50')}>
+                              <Video className={iconSize} />
                               Watch live
                             </span>
                           )}
@@ -101,9 +107,9 @@ export function LiveCameraPage({ threat, devices, events }: { threat: ThreatDefi
                     />
                     {!isOnline && <TooltipContent className="text-xs">This camera is {camera.connectivityState}. Live video needs an online camera.</TooltipContent>}
                   </Tooltip>
-                  <Link to={`${threatPath(threat.id, 'analysis', 'events')}?device=${encodeURIComponent(camera.identifier)}`} className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'h-8 gap-1 text-xs')}>
+                  <Link to={`${threatPath(threat.id, 'analysis', 'events')}?device=${encodeURIComponent(camera.identifier)}`} className={cn(buttonVariants({ size: 'sm', variant: 'ghost' }), control, 'gap-1 font-medium')}>
                     Events
-                    <ChevronRight className="size-3.5" />
+                    <ChevronRight className={iconSize} />
                   </Link>
                 </div>
               </div>

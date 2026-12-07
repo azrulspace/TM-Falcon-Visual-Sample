@@ -59,6 +59,8 @@ export interface InboxToolbarProps {
   tagFilterIds?: string[];
   /** The site id from the URL when that site still exists. */
   siteId?: string;
+  /** Threat pages have no cases, so they hide the Case filter. */
+  hideCase?: boolean;
 }
 
 interface ChipProps<T extends string> {
@@ -116,7 +118,7 @@ function FilterChip<T extends string>({ label, anyLabel, value, options, onChang
 }
 
 /** Event inbox toolbar (staging): search with the "/" shortcut, then Risk, Case, Acknowledgement and Time. */
-export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters, filteredCount, viewMode, setViewMode, tagFilterIds = [], siteId }) => {
+export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters, filteredCount, viewMode, setViewMode, tagFilterIds = [], siteId, hideCase = false }) => {
   const location = useLocation();
   const openRequest = (location.state as { openTagFilter?: boolean } | null)?.openTagFilter ? location.key : null;
   // Kept in state: the page rewrites the URL after mounting, which clears the navigation state.
@@ -185,7 +187,7 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
             <span>Filter:</span>
           </span>
           <FilterChip label="Risk" anyLabel="Any" value={filters.risk} options={RISK_OPTIONS} onChange={(v) => set('risk', v)} />
-          <FilterChip label="Case" anyLabel="Any" value={filters.caseFilter} options={CASE_OPTIONS} onChange={(v) => set('caseFilter', v)} />
+          {!hideCase && <FilterChip label="Case" anyLabel="Any" value={filters.caseFilter} options={CASE_OPTIONS} onChange={(v) => set('caseFilter', v)} />}
           <FilterChip label="Acknowledgement" anyLabel="Any" value={filters.ack} options={ACK_OPTIONS} onChange={(v) => set('ack', v)} />
           <FilterChip label="Time" anyLabel="Any time" value={filters.timeRange} options={TIME_OPTIONS} onChange={(v) => set('timeRange', v)} />
           <FilterChip label="Source" anyLabel="Any" value={filters.origin} options={ORIGIN_OPTIONS} onChange={(v) => set('origin', v)} />
