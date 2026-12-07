@@ -20,10 +20,29 @@ import {
 } from '@/data/caseSelectors';
 import { getServerNow } from '@/lib/dateTime';
 import type { AssigneeType } from '@/types/cases';
+import { useAppContext } from '@/contexts/AppContext';
+import { getRoleFromAccountLabel } from '@/lib/permissions';
+import { canThreat } from '@/features/threats/rules';
+import type { ThreatId } from '@/features/threats/types';
 
+/** Cases page: every case of the threats the role may see (consolidated view). */
 export default function Cases() {
+  return <CaseQueue />;
+}
+
+/**
+ * The case queue. With `threatId` it is the same screen filtered to one threat (TFV 357 FR 9);
+ * cases inherit their threat from the source event.
+ */
+export function CaseQueue({ threatId }: { threatId?: ThreatId }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { cases, bulkAssign, isRefreshing, refreshCases } = useCases();
+  const { cases: allCases, bulkAssign, isRefreshing, refreshCases } = useCases();
+  const { accountLabel } = useAppContext();
+  const role = getRoleFromAccountLabel(accountLabel);
+  const cases = useMemo(
+    () => allCases.filter((item) => (threatId ? item.threatId === threatId : !item.threatId || canThreat(role, item.threatId, 'cases.view'))),
+    [allCases, threatId, role],
+  );
   const { events } = useEvents();
   const { addToast } = useToast();
   const now = getServerNow();
@@ -270,9 +289,9 @@ export default function Cases() {
 
   return (
     <div className="flex flex-col min-h-full bg-background text-foreground animate-in fade-in duration-200">
-      <div className="p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-4">
+      <div className={threatId ? 'w-full space-y-4' : 'p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-4'}>
         {/* 6.1 Page Header */}
-        <CaseQueueHeader filteredCases={filteredCases} />
+        {!threatId && <CaseQueueHeader filteredCases={filteredCases} />}
 
         {/* 6.3 KPI Strip */}
         <CaseKpiStrip

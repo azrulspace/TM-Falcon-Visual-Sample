@@ -9,6 +9,8 @@ import { BulkActionBar } from '@/components/events/BulkActionBar';
 import { useAppContext } from '@/contexts/AppContext';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { canAcknowledge } from '@/features/eventRisk/rules';
+import { canThreat } from '@/features/threats/rules';
+import type { ThreatId } from '@/features/threats/types';
 import { CreateCaseDialog } from '@/components/events/dialogs/CreateCaseDialog';
 import { DismissEventDialog } from '@/components/events/dialogs/DismissEventDialog';
 import { AssignEventDialog } from '@/components/events/dialogs/AssignEventDialog';
@@ -31,15 +33,31 @@ import { useSites } from '@/features/sites/hooks';
 import { resolveSiteParam } from '@/features/sites/rules';
 import { UnknownSiteNotice } from '@/features/sites/SiteNotices';
 
+/** Event inbox page: every event of the threats the role may see (consolidated view). */
 export default function Events() {
+  return <EventInbox />;
+}
+
+export interface EventInboxProps {
+  /** Scope to one threat (threat page Events tab, TFV 357 FR 9). Filters stay in the URL. */
+  threatId?: ThreatId;
+}
+
+/**
+ * The Event inbox. Without `threatId` it is the consolidated inbox; with it, the same screen
+ * filtered to one threat by the threat kept on each event record.
+ */
+export function EventInbox({ threatId }: EventInboxProps) {
   const { accountLabel } = useAppContext();
+  const role = getRoleFromAccountLabel(accountLabel);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const {
-    events,
-    activeEventId,
-    bulkAcknowledge,
-  } = useEvents();
+  const { events: allEvents, activeEventId, bulkAcknowledge } = useEvents();
+  // Only events of threats the role may see; one threat on a threat page.
+  const events = useMemo(
+    () => allEvents.filter((event) => (threatId ? event.threatId === threatId : !event.threatId || canThreat(role, event.threatId, 'events.view'))),
+    [allEvents, threatId, role],
+  );
   const { getPoleById } = useAssets();
   const { addToast } = useToast();
   const scopedPoleId = searchParams.get('pole') || undefined;
@@ -127,8 +145,8 @@ export default function Events() {
   }, [searchParams]);
 
   useEffect(() => {
-    document.title = 'Event inbox - FALCON';
-  }, []);
+    if (!threatId) document.title = 'Event inbox - FALCON';
+  }, [threatId]);
 
   // Persist current inbox URL to sessionStorage so detail view back returns to exact state
   useEffect(() => {
@@ -317,9 +335,9 @@ export default function Events() {
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col bg-background pb-8 text-foreground antialiased">
       {/* One wrapper: header, KPI group, controls and table share the same left and right edge. */}
-      <InboxHeader filteredEvents={filteredEvents} />
+      {!threatId && <InboxHeader filteredEvents={filteredEvents} />}
 
-      <main className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         {/* Context Banner (Section 6: Alert History Scoped View) */}
         {isContextScoped && (
           <div
@@ -391,16 +409,17 @@ export default function Events() {
         )}
 
         {/* KPI group: 32px below the header */}
-        <div className="mt-8">
+        {/* On a threat page the threat header already shows the counts. */}
+        <div className={threatId ? 'hidden' : 'mt-8'}>
           <SummaryStrip
-            eventsOverride={isContextScoped ? scopedEventsForKpis : undefined}
+            eventsOverride={isContextScoped ? scopedEventsForKpis : events}
             activeQuickFilter={activeQuickFilter}
             onSelectQuickFilter={handleSelectQuickFilter}
           />
         </div>
 
         {/* Controls: two rows, 24px below the KPI group */}
-        <div className="mt-6">
+        <div className={threatId ? 'mt-0' : 'mt-6'}>
         <InboxToolbar
           filters={filters}
           setFilters={setFilters}
@@ -460,6 +479,7 @@ export default function Events() {
           ) : viewMode === 'table' ? (
             <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
               <EventTableView
+                showThreat={!threatId}
                 events={filteredEvents}
                 selectedIds={selectedIds}
                 onToggleSelect={handleToggleSelect}
@@ -491,7 +511,7 @@ export default function Events() {
             />
           )}
         </div>
-      </main>
+      </div>
 
       {/* Floating Bulk Action Bar */}
       <BulkActionBar

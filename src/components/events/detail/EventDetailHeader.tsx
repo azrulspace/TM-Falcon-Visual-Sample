@@ -37,6 +37,8 @@ import type { FalconEvent } from '@/data/events';
 import type { EventDetailViewModel } from '@/types/eventDetail';
 import { effectivePriority } from '@/data/eventSelectors';
 import { RiskBadgeWithAi } from '@/components/common/RiskBadgeWithAi';
+import { ThreatChip } from '@/features/threats/ThreatChip';
+import { threatById } from '@/features/threats/rules';
 
 export interface EventDetailHeaderProps {
   event: FalconEvent | EventDetailViewModel;
@@ -191,8 +193,14 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
           title={isFromOverview ? 'Return to Overview map' : 'Return to Event inbox'}
         >
           <ArrowLeft className={isTablet ? 'size-4 stroke-[1.5]' : 'size-3.5 stroke-[1.5]'} />
-          <span>{isFromOverview ? 'Overview' : 'Event inbox'}</span>
+          <span>{isFromOverview ? 'Overview' : riskEvent?.threatId ? threatById(riskEvent.threatId).name : 'Event inbox'}</span>
         </button>
+        {!isFromOverview && riskEvent?.threatId && (
+          <>
+            <span className="mx-2 text-border">/</span>
+            <span>Events</span>
+          </>
+        )}
         <span className="mx-2 text-border">/</span>
         <span className="font-mono text-foreground font-semibold">
           {formatId(event.id)}
@@ -214,6 +222,9 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
             <span className="h-6 px-2 rounded-md text-xs font-sans font-medium bg-muted text-muted-foreground border border-border inline-flex items-center">
               {source}
             </span>
+
+            {/* The threat this event belongs to, inherited from its device (TFV 357) */}
+            {riskEvent?.threatId && <ThreatChip threatId={riskEvent.threatId} />}
 
             {/* Acknowledged level, with the AI level beside it when they differ (TFV 342 FR 8) */}
             {riskEvent ? <RiskBadgeWithAi event={riskEvent} /> : <PriorityBadge priority={priority} size="default" />}

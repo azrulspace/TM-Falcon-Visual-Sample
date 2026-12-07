@@ -1,4 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { THREATS } from '@/features/threats/config';
+import { isThreatId, threatOfDevice } from '@/features/threats/rules';
+import type { ThreatId } from '@/features/threats/types';
 import { Link, useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import {
   ChevronRight,
@@ -13,6 +16,7 @@ import {
   Volume2,
   Radio,
   MapPin,
+  ShieldAlert,
   Plus,
   ShieldCheck,
   Layers,
@@ -76,6 +80,7 @@ export default function CreateDevice() {
   const prefillSerial = searchParams.get('vendorSerial') || '';
   const prefillPoleId = searchParams.get('poleId') || '';
   const prefillSite = searchParams.get('site') || '';
+  const prefillThreat = searchParams.get('threat');
 
   const matchedPrefillVendor = useMemo(
     () =>
@@ -96,6 +101,10 @@ export default function CreateDevice() {
     existingDevice?.identifier || ''
   );
   const [name, setName] = useState(existingDevice?.name || '');
+  // Every device monitors exactly one threat (TFV 357). Opened from a threat page it is chosen already.
+  const [threatId, setThreatId] = useState<ThreatId | ''>(
+    existingDevice ? existingDevice.threatId ?? threatOfDevice(existingDevice.identifier) : isThreatId(prefillThreat) ? prefillThreat : ''
+  );
   const [siteName, setSiteName] = useState(
     existingDevice ? existingDevice.siteName || 'Unassigned' : defaultSite
   );
@@ -200,8 +209,9 @@ export default function CreateDevice() {
     if (!manufacturer) errs.push({ id: 'dev-manufacturer', message: 'Choose a manufacturer.' });
     if (!library) errs.push({ id: 'dev-library', message: 'Choose a vendor library.' });
     if (!serial.trim()) errs.push({ id: 'dev-serial', message: 'Serial number is required.' });
+    if (!isEdit && !threatId) errs.push({ id: 'dev-threat', message: 'Choose the threat this device monitors.' });
     return errs;
-  }, [isEdit, identifier, identifierError, type, manufacturer, library, serial]);
+  }, [isEdit, identifier, identifierError, type, manufacturer, library, serial, threatId]);
 
   // Standards readiness checks
   const standardsChecklist = useMemo(() => {
@@ -350,6 +360,7 @@ export default function CreateDevice() {
       lifecycle,
       components: parsedComponents,
       installedPoleId: installedPoleId || null,
+      threatId: threatId || undefined,
     });
     setSubmitting(false);
 
@@ -608,6 +619,38 @@ export default function CreateDevice() {
 
             {/* Hug controls: Site and Pole arranged naturally */}
             <div className="flex flex-wrap gap-5 items-start">
+              {/* Threat (TFV 357): exactly one per device, fixed after registration */}
+              <div className="space-y-1.5">
+                <label htmlFor="dev-threat" className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                  <ShieldAlert className="size-3.5 text-muted-foreground" />
+                  <span>Threat</span>
+                </label>
+                <div>
+                  <select
+                    id="dev-threat"
+                    value={threatId}
+                    disabled={isEdit}
+                    aria-invalid={submitAttempted && !threatId}
+                    onChange={(e) => setThreatId(e.target.value as ThreatId)}
+                    className={cn(UNIFIED_CONTROL_CLASS, 'w-auto min-w-[210px] max-w-[280px] cursor-pointer', submitAttempted && !threatId && 'border-destructive')}
+                  >
+                    <option value="" disabled>
+                      Choose a threat
+                    </option>
+                    {THREATS.map((threat) => (
+                      <option key={threat.id} value={threat.id}>
+                        {threat.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {submitAttempted && !threatId ? (
+                  <p role="alert" className="text-xs text-destructive">Choose the threat this device monitors.</p>
+                ) : (
+                  <p className="text-[11px] text-muted-foreground">{isEdit ? 'Set at registration.' : 'Events from this device belong to this threat.'}</p>
+                )}
+              </div>
+
               {/* Site Dropdown - Hugs content */}
               <div className="space-y-1.5">
                 <label htmlFor="dev-site" className="text-xs font-medium text-foreground flex items-center gap-1.5">
@@ -986,6 +1029,11 @@ export default function CreateDevice() {
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-muted-foreground">Site</dt>
                 <dd className="font-medium text-foreground">{siteName}</dd>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-muted-foreground">Threat</dt>
+                <dd className="font-medium text-foreground">{threatId ? THREATS.find((threat) => threat.id === threatId)?.name : 'Unselected'}</dd>
               </div>
 
               <div className="flex items-center justify-between gap-2">

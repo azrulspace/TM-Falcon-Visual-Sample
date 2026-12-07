@@ -39,6 +39,12 @@ import { GlobalSearchCommand } from './GlobalSearchCommand';
 import { navigationConfig, type NavItem } from '@/config/navigation';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { canSeeNavItem } from '@/config/navAccess';
+import { useEvents } from '@/contexts/EventsContext';
+import { useCases } from '@/contexts/CasesContext';
+import { findEventByRouteId } from '@/data/events';
+import { THREAT_TABS } from '@/features/threats/config';
+import { canThreat, isThreatId, threatById } from '@/features/threats/rules';
+import type { ThreatId } from '@/features/threats/types';
 import { useSites } from '@/features/sites/hooks';
 import { useAssets } from '@/contexts/AssetsContext';
 import { isRegisterPath } from '@/features/assets/paths';
@@ -65,7 +71,41 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
   const navigate = useNavigate();
   const { sites } = useSites();
 
-  const visibleNavigation = useMemo(() => navigationConfig.map(section => ({ ...section, items: section.items.map(item => ({ ...item, children: item.children?.filter(child => canSeeNavItem(child.permission, getRoleFromAccountLabel(accountLabel))) })) })), [accountLabel]);
+  const role = getRoleFromAccountLabel(accountLabel);
+  const { events: navEvents } = useEvents();
+  const { cases: navCases } = useCases();
+  // Threat items show how many of their events are not acknowledged yet (only events the role may see).
+  const threatBadges = useMemo(() => {
+    const counts: Partial<Record<ThreatId, number>> = {};
+    for (const event of navEvents) if (event.threatId && event.state === 'New' && canThreat(role, event.threatId, 'events.view')) counts[event.threatId] = (counts[event.threatId] ?? 0) + 1;
+    return counts;
+  }, [navEvents, role]);
+  const visibleNavigation = useMemo(
+    () =>
+      navigationConfig
+        .map((section) => ({
+          ...section,
+          items: section.items
+            .filter((item) => canSeeNavItem(item.permission, role))
+            .map((item) => ({
+              ...item,
+              badge: item.threatId ? threatBadges[item.threatId] || undefined : item.badge,
+              children: item.children?.filter((child) => canSeeNavItem(child.permission, role)),
+            })),
+        }))
+        .filter((section) => section.items.length > 0),
+    [role, threatBadges],
+  );
+  // An event or case detail highlights the threat it belongs to.
+  const recordThreat = useMemo<ThreatId | null>(() => {
+    const [, root, id] = location.pathname.split('/');
+    if (root === 'events' && id) return findEventByRouteId(navEvents, decodeURIComponent(id))?.threatId ?? null;
+    if (root === 'cases' && id) return navCases.find((item) => item.id === decodeURIComponent(id))?.threatId ?? null;
+    return null;
+  }, [location.pathname, navEvents, navCases]);
+  const isNavItemActive = (item: NavItem) =>
+    (item.activePrefixes ?? [item.route]).some((prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`)) ||
+    (Boolean(item.threatId) && item.threatId === recordThreat);
 
   // The header picker lists the same sites as the asset screens, so renames show at once.
   const { sites: assetSites } = useAssets();
@@ -191,7 +231,14 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
   const breadcrumbs = useMemo(() => {
     const path = location.pathname;
     if (path === '/overview') return ['Overview'];
-    if (path.startsWith('/events')) return ['Events', 'Event inbox'];
+    if (path.startsWith('/threats/')) {
+      const [, , threatId, tab] = path.split('/');
+      const threat = isThreatId(threatId) ? threatById(threatId) : null;
+      const tabLabel = THREAT_TABS.find((item) => item.id === tab)?.label;
+      return ['Threats', threat?.name ?? 'Threat', ...(tabLabel ? [tabLabel] : [])];
+    }
+    if (path.startsWith('/events/')) return ['Events', 'Event detail'];
+    if (path.startsWith('/events')) return ['Events', 'All events'];
     if (path.startsWith('/risk')) return ['Risk & preventive', 'Risk overview'];
     if (path === '/assets/maps') return ['Assets and devices', 'Asset Maps'];
     if (path === '/assets/poles') return ['Assets and devices', 'Poles'];
@@ -204,7 +251,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
     if (path.startsWith('/assets/inventory/devices/new')) return ['Assets and devices', 'Devices', 'Register device'];
     if (path.startsWith('/assets/inventory/devices')) return ['Assets and devices', 'Devices', 'Device detail'];
     if (path.startsWith('/assets/inventory') || path.startsWith('/assets/devices')) return ['Assets and devices', 'Devices'];
-    if (path === '/cases') return ['Cases'];
+    if (path === '/cases') return ['Cases', 'All cases'];
     if (path.startsWith('/cases/')) {
       const caseId = path.split('/')[2];
       return ['Cases', formatId(caseId)];
@@ -735,21 +782,16 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               <div className="flex flex-col gap-2 p-2 flex-1 overflow-y-auto overflow-x-hidden">
                 {visibleNavigation.map((sec) => (
                   <div key={sec.id} className="flex flex-col gap-1">
-                    {!sidebarMinimized && !isTabletLandscape && (
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 px-2.5 mt-2 mb-0.5">
+                    {!sidebarMinimized && !isTabletLandscape && sec.label && (
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-3 mt-3 mb-1">
                         {sec.label}
                       </div>
                     )}
+                    {(sidebarMinimized || isTabletLandscape) && sec.label && <div className="mx-3 my-1.5 border-t border-sidebar-border" aria-hidden="true" />}
 
                     {sec.items.map((item) => {
-                      const isEventsRoute = location.pathname.startsWith('/events') && item.id === 'event-inbox';
-                      const isCasesRoute = (location.pathname.startsWith('/cases') || location.pathname.startsWith('/planned/cases')) && item.id === 'cases';
-                      const isAssetsRoute = (location.pathname.startsWith('/assets') || location.pathname.startsWith('/cables')) && item.id === 'assets-devices';
-                      const isReportsRoute = (location.pathname.startsWith('/reports') || location.pathname.startsWith('/planned/reports')) && item.id === 'reports';
-                      const isLiveRoute = location.pathname.startsWith('/live') && item.id === 'live-view';
-                      const isAdminRoute = location.pathname.startsWith('/settings/') && item.id === 'settings';
-                      const isParentActive = location.pathname.startsWith(item.route) || isEventsRoute || isCasesRoute || isAssetsRoute || isReportsRoute || isLiveRoute || isAdminRoute;
-                      const isLeafActive = location.pathname === item.route || isEventsRoute || isCasesRoute || isAssetsRoute || isReportsRoute || isLiveRoute || isAdminRoute;
+                      const isParentActive = isNavItemActive(item);
+                      const isLeafActive = isParentActive;
                       const hasChildren = item.children && item.children.length > 0;
                       const isExpanded = openGroups[item.id] !== false; // default open
 
@@ -836,12 +878,15 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                                   <div className="absolute left-0 top-0 bottom-0 w-[3px] bg-primary rounded-r-[6px]" />
                                 )}
                                 <item.icon className={`size-5 shrink-0 ${isLeafActive ? 'text-primary' : isParentActive ? 'text-primary' : 'text-muted-foreground'}`} />
-                                {!sidebarMinimized && <span className="truncate">{item.label}</span>}
+                                {!sidebarMinimized && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
 
                                 {!sidebarMinimized && (
                                   <div className="flex items-center gap-1.5 shrink-0">
                                     {item.badge !== undefined && (
-                                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-destructive/20 text-destructive font-bold">
+                                      <span
+                                        className="min-w-5 rounded-full bg-primary/15 px-1.5 text-center font-mono text-[10px] font-bold tabular-nums text-primary"
+                                        aria-label={`${item.badge} not acknowledged`}
+                                      >
                                         {item.badge}
                                       </span>
                                     )}
@@ -1075,18 +1120,13 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               <div className="flex-1 overflow-y-auto p-3 space-y-4">
                 {visibleNavigation.map((sec) => (
                   <div key={sec.id} className="space-y-1">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 px-2">
-                      {sec.label}
-                    </div>
+                    {sec.label && (
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-2">
+                        {sec.label}
+                      </div>
+                    )}
                     {sec.items.map((item) => {
-                      const isItemActive =
-                        location.pathname.startsWith(item.route) ||
-                        (location.pathname.startsWith('/events') && item.id === 'event-inbox') ||
-                        ((location.pathname.startsWith('/cases') || location.pathname.startsWith('/planned/cases')) && item.id === 'cases') ||
-                        ((location.pathname.startsWith('/assets') || location.pathname.startsWith('/cables')) && item.id === 'assets-devices') ||
-                        ((location.pathname.startsWith('/reports') || location.pathname.startsWith('/planned/reports')) && item.id === 'reports') ||
-                        (location.pathname.startsWith('/live') && item.id === 'live-view') ||
-                        (location.pathname.startsWith('/settings/') && item.id === 'settings');
+                      const isItemActive = isNavItemActive(item);
                       return (
                         <div key={item.id} className="space-y-1">
                           <div
@@ -1160,6 +1200,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
           <main className={`flex-1 flex flex-col min-w-0 min-h-0 h-full max-h-full ${isFullBleedMap ? 'overflow-hidden p-0 relative' : 'overflow-y-auto p-4 lg:p-6'}`}>
             {!isFullBleedMap &&
               !location.pathname.startsWith('/events') &&
+              !location.pathname.startsWith('/threats') &&
               !location.pathname.startsWith('/assets/poles') &&
               !location.pathname.startsWith('/assets/cable-spans') &&
               !location.pathname.startsWith('/assets/inventory') &&

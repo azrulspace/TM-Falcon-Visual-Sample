@@ -1,3 +1,5 @@
+import { ThreatChip } from '@/features/threats/ThreatChip';
+import { threatOfDevice } from '@/features/threats/rules';
 import { AssetReference } from '@/features/assets/AssetReference';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -132,6 +134,7 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
             <DeviceTypeBadge type={device.type} size="sm" />
             <DeviceConnectivityBadge state={device.connectivityState} size="sm" />
             <DeviceLifecycleBadge lifecycle={device.lifecycle} />
+            <ThreatChip threatId={device.threatId ?? threatOfDevice(device.identifier)} />
             {device.vendorConflict && (
               <button
                 type="button"

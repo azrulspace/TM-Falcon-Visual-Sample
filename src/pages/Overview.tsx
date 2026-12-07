@@ -1,3 +1,4 @@
+import { ThreatOverviewRow } from '@/features/threats/ThreatOverviewRow';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { OverviewGisMap } from '@/components/overview/OverviewGisMap';
@@ -131,6 +132,9 @@ export default function Overview() {
     >
       {/* 1. Network Summary Row (Stats Bar) */}
       <NetworkSummaryRow />
+
+      {/* 1b. Threats the role may see, consolidated (TFV 357) */}
+      <ThreatOverviewRow />
 
       {/* 2. Map Workspace (fills exact remaining viewport height between stats bar and bottom bar) */}
       <div className="flex-1 min-h-0 w-full relative overflow-hidden">

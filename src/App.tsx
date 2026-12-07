@@ -32,6 +32,7 @@ import SignIn from './pages/SignIn';
 import SignUp from './pages/SignUp';
 import Overview from './pages/Overview';
 import Events from './pages/Events';
+import ThreatPage from './pages/ThreatPage';
 import EventDetail from './pages/EventDetail';
 import Risk from './pages/Risk';
 import Poles from './pages/Poles';
@@ -90,6 +91,9 @@ export default function App() {
                       <Route path="/signup" element={<SignUp />} />
                       
                       <Route path="/overview" element={<ProtectedRoute><Overview /></ProtectedRoute>} />
+                      <Route path="/threats" element={<Navigate to="/overview" replace />} />
+                      <Route path="/threats/:threatId" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
+                      <Route path="/threats/:threatId/:tab" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
                       <Route path="/events" element={<ProtectedRoute><Events /></ProtectedRoute>} />
                       <Route path="/events/:id" element={<ProtectedRoute><EventDetail /></ProtectedRoute>} />
                       <Route path="/cases" element={<ProtectedRoute><Cases /></ProtectedRoute>} />

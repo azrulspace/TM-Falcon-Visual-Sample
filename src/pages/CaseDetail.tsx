@@ -1,3 +1,7 @@
+import { AccessDenied } from '@/components/common/AccessDenied';
+import { canThreat } from '@/features/threats/rules';
+import { useAppContext } from '@/contexts/AppContext';
+import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCases } from '@/contexts/CasesContext';
@@ -45,6 +49,7 @@ export default function CaseDetail() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { getCaseById } = useCases();
+  const { accountLabel } = useAppContext();
   const { events } = useEvents();
   const { isTablet, orientation } = useUiMode();
   const isPortrait = isTablet && orientation === 'portrait';
@@ -88,6 +93,10 @@ export default function CaseDetail() {
   const rawCase = id ? getCaseById(id) : undefined;
   const eventMap = createEventMap(events);
   const caseData = rawCase ? joinCaseWithEvent(rawCase, eventMap) : undefined;
+
+  if (rawCase?.threatId && !canThreat(getRoleFromAccountLabel(accountLabel), rawCase.threatId, 'cases.view')) {
+    return <AccessDenied pageTitle={rawCase.id} message="You do not have access to cases of this threat." />;
+  }
 
   if (!caseData) {
     return (

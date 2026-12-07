@@ -50,6 +50,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { useUiMode } from '@/hooks/useUiMode';
 import { formatEventSourceLabel } from '@/lib/eventSourceLabels';
 import { cn, EMPTY_VALUE, formatId } from '@/lib/utils';
+import { threatById } from '@/features/threats/rules';
 import type { FalconEvent } from '@/data/events';
 export interface ColumnVisibility {
   event?: boolean;
@@ -102,6 +103,8 @@ export interface EventTableViewProps extends Partial<PinnedColumns> {
   onOpenDismissDialog: (id: string) => void;
   onOpenCreateCaseDialog: (id: string) => void;
   onOpenLightbox?: (event: FalconEvent) => void;
+  /** Consolidated inbox: show the threat of each event under its activity. */
+  showThreat?: boolean;
 }
 
 
@@ -169,6 +172,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
   onOpenDismissDialog: _onOpenDismissDialog,
   onOpenCreateCaseDialog,
   onOpenLightbox,
+  showThreat = false,
   pinLeft = PIN_LEFT,
   pinRight = PIN_RIGHT,
 }) => {
@@ -443,6 +447,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                         <span className="text-[11px] text-muted-foreground/80 flex items-center gap-1 mt-0.5">
                           <Activity className="size-2.5" />
                           <span>{formatEventSourceLabel(event.source)}</span>
+                          {showThreat && event.threatId && <span className="truncate">· {threatById(event.threatId).name}</span>}
                         </span>
                       </div>
                     </td>

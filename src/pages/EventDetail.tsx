@@ -19,6 +19,8 @@ import { ResolveEventDialog } from '@/components/events/dialogs/ResolveEventDial
 import { VendorDataDialog } from '@/components/events/dialogs/VendorDataDialog';
 import { KeyboardShortcutsDialog } from '@/components/events/dialogs/KeyboardShortcutsDialog';
 import { findEventByRouteId } from '@/data/events';
+import { AccessDenied } from '@/components/common/AccessDenied';
+import { canThreat } from '@/features/threats/rules';
 import { useEvents } from '@/contexts/EventsContext';
 import { useAppContext } from '@/contexts/AppContext';
 import { useEventDetail } from '@/hooks/useEventDetail';
@@ -246,6 +248,11 @@ export default function EventDetail() {
     handlePrev,
     canAck,
   ]);
+
+  // Direct record access follows the threat permission too (TFV 357 review, roles and permissions).
+  if (rawEvent?.threatId && !canThreat(getRoleFromAccountLabel(accountLabel), rawEvent.threatId, 'events.view')) {
+    return <AccessDenied pageTitle={rawEvent.id} message="You do not have access to events of this threat." />;
+  }
 
   if (!event) {
     return (

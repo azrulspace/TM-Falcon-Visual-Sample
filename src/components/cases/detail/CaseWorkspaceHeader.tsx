@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { CaseStatusBadge } from '@/components/common/CaseStatusBadge';
+import { ThreatChip } from '@/features/threats/ThreatChip';
 import { AssignPopover } from '../AssignPopover';
 import { useCases } from '@/contexts/CasesContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -222,6 +223,7 @@ export const CaseWorkspaceHeader: React.FC<CaseWorkspaceHeaderProps> = ({
           </h1>
 
           <CaseStatusBadge status={caseData.status} size="default" />
+          {caseData.threatId && <ThreatChip threatId={caseData.threatId} />}
         </div>
 
         {/* Right: Back to Cases (secondary), Primary State Action, Overflow Menu */}
