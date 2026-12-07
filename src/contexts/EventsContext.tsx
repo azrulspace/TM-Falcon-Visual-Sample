@@ -2,6 +2,13 @@ import React, { createContext, useContext, useState, useCallback, useMemo, useEf
 import { events as initialEventsData, type FalconEvent, type EventTimelineEntry } from '@/data/events';
 import { aiLevelOf } from '@/data/eventSelectors';
 import { EVENTS_CFG } from '@/data/eventsConfig';
+import { MANUAL_EVENT_CFG } from '@/features/manualEvents/config';
+import { ManualEventError } from '@/features/manualEvents/localAdapter';
+import { buildManualEvent, nextEventSeq } from '@/features/manualEvents/rules';
+import { manualEventsStore } from '@/features/manualEvents/store';
+import type { ManualEventInput } from '@/features/manualEvents/types';
+import { THREAT_TAG_IDS } from '@/features/threats/config';
+import { tagsApi } from '@/features/tags/store';
 import { historyLine } from '@/features/eventRisk/rules';
 import { eventRiskStore, useEventRiskState } from '@/features/eventRisk/store';
 import type { AckLevel } from '@/features/eventRisk/types';
@@ -60,6 +67,11 @@ export interface EventsContextType {
   addTimelineNote: (id: string, note: string, author?: string) => void;
   /** Marks an event as reviewed (staging Review button) */
   reviewEvent: (id: string) => void;
+  /**
+   * Creates a manual event (TFV 358): one event row with origin manual, its tags (one Tag history
+   * record each) and, when asked, its acknowledgement by the creator, in one save.
+   */
+  createManualEvent: (input: ManualEventInput, actor: { name: string; role: UserRole }) => Promise<CreateManualEventResult>;
   // Saved Views
   savedViews: SavedView[];
   saveView: (name: string, filters: SavedView['filters']) => void;
@@ -76,12 +88,17 @@ export interface EventsContextType {
   isRefreshing: boolean;
 }
 
+export type CreateManualEventResult =
+  | { ok: true; event: FalconEvent; warnings: string[] }
+  | { ok: false; error: string; fields?: Record<string, string> };
+
 const EventsContext = createContext<EventsContextType | undefined>(undefined);
 
 const LOCAL_STORAGE_SAVED_VIEWS = 'falcon_events_saved_views';
 
 export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [baseEvents, setEvents] = useState<FalconEvent[]>(() => initialEventsData);
+  // Manual events saved in this browser come first; the camera seed follows (TFV 358).
+  const [baseEvents, setEvents] = useState<FalconEvent[]>(() => [...manualEventsStore.getSnapshot().records.map(buildManualEvent), ...initialEventsData]);
   // Levels set at acknowledge are kept in their own store and merged in, so every page reads them.
   // A saved acknowledgement also means the event is acknowledged after a reload.
   const riskDoc = useEventRiskState();
@@ -185,7 +202,7 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Acknowledge single event. The risk level is saved first: if it is refused, nothing changes.
   const acknowledgeEvent = useCallback((id: string, risk?: AcknowledgeRisk) => {
     const target = baseEvents.find((e) => e.id === id);
-    const ack = risk && target ? eventRiskStore.acknowledge({ eventId: id, aiLevel: aiLevelOf(target), level: risk.level, reason: risk.reason }, { name: risk.actor, role: risk.role }) : null;
+    const ack = risk && target ? eventRiskStore.acknowledge({ eventId: id, aiLevel: aiLevelOf(target), level: risk.level, reason: risk.reason, source: target.origin === 'manual' ? 'manual' : 'ai' }, { name: risk.actor, role: risk.role }) : null;
     setEvents((prev) => {
       pushUndo(`Acknowledge ${id}`, prev);
       return prev.map((e) => {
@@ -435,6 +452,44 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [addToast]);
 
   // Review event (staging Review action)
+  const createManualEvent = useCallback(
+    async (input: ManualEventInput, actor: { name: string; role: UserRole }): Promise<CreateManualEventResult> => {
+      await new Promise((resolve) => setTimeout(resolve, MANUAL_EVENT_CFG.simulatedLatencyMs));
+      let record;
+      try {
+        const uuid = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `manual-${Date.now()}`;
+        record = manualEventsStore.create(input, actor, { seq: nextEventSeq(baseEvents), uuid }, Object.values(THREAT_TAG_IDS));
+      } catch (error) {
+        if (error instanceof ManualEventError) return { ok: false, error: error.message, fields: error.fields };
+        return { ok: false, error: 'Could not create the event. Try again.' };
+      }
+      const created = buildManualEvent(record);
+      const warnings: string[] = [];
+      const extra: EventTimelineEntry[] = [];
+      // Each tag set on create writes a normal Tag history record (FR 11, AC 18).
+      for (const tagId of record.tagIds) {
+        try {
+          await tagsApi.addEventTag(created.id, tagId);
+        } catch {
+          warnings.push(`The tag ${tagId.replace('tag_', '')} could not be added. Add it on the event.`);
+        }
+      }
+      // Acknowledge on create: the acknowledgement by the creator is saved with the event (FR 17).
+      if (input.acknowledge) {
+        try {
+          eventRiskStore.acknowledge({ eventId: created.id, aiLevel: record.level, level: record.level, reason: '', source: 'manual' }, actor);
+          extra.push({ id: `t-ack-${created.id}`, icon: 'acknowledged', text: 'Acknowledged on create', actor: actor.name, time: record.createdAt });
+        } catch {
+          warnings.push('The event was created but not acknowledged. Acknowledge it from the event.');
+        }
+      }
+      const event: FalconEvent = { ...created, timeline: [...extra, ...created.timeline] };
+      setEvents((prev) => [event, ...prev]);
+      return { ok: true, event, warnings };
+    },
+    [baseEvents],
+  );
+
   const reviewEvent = useCallback((id: string) => {
     setEvents((prev) => {
       pushUndo(`Review ${id}`, prev);
@@ -502,6 +557,7 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         bulkAssign,
         addTimelineNote,
         reviewEvent,
+        createManualEvent,
         savedViews,
         saveView,
         renameSavedView,

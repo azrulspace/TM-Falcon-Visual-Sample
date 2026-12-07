@@ -71,6 +71,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
       caseFilter: url.case,
       ack: url.ack,
       timeRange: url.time,
+      origin: url.origin,
       device: params.get('device') || undefined,
       asset: params.get('asset') || undefined,
       capturedBefore: params.get('captured_before') || undefined,
@@ -122,13 +123,14 @@ export function EventInbox({ threatId }: EventInboxProps) {
       put('case', filters.caseFilter);
       put('ack', filters.ack);
       put('time', filters.timeRange);
+      put('source', filters.origin);
       put('device', filters.device);
       put('asset', filters.asset);
       put('captured_before', filters.capturedBefore);
       put('from', filters.fromEventId);
       put('tags', filters.tags);
       put('siteId', filters.siteId);
-      ['priority', 'tab', 'status', 'type', 'source', 'filter'].forEach((key) => next.delete(key));
+      ['priority', 'tab', 'status', 'type', 'filter'].forEach((key) => next.delete(key));
       put('view', viewMode === 'gallery' ? 'gallery' : undefined);
       put('sort', sortConfig.key !== 'captured' || sortConfig.direction !== 'desc' ? `${sortConfig.key}:${sortConfig.direction}` : undefined);
       put('page', currentPage > 1 ? String(currentPage) : undefined);
@@ -212,6 +214,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
       ack: filters.ack,
       caseFilter: filters.caseFilter,
       timeRange: filters.timeRange,
+      origin: filters.origin,
       device: filters.device,
       asset: filters.asset,
       poleScopeEventIds,

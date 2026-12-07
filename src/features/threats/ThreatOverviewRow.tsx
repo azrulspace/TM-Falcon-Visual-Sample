@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
+import { canCreateManualEvent } from '@/features/manualEvents/rules';
+import { manualEventsStore } from '@/features/manualEvents/store';
 import { useAppContext } from '@/contexts/AppContext';
 import { useCases } from '@/contexts/CasesContext';
 import { useEvents } from '@/contexts/EventsContext';
@@ -19,6 +21,7 @@ export function ThreatOverviewRow() {
   const { events } = useEvents();
   const { cases } = useCases();
   const threats = visibleThreats(role);
+  const canCreate = canCreateManualEvent(role) && manualEventsStore.available;
   const stats = useMemo(
     () =>
       Object.fromEntries(
@@ -75,6 +78,15 @@ export function ThreatOverviewRow() {
           </Link>
         );
       })}
+      {canCreate && (
+        <Link
+          to="/events/new"
+          className="flex shrink-0 items-center gap-1.5 self-center rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <Plus className="size-3.5" />
+          Create event
+        </Link>
+      )}
       <div className="flex shrink-0 flex-col justify-center gap-1 px-2 text-xs">
         <Link to="/events" className="font-medium text-primary hover:underline">
           All events

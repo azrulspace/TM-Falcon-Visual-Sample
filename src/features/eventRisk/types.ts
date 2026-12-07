@@ -12,6 +12,8 @@ export interface RiskAcknowledgement {
   reason?: string;
   by: string;
   at: string;
+  /** 'manual' when the original level was set by the operator at create (TFV 358). */
+  source?: 'ai' | 'manual';
 }
 
 export interface EventRiskDocument {
@@ -27,4 +29,5 @@ export interface AcknowledgeInput {
   aiLevel: AiLevel;
   level: AckLevel | null;
   reason: string;
+  source?: 'ai' | 'manual';
 }

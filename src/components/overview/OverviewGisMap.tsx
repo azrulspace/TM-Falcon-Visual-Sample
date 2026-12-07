@@ -47,6 +47,9 @@ export interface OverviewGisMapProps {
   onEmptyMapClick: () => void;
   onAnchorScreenPosChange: (pos: { x: number; y: number } | null) => void;
   onContainerSizeChange: (size: { width: number; height: number }) => void;
+  /** Manual events drawn as pins (TFV 358 FR 10). Clicking one opens its event. */
+  manualEvents?: Array<{ id: string; routeId: string; lat: number; lng: number; label: string }>;
+  onOpenEvent?: (routeId: string) => void;
 }
 
 const MAPBOX_TOKEN = (import.meta.env.VITE_MAPBOX_TOKEN as string | undefined)?.trim() || '';
@@ -64,6 +67,8 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = ({
   onEmptyMapClick,
   onAnchorScreenPosChange,
   onContainerSizeChange,
+  manualEvents = [],
+  onOpenEvent,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
@@ -1001,6 +1006,28 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = ({
       },
     });
   }, [flyToSignal]);
+
+  // Manual events (TFV 358): one pin each, labelled, opening the event on click.
+  const openEventRef = useRef(onOpenEvent);
+  openEventRef.current = onOpenEvent;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const markers = manualEvents.map((item) => {
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.className = 'flex size-6 items-center justify-center rounded-full border-2 border-background bg-primary text-[10px] font-bold text-primary-foreground shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+      element.textContent = 'M';
+      element.title = item.label;
+      element.setAttribute('aria-label', item.label);
+      element.addEventListener('click', (event) => {
+        event.stopPropagation();
+        openEventRef.current?.(item.routeId);
+      });
+      return new maplibregl.Marker({ element }).setLngLat([item.lng, item.lat]).addTo(map);
+    });
+    return () => markers.forEach((marker) => marker.remove());
+  }, [manualEvents]);
 
   return (
     <div

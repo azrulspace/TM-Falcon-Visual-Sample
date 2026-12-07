@@ -7,11 +7,13 @@ import { useEvents } from '@/contexts/EventsContext';
 import { cn } from '@/lib/utils';
 import {
   ACK_OPTIONS,
+  ORIGIN_OPTIONS,
   CASE_OPTIONS,
   RISK_OPTIONS,
   TIME_OPTIONS,
   filterEvents,
   type InboxAck,
+  type InboxOrigin,
   type InboxCase,
   type InboxRisk,
   type InboxTime,
@@ -28,6 +30,8 @@ export interface InboxFilters {
   caseFilter?: InboxCase;
   ack?: InboxAck;
   timeRange?: InboxTime;
+  /** Camera or manual events (TFV 358). */
+  origin?: InboxOrigin;
   device?: string;
   asset?: string;
   capturedBefore?: string;
@@ -42,7 +46,7 @@ export const EMPTY_INBOX_FILTERS: InboxFilters = { search: '' };
 
 /** True when any user filter is set (search, Risk, Case, Acknowledgement, Time, tags or site). */
 export function hasInboxFilters(f: InboxFilters): boolean {
-  return Boolean(f.search || f.risk || f.caseFilter || f.ack || f.timeRange || f.tags || f.siteId);
+  return Boolean(f.search || f.risk || f.caseFilter || f.ack || f.timeRange || f.origin || f.tags || f.siteId);
 }
 
 export interface InboxToolbarProps {
@@ -154,6 +158,7 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
         caseFilter: filters.caseFilter,
         ack: filters.ack,
         timeRange: filters.timeRange,
+        origin: filters.origin,
         device: filters.device,
         asset: filters.asset,
         capturedBefore: filters.capturedBefore,
@@ -183,6 +188,7 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
           <FilterChip label="Case" anyLabel="Any" value={filters.caseFilter} options={CASE_OPTIONS} onChange={(v) => set('caseFilter', v)} />
           <FilterChip label="Acknowledgement" anyLabel="Any" value={filters.ack} options={ACK_OPTIONS} onChange={(v) => set('ack', v)} />
           <FilterChip label="Time" anyLabel="Any time" value={filters.timeRange} options={TIME_OPTIONS} onChange={(v) => set('timeRange', v)} />
+          <FilterChip label="Source" anyLabel="Any" value={filters.origin} options={ORIGIN_OPTIONS} onChange={(v) => set('origin', v)} />
           <SiteFilterPill value={siteId} onChange={(id) => set('siteId', id)} />
           {tagsPreview && (
             <TagFilter

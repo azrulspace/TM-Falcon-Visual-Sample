@@ -18,6 +18,8 @@ test('Tag, site and asset screens use the project style contract', () => {
     ...tsxFiles('src/features/assets'),
     ...tsxFiles('src/features/eventRisk'),
     ...tsxFiles('src/features/threats'),
+    ...tsxFiles('src/features/manualEvents'),
+    'src/pages/CreateEvent.tsx',
     'src/pages/ThreatPage.tsx',
     'src/pages/AssetRegister.tsx',
     'src/pages/AssetRecordPage.tsx',

@@ -3,6 +3,7 @@ import type { EventAiRecord, RiskLevel } from './eventAiRules.ts';
 import { generateEventSeed, type SeedAcknowledgement, type SeedEvent, type SeedVendor } from './eventSeed.ts';
 import { readSeedProfile } from './eventsConfig.ts';
 import type { ThreatId } from '../features/threats/types.ts';
+import type { EvidenceFile } from '../features/manualEvents/types.ts';
 import { getServerNow } from '../lib/dateTime.ts';
 import { historyLine } from '../features/eventRisk/rules.ts';
 
@@ -76,8 +77,17 @@ export interface FalconEvent {
   vendor?: SeedVendor;
   /** Dismissed events show as Resolved in the status column. */
   dismissed?: boolean;
-  /** The one threat of the event, inherited from its device at ingest (TFV 357). */
+  /** The one threat of the event: from its device, or from the first tag of a manual event (TFV 357, TFV 358). */
   threatId?: ThreatId;
+  /** Event origin. `manual` events are recorded by an operator and have no device (TFV 358). */
+  origin?: 'camera' | 'manual';
+  /** Who created a manual event, and when (FR 12). */
+  createdBy?: string;
+  createdAt?: string;
+  /** What was reported, for a manual event. */
+  description?: string;
+  /** Uploaded evidence of a manual event: the snapshot kind photo and the video kind file. */
+  manualEvidence?: { photo: EvidenceFile | null; video: EvidenceFile | null };
 }
 
 const ACTOR_SYSTEM = 'Edge service';
@@ -112,6 +122,7 @@ export function toFalconEvent(e: SeedEvent, ack?: SeedAcknowledgement): FalconEv
     type: e.type,
     device: e.deviceId,
     threatId: e.threatId,
+    origin: 'camera',
     deviceStatus: e.deviceStatus,
     // Staging camera events name no affected asset.
     asset: '',

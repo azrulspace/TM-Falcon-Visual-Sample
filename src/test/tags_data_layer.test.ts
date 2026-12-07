@@ -43,8 +43,8 @@ test('seed: events only, the listed tags, sample counts, every event state', () 
   const seed = buildSeed(new Date('2026-11-30T03:00:00Z'));
   assert.deepEqual(Object.keys(seed).sort(), ['audit', 'eventLinks', 'lastWriteAt', 'revision', 'schemaVersion', 'tags']);
   const names = seed.tags.map((tag) => tag.name);
-  for (const name of ['monkey', 'theft', 'construction', 'person', 'drone', 'kite string', 'loose cover', 'CCTV present', 'monkeys']) assert.ok(names.includes(name), name);
-  assert.deepEqual(seed.tags.filter((tag) => tag.source === 'Starting list').map((tag) => tag.name).sort(), ['CCTV present', 'construction', 'monkey', 'theft']);
+  for (const name of ['Animal and rodent', 'Theft and vandalism', 'Construction', 'person', 'drone', 'kite string', 'loose cover', 'CCTV present', 'monkeys']) assert.ok(names.includes(name), name);
+  assert.deepEqual(seed.tags.filter((tag) => tag.source === 'Starting list').map((tag) => tag.name).sort(), ['Animal and rodent', 'CCTV present', 'Construction', 'Theft and vandalism']);
   assert.ok(seed.tags.every((tag) => tag.source === 'Starting list' || tag.source === 'User created'));
   const cctv = byName({ getSnapshot: () => seed } as TagsApi, 'CCTV present');
   assert.equal(cctv.status, 'Inactive');
@@ -106,34 +106,34 @@ test('rules: name length, uniqueness ignoring case, typing an existing name reus
   assert.equal(validateTagName(tags, '   '), TAG_MESSAGES.nameEmpty);
   assert.equal(validateTagName(tags, 'x'.repeat(41)), TAG_MESSAGES.nameTooLong);
   assert.equal(validateTagName(tags, 'x'.repeat(40)), undefined);
-  assert.equal(validateTagName(tags, '  MONKEY '), TAG_MESSAGES.nameDuplicate);
-  assert.equal(await code(api.createTag('Monkey')), 'duplicate');
+  assert.equal(validateTagName(tags, '  ANIMAL and rodent '), TAG_MESSAGES.nameDuplicate);
+  assert.equal(await code(api.createTag('Animal And Rodent')), 'duplicate');
   const before = api.getSnapshot().tags.length;
-  const result = await api.addEventTag(SEED_EVENTS.person, 'Monkey');
+  const result = await api.addEventTag(SEED_EVENTS.person, 'animal and rodent');
   assert.equal(result.created, false);
-  assert.equal(result.tag.name, 'monkey');
+  assert.equal(result.tag.name, 'Animal and rodent');
   assert.equal(api.getSnapshot().tags.length, before);
 });
 
 test('suggestions: up to 8 active tags containing the text, ignoring case', () => {
   const { api } = fresh();
   assert.equal(api.suggestTags('').length, TAG_CFG.suggestionLimit);
-  assert.deepEqual(api.suggestTags('MON').map((tag) => tag.name), ['monkey', 'monkeys']);
+  assert.deepEqual(api.suggestTags('AN').map((tag) => tag.name), ['Animal and rodent', 'animal nest', 'pole lean', 'Theft and vandalism', 'vandalism']);
   assert.ok(!api.suggestTags('cctv').length, 'inactive tag suggested');
 });
 
 test('rename reaches every event at once and the history keeps the old name', async () => {
   const { api } = fresh();
-  const monkey = byName(api, 'monkey');
+  const monkey = byName(api, 'Animal and rodent');
   await api.renameTag(monkey.id, 'macaque');
   assert.equal(api.getTag(api.listEventTags(SEED_EVENTS.monkey)[0].tagId)?.name, 'macaque');
   const entry = api.listAudit({ tagId: monkey.id }).find((item) => item.action === 'tag.renamed')!;
-  assert.deepEqual([entry.before, entry.after], ['monkey', 'macaque']);
+  assert.deepEqual([entry.before, entry.after], ['Animal and rodent', 'macaque']);
 });
 
 test('merge: no duplicates, one entry per event under one mergeId, catalog entry counts events', async () => {
   const { api } = fresh();
-  const monkey = byName(api, 'monkey');
+  const monkey = byName(api, 'Animal and rodent');
   const monkeys = byName(api, 'monkeys');
   const both = SEED_EVENTS.mergeCandidate;
   const result = await api.mergeTags([monkeys.id, monkey.id], monkey.id);
@@ -142,25 +142,25 @@ test('merge: no duplicates, one entry per event under one mergeId, catalog entry
   const entries = api.getSnapshot().audit.filter((entry) => entry.mergeId === result.mergeId);
   assert.equal(entries.filter((entry) => entry.eventId).length, result.events);
   assert.equal(entries.find((entry) => !entry.eventId)?.events, result.events);
-  assert.equal(describeTag(api.getSnapshot(), monkeys.id), 'monkeys, merged into monkey');
+  assert.equal(describeTag(api.getSnapshot(), monkeys.id), 'monkeys, merged into Animal and rodent');
 });
 
 test('deactivate hides from suggestions, events keep it, reactivate brings it back', async () => {
   const { api } = fresh();
-  const theft = byName(api, 'theft');
+  const theft = byName(api, 'Theft and vandalism');
   await api.setTagStatus(theft.id, 'Inactive');
   assert.equal(api.suggestTags('theft').length, 0);
   assert.ok(api.listEventTags(SEED_EVENTS.theft).some((link) => link.tagId === theft.id));
-  assert.equal(await code(api.addEventTag(SEED_EVENTS.person, 'theft')), 'deactivated');
+  assert.equal(await code(api.addEventTag(SEED_EVENTS.person, 'Theft and vandalism')), 'deactivated');
   await api.setTagStatus(theft.id, 'Active');
   assert.equal(api.suggestTags('theft').length, 1);
 });
 
 test('delete: blocked in use with the count, unused tag becomes a tombstone', async () => {
   const { api } = fresh();
-  const monkey = byName(api, 'monkey');
+  const monkey = byName(api, 'Animal and rodent');
   const events = api.getTagUsage(monkey.id).events;
-  await assert.rejects(api.deleteTag(monkey.id), { message: inUseMessage('monkey', events) });
+  await assert.rejects(api.deleteTag(monkey.id), { message: inUseMessage('Animal and rodent', events) });
   const unused = await api.createTag('spare');
   assert.deepEqual(await api.deleteTag(unused.id), { removedFrom: 0 });
   assert.equal(api.getTag(unused.id)?.status, 'Deleted');
@@ -212,7 +212,7 @@ test('delete in use with the "remove" rule takes the tag off every event first',
   config.deleteInUseBehavior = 'remove';
   try {
     const { api } = fresh();
-    const monkey = byName(api, 'monkey');
+    const monkey = byName(api, 'Animal and rodent');
     const events = api.getTaggedEventIds([monkey.id]);
     const result = await api.deleteTag(monkey.id);
     assert.equal(result.removedFrom, events.length);

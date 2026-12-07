@@ -1,6 +1,11 @@
 import React, { useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Download, RefreshCw } from 'lucide-react';
+import { ChevronRight, Download, Plus, RefreshCw } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useAppContext } from '@/contexts/AppContext';
+import { getRoleFromAccountLabel } from '@/lib/permissions';
+import { canCreateManualEvent } from '@/features/manualEvents/rules';
+import { manualEventsStore } from '@/features/manualEvents/store';
 import { Button } from '@/components/ui/button';
 import { useEvents } from '@/contexts/EventsContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -30,6 +35,10 @@ export const InboxHeader: React.FC<InboxHeaderProps> = ({ filteredEvents }) => {
   const connection = useEventConnection();
   const { isTablet } = useUiMode();
   const button = cn('gap-1.5 font-medium', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs');
+  const navigate = useNavigate();
+  const { accountLabel } = useAppContext();
+  // Only events.create_manual sees Create event (TFV 358 AC 1, AC 2).
+  const canCreate = canCreateManualEvent(getRoleFromAccountLabel(accountLabel)) && manualEventsStore.available;
 
   const handleRefresh = useCallback(() => {
     try {
@@ -82,6 +91,12 @@ export const InboxHeader: React.FC<InboxHeaderProps> = ({ filteredEvents }) => {
             <Download className="size-3.5 text-muted-foreground" />
             <span>Export</span>
           </Button>
+          {canCreate && (
+            <Button size="sm" onClick={() => navigate('/events/new')} className={cn(button, 'font-semibold')}>
+              <Plus className="size-3.5" />
+              <span>Create event</span>
+            </Button>
+          )}
         </div>
       </div>
       <p className="text-xs text-muted-foreground">

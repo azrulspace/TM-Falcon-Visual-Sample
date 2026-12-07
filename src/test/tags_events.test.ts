@@ -20,13 +20,13 @@ test('FR 1 to 4: suggestions, add existing, create new, existing name in any cas
   assert.equal(created.tag.source, 'User created');
   assert.ok(api.suggestTags('ladd').some((tag) => tag.name === 'ladder'));
   const count = api.getSnapshot().tags.length;
-  await api.addEventTag(free, 'MONKEY');
+  await api.addEventTag(free, 'ANIMAL AND RODENT');
   assert.equal(api.getSnapshot().tags.length, count);
 });
 
 test('FR 5, 9 and 10: duplicate, limit and deactivated tag add nothing', async () => {
   const api = make();
-  await assert.rejects(api.addEventTag(SEED_EVENTS.monkey, 'Monkey'), { message: 'monkey is already on this event.' });
+  await assert.rejects(api.addEventTag(SEED_EVENTS.monkey, 'animal and rodent'), { message: 'Animal and rodent is already on this event.' });
   await api.addEventTag(SEED_EVENTS.nearLimit, 'loose cover');
   await assert.rejects(api.addEventTag(SEED_EVENTS.nearLimit, 'monkeys'), { message: TAG_MESSAGES.eventLimit });
   await assert.rejects(api.addEventTag(free, 'cctv PRESENT'), { message: TAG_MESSAGES.deactivated });
@@ -54,7 +54,7 @@ test('FR 11: event history reads added, removed, renamed and merged lines', asyn
   const doc = api.getSnapshot();
   const lines = filterAudit(doc, { eventId: free }).map((entry) => describeAudit(doc, entry));
   assert.ok(lines.includes('Tag removed: macaque'), lines.join(' | '));
-  assert.ok(lines.includes('monkeys, merged into monkey'), lines.join(' | '));
+  assert.ok(lines.includes('monkeys, merged into Animal and rodent'), lines.join(' | '));
   assert.ok(lines.includes('Tag added: monkeys, merged into macaque'), lines.join(' | '));
 });
 
@@ -82,5 +82,5 @@ test('TFV 334 FR 13: event history keeps rename and merge lines readable, also a
   const lines = filterAudit(doc, { eventId: free }).map((entry) => describeAudit(doc, entry));
   assert.ok(lines.includes('Tag renamed from drone to quadcopter'), lines.join(' | '));
   assert.ok(lines.includes('Tag removed: quadcopter'), lines.join(' | '));
-  assert.ok(lines.includes('monkeys, merged into monkey'), lines.join(' | '));
+  assert.ok(lines.includes('monkeys, merged into Animal and rodent'), lines.join(' | '));
 });

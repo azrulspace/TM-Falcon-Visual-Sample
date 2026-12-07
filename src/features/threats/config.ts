@@ -31,6 +31,16 @@ export const THREATS: readonly ThreatDefinition[] = [
 
 export const THREAT_IDS: readonly ThreatId[] = THREATS.map((threat) => threat.id);
 
+/**
+ * The fixed event tag of each threat (TFV 333 starting list). A camera event takes its threat from
+ * its device; a manual event, which has no device, takes it from its first tag (TFV 358).
+ */
+export const THREAT_TAG_IDS: Readonly<Record<ThreatId, string>> = {
+  animal: 'tag_monkey',
+  construction: 'tag_construction',
+  theft: 'tag_theft',
+};
+
 /** Objects per detector group, as the device Detection tab lists them. */
 export const DETECTION_GROUP_OBJECTS: Readonly<Record<string, readonly string[]>> = {
   Animal: ['monkey', 'bird', 'cat', 'dog', 'squirrel', 'rat', 'snake'],

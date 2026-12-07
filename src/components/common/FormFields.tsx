@@ -61,7 +61,7 @@ export function TextField({
   disabled?: boolean;
   autoFocus?: boolean;
   inputMode?: 'decimal' | 'text' | 'numeric';
-  type?: 'text' | 'date';
+  type?: 'text' | 'date' | 'datetime-local';
   max?: string;
 }) {
   const id = useId();

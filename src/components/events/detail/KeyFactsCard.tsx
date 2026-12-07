@@ -17,6 +17,8 @@ import type { FalconEvent } from '@/data/events';
 import type { EventDetailViewModel } from '@/types/eventDetail';
 
 export interface KeyFactsCardProps {
+  /** Set for a manual event: who created it and when. */
+  manual?: { createdBy: string; createdAt: string } | null;
   event: FalconEvent | EventDetailViewModel;
   onOpenCreateCase: () => void;
   onOpenAssign?: () => void;
@@ -33,6 +35,7 @@ const ANALYSTS = [
 export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
   event,
   onOpenCreateCase,
+  manual = null,
 }) => {
   const { assignEvent } = useEvents();
   const { addToast } = useToast();
@@ -48,7 +51,8 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
   const capturedRaw = vm.capturedAt || vm.captured || (event as FalconEvent).captured;
   const capturedFormatted = capturedRaw ? `${formatEventDate(capturedRaw)} MYT` : EMPTY_VALUE;
 
-  const ingestedRaw = vm.ingestedAt || vm.receivedAt || (event as FalconEvent).receivedAt || null;
+  // A manual event shows when it was reported (TFV 358); a camera event when it was ingested.
+  const ingestedRaw = manual ? vm.receivedAt || (event as FalconEvent).receivedAt || null : vm.ingestedAt || vm.receivedAt || (event as FalconEvent).receivedAt || null;
   const ingestedFormatted = ingestedRaw ? `${formatEventDate(ingestedRaw)} MYT` : null;
   const capturedRelative = vm.capturedRelative || (capturedRaw ? formatRelativeTime(capturedRaw) : '');
   const ingestedRelative = vm.ingestedRelative || (ingestedRaw ? formatRelativeTime(ingestedRaw) : null);
@@ -95,11 +99,25 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
 
       {/* 2. Facts Rows (44px min-height, 1px divider) */}
       <div className="px-5 py-2 flex flex-col text-xs font-sans">
-        {/* Source Device */}
+        {/* Source Device (a manual event has none, TFV 358) */}
         <div className="flex items-center justify-between gap-3 min-h-[44px] py-2 border-b border-border">
           <span className="text-xs text-muted-foreground font-normal shrink-0">Source device</span>
-          <DeviceChip deviceId={deviceId} status={deviceStatus} />
+          {manual ? <span className="text-xs text-muted-foreground">No device (manual event)</span> : <DeviceChip deviceId={deviceId} status={deviceStatus} />}
         </div>
+
+        {/* Creator of a manual event (FR 12, AC 9) */}
+        {manual && (
+          <>
+            <div className="flex items-center justify-between gap-3 min-h-[44px] py-2 border-b border-border">
+              <span className="text-xs text-muted-foreground font-normal shrink-0">Created by</span>
+              <span className="text-xs font-medium text-foreground">{manual.createdBy}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3 min-h-[44px] py-2 border-b border-border">
+              <span className="text-xs text-muted-foreground font-normal shrink-0">Created</span>
+              <span className="text-xs font-medium text-foreground tabular-nums">{manual.createdAt ? `${formatEventDate(manual.createdAt)} MYT` : EMPTY_VALUE}</span>
+            </div>
+          </>
+        )}
 
         {/* Affected Asset — ONLY rendered if data supplies it */}
         {assetId && (
@@ -141,7 +159,7 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
 
         {/* Captured Timestamp */}
         <div className="flex items-center justify-between gap-3 min-h-[44px] py-2 border-b border-border last:border-b-0">
-          <span className="text-xs text-muted-foreground font-normal shrink-0">Captured</span>
+          <span className="text-xs text-muted-foreground font-normal shrink-0">{manual ? 'Happened' : 'Captured'}</span>
           <div className="flex flex-wrap items-center justify-end gap-1.5 text-right font-sans">
             <span className="text-xs font-medium text-foreground tabular-nums">
               {capturedFormatted}
@@ -156,7 +174,7 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
         {/* Ingested Timestamp */}
         {ingestedFormatted && (
           <div className="flex items-center justify-between gap-3 min-h-[44px] py-2 border-b border-border last:border-b-0">
-            <span className="text-xs text-muted-foreground font-normal shrink-0">Ingested</span>
+            <span className="text-xs text-muted-foreground font-normal shrink-0">{manual ? 'Reported' : 'Ingested'}</span>
             <div className="flex flex-wrap items-center justify-end gap-1.5 text-right font-sans">
               <span className="text-xs font-medium text-foreground tabular-nums">
                 {ingestedFormatted}

@@ -10,6 +10,11 @@ import {
 import { Link } from 'react-router-dom';
 import { formatId } from '@/lib/utils';
 import { useOverview } from '@/contexts/OverviewContext';
+import { useEvents } from '@/contexts/EventsContext';
+import { useAppContext } from '@/contexts/AppContext';
+import { PriorityBadge } from '@/components/common/PriorityBadge';
+import { getRoleFromAccountLabel } from '@/lib/permissions';
+import { canThreat } from '@/features/threats/rules';
 import {
   stagingAttentionEvents,
   stagingCases,
@@ -32,6 +37,14 @@ export const NeedsAttentionPanel: React.FC<NeedsAttentionPanelProps> = ({ onClos
     setSummaryFilter,
     bellBadgeCount,
   } = useOverview();
+
+  // Manual events not acknowledged and without a case need attention too (TFV 358 FR 10).
+  const { events: liveEvents } = useEvents();
+  const { accountLabel } = useAppContext();
+  const manualAttention = useMemo(() => {
+    const role = getRoleFromAccountLabel(accountLabel);
+    return liveEvents.filter((event) => event.origin === 'manual' && event.state === 'New' && !event.caseId && (!event.threatId || canThreat(role, event.threatId, 'events.view')));
+  }, [liveEvents, accountLabel]);
 
   // Filter mode determination
   const isFiltered = summaryFilter !== null;
@@ -246,7 +259,32 @@ export const NeedsAttentionPanel: React.FC<NeedsAttentionPanelProps> = ({ onClos
               <p className="text-[11px]">{getEmptyStateText()}</p>
             </div>
           ) : (
-            stagingAttentionEvents.map((evt) => {
+            <>
+            {manualAttention.length > 0 && (
+              <div className="flex flex-col gap-1.5" aria-label="Manual events">
+                <p className="px-0.5 text-xs font-semibold text-muted-foreground">Manual events ({manualAttention.length})</p>
+                {manualAttention.map((event) => (
+                  <Link
+                    key={event.id}
+                    to={`/events/${event.uuid ?? event.id}`}
+                    className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-2.5 transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="rounded border border-primary/40 bg-primary/10 px-1.5 text-xs font-semibold text-primary">Manual</span>
+                        <span className="truncate font-mono text-xs font-bold text-foreground">{event.id}</span>
+                      </span>
+                      <span className="shrink-0 font-mono text-xs text-muted-foreground">{formatOverviewRelativeMYT(event.captured)}</span>
+                    </span>
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs text-muted-foreground">{event.type}</span>
+                      <PriorityBadge priority={event.priority} size="sm" />
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+            {stagingAttentionEvents.map((evt) => {
               const isSelected =
                 (selectedEntity && selectedEntity.id === evt.id) ||
                 (selectedId && formatId(selectedId) === evt.id);
@@ -293,7 +331,8 @@ export const NeedsAttentionPanel: React.FC<NeedsAttentionPanelProps> = ({ onClos
                   </div>
                 </div>
               );
-            })
+            })}
+            </>
           )
         )}
 

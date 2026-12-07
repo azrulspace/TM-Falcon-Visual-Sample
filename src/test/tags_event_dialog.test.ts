@@ -53,7 +53,7 @@ test('search matches the id or the type and ignores spacing', () => {
 
 test('merged and deleted tags cannot open the dialog, inactive tags can', async () => {
   const api = newApi();
-  const [monkey, monkeys, theft] = ['monkey', 'monkeys', 'theft'].map((name) => api.listTags().items.find((row) => row.name === name)!);
+  const [monkey, monkeys, theft] = ['Animal and rodent', 'monkeys', 'Theft and vandalism'].map((name) => api.listTags().items.find((row) => row.name === name)!);
   await api.mergeTags([monkey.id, monkeys.id], monkey.id);
   await api.setTagStatus(theft.id, 'Inactive');
   const unused = await api.createTag('dialog check');

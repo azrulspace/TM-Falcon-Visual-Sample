@@ -74,7 +74,7 @@ const ROWS: Row[] = [
       expect(count === expected && count > 0, `expected ${expected}, got ${count}`);
       expect(world.factory().getSiteUsage(DEFAULT_SITE_ID).taggedEvents === 0, 'without a tag layer the count must be zero');
       const untagged = events.find((event) => event.siteId === DEFAULT_SITE_ID && !tagged.has(event.id))!;
-      await world.tags.addEventTag(untagged.id, 'monkey');
+      await world.tags.addEventTag(untagged.id, 'Animal and rodent');
       expect(world.sites.getSiteUsage(DEFAULT_SITE_ID).taggedEvents === count + 1, 'a new tag link did not raise the count');
       const listed = filterEvents(events, { siteId: DEFAULT_SITE_ID, tagEventIds: [...eventIdsWithTags(world.tags.getSnapshot())] });
       expect(listed.length === count + 1, `the inbox link lists ${listed.length} events`);

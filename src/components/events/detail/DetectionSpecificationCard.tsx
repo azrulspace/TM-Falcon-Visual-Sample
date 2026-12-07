@@ -9,9 +9,12 @@ import type { EventDetailViewModel } from '@/types/eventDetail';
 
 export interface DetectionSpecificationCardProps {
   event: FalconEvent | EventDetailViewModel;
+  /** Set for a manual event (TFV 358): its description, and no detector result. */
+  manualDescription?: string;
 }
 
-export const DetectionSpecificationCard: React.FC<DetectionSpecificationCardProps> = ({ event }) => {
+export const DetectionSpecificationCard: React.FC<DetectionSpecificationCardProps> = ({ event, manualDescription }) => {
+  const manual = manualDescription !== undefined;
   const vm = event as EventDetailViewModel;
   const activityType = event.type || EMPTY_VALUE;
   const detectionRule = vm.detectionRule || (event as FalconEvent).detection || EMPTY_VALUE;
@@ -56,29 +59,29 @@ export const DetectionSpecificationCard: React.FC<DetectionSpecificationCardProp
 
           {/* R6: Shared Note callout */}
           <InlineNote variant="info" title="Note">
-            A detection is not proof of damage.
+            {manual ? 'A report is not proof of damage. It was not seen by a camera.' : 'A detection is not proof of damage.'}
           </InlineNote>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
             <div className="flex flex-col gap-1 pb-3 border-b border-border">
-              <span className="text-xs text-muted-foreground">Type</span>
+              <span className="text-xs text-muted-foreground">{manual ? 'Activity' : 'Type'}</span>
               <span className="text-xs font-semibold text-foreground">{activityType}</span>
             </div>
 
             <div className="flex flex-col gap-1 pb-3 border-b border-border">
-              <span className="text-xs text-muted-foreground">Detection</span>
+              <span className="text-xs text-muted-foreground">{manual ? 'Source' : 'Detection'}</span>
               <span className="text-xs font-mono text-foreground">{detectionRule}</span>
             </div>
 
             <div className="flex flex-col gap-1 pb-3 border-b border-border">
-              <span className="text-xs text-muted-foreground">Captured</span>
+              <span className="text-xs text-muted-foreground">{manual ? 'Happened' : 'Captured'}</span>
               <span className="text-xs font-medium text-foreground tabular-nums">
                 {capturedFormatted}
               </span>
             </div>
 
             <div className="flex flex-col gap-1 pb-3 border-b border-border">
-              <span className="text-xs text-muted-foreground">Received</span>
+              <span className="text-xs text-muted-foreground">{manual ? 'Reported' : 'Received'}</span>
               <span className="text-xs font-medium text-foreground tabular-nums">
                 {receivedFormatted}
               </span>
@@ -96,9 +99,17 @@ export const DetectionSpecificationCard: React.FC<DetectionSpecificationCardProp
                 {observed}
               </span>
             </div>
+            {manual && (
+              <div className="flex flex-col gap-1 md:col-span-2">
+                <span className="text-xs text-muted-foreground">Description</span>
+                <span className="whitespace-pre-wrap break-words text-xs text-foreground">{manualDescription || EMPTY_VALUE}</span>
+              </div>
+            )}
           </div>
         </div>
 
+        {!manual && (
+        <>
         {/* 1px divider between Event details and Detector result */}
         <div className="border-t border-border" />
 
@@ -204,6 +215,8 @@ export const DetectionSpecificationCard: React.FC<DetectionSpecificationCardProp
             </div>
           )}
         </div>
+        </>
+        )}
       </div>
     </section>
   );

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  ClipboardList,
   Eye,
   ArrowUpDown,
   ArrowUp,
@@ -392,17 +393,18 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                         <div
                           onClick={(e) => {
                             e.stopPropagation();
-                            onOpenLightbox?.(event);
+                            if (event.snapshots[0]) onOpenLightbox?.(event);
                           }}
                           className="w-16 h-11 rounded-[6px] overflow-hidden bg-muted border border-border shrink-0 relative group-hover:border-primary/50 transition-colors cursor-zoom-in"
                           title="Click snapshot to preview in lightbox"
                         >
-                          <img
-                            src={event.snapshots[0]}
-                            alt={event.id}
-                            className="w-full h-full object-cover"
-                            loading="lazy"
-                          />
+                          {event.snapshots[0] ? (
+                            <img src={event.snapshots[0]} alt={event.id} className="w-full h-full object-cover" loading="lazy" />
+                          ) : (
+                            <span className="flex h-full w-full items-center justify-center text-muted-foreground" aria-label="No photo">
+                              <ClipboardList className="size-4" strokeWidth={1.5} />
+                            </span>
+                          )}
                           <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
                           {(event as any).clipStatus === 'ready' && (
                             <div className="absolute bottom-1 right-1 bg-black/75 backdrop-blur-xs p-0.5 rounded text-emerald-400 border border-emerald-500/30" title="Recorded clip available">
@@ -424,7 +426,11 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                             >
                               {formatId(event.id)}
                             </span>
-                            <Camera className="size-3 text-muted-foreground shrink-0 opacity-70" />
+                            {event.origin === 'manual' ? (
+                              <span className="rounded border border-primary/40 bg-primary/10 px-1 text-[10px] font-semibold text-primary">Manual</span>
+                            ) : (
+                              <Camera className="size-3 text-muted-foreground shrink-0 opacity-70" />
+                            )}
                           </div>
                           <span className="text-[11px] text-muted-foreground truncate">{event.detection}</span>
                         </div>
@@ -713,17 +719,18 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
               <div
                 onClick={(e) => {
                   e.stopPropagation();
-                  onOpenLightbox?.(event);
+                  if (event.snapshots[0]) onOpenLightbox?.(event);
                 }}
                 className="w-16 h-11 rounded-[6px] overflow-hidden bg-slate-900 border border-border/80 shrink-0 relative cursor-zoom-in"
                 title="Click snapshot to preview in lightbox"
               >
-                <img
-                  src={event.snapshots[0]}
-                  alt={event.id}
-                  className="w-full h-full object-cover"
-                  loading="lazy"
-                />
+                {event.snapshots[0] ? (
+                  <img src={event.snapshots[0]} alt={event.id} className="w-full h-full object-cover" loading="lazy" />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center text-muted-foreground" aria-label="No photo">
+                    <ClipboardList className="size-4" strokeWidth={1.5} />
+                  </span>
+                )}
                 {(event as any).clipStatus === 'ready' && (
                   <div className="absolute bottom-1 right-1 bg-black/75 backdrop-blur-xs p-0.5 rounded text-emerald-400 border border-emerald-500/30" title="Recorded clip available">
                     <Film className="size-2.5 fill-emerald-400/20" />
@@ -744,7 +751,11 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                     >
                       {formatId(event.id)}
                     </span>
-                    <Camera className="size-3 text-muted-foreground shrink-0 opacity-70" />
+                    {event.origin === 'manual' ? (
+                              <span className="rounded border border-primary/40 bg-primary/10 px-1 text-[10px] font-semibold text-primary">Manual</span>
+                            ) : (
+                              <Camera className="size-3 text-muted-foreground shrink-0 opacity-70" />
+                            )}
                   </div>
 
                   <div className="flex items-center gap-1.5">

@@ -27,8 +27,15 @@ export const SEED_EVENTS = {
   dismissed: firstWithState('Resolved', 21),
 } as const;
 
-/** The starting list (TFV 334). */
-const STARTING_LIST = ['monkey', 'theft', 'construction'];
+/**
+ * The starting list (TFV 334): the three fixed event tags, one per threat (TFV 333, TFV 357, TFV 358).
+ * Ids stay stable; the names follow the threat names.
+ */
+const STARTING_LIST = [
+  { id: 'tag_monkey', name: 'Animal and rodent' },
+  { id: 'tag_theft', name: 'Theft and vandalism' },
+  { id: 'tag_construction', name: 'Construction' },
+];
 
 /** Tags users typed on events. Together with the starting list they give 22 active tags. */
 const USER_CREATED = [
@@ -65,13 +72,13 @@ export function buildSeed(now: Date = new Date()): TagsDocument {
     return date.toISOString();
   };
   const tags: Tag[] = [];
-  const makeTag = (name: string, source: TagSource, status: TagStatus, createdBy: string, daysAgo: number) => {
+  const makeTag = (name: string, source: TagSource, status: TagStatus, createdBy: string, daysAgo: number, id = idOf(name)) => {
     const createdAt = at(daysAgo, 8, 30);
-    tags.push({ id: idOf(name), name, nameKey: tagNameKey(name), source, status, createdAt, createdBy, updatedAt: createdAt, updatedBy: createdBy });
-    return idOf(name);
+    tags.push({ id, name, nameKey: tagNameKey(name), source, status, createdAt, createdBy, updatedAt: createdAt, updatedBy: createdBy });
+    return id;
   };
 
-  STARTING_LIST.forEach((name) => makeTag(name, 'Starting list', 'Active', 'System', 60));
+  STARTING_LIST.forEach((tag) => makeTag(tag.name, 'Starting list', 'Active', 'System', 60, tag.id));
   USER_CREATED.forEach((name, i) => makeTag(name, 'User created', 'Active', [AISHA, DANIEL, PRIYA, ADMIN][i % 4], 40 - i));
   // CCTV present was deactivated after it was put on events.
   const cctv = makeTag('CCTV present', 'Starting list', 'Active', 'System', 60);
@@ -81,7 +88,7 @@ export function buildSeed(now: Date = new Date()): TagsDocument {
   cctvTag.updatedBy = ADMIN;
   // Merge candidate: a free text duplicate of monkey.
   const monkeys = makeTag('monkeys', 'User created', 'Active', PRIYA, 5);
-  const [monkey, theft, construction] = STARTING_LIST.map(idOf);
+  const [monkey, theft, construction] = STARTING_LIST.map((tag) => tag.id);
   const [person, drone] = ['person', 'drone'].map(idOf);
 
   const eventLinks: EventTagLink[] = [];

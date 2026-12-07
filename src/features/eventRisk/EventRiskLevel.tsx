@@ -7,7 +7,7 @@ import type { FalconEvent } from '@/data/events';
 import { aiLevelOf, effectivePriority } from '@/data/eventSelectors';
 import { aiLabel, levelText, showsAiBeside } from './rules';
 
-type RiskEvent = Pick<FalconEvent, 'priority' | 'aiRated' | 'riskAck' | 'riskLevel' | 'ai'>;
+type RiskEvent = Pick<FalconEvent, 'priority' | 'aiRated' | 'riskAck' | 'riskLevel' | 'ai'> & Partial<Pick<FalconEvent, 'origin'>>;
 
 /**
  * The risk level of an event wherever it shows (TFV 342 FR 8): the acknowledged level, with the
@@ -32,6 +32,7 @@ export function EventRiskLevel({
   const level = effectivePriority(event);
   const ack = event.riskAck;
   const beside = showsAiBeside(ai, ack);
+  const source = event.origin === 'manual' ? 'manual' : 'ai';
   if (!level && empty === 'placeholder') {
     return (
       <span className="font-mono text-xs text-muted-foreground" aria-label="Not rated">
@@ -40,7 +41,7 @@ export function EventRiskLevel({
     );
   }
   const body = (
-    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap', className)} aria-label={`Risk level ${levelText(ai, ack)}`}>
+    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap', className)} aria-label={`Risk level ${levelText(ai, ack, source)}`}>
       {level ? (
         <PriorityBadge priority={level} size={size} />
       ) : (
@@ -48,7 +49,7 @@ export function EventRiskLevel({
           Not rated
         </Badge>
       )}
-      {beside && <span className="text-xs text-muted-foreground">({aiLabel(ai)})</span>}
+      {beside && <span className="text-xs text-muted-foreground">({aiLabel(ai, source)})</span>}
     </span>
   );
   const summary = showSummary ? event.ai?.summary : null;
@@ -59,7 +60,7 @@ export function EventRiskLevel({
       <TooltipContent className="max-w-72 text-xs">
         <span className="flex flex-col gap-1">
           {summary && <span>{summary}</span>}
-          {beside && ack?.level && <span>{`${aiLabel(ai)}, acknowledged as ${ack.level}`}</span>}
+          {beside && ack?.level && <span>{`${aiLabel(ai, source)}, acknowledged as ${ack.level}`}</span>}
           {ack && (
             <span className={summary ? 'opacity-80' : undefined}>
               Set at acknowledge by {ack.by}, {formatAbsoluteMYT(ack.at)}.{ack.reason ? ` Reason: ${ack.reason}` : ''}

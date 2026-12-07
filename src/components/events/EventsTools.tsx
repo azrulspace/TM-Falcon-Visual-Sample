@@ -7,6 +7,7 @@ import { EVENTS_CFG, type EventConnectionState, type EventSeedProfile } from '@/
 import { runEventChecks, type EventCheck } from '@/data/eventChecks';
 import { runEventDetailChecks } from '@/data/eventDetailChecks';
 import { runThreatChecks } from '@/features/threats/threatChecks';
+import { runAllManualEventChecks } from '@/features/manualEvents/manualEventChecks';
 import { EVENT_RISK_STORAGE_KEY } from '@/features/eventRisk/config';
 import { setEventConnection, useEventConnection } from '@/hooks/useEventConnection';
 import { cn } from '@/lib/utils';
@@ -16,7 +17,7 @@ const field = 'mt-1 h-9 w-full rounded-md border border-border bg-background px-
 interface CheckSet {
   id: string;
   button: string;
-  run: () => EventCheck[];
+  run: () => EventCheck[] | Promise<EventCheck[]>;
 }
 
 /** Check sets run from Prototype tools: inbox (E1) and event detail (E2). */
@@ -24,6 +25,7 @@ export const EVENT_CHECK_SETS: CheckSet[] = [
   { id: 'inbox', button: 'Run event checks', run: () => runEventChecks() },
   { id: 'detail', button: 'Run event detail checks', run: () => runEventDetailChecks() },
   { id: 'threats', button: 'Run threat checks', run: () => runThreatChecks() },
+  { id: 'manual', button: 'Run manual event checks', run: () => runAllManualEventChecks() },
 ];
 
 /** Events entries of Prototype tools (E1): seed profile, connection state and the event checks. */
@@ -72,7 +74,10 @@ export function EventsTools() {
         const failed = rows?.filter((row) => !row.pass).length ?? 0;
         return (
           <div key={set.id} className="space-y-2">
-            <Button size="sm" className="h-8 px-3 text-xs" onClick={() => setResults((prev) => ({ ...prev, [set.id]: set.run() }))}>
+            <Button size="sm" className="h-8 px-3 text-xs" onClick={async () => {
+                const rows = await set.run();
+                setResults((prev) => ({ ...prev, [set.id]: rows }));
+              }}>
               {set.button}
             </Button>
             {rows && (

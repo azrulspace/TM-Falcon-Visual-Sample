@@ -12,7 +12,7 @@ import { formatEventDate } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { useUiMode } from '@/hooks/useUiMode';
 
-type RiskEvent = Pick<FalconEvent, 'ai' | 'riskAck' | 'riskLevel' | 'priority' | 'aiRated' | 'state'>;
+type RiskEvent = Pick<FalconEvent, 'ai' | 'riskAck' | 'riskLevel' | 'priority' | 'aiRated' | 'state'> & Partial<Pick<FalconEvent, 'origin' | 'createdBy'>>;
 
 export interface RiskAssessmentCardProps {
   event: RiskEvent;
@@ -48,7 +48,8 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({ event, c
   const ack = event.riskAck;
   const aiLevel = aiLevelOf(event);
   const ackWithLevel = Boolean(ack?.level);
-  if (!model && !ackWithLevel) return null;
+  const manual = event.origin === 'manual';
+  if (!model && !ackWithLevel && !manual) return null;
 
   const differs = ackWithLevel && showsAiBeside(aiLevel, ack);
   const beforeAcknowledge = event.state === 'New' && !ack;
@@ -58,7 +59,7 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({ event, c
 
   const note = beforeAcknowledge ? (
     <>
-      AI ratings can be wrong. You can set the risk level when you acknowledge this event.
+      {manual ? 'You can change the risk level when you acknowledge this event.' : 'AI ratings can be wrong. You can set the risk level when you acknowledge this event.'}
       {canAcknowledge && onAcknowledge && (
         <>
           {' '}
@@ -70,7 +71,7 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({ event, c
     </>
   ) : differs && ack ? (
     <>
-      Acknowledged as {levelText(aiLevel, ack)} by {ack.by}, {formatEventDate(ack.at)} MYT.
+      Acknowledged as {levelText(aiLevel, ack, manual ? 'manual' : 'ai')} by {ack.by}, {formatEventDate(ack.at)} MYT.
       {ack.reason ? ` Reason: ${ack.reason}` : ''}
     </>
   ) : null;
@@ -83,6 +84,11 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({ event, c
           <h2 id="risk-assessment-heading" className="text-sm font-semibold text-foreground">
             Risk assessment
           </h2>
+          {manual && (
+            <span data-testid="risk-state-chip" className="inline-flex h-6 items-center rounded-md border border-border bg-muted px-2 text-xs font-medium text-muted-foreground">
+              Manual
+            </span>
+          )}
           {model && (
             <span data-testid="risk-state-chip" className="inline-flex h-6 items-center rounded-md border border-border bg-muted px-2 text-xs font-medium text-muted-foreground">
               AI generated
@@ -96,6 +102,16 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({ event, c
           </Button>
         )}
       </div>
+
+      {manual && (
+        <div className="flex flex-col gap-3 p-5">
+          <div className="flex flex-wrap items-center gap-3">
+            {aiLevel && <PriorityBadge priority={aiLevel as 'High' | 'Medium' | 'Low'} size="default" />}
+            <span className="text-xs text-muted-foreground">Set at create{event.createdBy ? ` by ${event.createdBy}` : ''}</span>
+          </div>
+          <p className="text-xs text-muted-foreground">No AI assessment runs on a manual event. The level chosen at create is its level.</p>
+        </div>
+      )}
 
       {model && (
         <div className="flex flex-col gap-4 p-5">

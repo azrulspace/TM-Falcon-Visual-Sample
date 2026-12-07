@@ -69,7 +69,7 @@ function AcknowledgeForm({ event, onClose }: { event: Pick<FalconEvent, 'id' | '
         <DialogDescription>The risk level you choose is saved with the acknowledge and cannot change later.</DialogDescription>
       </DialogHeader>
       <div className="flex items-center gap-2" data-testid="ack-ai-level">
-        <span className="font-semibold text-foreground">{aiLabel(ai)}</span>
+        <span className="font-semibold text-foreground">{aiLabel(ai, (event as FalconEvent).origin === 'manual' ? 'manual' : 'ai')}</span>
         {ai && <PriorityBadge priority={ai} size="sm" />}
       </div>
       <fieldset className="space-y-1.5">

@@ -20,6 +20,7 @@ import { VendorDataDialog } from '@/components/events/dialogs/VendorDataDialog';
 import { KeyboardShortcutsDialog } from '@/components/events/dialogs/KeyboardShortcutsDialog';
 import { findEventByRouteId } from '@/data/events';
 import { AccessDenied } from '@/components/common/AccessDenied';
+import { ManualEvidenceCard } from '@/features/manualEvents/ManualEvidenceCard';
 import { canThreat } from '@/features/threats/rules';
 import { useEvents } from '@/contexts/EventsContext';
 import { useAppContext } from '@/contexts/AppContext';
@@ -66,6 +67,9 @@ export default function EventDetail() {
   }, [events, id]);
 
   const event = viewModel || rawEvent;
+  // A manual event (TFV 358): no device, no AI assessment, uploaded evidence, a creator.
+  const isManual = rawEvent?.origin === 'manual';
+  const manualFacts = isManual && rawEvent ? { createdBy: rawEvent.createdBy ?? '', createdAt: rawEvent.createdAt ?? '' } : null;
 
   // Dialog states
   const [createCaseOpen, setCreateCaseOpen] = useState(false);
@@ -378,21 +382,25 @@ export default function EventDetail() {
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Primary Column (8 cols on >=1280px) */}
           <div className="xl:col-span-8 flex flex-col gap-4 min-w-0">
-            <EvidenceViewer
-              eventId={event.id}
-              snapshots={frames}
-              capturedTimeMYT={capturedMYT}
-              channelName={channelLabel}
-              detectionRule={ruleLabel}
-              deviceIsOnline={isDeviceOnline}
-              deviceSupportsVideo={true}
-              hasPermission={true}
-              onOpenLightbox={(frameIndex) => {
-                setLightboxFrame(frameIndex);
-                setLightboxOpen(true);
-              }}
-              onWatchLive={handleWatchLive}
-            />
+            {isManual ? (
+              <ManualEvidenceCard photo={rawEvent?.manualEvidence?.photo ?? null} video={rawEvent?.manualEvidence?.video ?? null} />
+            ) : (
+              <EvidenceViewer
+                eventId={event.id}
+                snapshots={frames}
+                capturedTimeMYT={capturedMYT}
+                channelName={channelLabel}
+                detectionRule={ruleLabel}
+                deviceIsOnline={isDeviceOnline}
+                deviceSupportsVideo={true}
+                hasPermission={true}
+                onOpenLightbox={(frameIndex) => {
+                  setLightboxFrame(frameIndex);
+                  setLightboxOpen(true);
+                }}
+                onWatchLive={handleWatchLive}
+              />
+            )}
 
             {rawEvent && (
               <RiskAssessmentCard
@@ -414,6 +422,7 @@ export default function EventDetail() {
             {/* Single-column mobile/tablet inline operational context (<1280px) */}
             <div className="flex flex-col gap-4 xl:hidden">
               <KeyFactsCard
+                manual={manualFacts}
                 event={event}
                 onOpenCreateCase={() => setCreateCaseOpen(true)}
                 onOpenAssign={() => setAssignOpen(true)}
@@ -421,20 +430,21 @@ export default function EventDetail() {
               <LocationCard event={event} defaultCollapsed={isPortrait} />
             </div>
 
-            <DetectionSpecificationCard event={event} />
+            <DetectionSpecificationCard event={event} manualDescription={isManual ? rawEvent?.description ?? '' : undefined} />
 
             {/* Single-column conditional Alert history (<1280px) */}
             <div className="xl:hidden">
               <AlertHistoryCard event={event} />
             </div>
 
-            <VendorDataCard event={event} sourceEvent={rawEvent} />
+            {!isManual && <VendorDataCard event={event} sourceEvent={rawEvent} />}
           </div>
 
           {/* Right rail (>=1280px): starts at the same top edge as the left column */}
           <div className="hidden xl:flex xl:col-span-4 flex-col gap-4 self-start">
             <LocationCard event={event} defaultCollapsed={false} />
             <KeyFactsCard
+              manual={manualFacts}
               event={event}
               onOpenCreateCase={() => setCreateCaseOpen(true)}
               onOpenAssign={() => setAssignOpen(true)}

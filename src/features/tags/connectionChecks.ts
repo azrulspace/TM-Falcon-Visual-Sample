@@ -86,14 +86,14 @@ const ROWS: Row[] = [
     title: 'Rename reaches every event, the event history, the filter and Tag Management',
     run: async (fresh) => {
       const api = fresh();
-      const monkey = findByName(api, 'monkey');
-      expect(monkey, 'seed tag monkey is missing');
+      const monkey = findByName(api, 'Animal and rodent');
+      expect(monkey, 'seed tag Animal and rodent is missing');
       await api.renameTag(monkey.id, 'macaque');
       expect(api.getTaggedEventIds([monkey.id]).every((eventId) => api.listEventTags(eventId).some((link) => api.getTag(link.tagId)?.name === 'macaque')), 'an event chip shows the old name');
       expect(api.listTags('macaque').items.length === 1, 'Tag Management row shows the old name');
       const lines = api.listAudit({ eventId: SEED_EVENTS.threeTags }).map((entry) => describeAudit(api.getSnapshot(), entry));
-      expect(lines.includes('Tag renamed from monkey to macaque') && lines.includes('Tag added: macaque'), 'event history does not show the rename');
-      return 'Chips, the filter and Tag Management show macaque, and the event history reads "Tag renamed from monkey to macaque".';
+      expect(lines.includes('Tag renamed from Animal and rodent to macaque') && lines.includes('Tag added: macaque'), 'event history does not show the rename');
+      return 'Chips, the filter and Tag Management show macaque, and the event history reads "Tag renamed from Animal and rodent to macaque".';
     },
   },
   {
@@ -102,7 +102,7 @@ const ROWS: Row[] = [
     title: 'Merge moves links with no duplicates and writes one history entry per event',
     run: async (fresh) => {
       const api = fresh();
-      const monkey = findByName(api, 'monkey');
+      const monkey = findByName(api, 'Animal and rodent');
       const monkeys = findByName(api, 'monkeys');
       expect(monkey && monkeys, 'merge pair is missing from the seed');
       const union = new Set(api.getTaggedEventIds([monkey.id, monkeys.id]));
@@ -114,7 +114,7 @@ const ROWS: Row[] = [
       for (const eventId of union) expect(api.listEventTags(eventId).filter((link) => link.tagId === monkey.id).length === 1, `${eventId} shows monkey more than once or not at all`);
       expect(api.getTagUsage(monkey.id).events === union.size, 'event count does not add up');
       expect(doc.audit.filter((entry) => entry.mergeId === mergeId && entry.eventId).length === affected, 'not one entry per affected event');
-      expect(describeTag(doc, monkeys.id) === 'monkeys, merged into monkey', 'old lines do not read merged into');
+      expect(describeTag(doc, monkeys.id) === 'monkeys, merged into Animal and rodent', 'old lines do not read merged into');
       return `${union.size} events carry monkey once, ${both.length} had both, history linked by one mergeId.`;
     },
   },
@@ -124,13 +124,13 @@ const ROWS: Row[] = [
     title: 'Deactivated tag leaves suggestions, stays on events and in the filter',
     run: async (fresh) => {
       const api = fresh();
-      const theft = findByName(api, 'theft');
+      const theft = findByName(api, 'Theft and vandalism');
       expect(theft, 'seed tag theft is missing');
       await api.setTagStatus(theft.id, 'Inactive');
       expect(!api.suggestTags('theft').length, 'still suggested');
       expect(api.listEventTags(SEED_EVENTS.theft).some((link) => link.tagId === theft.id), 'removed from the event');
-      expect(api.listTags('theft').items[0]?.status === 'Inactive' && api.getTaggedEventIds([theft.id]).length > 0, 'missing from the filter');
-      const message = await rejects(api.addEventTag(SEED_EVENTS.person, 'Theft'), 'deactivated');
+      expect(api.listTags('Theft and vandalism').items[0]?.status === 'Inactive' && api.getTaggedEventIds([theft.id]).length > 0, 'missing from the filter');
+      const message = await rejects(api.addEventTag(SEED_EVENTS.person, 'Theft and vandalism'), 'deactivated');
       return `Hidden from suggestions, kept on events and in the filter, typing it shows "${message}".`;
     },
   },
@@ -153,10 +153,10 @@ const ROWS: Row[] = [
     title: 'Delete follows the rule: blocked for a used tag with the count, allowed when unused',
     run: async (fresh) => {
       const api = fresh();
-      const monkey = findByName(api, 'monkey');
-      expect(monkey, 'seed tag monkey is missing');
+      const monkey = findByName(api, 'Animal and rodent');
+      expect(monkey, 'seed tag Animal and rodent is missing');
       const message = await rejects(api.deleteTag(monkey.id), 'in_use');
-      expect(message === inUseMessage('monkey', api.getTagUsage(monkey.id).events), 'message does not name the count');
+      expect(message === inUseMessage('Animal and rodent', api.getTagUsage(monkey.id).events), 'message does not name the count');
       const unused = await api.createTag('check unused');
       await api.deleteTag(unused.id);
       expect(api.getTag(unused.id)?.status === 'Deleted' && !api.listTags('check unused').items.length, 'unused tag was not deleted');
@@ -177,7 +177,7 @@ const ROWS: Row[] = [
         const inbox = filterEvents(events, { tagEventIds: api.getTaggedEventIds(tagIds) });
         expect(inbox.length === row.eventCount, `${row.name} View all shows another number of events`);
       }
-      const monkey = findByName(api, 'monkey')!;
+      const monkey = findByName(api, 'Animal and rodent')!;
       const monkeys = findByName(api, 'monkeys')!;
       await api.mergeTags([monkey.id, monkeys.id], monkey.id);
       expect(!canViewTagEvents(api.getTag(monkeys.id)), 'a merged tag can still open the dialog');
@@ -193,8 +193,8 @@ const ROWS: Row[] = [
       const api = fresh();
       const before = api.getSnapshot();
       const keys = Object.keys(before).sort().join();
-      await api.addEventTag(SEED_EVENTS.monkey, 'theft');
-      await api.removeEventTag(SEED_EVENTS.monkey, findByName(api, 'theft')!.id);
+      await api.addEventTag(SEED_EVENTS.monkey, 'Theft and vandalism');
+      await api.removeEventTag(SEED_EVENTS.monkey, findByName(api, 'Theft and vandalism')!.id);
       const after = api.getSnapshot();
       expect(Object.keys(after).sort().join() === keys, 'the tags store holds more than tags, links and history');
       return 'The tags store only holds tags, event links and history, so it has no write path to risk levels or inbox counts.';
@@ -207,10 +207,10 @@ const ROWS: Row[] = [
     run: async (fresh) => {
       const api = fresh();
       api.setRole('Viewer', 'Viewer (sample)');
-      await rejects(api.addEventTag(SEED_EVENTS.monkey, 'theft'), 'forbidden');
+      await rejects(api.addEventTag(SEED_EVENTS.monkey, 'Theft and vandalism'), 'forbidden');
       await rejects(api.createTag('check viewer'), 'forbidden');
       api.setRole('Operator', 'Operator (sample)');
-      await api.addEventTag(SEED_EVENTS.monkey, 'theft');
+      await api.addEventTag(SEED_EVENTS.monkey, 'Theft and vandalism');
       await api.createTag('check operator');
       api.setRole('Admin', 'Admin (sample)');
       await api.createTag('check admin');
@@ -242,7 +242,7 @@ const ROWS: Row[] = [
     title: 'Tag chip popover shows the events count and, for Admin and Operator, Open in Tag Management',
     run: async (fresh) => {
       const api = fresh();
-      const tag = findByName(api, 'monkey');
+      const tag = findByName(api, 'Animal and rodent');
       expect(tag && api.getTagUsage(tag.id).events > 0, 'popover count is empty');
       return 'The popover count comes from getTagUsage.';
     },
@@ -257,7 +257,7 @@ const ROWS: Row[] = [
       const unsubscribe = api.subscribe(() => {
         calls += 1;
       });
-      await api.addEventTag(SEED_EVENTS.person, 'theft');
+      await api.addEventTag(SEED_EVENTS.person, 'Theft and vandalism');
       api.resetToSeed();
       unsubscribe();
       expect(calls >= 2, 'subscribers were not notified');
@@ -287,7 +287,7 @@ const ROWS: Row[] = [
     title: 'URL filters with unknown, merged or deleted tag ids show a notice and fall back',
     run: async (fresh) => {
       const api = fresh();
-      const monkey = findByName(api, 'monkey')!;
+      const monkey = findByName(api, 'Animal and rodent')!;
       const monkeys = findByName(api, 'monkeys')!;
       await api.mergeTags([monkeys.id], monkey.id);
       const unused = await api.createTag('check gone');
@@ -305,7 +305,7 @@ const ROWS: Row[] = [
     optional: true,
     run: async (fresh) => {
       const api = fresh();
-      expect(api.getTaggedEventIds([findByName(api, 'monkey')!.id]).length > 0, 'no events found for the tag');
+      expect(api.getTaggedEventIds([findByName(api, 'Animal and rodent')!.id]).length > 0, 'no events found for the tag');
       return 'The tag resolves to its events.';
     },
   },
@@ -317,7 +317,7 @@ const ROWS: Row[] = [
     optional: true,
     run: async (fresh) => {
       const api = fresh();
-      await api.renameTag(findByName(api, 'theft')!.id, 'copper theft');
+      await api.renameTag(findByName(api, 'Theft and vandalism')!.id, 'copper theft');
       expect(api.listEventTags(SEED_EVENTS.theft).some((link) => api.getTag(link.tagId)?.name === 'copper theft'), 'event chip shows the old name');
       expect(api.listEventTags(SEED_EVENTS.monkey).length > 0, 'source event of CAS 0007 has no tags');
       return 'Event chips resolve the current name, and the source event of the seeded case has tags.';

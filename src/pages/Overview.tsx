@@ -1,6 +1,10 @@
+import { useEvents } from '@/contexts/EventsContext';
+import { useAppContext } from '@/contexts/AppContext';
+import { getRoleFromAccountLabel } from '@/lib/permissions';
+import { canThreat } from '@/features/threats/rules';
 import { ThreatOverviewRow } from '@/features/threats/ThreatOverviewRow';
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { OverviewGisMap } from '@/components/overview/OverviewGisMap';
 import { OverviewMapPopup } from '@/components/overview/popups/OverviewMapPopup';
 import { MapLegendOverlays } from '@/components/overview/MapLegendOverlays';
@@ -125,6 +129,18 @@ export default function Overview() {
     };
   }, [activePopup?.data?.coordinates?.lat, activePopup?.data?.coordinates?.lng]);
 
+  // Manual events of the threats the role may see, as map pins (TFV 358 FR 10).
+  const { events: allEvents } = useEvents();
+  const { accountLabel } = useAppContext();
+  const navigate = useNavigate();
+  const manualPins = useMemo(() => {
+    const role = getRoleFromAccountLabel(accountLabel);
+    return allEvents
+      .filter((event) => event.origin === 'manual' && event.location && (!event.threatId || canThreat(role, event.threatId, 'events.view')))
+      .map((event) => ({ id: event.id, routeId: event.uuid ?? event.id, lat: event.location!.lat, lng: event.location!.lng, label: `Manual event ${event.id}: ${event.type}` }));
+  }, [allEvents, accountLabel]);
+  const openEvent = useCallback((routeId: string) => navigate(`/events/${routeId}`), [navigate]);
+
   return (
     <div
       className="w-full h-full min-h-0 flex flex-col relative overflow-hidden select-none font-sans bg-background text-foreground transition-colors"
@@ -152,6 +168,8 @@ export default function Overview() {
             onEmptyMapClick={handleEmptyMapClick}
             onAnchorScreenPosChange={setAnchorScreenPos}
             onContainerSizeChange={setMapContainerSize}
+            manualEvents={manualPins}
+            onOpenEvent={openEvent}
           />
         </div>
 

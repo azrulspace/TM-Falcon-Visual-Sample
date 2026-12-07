@@ -26,7 +26,15 @@ export interface EventFilterState {
   ack?: InboxAck;
   /** Reference time for the time filter. Defaults to getServerNow(). */
   now?: Date;
+  /** Event origin: camera or manual (TFV 358 FR 13). */
+  origin?: InboxOrigin;
 }
+
+export type InboxOrigin = 'camera' | 'manual';
+export const ORIGIN_OPTIONS: ReadonlyArray<{ value: InboxOrigin; label: string }> = [
+  { value: 'camera', label: 'Camera' },
+  { value: 'manual', label: 'Manual' },
+];
 
 export type InboxRisk = 'high' | 'medium' | 'low' | 'none';
 export type InboxAck = 'pending' | 'acknowledged' | 'dismissed';
@@ -66,6 +74,7 @@ export function parseInboxUrlState(params: URLSearchParams) {
     ack: pick(ACK_OPTIONS, params.get('ack')),
     time: pick(TIME_OPTIONS, params.get('time') === 'today' ? '24h' : params.get('time')),
     q: params.get('q') ?? '',
+    origin: pick(ORIGIN_OPTIONS, params.get('source')),
   };
 }
 
@@ -197,6 +206,7 @@ export function matchEvent(
 
   if (filters.risk && effectiveRiskKey(e) !== filters.risk) return false;
   if (filters.ack && ackStateOf(e) !== filters.ack) return false;
+  if (filters.origin && (e.origin ?? 'camera') !== filters.origin) return false;
 
   // 4. Case filter
   if (filters.caseFilter && filters.caseFilter !== 'all') {

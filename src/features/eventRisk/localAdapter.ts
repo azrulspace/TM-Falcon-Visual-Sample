@@ -115,7 +115,7 @@ export function createEventRiskStore(
       const error = validateAcknowledge(input.aiLevel, input.level, input.reason);
       if (error) throw new EventRiskError('validation', error);
       const reason = input.reason.trim();
-      const ack: RiskAcknowledgement = { eventId: input.eventId, aiLevel: input.aiLevel, level: input.level, ...(reason ? { reason } : {}), by: actor.name, at: now().toISOString() };
+      const ack: RiskAcknowledgement = { eventId: input.eventId, aiLevel: input.aiLevel, level: input.level, ...(reason ? { reason } : {}), ...(input.source === 'manual' ? { source: 'manual' as const } : {}), by: actor.name, at: now().toISOString() };
       set({ ...doc, revision: doc.revision + 1, acknowledgements: [...doc.acknowledgements, ack] }, true);
       return ack;
     },

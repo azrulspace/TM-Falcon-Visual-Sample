@@ -31,8 +31,12 @@ export function effectiveLevel(aiLevel: AiLevel, ack?: Pick<RiskAcknowledgement,
   return ack?.level ?? aiLevel;
 }
 
-/** "AI: High" or "AI: not rated". */
-export const aiLabel = (aiLevel: AiLevel) => `AI: ${aiLevel ?? EVENT_RISK_MESSAGES.notRated}`;
+/** Where the original level came from: the AI for camera events, the operator for manual events (TFV 358). */
+export type LevelSource = 'ai' | 'manual';
+
+/** "AI: High", "AI: not rated", or "Set at create: High" for a manual event. */
+export const aiLabel = (aiLevel: AiLevel, source: LevelSource = 'ai') =>
+  source === 'manual' ? `Set at create: ${aiLevel ?? EVENT_RISK_MESSAGES.notRated}` : `AI: ${aiLevel ?? EVENT_RISK_MESSAGES.notRated}`;
 
 /** True when the level shown differs from the AI level, so the AI level must show beside it (FR 8). */
 export function showsAiBeside(aiLevel: AiLevel, ack?: Pick<RiskAcknowledgement, 'level'> | null): boolean {
@@ -40,16 +44,17 @@ export function showsAiBeside(aiLevel: AiLevel, ack?: Pick<RiskAcknowledgement, 
 }
 
 /** "Low (AI: High)", "Medium (AI: not rated)", "High" or "Not rated". */
-export function levelText(aiLevel: AiLevel, ack?: Pick<RiskAcknowledgement, 'level'> | null): string {
+export function levelText(aiLevel: AiLevel, ack?: Pick<RiskAcknowledgement, 'level'> | null, source: LevelSource = 'ai'): string {
   const level = effectiveLevel(aiLevel, ack);
   if (!level) return 'Not rated';
-  return showsAiBeside(aiLevel, ack) ? `${level} (${aiLabel(aiLevel)})` : level;
+  return showsAiBeside(aiLevel, ack) ? `${level} (${aiLabel(aiLevel, source)})` : level;
 }
 
 /** The event history line (FR 9): "AI: High, changed to Low by Daniel Tan. Reason: ..." */
 export function historyLine(ack: RiskAcknowledgement): string {
   const reason = ack.reason?.trim() ? ` Reason: ${ack.reason.trim()}` : '';
-  if (!ack.level) return `${aiLabel(ack.aiLevel)}, acknowledged without a risk level by ${ack.by}.${reason}`;
-  if (ack.level === ack.aiLevel) return `${aiLabel(ack.aiLevel)}, kept at ${ack.level} by ${ack.by}.${reason}`;
-  return `${aiLabel(ack.aiLevel)}, changed to ${ack.level} by ${ack.by}.${reason}`;
+  const label = aiLabel(ack.aiLevel, ack.source);
+  if (!ack.level) return `${label}, acknowledged without a risk level by ${ack.by}.${reason}`;
+  if (ack.level === ack.aiLevel) return `${label}, kept at ${ack.level} by ${ack.by}.${reason}`;
+  return `${label}, changed to ${ack.level} by ${ack.by}.${reason}`;
 }

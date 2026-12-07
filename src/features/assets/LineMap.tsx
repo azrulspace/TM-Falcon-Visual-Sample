@@ -27,6 +27,8 @@ export function LineMap({
   focus,
   label,
   className,
+  onPickPoint,
+  onMoveMarker,
 }: {
   lines: MapLine[];
   /** The view fits the lines again when this changes. */
@@ -38,16 +40,24 @@ export function LineMap({
   focus?: { lat: number; lng: number; zoom: number } | null;
   label: string;
   className?: string;
+  /** Called with any clicked point, also away from the lines (manual event location, TFV 358). */
+  onPickPoint?: (point: { lat: number; lng: number }) => void;
+  /** Makes the marker draggable and reports where it was dropped. */
+  onMoveMarker?: (point: { lat: number; lng: number }) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const pickRef = useRef(onPickLine);
+  const pointRef = useRef(onPickPoint);
+  const moveRef = useRef(onMoveMarker);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     pickRef.current = onPickLine;
+    pointRef.current = onPickPoint;
+    moveRef.current = onMoveMarker;
   });
 
   useEffect(() => {
@@ -87,6 +97,7 @@ export function LineMap({
       setReady(true);
     });
     map.on('click', (event) => {
+      pointRef.current?.({ lat: event.lngLat.lat, lng: event.lngLat.lng });
       if (!pickRef.current || !map.getLayer('lines')) return;
       const { x, y } = event.point;
       // A few pixels of slack, so thin lines are easy to hit.
@@ -148,7 +159,18 @@ export function LineMap({
     const map = mapRef.current;
     if (!ready || !map) return;
     markerRef.current?.remove();
-    markerRef.current = marker ? new maplibregl.Marker({ color: marker.colour }).setLngLat([marker.lng, marker.lat]).addTo(map) : null;
+    if (!marker) {
+      markerRef.current = null;
+      return;
+    }
+    const draggable = Boolean(moveRef.current);
+    const next = new maplibregl.Marker({ color: marker.colour, draggable }).setLngLat([marker.lng, marker.lat]).addTo(map);
+    if (draggable)
+      next.on('dragend', () => {
+        const point = next.getLngLat();
+        moveRef.current?.({ lat: point.lat, lng: point.lng });
+      });
+    markerRef.current = next;
   }, [ready, marker]);
 
   if (failed) {

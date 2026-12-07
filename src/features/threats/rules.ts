@@ -2,7 +2,7 @@
  * Pure threat rules (TFV 357): which threat a device, event or case belongs to, and what a role
  * may do per threat. No React, testable. The frontend uses `canThreat`; a backend repeats it on save.
  */
-import { DEVICE_THREATS, SEED_DEVICES_BY_THREAT, THREAT_ROLE_GRANTS, THREAT_TABS, THREATS, THREAT_IDS, THREAT_MESSAGES } from './config.ts';
+import { DEVICE_THREATS, SEED_DEVICES_BY_THREAT, THREAT_TAG_IDS, THREAT_ROLE_GRANTS, THREAT_TABS, THREATS, THREAT_IDS, THREAT_MESSAGES } from './config.ts';
 import type { ThreatConfiguration, ThreatDefinition, ThreatFunction, ThreatId, ThreatTab } from './types.ts';
 import type { UserRole } from '../../lib/permissions.ts';
 
@@ -117,4 +117,9 @@ export function saveThreatRule(
 /** The one camera of a device (AC 8, one camera per device). Devices that are not cameras give null. */
 export function cameraOf(device: { type: string; name: string; model: string }): string | null {
   return device.type === 'Camera' ? `${device.name} · ${device.model}` : null;
+}
+
+/** The threat of a fixed threat tag, or null for any other tag. */
+export function threatOfTag(tagId: string): ThreatId | null {
+  return THREAT_IDS.find((id) => THREAT_TAG_IDS[id] === tagId) ?? null;
 }
