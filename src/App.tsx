@@ -94,7 +94,8 @@ export default function App() {
                       <Route path="/overview" element={<ProtectedRoute><Overview /></ProtectedRoute>} />
                       <Route path="/threats" element={<Navigate to="/overview" replace />} />
                       <Route path="/threats/:threatId" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
-                      <Route path="/threats/:threatId/:tab" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
+                      <Route path="/threats/:threatId/:section" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
+                      <Route path="/threats/:threatId/:section/:page" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
                       <Route path="/events" element={<ProtectedRoute><Events /></ProtectedRoute>} />
                       <Route path="/events/new" element={<ProtectedRoute><CreateEvent /></ProtectedRoute>} />
                       <Route path="/events/:id" element={<ProtectedRoute><EventDetail /></ProtectedRoute>} />

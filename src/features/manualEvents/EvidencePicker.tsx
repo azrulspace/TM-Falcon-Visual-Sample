@@ -55,9 +55,9 @@ export function EvidencePicker({ kind, value, error, onChange }: { kind: 'photo'
       <input id={id} ref={inputRef} type="file" accept={accept} className="sr-only" onChange={(event) => void pick(event.target.files?.[0])} />
       {value ? (
         <div className={cn('overflow-hidden rounded-lg border bg-card', error ? 'border-destructive' : 'border-border')}>
-          <div className="relative aspect-video bg-muted">
-            {value.url && isPhoto && <img src={value.url} alt={`Photo ${value.name}`} className="h-full w-full object-contain" />}
-            {value.url && !isPhoto && <video src={value.url} controls className="h-full w-full bg-muted object-contain" aria-label={`Video ${value.name}`} />}
+          <div className="relative aspect-video overflow-hidden bg-muted">
+            {value.url && isPhoto && <img src={value.url} alt={`Photo ${value.name}`} className="absolute inset-0 h-full w-full object-contain" />}
+            {value.url && !isPhoto && <video src={value.url} controls className="absolute inset-0 h-full w-full bg-muted object-contain" aria-label={`Video ${value.name}`} />}
             {!value.url && (
               <div className="flex h-full items-center justify-center text-muted-foreground">
                 <Icon className="size-5" strokeWidth={1.5} />

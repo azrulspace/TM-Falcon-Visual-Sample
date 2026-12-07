@@ -42,8 +42,7 @@ import { canSeeNavItem } from '@/config/navAccess';
 import { useEvents } from '@/contexts/EventsContext';
 import { useCases } from '@/contexts/CasesContext';
 import { findEventByRouteId } from '@/data/events';
-import { THREAT_TABS } from '@/features/threats/config';
-import { canThreat, isThreatId, threatById } from '@/features/threats/rules';
+import { canThreat, isThreatId, threatById, threatPage, threatSection } from '@/features/threats/rules';
 import type { ThreatId } from '@/features/threats/types';
 import { useSites } from '@/features/sites/hooks';
 import { useAssets } from '@/contexts/AssetsContext';
@@ -232,10 +231,11 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
     const path = location.pathname;
     if (path === '/overview') return ['Overview'];
     if (path.startsWith('/threats/')) {
-      const [, , threatId, tab] = path.split('/');
-      const threat = isThreatId(threatId) ? threatById(threatId) : null;
-      const tabLabel = THREAT_TABS.find((item) => item.id === tab)?.label;
-      return ['Threats', threat?.name ?? 'Threat', ...(tabLabel ? [tabLabel] : [])];
+      const [, , threatId, section, page] = path.split('/');
+      if (!isThreatId(threatId)) return ['Threats', 'Threat'];
+      const sectionLabel = threatSection(threatId, section)?.label;
+      const pageLabel = threatPage(threatId, section, page)?.label;
+      return ['Threats', threatById(threatId).name, ...(sectionLabel ? [sectionLabel] : []), ...(pageLabel ? [pageLabel] : [])];
     }
     if (path.startsWith('/events/')) return ['Events', 'Event detail'];
     if (path.startsWith('/events')) return ['Events', 'All events'];

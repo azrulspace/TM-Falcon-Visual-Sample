@@ -39,7 +39,7 @@ export const eventsOfThreat = <T extends Pick<FalconEvent, 'threatId'>>(events: 
 /** Cases of one threat, inherited from their source event. */
 export const casesOfThreat = <T extends Pick<FalconCase, 'threatId'>>(cases: T[], threatId: ThreatId) => cases.filter((item) => item.threatId === threatId);
 
-export function threatAnalytics(events: FalconEvent[], cases: FalconCase[], now: Date, days = 30): ThreatAnalytics {
+export function threatAnalytics(events: FalconEvent[], cases: Pick<FalconCase, 'status'>[], now: Date, days = 30): ThreatAnalytics {
   const ages = events.map((event) => capturedMinutesAgo(event, now));
   const within = (minutes: number) => ages.filter((age) => age !== null && age <= minutes).length;
   const perDay = Array.from({ length: days }, (_, index) => {

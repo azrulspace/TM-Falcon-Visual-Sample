@@ -6,7 +6,7 @@ import { EVENT_SEED_PROFILE } from '@/data/events';
 import { EVENTS_CFG, type EventConnectionState, type EventSeedProfile } from '@/data/eventsConfig';
 import { runEventChecks, type EventCheck } from '@/data/eventChecks';
 import { runEventDetailChecks } from '@/data/eventDetailChecks';
-import { runThreatChecks } from '@/features/threats/threatChecks';
+import { runAllThreatChecks } from '@/features/threats/threatChecks';
 import { runAllManualEventChecks } from '@/features/manualEvents/manualEventChecks';
 import { EVENT_RISK_STORAGE_KEY } from '@/features/eventRisk/config';
 import { setEventConnection, useEventConnection } from '@/hooks/useEventConnection';
@@ -24,7 +24,7 @@ interface CheckSet {
 export const EVENT_CHECK_SETS: CheckSet[] = [
   { id: 'inbox', button: 'Run event checks', run: () => runEventChecks() },
   { id: 'detail', button: 'Run event detail checks', run: () => runEventDetailChecks() },
-  { id: 'threats', button: 'Run threat checks', run: () => runThreatChecks() },
+  { id: 'threats', button: 'Run threat checks', run: () => runAllThreatChecks() },
   { id: 'manual', button: 'Run manual event checks', run: () => runAllManualEventChecks() },
 ];
 

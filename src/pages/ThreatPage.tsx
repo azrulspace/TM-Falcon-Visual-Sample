@@ -1,43 +1,60 @@
 import { useEffect, useMemo } from 'react';
-import { Navigate, useParams } from 'react-router-dom';
-import { Lock } from 'lucide-react';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { AlertCircle, ClipboardList, ListChecks, Lock, Plus, ShieldAlert, Video } from 'lucide-react';
 import { AccessDenied } from '@/components/common/AccessDenied';
+import { InlineNote } from '@/components/common/InlineNote';
 import { TabNav } from '@/components/common/TabNav';
+import { Button } from '@/components/ui/button';
 import { useAppContext } from '@/contexts/AppContext';
 import { useAssets as useDeviceContext } from '@/contexts/AssetsContext';
-import { useCases } from '@/contexts/CasesContext';
 import { useEvents } from '@/contexts/EventsContext';
 import { effectiveRiskKey } from '@/data/eventSelectors';
+import { useUiMode } from '@/hooks/useUiMode';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
-import { CaseQueue } from '@/pages/Cases';
+import { cn } from '@/lib/utils';
 import { EventInbox } from '@/pages/Events';
-import { casesOfThreat, eventsOfThreat } from '@/features/threats/analytics';
-import { THREAT_MESSAGES, THREAT_TABS } from '@/features/threats/config';
-import { buildThreatConfigurations, canOpenTab, canThreat, canViewThreat, configureDisabledReason, isThreatId, isThreatTab, threatById, threatOfDevice } from '@/features/threats/rules';
+import { canCreateManualEvent } from '@/features/manualEvents/rules';
+import { manualEventsStore } from '@/features/manualEvents/store';
+import { RequestsPage } from '@/features/preventive/RequestsPage';
+import { isOpenRequest } from '@/features/preventive/rules';
+import { usePreventive } from '@/features/preventive/store';
+import { WorkflowPage } from '@/features/preventive/WorkflowPage';
+import { eventsOfThreat } from '@/features/threats/analytics';
+import { THREAT_MESSAGES } from '@/features/threats/config';
+import { DeterrentMethodsPage } from '@/features/threats/pages/DeterrentMethodsPage';
+import { LiveCameraPage } from '@/features/threats/pages/LiveCameraPage';
+import { canOpenPage, canThreat, canViewThreat, firstPage, isThreatId, threatById, threatOfDevice, threatPage, threatPath, threatSection, threatSections } from '@/features/threats/rules';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
-import { ThreatPageHeader } from '@/features/threats/ThreatPageHeader';
+import { ThreatPageHeader, type ThreatSummaryCell } from '@/features/threats/ThreatPageHeader';
 import { AnalyticsTab } from '@/features/threats/tabs/AnalyticsTab';
-import { AssetsTab } from '@/features/threats/tabs/AssetsTab';
-import { ConfigurationTab } from '@/features/threats/tabs/ConfigurationTab';
-import { DevicesTab } from '@/features/threats/tabs/DevicesTab';
-import { ProtectionsTab } from '@/features/threats/tabs/ProtectionsTab';
-import type { ThreatFunction } from '@/features/threats/types';
+import { InstallationRecordsTab } from '@/features/threats/tabs/InstallationRecordsTab';
+import type { ThreatId } from '@/features/threats/types';
 
-/** One independent configuration per threat (rules are decided in a separate story). */
-const CONFIGURATIONS = buildThreatConfigurations();
+/** Old tab routes (TFV 357 first structure) and where they live now. */
+const LEGACY: Record<string, [string, string]> = {
+  analytics: ['analysis', 'insights'],
+  events: ['analysis', 'events'],
+  cases: ['analysis', 'events'],
+  devices: ['analysis', 'live'],
+  configuration: ['analysis', 'insights'],
+  assets: ['analysis', 'insights'],
+  protections: ['deterrent', 'installations'],
+};
 
 /**
- * Threat page (TFV 357): Analytics, Configuration, Assets, Devices, Protections, Events and Cases
- * for one threat. Every tab reads records by the threat kept on them (FR 4). A role without access
- * to the threat gets Access denied, also on a direct link; locked tabs show why.
+ * Threat page (structure agreed with the developers, Dec 2026): Analysis, Deterrent and
+ * Preventive, each with its own pages. Every page reads records by the threat kept on them.
+ * A role without access to the threat gets Access denied; locked pages say why.
  */
 export default function ThreatPage() {
-  const { threatId, tab } = useParams<{ threatId: string; tab?: string }>();
+  const { threatId, section, page } = useParams<{ threatId: string; section?: string; page?: string }>();
+  const navigate = useNavigate();
   const { accountLabel } = useAppContext();
   const role = getRoleFromAccountLabel(accountLabel);
+  const { isTablet } = useUiMode();
   const { events } = useEvents();
-  const { cases } = useCases();
   const { richDevices } = useDeviceContext();
+  const preventive = usePreventive();
   const valid = isThreatId(threatId);
   const threat = valid ? threatById(threatId) : null;
 
@@ -46,71 +63,116 @@ export default function ThreatPage() {
   }, [threat]);
 
   const threatEvents = useMemo(() => (valid ? eventsOfThreat(events, threatId) : []), [events, threatId, valid]);
-  const threatCases = useMemo(() => (valid ? casesOfThreat(cases, threatId) : []), [cases, threatId, valid]);
-  const threatDevices = useMemo(
-    () => (valid ? richDevices.filter((device) => (device.threatId ?? threatOfDevice(device.identifier)) === threatId) : []),
-    [richDevices, threatId, valid],
-  );
-  const siteIds = useMemo(() => [...new Set(threatDevices.flatMap((device) => (device.siteId ? [device.siteId] : [])))], [threatDevices]);
+  const devices = useMemo(() => (valid ? richDevices.filter((device) => (device.threatId ?? threatOfDevice(device.identifier)) === threatId) : []), [richDevices, threatId, valid]);
+  const siteIds = useMemo(() => [...new Set(devices.flatMap((device) => (device.siteId ? [device.siteId] : [])))], [devices]);
+  const requests = useMemo(() => preventive.requests.filter((item) => item.threatId === threatId), [preventive.requests, threatId]);
+  const workflow = useMemo(() => preventive.workflow.filter((item) => item.threatId === threatId), [preventive.workflow, threatId]);
 
   if (!valid || !threat) return <AccessDenied pageTitle="Threat" message="This threat does not exist." />;
   if (!canViewThreat(role, threat.id)) return <AccessDenied pageTitle={threat.name} message={THREAT_MESSAGES.noAccess} />;
-  if (!isThreatTab(tab)) return <Navigate to={`/threats/${threat.id}/analytics`} replace />;
+  const id: ThreatId = threat.id;
+  const sections = threatSections(id);
+  if (section && LEGACY[section] && !threatSection(id, section)) {
+    const [toSection, toPage] = LEGACY[section];
+    const target = threatPage(id, toSection, toPage) ? threatPath(id, toSection as 'analysis', toPage) : threatPath(id, 'analysis');
+    return <Navigate to={target} replace />;
+  }
+  const current = threatSection(id, section);
+  if (!current) return <Navigate to={threatPath(id, sections[0].id, firstPage(role, id, sections[0]).id)} replace />;
+  const currentPage = threatPage(id, current.id, page);
+  if (!currentPage) return <Navigate to={threatPath(id, current.id, firstPage(role, id, current).id)} replace />;
 
-  const allowed = (fn: ThreatFunction) => canThreat(role, threat.id, fn);
-  const summary = {
-    notAcknowledged: threatEvents.filter((event) => event.state === 'New').length,
-    highRisk: threatEvents.filter((event) => effectiveRiskKey(event) === 'high').length,
-    openCases: threatCases.filter((item) => item.status !== 'Closed').length,
-    devicesOnline: threatDevices.filter((device) => device.connectivityState === 'online').length,
-    devicesTotal: threatDevices.length,
+  const allowed = canOpenPage(role, id, currentPage);
+  const has = (pageId: string) => sections.some((item) => item.pages.some((entry) => entry.id === pageId));
+  const cameras = devices.filter((device) => device.type === 'Camera');
+  const cells: ThreatSummaryCell[] = [];
+  if (canThreat(role, id, 'events.view')) {
+    cells.push({ key: 'pending', label: 'Not acknowledged', value: String(threatEvents.filter((event) => event.state === 'New').length), to: `${threatPath(id, 'analysis', 'events')}?ack=pending`, icon: AlertCircle, iconClass: 'text-status-warning' });
+    cells.push({ key: 'high', label: 'High risk', value: String(threatEvents.filter((event) => effectiveRiskKey(event) === 'high').length), to: `${threatPath(id, 'analysis', 'events')}?risk=high`, icon: ShieldAlert, iconClass: 'text-severity-critical' });
+    cells.push({ key: 'cameras', label: 'Cameras online', value: `${cameras.filter((device) => device.connectivityState === 'online').length} of ${cameras.length}`, to: has('live') ? threatPath(id, 'analysis', 'live') : threatPath(id, 'analysis', 'events'), icon: Video, iconClass: 'text-status-online' });
+  }
+  if (canThreat(role, id, 'preventive.view') && has('requests'))
+    cells.push({ key: 'requests', label: 'Open installation requests', value: String(requests.filter(isOpenRequest).length), to: threatPath(id, 'preventive', 'requests'), icon: ClipboardList, iconClass: 'text-status-info' });
+  else if (canThreat(role, id, 'preventive.view') && has('workflow'))
+    cells.push({ key: 'workflow', label: 'Open preventive work', value: String(workflow.filter((item) => item.stage !== 'Done').length), to: threatPath(id, 'preventive', 'workflow'), icon: ListChecks, iconClass: 'text-status-info' });
+
+  // Preventive shows how much work is open: open installation requests plus open workflow items.
+  const sectionCount = (pageIds: string[]) => {
+    const open = (pageIds.includes('requests') ? requests.filter(isOpenRequest).length : 0) + (pageIds.includes('workflow') ? workflow.filter((item) => item.stage !== 'Done').length : 0);
+    return open || undefined;
   };
-  const counts: Partial<Record<string, number>> = {
-    devices: threatDevices.length,
-    events: threatEvents.length,
-    cases: threatCases.length,
-  };
-  const open = canOpenTab(role, threat.id, tab);
-  const tabLabel = THREAT_TABS.find((item) => item.id === tab)!.label;
+  const canCreate = canCreateManualEvent(role) && manualEventsStore.available;
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-6 pb-8 animate-in fade-in duration-200">
-      <ThreatPageHeader threat={threat} summary={summary} allowed={allowed} />
+      <ThreatPageHeader threat={threat} cells={cells} />
 
-      <div>
+      <div className="flex flex-col">
         <TabNav
           label={`${threat.name} sections`}
-          activeKey={tab}
-          tabs={THREAT_TABS.map((item) => {
-            const locked = !canOpenTab(role, threat.id, item.id);
-            return {
-              key: item.id,
-              label: item.label,
-              route: `/threats/${threat.id}/${item.id}`,
-              count: locked ? undefined : counts[item.id],
-              icon: locked ? <Lock className="size-3 shrink-0" strokeWidth={1.5} aria-label="Locked" /> : undefined,
-            };
-          })}
+          activeKey={current.id}
+          tabs={sections.map((item) => ({
+            key: item.id,
+            label: item.label,
+            route: threatPath(id, item.id, firstPage(role, id, item).id),
+            count: sectionCount(item.pages.map((entry) => entry.id)),
+          }))}
         />
+        {sections.length < 3 && <InlineNote variant="neutral" compact className="mb-4">{THREAT_MESSAGES.notDefined}</InlineNote>}
 
-        {!open ? (
-          <ThreatEmptyState locked title="No access" message={THREAT_MESSAGES.tabLocked(tabLabel, threat.name)} />
-        ) : tab === 'analytics' ? (
-          <AnalyticsTab events={threatEvents} cases={threatCases} />
-        ) : tab === 'configuration' ? (
-          <ConfigurationTab threat={threat} config={CONFIGURATIONS[threat.id]} disabledReason={configureDisabledReason(role, threat.id, CONFIGURATIONS[threat.id].rules.length > 0)} />
-        ) : tab === 'assets' ? (
-          <AssetsTab threat={threat} siteIds={siteIds} />
-        ) : tab === 'devices' ? (
-          <DevicesTab threat={threat} devices={threatDevices} canManage={allowed('devices.manage')} />
-        ) : tab === 'protections' ? (
-          <ProtectionsTab threat={threat} canManage={allowed('protections.manage')} />
-        ) : tab === 'events' ? (
-          threatEvents.length ? <EventInbox key={threat.id} threatId={threat.id} /> : <ThreatEmptyState title="No events" message={THREAT_MESSAGES.noEvents} />
-        ) : threatCases.length ? (
-          <CaseQueue key={threat.id} threatId={threat.id} />
+        {current.pages.length > 1 && (
+          <div role="tablist" aria-label={`${current.label} pages`} className="mb-2 flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted p-0.5 no-scrollbar">
+            {current.pages.map((item) => {
+              const active = item.id === currentPage.id;
+              const locked = !canOpenPage(role, id, item);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => navigate(threatPath(id, current.id, item.id))}
+                  className={cn(
+                    'flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                    isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs',
+                    active ? 'bg-card font-semibold text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {locked && <Lock className="size-3 shrink-0" aria-label="Locked" />}
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <p className="mb-4 text-xs text-muted-foreground">{currentPage.description}</p>
+
+        {!allowed ? (
+          <ThreatEmptyState locked title="No access" message={THREAT_MESSAGES.pageLocked(currentPage.label, threat.name)} />
+        ) : currentPage.id === 'live' ? (
+          <LiveCameraPage threat={threat} devices={devices} events={threatEvents} />
+        ) : currentPage.id === 'events' ? (
+          <div className="flex flex-col gap-4">
+            {canCreate && (
+              <div className="flex justify-end">
+                <Button size="sm" onClick={() => navigate(`/events/new?threat=${id}`)} className="h-8 gap-1.5 px-3 text-xs font-semibold">
+                  <Plus className="size-3.5" />
+                  Create event
+                </Button>
+              </div>
+            )}
+            {threatEvents.length ? <EventInbox key={id} threatId={id} /> : <ThreatEmptyState title="No events" message={THREAT_MESSAGES.noEvents} />}
+          </div>
+        ) : currentPage.id === 'insights' ? (
+          <AnalyticsTab events={threatEvents} />
+        ) : currentPage.id === 'installations' ? (
+          <InstallationRecordsTab threat={threat} requests={requests} />
+        ) : currentPage.id === 'methods' ? (
+          <DeterrentMethodsPage threat={threat} />
+        ) : currentPage.id === 'requests' ? (
+          <RequestsPage threat={threat} requests={requests} events={threatEvents} role={role} siteIds={siteIds.length ? siteIds : ['site-tpg']} />
         ) : (
-          <ThreatEmptyState title="No cases" message={THREAT_MESSAGES.noCases} />
+          <WorkflowPage threat={threat} items={workflow} events={threatEvents} role={role} />
         )}
       </div>
     </div>

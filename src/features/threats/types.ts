@@ -1,21 +1,40 @@
 /** Threat types of TFV 357. Every device, event and case belongs to exactly one threat. */
 export type ThreatId = 'animal' | 'construction' | 'theft';
 
-/** The seven tabs of a threat page, in the order of FR 3. */
-export type ThreatTab = 'analytics' | 'configuration' | 'assets' | 'devices' | 'protections' | 'events' | 'cases';
+/** The three sections of a threat page (structure agreed with the developers, Dec 2026). */
+export type ThreatSection = 'analysis' | 'deterrent' | 'preventive';
+
+/** The pages inside a section. Each threat uses only the ones its structure lists. */
+export type ThreatPageId = 'live' | 'events' | 'insights' | 'installations' | 'methods' | 'requests' | 'workflow';
 
 /** Functions a role can hold per threat (permissions by threat and by function). */
 export type ThreatFunction =
   | 'events.view'
   | 'events.manage'
-  | 'cases.view'
-  | 'cases.manage'
-  | 'devices.view'
-  | 'devices.manage'
-  | 'protections.view'
-  | 'protections.manage'
   | 'analytics.view'
-  | 'threats.configure';
+  | 'deterrent.view'
+  | 'deterrent.manage'
+  | 'preventive.view'
+  | 'preventive.request'
+  | 'preventive.approve'
+  | 'preventive.record'
+  | 'preventive.manage'
+  | 'cases.view'
+  | 'cases.manage';
+
+export interface ThreatPageDefinition {
+  id: ThreatPageId;
+  label: string;
+  /** One line shown under the section tabs. */
+  description: string;
+  requires: ThreatFunction;
+}
+
+export interface ThreatSectionDefinition {
+  id: ThreatSection;
+  label: string;
+  pages: ThreatPageDefinition[];
+}
 
 export interface ThreatDefinition {
   id: ThreatId;
@@ -27,27 +46,4 @@ export interface ThreatDefinition {
   detectionGroups: readonly string[];
   /** Protection methods in place. Rollers sit under Animal and rodent. */
   protections: readonly string[];
-}
-
-/** A rule or parameter of a threat. Empty until the rules are decided (separate story). */
-export interface ThreatRule {
-  id: string;
-  label: string;
-  value: string;
-}
-
-export interface ThreatConfigAuditEntry {
-  id: string;
-  threatId: ThreatId;
-  ruleId: string;
-  before: string;
-  after: string;
-  by: string;
-  at: string;
-}
-
-export interface ThreatConfiguration {
-  threatId: ThreatId;
-  rules: ThreatRule[];
-  audit: ThreatConfigAuditEntry[];
 }

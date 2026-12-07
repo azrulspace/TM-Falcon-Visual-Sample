@@ -4,7 +4,8 @@ import { ChevronRight, Plus } from 'lucide-react';
 import { canCreateManualEvent } from '@/features/manualEvents/rules';
 import { manualEventsStore } from '@/features/manualEvents/store';
 import { useAppContext } from '@/contexts/AppContext';
-import { useCases } from '@/contexts/CasesContext';
+import { usePreventive } from '@/features/preventive/store';
+import { isOpenRequest } from '@/features/preventive/rules';
 import { useEvents } from '@/contexts/EventsContext';
 import { effectiveRiskKey } from '@/data/eventSelectors';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
@@ -12,14 +13,14 @@ import { canThreat, visibleThreats } from './rules';
 import { ThreatIcon } from './ThreatIcon';
 
 /**
- * Overview row (TFV 357): one card per threat the role may see, consolidated in one place, with
- * links to the consolidated event and case views.
+ * Overview row: one card per threat the role may see, consolidated in one place, with its open
+ * preventive work and a link to the consolidated event view.
  */
 export function ThreatOverviewRow() {
   const { accountLabel } = useAppContext();
   const role = getRoleFromAccountLabel(accountLabel);
   const { events } = useEvents();
-  const { cases } = useCases();
+  const preventive = usePreventive();
   const threats = visibleThreats(role);
   const canCreate = canCreateManualEvent(role) && manualEventsStore.available;
   const stats = useMemo(
@@ -32,12 +33,14 @@ export function ThreatOverviewRow() {
             {
               pending: own.filter((event) => event.state === 'New').length,
               high: own.filter((event) => effectiveRiskKey(event) === 'high').length,
-              openCases: cases.filter((item) => item.threatId === threat.id && item.status !== 'Closed').length,
+              openWork:
+                preventive.requests.filter((item) => item.threatId === threat.id && isOpenRequest(item)).length +
+                preventive.workflow.filter((item) => item.threatId === threat.id && item.stage !== 'Done').length,
             },
           ];
         }),
       ),
-    [threats, events, cases],
+    [threats, events, preventive],
   );
   if (!threats.length) return null;
 
@@ -46,11 +49,11 @@ export function ThreatOverviewRow() {
       {threats.map((threat) => {
         const item = stats[threat.id];
         const canEvents = canThreat(role, threat.id, 'events.view');
-        const canCases = canThreat(role, threat.id, 'cases.view');
+        const canWork = canThreat(role, threat.id, 'preventive.view') && threat.id !== 'construction';
         return (
           <Link
             key={threat.id}
-            to={`/threats/${threat.id}/${canEvents ? 'events' : 'analytics'}`}
+            to={canEvents ? `/threats/${threat.id}/analysis/events` : `/threats/${threat.id}`}
             className="group flex min-w-[260px] flex-1 items-center gap-3 rounded-lg border border-border bg-background px-3 py-2 transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
           >
             <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-primary">
@@ -66,10 +69,10 @@ export function ThreatOverviewRow() {
                 ) : (
                   'Events not available for your role'
                 )}
-                {canCases && (
+                {canWork && (
                   <>
                     {' '}
-                    · <span className="font-mono tabular-nums text-foreground">{item.openCases}</span> open cases
+                    · <span className="font-mono tabular-nums text-foreground">{item.openWork}</span> open preventive
                   </>
                 )}
               </span>
@@ -90,9 +93,6 @@ export function ThreatOverviewRow() {
       <div className="flex shrink-0 flex-col justify-center gap-1 px-2 text-xs">
         <Link to="/events" className="font-medium text-primary hover:underline">
           All events
-        </Link>
-        <Link to="/cases" className="font-medium text-primary hover:underline">
-          All cases
         </Link>
       </div>
     </div>

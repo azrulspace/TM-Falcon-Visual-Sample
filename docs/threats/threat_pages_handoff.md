@@ -1,56 +1,101 @@
-# Threat pages (TFV 357): prototype handoff
+# Threat pages and manual events: prototype handoff
 
-Prototype routes: `/threats/animal`, `/threats/construction`, `/threats/theft`, each with the tabs
-`/analytics`, `/configuration`, `/assets`, `/devices`, `/protections`, `/events`, `/cases`.
+Covers TFV 357 (threat pages, with the structure agreed with the developers in Dec 2026) and
+TFV 358 (operator creates a manual event). The prototype is the visual reference; the data
+contracts below are what the backend needs to provide.
 
-## Decisions taken in the prototype
+## 1. Structure
 
-| Topic | Decision |
+| Threat | Analysis | Deterrent | Preventive |
+| --- | --- | --- | --- |
+| Animal and rodent | Live camera, Camera and manual events, Analysis and prediction | Installation records (3D design deferred) | Installation requests, Workflow |
+| Theft and vandalism | Events | Deterrent methods (no installation records) | Event to workflow |
+| Construction | Events | Not defined yet | Not defined yet |
+
+Routes: `/threats/:threat/:section/:page`, for example `/threats/animal/preventive/requests`.
+The old tab routes (`/analytics`, `/devices`, `/protections`, `/cases`...) redirect to the new pages.
+The structure is data (`THREAT_STRUCTURE` in `src/features/threats/config.ts`), so Construction
+can get its sections later without a new page.
+
+Removed from the threat pages after the review: Assets (hard to separate by asset), Devices
+(replaced by Live camera), Cases (replaced by Preventive workflow) and Configuration (rules not
+defined). Device registration still asks for the threat, and the case module stays reachable
+because TFV 358 still lets an operator create a case from a manual event.
+
+## 2. Roller installation flow (Animal and rodent)
+
+| Step | Who | Function | Data written |
+| --- | --- | --- | --- |
+| 1 Requested | Field team | `preventive.request` | site, cable span code, reason, optional event |
+| 2 Approved (or Rejected with a reason) | Operator | `preventive.approve` | approver, time |
+| 3 Scheduled | Operator | `preventive.approve` | installation date (today or later) |
+| 4 Recorded | Admin | `preventive.record` | length, installed date (not in the future), note; creates the roller in the asset register |
+| 5 Completed | Operator or Admin | `preventive.approve` or `preventive.record` | completer, time |
+
+A step can only be taken from the step before it, by its role; the server must enforce both.
+Every step writes a history entry (who, when, what, note).
+
+## 3. Preventive workflow (Event to workflow)
+
+A workflow item has a title, the source event, a team, a due date, a note and a stage (To do,
+In progress, Done). It is started from the Workflow page or from an event page (Start workflow),
+and moved one stage at a time by `preventive.manage`. Overdue items are flagged.
+
+## 4. Manual events (TFV 358)
+
+* One normal event row: `origin = manual`, source label Manual, no device, its own `site_id` and
+  point, no AI assessment, the operator's level stored as the risk level.
+* Required: site, point, at least one tag, happened at, reported at, risk level. Reported cannot be
+  before happened; neither in the future. Photo JPG or PNG up to 10 MB, video MP4 up to 100 MB.
+* Tags: the three fixed tags now carry the threat names (Animal and rodent, Construction, Theft and
+  vandalism; ids unchanged). The first tag sets the threat page the event appears on.
+* Acknowledge on create writes the acknowledgement by the creator in the same save. The history
+  line reads "Set at create: High, kept at High by ..." instead of "AI: High".
+* Duplicate check: events within the site grouping distance and related events window.
+* Shown in the Event inbox (Source filter Camera or Manual), on the Overview map (pins) and in Needs
+  attention. Create event: Event inbox header, Overview row, and the threat Events page (prefilled tag).
+
+## 5. Data contracts the backend needs
+
+```ts
+InstallationRequest { id, threatId, siteId, cableCode, lat?, lng?, reason, sourceEventId?,
+  stage: 'Requested'|'Approved'|'Scheduled'|'Recorded'|'Completed'|'Rejected',
+  requestedBy, requestedAt, approvedBy?, approvedAt?, rejectReason?, scheduledFor?, scheduledBy?,
+  record?: { rollerCode, protectionId?, lengthM, installedAt, note, recordedBy, recordedAt },
+  completedBy?, completedAt?, history: { at, by, action, note? }[] }
+
+WorkflowItem { id, threatId, title, sourceEventId?, stage: 'To do'|'In progress'|'Done',
+  assignee, dueDate, note, createdBy, createdAt, history }
+
+DetectionEvent (manual) { origin: 'manual', device_id: null, site_id, observed_location,
+  captured_at = happened, received_at = reported, observed_note = description,
+  risk_level = operator choice, created_by, created_at }
+```
+
+## 6. Permissions by threat and function
+
+| Role | Grants |
 | --- | --- |
-| Threat items | Three: Animal and rodent, Construction, Theft and vandalism (AC 1 corrected from four). |
-| Sidebar | Overview, then THREATS, then PLATFORM (Assets and cables, Live view, Risk and preventive work), then SYSTEM (Reports, Administration). |
-| Standalone menus | Event inbox, Cases and Devices left the sidebar. `/events` and `/cases` stay as consolidated views, linked from Overview ("All events", "All cases"). |
-| Tabs | All seven, in the FR 3 order. Analytics opens first. |
-| Events and Cases tabs | The same Event inbox and case queue screens, filtered by the threat kept on each record (FR 9). A row opens the normal detail page. |
-| Configuration | Read only. Rules are decided in a separate story. Edit says why it is disabled: no `threats.configure`, or rules not defined yet. The save rule, audit entry and per threat isolation exist as pure logic and are checked (AC 4 to AC 7). |
-| Assets | Shared inventory. A threat lists the assets in the sites where its devices are installed, with that rule stated on the tab. |
-| Protections | Rollers under Animal and rodent, keeping their link to the cable. Other threats show an empty state. |
-| Overview | One card per threat the role may see, with not acknowledged, high risk and open case counts. |
+| Admin | everything, including `preventive.record` and `deterrent.manage` |
+| Operator | view, `events.manage`, `preventive.approve`, `preventive.manage`, cases |
+| Viewer, System | view only |
+| Field | Animal and rodent: view, `preventive.request`, `preventive.manage`, cases. Theft and vandalism: events only |
 
-## Data model
+## 7. Open questions
 
-* `Device.threatId`: required, exactly one. New devices choose it at registration (the form opens
-  with it filled in from a threat page). It cannot change after registration.
-* `Event.threatId`: copied from the device at ingest and kept on the event record.
-* `Case.threatId`: copied from the source event.
-* Records created before this change have no threat; their migration is out of scope.
+1. Cases: removed from the threat pages, but TFV 358 AC 12 still creates a case from a manual
+   event. Keep the case module for that, or replace "Create case" with "Start workflow"?
+2. Should Theft and vandalism "Event to workflow" and Animal "Workflow" share one workflow model,
+   as in the prototype?
+3. Deterrent methods for Theft and vandalism: which records (sirens, lights, guards)?
+4. Construction: which sections and pages?
+5. Prediction: which model and which outputs? The slot shows "Not available yet" until then.
+6. Who completes an installation (step 5): the operator, the admin, or both as now?
+7. A manual event with two threat tags appears on the first tag's threat only. Should it appear on
+   both?
 
-## Permissions (by threat and by function)
+## 8. Checks
 
-Functions: `events.view`, `events.manage`, `cases.view`, `cases.manage`, `devices.view`,
-`devices.manage`, `protections.view`, `protections.manage`, `analytics.view`, `threats.configure`.
-
-| Role | Grants in the prototype |
-| --- | --- |
-| Admin | Every function on every threat |
-| Operator | View and manage events and cases on every threat |
-| Viewer, System | View on every threat |
-| Field | Animal and rodent: manage cases and protections. Theft and vandalism: view events only. No Construction. |
-
-A threat with no grant is hidden from the sidebar and Overview. A direct link to the threat page,
-an event or a case of that threat shows Access denied. A tab without its function shows a lock and
-a reason. The backend must repeat the same checks on every read and save.
-
-## Open questions
-
-1. Detection groups per threat: Animal (Animal), Construction (Machinery, Vehicle), Theft and
-   vandalism (Person, Vehicle). Foreign object and Vegetation have no threat yet.
-2. Should Vehicle belong to both Construction and Theft and vandalism?
-3. Do the asset rule (assets in the sites of the threat's devices) and the site scope match how
-   operations think about relevant assets?
-4. Rules and parameters per threat, for the Configuration story.
-
-## Checks
-
-Prototype tools, "Run threat checks": T1 to T12 follow AC 1 to AC 12, and T13 covers the Field
-permission example. The same checks run in `src/test/threats_invariants.test.ts`.
+Prototype tools: "Run threat checks" (T1 to T15), "Run manual event checks" (M1 to M16), plus the
+earlier event checks. The same checks run in `src/test/threats_invariants.test.ts` and
+`src/test/manual_events.test.ts`. Reference screenshots: `qa/threats/` and `qa/manual_event/`.

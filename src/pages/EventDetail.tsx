@@ -21,6 +21,7 @@ import { KeyboardShortcutsDialog } from '@/components/events/dialogs/KeyboardSho
 import { findEventByRouteId } from '@/data/events';
 import { AccessDenied } from '@/components/common/AccessDenied';
 import { ManualEvidenceCard } from '@/features/manualEvents/ManualEvidenceCard';
+import { EventPreventiveCard } from '@/features/preventive/EventPreventiveCard';
 import { canThreat } from '@/features/threats/rules';
 import { useEvents } from '@/contexts/EventsContext';
 import { useAppContext } from '@/contexts/AppContext';
@@ -418,6 +419,7 @@ export default function EventDetail() {
 
             {/* Narrow screens: Tags follow the evidence. */}
             {!hasRail && tagsCard}
+            {!hasRail && rawEvent?.threatId && <EventPreventiveCard eventId={rawEvent.id} threatId={rawEvent.threatId} role={getRoleFromAccountLabel(accountLabel)} />}
 
             {/* Single-column mobile/tablet inline operational context (<1280px) */}
             <div className="flex flex-col gap-4 xl:hidden">
@@ -451,6 +453,7 @@ export default function EventDetail() {
             />
             {/* Tags describe what the event shows, apart from the risk assessment. */}
             {hasRail && tagsCard}
+            {rawEvent?.threatId && <EventPreventiveCard eventId={rawEvent.id} threatId={rawEvent.threatId} role={getRoleFromAccountLabel(accountLabel)} />}
             <AlertHistoryCard event={event} />
           </div>
         </div>

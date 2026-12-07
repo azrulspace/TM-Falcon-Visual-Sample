@@ -2,7 +2,7 @@
  * Threat definitions and rule values (TFV 357). Every value here is a prototype assumption to
  * confirm with the PRD owner: detection groups per threat, device mapping and role grants.
  */
-import type { ThreatDefinition, ThreatFunction, ThreatId, ThreatTab } from './types.ts';
+import type { ThreatDefinition, ThreatFunction, ThreatId, ThreatPageDefinition, ThreatSectionDefinition } from './types.ts';
 import type { UserRole } from '../../lib/permissions.ts';
 
 export const THREATS: readonly ThreatDefinition[] = [
@@ -54,23 +54,44 @@ export const DETECTION_GROUP_OBJECTS: Readonly<Record<string, readonly string[]>
 /** Detector object groups that no threat watches yet (open question for the PRD owner). */
 export const UNASSIGNED_DETECTION_GROUPS = ['Foreign object', 'Vegetation'] as const;
 
-export const THREAT_TABS: ReadonlyArray<{ id: ThreatTab; label: string; requires: ThreatFunction | null }> = [
-  { id: 'analytics', label: 'Analytics', requires: 'analytics.view' },
-  { id: 'configuration', label: 'Configuration', requires: null },
-  { id: 'assets', label: 'Assets', requires: null },
-  { id: 'devices', label: 'Devices', requires: 'devices.view' },
-  { id: 'protections', label: 'Protections', requires: 'protections.view' },
-  { id: 'events', label: 'Events', requires: 'events.view' },
-  { id: 'cases', label: 'Cases', requires: 'cases.view' },
-];
-
-const VIEW: ThreatFunction[] = ['events.view', 'cases.view', 'devices.view', 'protections.view', 'analytics.view'];
-const OPERATE: ThreatFunction[] = [...VIEW, 'events.manage', 'cases.manage'];
-const ALL: ThreatFunction[] = [...OPERATE, 'devices.manage', 'protections.manage', 'threats.configure'];
+const PAGE: Record<string, ThreatPageDefinition> = {
+  live: { id: 'live', label: 'Live camera', description: 'Cameras that watch for this threat, with their latest event.', requires: 'events.view' },
+  events: { id: 'events', label: 'Camera and manual events', description: 'Every event of this threat, from cameras and from operators.', requires: 'events.view' },
+  insights: { id: 'insights', label: 'Analysis and prediction', description: 'Observed activity, and predictions once a model is connected.', requires: 'analytics.view' },
+  installations: { id: 'installations', label: 'Installation records', description: 'Rollers installed on the cables, with their installation details.', requires: 'deterrent.view' },
+  methods: { id: 'methods', label: 'Deterrent methods', description: 'The deterrents in place for this threat.', requires: 'deterrent.view' },
+  requests: { id: 'requests', label: 'Installation requests', description: 'Roller installation requests, from the field team request to the completed installation.', requires: 'preventive.view' },
+  workflow: { id: 'workflow', label: 'Workflow', description: 'Preventive work started from events, tracked from to do to done.', requires: 'preventive.view' },
+};
 
 /**
- * Grants per role, by threat (`*` means every threat). Field shows the example from the review:
- * manage Animal and rodent cases, but only view Theft and vandalism events.
+ * The structure of each threat page (developer meeting, Dec 2026). Animal and rodent has the full
+ * structure; Theft and vandalism has events, deterrent methods and an event to workflow; the
+ * Construction structure is not defined yet, so it shows its events only. 3D design is deferred.
+ */
+export const THREAT_STRUCTURE: Readonly<Record<ThreatId, readonly ThreatSectionDefinition[]>> = {
+  animal: [
+    { id: 'analysis', label: 'Analysis', pages: [PAGE.live, PAGE.events, PAGE.insights] },
+    { id: 'deterrent', label: 'Deterrent', pages: [PAGE.installations] },
+    { id: 'preventive', label: 'Preventive', pages: [PAGE.requests, PAGE.workflow] },
+  ],
+  theft: [
+    { id: 'analysis', label: 'Analysis', pages: [{ ...PAGE.events, label: 'Events' }] },
+    { id: 'deterrent', label: 'Deterrent', pages: [PAGE.methods] },
+    { id: 'preventive', label: 'Preventive', pages: [{ ...PAGE.workflow, label: 'Event to workflow' }] },
+  ],
+  construction: [{ id: 'analysis', label: 'Analysis', pages: [{ ...PAGE.events, label: 'Events' }] }],
+};
+
+const VIEW: ThreatFunction[] = ['events.view', 'analytics.view', 'deterrent.view', 'preventive.view', 'cases.view'];
+const OPERATE: ThreatFunction[] = [...VIEW, 'events.manage', 'preventive.approve', 'preventive.manage', 'cases.manage'];
+const ALL: ThreatFunction[] = [...OPERATE, 'deterrent.manage', 'preventive.request', 'preventive.record'];
+
+/**
+ * Grants per role, by threat (`*` means every threat). The installation request steps follow the
+ * agreed flow: the field team requests, the operator approves and schedules, the admin records the
+ * installation. Field also shows the review example: manage Animal and rodent work, only view
+ * Theft and vandalism events.
  */
 export const THREAT_ROLE_GRANTS: Record<UserRole, Partial<Record<ThreatId | '*', readonly ThreatFunction[]>>> = {
   Admin: { '*': ALL },
@@ -78,7 +99,7 @@ export const THREAT_ROLE_GRANTS: Record<UserRole, Partial<Record<ThreatId | '*',
   System: { '*': VIEW },
   Viewer: { '*': VIEW },
   Field: {
-    animal: ['events.view', 'cases.view', 'cases.manage', 'devices.view', 'protections.view', 'protections.manage', 'analytics.view'],
+    animal: ['events.view', 'analytics.view', 'deterrent.view', 'preventive.view', 'preventive.request', 'preventive.manage', 'cases.view', 'cases.manage'],
     theft: ['events.view'],
   },
 };
@@ -117,14 +138,14 @@ export const SEED_DEVICES_BY_THREAT: Readonly<Record<ThreatId, readonly string[]
 /** Exact user facing messages. */
 export const THREAT_MESSAGES = {
   noAccess: 'You do not have access to this threat.',
-  tabLocked: (tab: string, threat: string) => `You do not have access to ${threat.toLowerCase()} ${tab.toLowerCase()}.`,
-  configureForbidden: 'You do not have permission to change this threat’s configuration.',
-  configureNotAvailable: 'Not available yet: the rules and parameters for this threat are to be decided.',
-  rulesEmpty: 'Rules for this threat are not defined yet.',
-  noProtections: 'No protection methods are recorded for this threat yet.',
-  noDevices: 'No devices monitor this threat yet.',
-  noAssets: 'No assets in the sites this threat monitors.',
+  pageLocked: (page: string, threat: string) => `You do not have access to ${page.toLowerCase()} of ${threat.toLowerCase()}.`,
+  notDefined: 'Deterrent and Preventive are not defined for this threat yet.',
   noEvents: 'No events for this threat yet.',
-  noCases: 'No cases for this threat yet.',
-  observedOnly: 'Observed data only. No forecasts or predictions.',
+  noCameras: 'No cameras watch for this threat yet.',
+  noInstallations: 'No rollers are recorded on the cables yet.',
+  noMethods: 'Deterrent methods for this threat are not defined yet.',
+  noRequests: 'No installation requests yet.',
+  noWorkflow: 'No preventive work yet. Start it from an event.',
+  observedOnly: 'Observed data only.',
+  predictionNotAvailable: 'Not available yet: no prediction model is connected. Predictions will show here once the data analysis defines them.',
 } as const;

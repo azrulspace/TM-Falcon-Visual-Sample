@@ -1,10 +1,9 @@
 import { useMemo } from 'react';
-import { Activity, BarChart3, Camera, ShieldAlert } from 'lucide-react';
+import { Activity, BarChart3, Camera, ShieldAlert, Sparkles } from 'lucide-react';
 import { InlineNote } from '@/components/common/InlineNote';
 import { getServerNow } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import type { FalconEvent } from '@/data/events';
-import type { FalconCase } from '@/types/cases';
 import { threatAnalytics } from '../analytics';
 import { THREAT_MESSAGES } from '../config';
 import { ThreatEmptyState } from '../ThreatEmptyState';
@@ -37,11 +36,11 @@ function Bars({ rows, colour }: { rows: Array<{ label: string; count: number; ke
 }
 
 /**
- * Analytics tab (TFV 357): observed counts and trends of this threat's events. There is no
- * forecast or predicted value anywhere on this tab (AC 12).
+ * Analysis and prediction page: observed counts and trends of this threat's events, then the
+ * prediction slot. No prediction model exists yet, so that slot says so and shows no numbers.
  */
-export function AnalyticsTab({ events, cases }: { events: FalconEvent[]; cases: FalconCase[] }) {
-  const data = useMemo(() => threatAnalytics(events, cases, getServerNow()), [events, cases]);
+export function AnalyticsTab({ events }: { events: FalconEvent[] }) {
+  const data = useMemo(() => threatAnalytics(events, [], getServerNow()), [events]);
   if (!events.length) return <ThreatEmptyState title="No observed activity" message={THREAT_MESSAGES.noEvents} />;
   const maxDay = Math.max(1, ...data.perDay.map((day) => day.count));
   const kpis = [
@@ -93,6 +92,12 @@ export function AnalyticsTab({ events, cases }: { events: FalconEvent[]; cases: 
           <Bars rows={data.byDevice} />
         </Section>
       </div>
+
+      <Section title="Prediction" icon={Sparkles} meta={<span className="rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">Not available yet</span>}>
+        <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
+          <p className="max-w-lg text-xs text-muted-foreground">{THREAT_MESSAGES.predictionNotAvailable}</p>
+        </div>
+      </Section>
     </div>
   );
 }

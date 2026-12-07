@@ -30,17 +30,17 @@ export function ManualEvidenceCard({ photo, video }: { photo: EvidenceFile | nul
         <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
           {photo && (
             <figure className="flex flex-col gap-2">
-              <div className="aspect-video overflow-hidden rounded-lg border border-border bg-muted">
-                {photo.url ? <img src={photo.url} alt="Uploaded photo" className="h-full w-full object-contain" /> : <p className="flex h-full items-center justify-center text-xs text-muted-foreground">Photo not available in this browser.</p>}
+              <div className="relative aspect-video overflow-hidden rounded-lg border border-border bg-muted">
+                {photo.url ? <img src={photo.url} alt="Uploaded photo" className="absolute inset-0 h-full w-full object-contain" /> : <p className="flex h-full items-center justify-center text-xs text-muted-foreground">Photo not available in this browser.</p>}
               </div>
               <figcaption className="truncate text-xs text-muted-foreground">Photo · {photo.name}</figcaption>
             </figure>
           )}
           {video && (
             <figure className="flex flex-col gap-2">
-              <div className="aspect-video overflow-hidden rounded-lg border border-border bg-muted">
+              <div className="relative aspect-video overflow-hidden rounded-lg border border-border bg-muted">
                 {video.url ? (
-                  <video src={video.url} controls className="h-full w-full object-contain" aria-label="Uploaded video" />
+                  <video src={video.url} controls className="absolute inset-0 h-full w-full object-contain" aria-label="Uploaded video" />
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-1 px-4 text-center text-xs text-muted-foreground">
                     <Film className="size-5" strokeWidth={1.5} />
