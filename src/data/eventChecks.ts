@@ -65,11 +65,10 @@ export function runEventChecks(now: Date = CHECK_NOW): EventCheck[] {
   const f = (list: FalconEvent[], filters: EventFilterState) => filterEvents(list, { ...filters, now });
 
   return [
-    check('E1', 'Sidebar has exactly one Event item and no children', () => {
-      const items = navigationConfig.flatMap((section) => section.items).filter((item) => item.route.startsWith('/events'));
-      if (items.length !== 1) return `${items.length} event items`;
-      if (items[0].label !== 'Event') return `Label is ${items[0].label}`;
-      return items[0].children?.length ? 'Event item has children' : true;
+    check('E1', 'Sidebar: events live under the threats, with no standalone Event inbox item (TFV 357)', () => {
+      const items = navigationConfig.flatMap((section) => section.items);
+      if (items.some((item) => item.route.startsWith('/events'))) return 'A standalone events item is still in the sidebar';
+      return items.filter((item) => item.threatId).length === 3 ? true : 'Threat items missing';
     }),
     check('E2', 'Staging profile: Total 309, High risk 0, With case 10, Last 24 hours 31', () => {
       const c = getInboxCounts(staging, now);

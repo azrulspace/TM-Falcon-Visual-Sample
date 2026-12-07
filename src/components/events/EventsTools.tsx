@@ -6,6 +6,7 @@ import { EVENT_SEED_PROFILE } from '@/data/events';
 import { EVENTS_CFG, type EventConnectionState, type EventSeedProfile } from '@/data/eventsConfig';
 import { runEventChecks, type EventCheck } from '@/data/eventChecks';
 import { runEventDetailChecks } from '@/data/eventDetailChecks';
+import { runThreatChecks } from '@/features/threats/threatChecks';
 import { EVENT_RISK_STORAGE_KEY } from '@/features/eventRisk/config';
 import { setEventConnection, useEventConnection } from '@/hooks/useEventConnection';
 import { cn } from '@/lib/utils';
@@ -22,6 +23,7 @@ interface CheckSet {
 export const EVENT_CHECK_SETS: CheckSet[] = [
   { id: 'inbox', button: 'Run event checks', run: () => runEventChecks() },
   { id: 'detail', button: 'Run event detail checks', run: () => runEventDetailChecks() },
+  { id: 'threats', button: 'Run threat checks', run: () => runThreatChecks() },
 ];
 
 /** Events entries of Prototype tools (E1): seed profile, connection state and the event checks. */
