@@ -783,7 +783,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                 {visibleNavigation.map((sec) => (
                   <div key={sec.id} className="flex flex-col gap-1">
                     {!sidebarMinimized && !isTabletLandscape && sec.label && (
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-3 mt-3 mb-1">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-sidebar opacity-60 px-3 mt-3 mb-1">
                         {sec.label}
                       </div>
                     )}
@@ -801,10 +801,8 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                             key={item.id}
                             className={`flex flex-col items-center justify-center h-[56px] w-full px-1 py-1 rounded-[8px] cursor-pointer text-xs font-medium transition-all relative ${
                               isLeafActive
-                                ? 'bg-primary/15 text-primary font-semibold shadow-xs'
-                                : isParentActive
-                                ? 'text-foreground hover:bg-muted/60'
-                                : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                                ? 'bg-sidebar-active text-sidebar-active font-semibold'
+                                : 'text-sidebar hover:bg-sidebar-hover hover:text-sidebar-active'
                             }`}
                             onClick={(e) => {
                               if (hasChildren) {
@@ -846,10 +844,8 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                                   sidebarMinimized ? 'justify-center' : 'justify-between'
                                 } ${
                                   isLeafActive
-                                    ? 'bg-primary/15 text-primary font-semibold shadow-xs'
-                                    : isParentActive
-                                    ? 'text-foreground hover:bg-muted/60'
-                                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                                    ? 'bg-sidebar-active text-sidebar-active font-semibold'
+                                    : 'text-sidebar hover:bg-sidebar-hover hover:text-sidebar-active'
                                 } focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary`}
                                 onClick={() => {
                                   if (hasChildren && !sidebarMinimized) {
@@ -875,16 +871,16 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                               >
                                 {/* Active blue accent bar on left edge */}
                                 {isLeafActive && (
-                                  <div className="absolute left-0 top-0 bottom-0 w-[3px] bg-primary rounded-r-[6px]" />
+                                  <div className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-primary rounded-r-[6px]" />
                                 )}
-                                <item.icon className={`size-5 shrink-0 ${isLeafActive ? 'text-primary' : isParentActive ? 'text-primary' : 'text-muted-foreground'}`} />
+                                <item.icon className="size-5 shrink-0" strokeWidth={1.5} />
                                 {!sidebarMinimized && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
 
                                 {!sidebarMinimized && (
                                   <div className="flex items-center gap-1.5 shrink-0">
                                     {item.badge !== undefined && (
                                       <span
-                                        className="min-w-5 rounded-full bg-primary/15 px-1.5 text-center font-mono text-[10px] font-bold tabular-nums text-primary"
+                                        className="min-w-5 rounded-full bg-primary px-1.5 text-center font-mono text-[10px] font-bold tabular-nums text-primary-foreground"
                                         aria-label={`${item.badge} not acknowledged`}
                                       >
                                         {item.badge}
@@ -892,7 +888,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                                     )}
                                     {hasChildren && (
                                       <ChevronDown
-                                        className={`size-3 text-muted-foreground transition-transform duration-150 ${
+                                        className={`size-3 text-sidebar transition-transform duration-150 ${
                                           isExpanded ? 'rotate-0' : '-rotate-90'
                                         }`}
                                       />
@@ -923,7 +919,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
 
                           {/* Expanded Children Tree (Up to 3 levels) */}
                           {!sidebarMinimized && hasChildren && isExpanded && (
-                            <div className="ml-4 pl-3 border-l border-border/80 flex flex-col gap-1 my-1 animate-in fade-in-50 duration-150">
+                            <div className="ml-5 pl-3 border-l border-sidebar flex flex-col gap-0.5 my-1 animate-in fade-in-50 duration-150">
                               {item.children?.map((child) => {
                                 const isChildActive = location.pathname === child.route || (child.route.startsWith('/settings/') && location.pathname.startsWith(`${child.route}/`));
                                 const hasGrandChildren = child.children && child.children.length > 0;
@@ -933,8 +929,8 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                                     <Link
                                       className={`flex items-center justify-between px-2 py-1.5 text-xs font-medium rounded cursor-pointer transition-colors ${
                                         isChildActive
-                                          ? 'bg-primary/15 text-primary font-semibold'
-                                          : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                                          ? 'bg-sidebar-active text-sidebar-active font-semibold'
+                                          : 'text-sidebar hover:bg-sidebar-hover hover:text-sidebar-active'
                                       }`}
                                       to={child.route}
                                       aria-current={isChildActive ? 'page' : undefined}
@@ -1065,7 +1061,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               <div className="p-3 border-t border-border mt-auto shrink-0">
                 {isTabletLandscape ? (
                   <div
-                    className="flex flex-col items-center justify-center h-[56px] w-full rounded-lg cursor-pointer text-xs font-medium transition-all text-muted-foreground hover:text-foreground hover:bg-muted"
+                    className="flex flex-col items-center justify-center h-[56px] w-full rounded-lg cursor-pointer text-xs font-medium transition-all text-sidebar hover:text-sidebar-active hover:bg-sidebar-hover"
                     onClick={handleLogout}
                     role="button"
                     tabIndex={0}
@@ -1077,7 +1073,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                   <Tooltip.Root>
                     <Tooltip.Trigger asChild>
                       <div
-                        className={`flex items-center gap-3 px-3 h-10 rounded-md cursor-pointer text-xs font-medium transition-all text-muted-foreground hover:text-foreground hover:bg-muted ${
+                        className={`flex items-center gap-3 px-3 h-10 rounded-md cursor-pointer text-xs font-medium transition-all text-sidebar hover:text-sidebar-active hover:bg-sidebar-hover ${
                           sidebarMinimized ? 'justify-center' : ''
                         }`}
                         onClick={handleLogout}
