@@ -96,6 +96,9 @@ export const threatPath = (threatId: ThreatId, section: ThreatSection, page?: st
 /** Whether a threat has preventive work (an Event to workflow). */
 export const hasWorkflow = (threatId: ThreatId) => Boolean(threatPage(threatId, 'preventive', 'workflow'));
 
+/** Event to workflow: the threat's workflow items must name the event they come from. */
+export const workflowNeedsEvent = (threatId: ThreatId) => Boolean(threatPage(threatId, 'preventive', 'workflow')?.eventRequired);
+
 /** The one camera of a device (AC 8, one camera per device). Devices that are not cameras give null. */
 export function cameraOf(device: { type: string; name: string; model: string }): string | null {
   return device.type === 'Camera' ? `${device.name} · ${device.model}` : null;

@@ -28,6 +28,8 @@ export interface ThreatPageDefinition {
   /** One line shown under the section tabs. */
   description: string;
   requires: ThreatFunction;
+  /** Work on this page always starts from an event (Event to workflow). */
+  eventRequired?: boolean;
 }
 
 export interface ThreatSectionDefinition {

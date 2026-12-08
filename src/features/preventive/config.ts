@@ -26,6 +26,7 @@ export const PREVENTIVE_MESSAGES = {
   titleRequired: 'Write what needs to be done.',
   titleTooLong: `A title can have up to ${PREVENTIVE_CFG.titleMaxLength} characters.`,
   assigneeRequired: 'Choose who does the work.',
+  eventRequired: 'Choose the event this work comes from.',
 } as const;
 
 /** Who acts at each step, as agreed: field team, operator, operator, admin, operator or admin. */

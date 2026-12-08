@@ -3,7 +3,7 @@
  * No React, testable. The local adapter repeats every check on save, the way a server would.
  */
 import type { UserRole } from '../../lib/permissions.ts';
-import { canThreat } from '../threats/rules.ts';
+import { canThreat, workflowNeedsEvent } from '../threats/rules.ts';
 import type { ThreatFunction } from '../threats/types.ts';
 import { PREVENTIVE_CFG, PREVENTIVE_MESSAGES } from './config.ts';
 import type { InstallationRequest, NewRequestInput, NewWorkflowInput, RequestAction, RequestStage, WorkflowStage } from './types.ts';
@@ -70,8 +70,9 @@ export function validateRecord(input: { lengthM: number | null; installedAt: str
   return errors;
 }
 
-export function validateWorkflow(input: NewWorkflowInput): Partial<Record<'title' | 'assignee', string>> {
-  const errors: Partial<Record<'title' | 'assignee', string>> = {};
+export function validateWorkflow(input: NewWorkflowInput): Partial<Record<'title' | 'assignee' | 'sourceEventId', string>> {
+  const errors: Partial<Record<'title' | 'assignee' | 'sourceEventId', string>> = {};
+  if (workflowNeedsEvent(input.threatId) && !input.sourceEventId) errors.sourceEventId = PREVENTIVE_MESSAGES.eventRequired;
   if (!input.title.trim()) errors.title = PREVENTIVE_MESSAGES.titleRequired;
   else if (input.title.trim().length > PREVENTIVE_CFG.titleMaxLength) errors.title = PREVENTIVE_MESSAGES.titleTooLong;
   if (!input.assignee.trim()) errors.assignee = PREVENTIVE_MESSAGES.assigneeRequired;

@@ -16,6 +16,7 @@ import {
   XCircle,
   Camera,
   Film,
+  ListChecks,
 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
@@ -50,6 +51,10 @@ export interface EventGalleryViewProps {
   onOpenAssignDialog: (id: string) => void;
   onOpenDismissDialog: (id: string) => void;
   onOpenCreateCaseDialog: (id: string) => void;
+  /** Threat pages have no cases: the card drops its Case button. */
+  hideCreateCase?: boolean;
+  /** Event to workflow, on threats with a workflow page. */
+  onStartWorkflow?: (id: string) => void;
 }
 
 export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
@@ -61,6 +66,8 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
   onOpenAssignDialog,
   onOpenDismissDialog,
   onOpenCreateCaseDialog,
+  hideCreateCase = false,
+  onStartWorkflow,
 }) => {
   const navigate = useNavigate();
   const { events: allEvents } = useEvents();
@@ -215,7 +222,23 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
                       <span>Ack</span>
                     </Button>
                   )}
-                  <Button
+{onStartWorkflow && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onStartWorkflow(evt.id);
+                      }}
+                      className={cn('gap-1 border-border font-medium cursor-pointer', isTablet ? 'h-[44px] px-3 text-xs' : 'h-7 px-2 text-xs')}
+                      title="Start workflow"
+                    >
+                      <ListChecks className="size-3.5" />
+                      <span>Workflow</span>
+                    </Button>
+                  )}
+                  {!hideCreateCase && (
+                                    <Button
                     variant="outline"
                     size="sm"
                     onClick={() => onOpenCreateCaseDialog(evt.id)}
@@ -228,6 +251,7 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
                     <Briefcase className="size-3.5" />
                     <span>Case</span>
                   </Button>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1">

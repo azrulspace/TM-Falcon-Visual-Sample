@@ -20,6 +20,7 @@ import {
   Copy,
   Radio,
   MapPin,
+  ListChecks,
 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
@@ -106,6 +107,10 @@ export interface EventTableViewProps extends Partial<PinnedColumns> {
   onOpenLightbox?: (event: FalconEvent) => void;
   /** Consolidated inbox: show the threat of each event under its activity. */
   showThreat?: boolean;
+  /** Threat pages have no cases: the row menu drops Create case. */
+  hideCreateCase?: boolean;
+  /** Event to workflow: given on threats with a workflow page, for roles that may start one. */
+  onStartWorkflow?: (id: string) => void;
 }
 
 
@@ -174,6 +179,8 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
   onOpenCreateCaseDialog,
   onOpenLightbox,
   showThreat = false,
+  hideCreateCase = false,
+  onStartWorkflow,
   pinLeft = PIN_LEFT,
   pinRight = PIN_RIGHT,
 }) => {
@@ -595,6 +602,13 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               </DropdownMenuItem>
                             )}
 
+                            {onStartWorkflow && (
+                              <DropdownMenuItem onClick={() => onStartWorkflow(event.id)} className="cursor-pointer gap-2">
+                                <ListChecks className="size-3.5 text-muted-foreground" />
+                                <span>Start workflow</span>
+                              </DropdownMenuItem>
+                            )}
+                            {!hideCreateCase && (
                             <DropdownMenuItem
                               disabled={!!event.caseId}
                               onClick={() => {
@@ -609,6 +623,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               <Briefcase className="size-3.5 text-amber-500" />
                               <span>Create case</span>
                             </DropdownMenuItem>
+                            )}
 
                             {canTag && (
                               <DropdownMenuItem onClick={() => setTagEventId(event.id)} className="cursor-pointer gap-2">

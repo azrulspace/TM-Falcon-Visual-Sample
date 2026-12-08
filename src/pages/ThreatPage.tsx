@@ -1,8 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, ClipboardList, ListChecks, Lock, Plus, ShieldAlert, Video } from 'lucide-react';
+import { AlertCircle, CalendarDays, ClipboardList, ListChecks, Lock, Plus, ShieldAlert, Video } from 'lucide-react';
 import { AccessDenied } from '@/components/common/AccessDenied';
-import { InlineNote } from '@/components/common/InlineNote';
 import { TabNav } from '@/components/common/TabNav';
 import { Button } from '@/components/ui/button';
 import { useAppContext } from '@/contexts/AppContext';
@@ -19,7 +18,8 @@ import { RequestsPage } from '@/features/preventive/RequestsPage';
 import { isOpenRequest } from '@/features/preventive/rules';
 import { usePreventive } from '@/features/preventive/store';
 import { WorkflowPage } from '@/features/preventive/WorkflowPage';
-import { eventsOfThreat } from '@/features/threats/analytics';
+import { eventsOfThreat, threatAnalytics } from '@/features/threats/analytics';
+import { getServerNow } from '@/lib/dateTime';
 import { THREAT_MESSAGES } from '@/features/threats/config';
 import { DeterrentMethodsPage } from '@/features/threats/pages/DeterrentMethodsPage';
 import { LiveCameraPage } from '@/features/threats/pages/LiveCameraPage';
@@ -29,7 +29,14 @@ import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
 import { ThreatPageHeader, type ThreatSummaryCell } from '@/features/threats/ThreatPageHeader';
 import { AnalyticsTab } from '@/features/threats/tabs/AnalyticsTab';
 import { InstallationRecordsTab } from '@/features/threats/tabs/InstallationRecordsTab';
-import type { ThreatId } from '@/features/threats/types';
+import type { ThreatId, ThreatSection } from '@/features/threats/types';
+
+/** The three sections of every threat page, in order (developer meeting, Dec 2026). */
+const ALL_SECTIONS: ReadonlyArray<{ id: ThreatSection; label: string }> = [
+  { id: 'analysis', label: 'Analysis' },
+  { id: 'deterrent', label: 'Deterrent' },
+  { id: 'preventive', label: 'Preventive' },
+];
 
 /** Old tab routes (TFV 357 first structure) and where they live now. */
 const LEGACY: Record<string, [string, string]> = {
@@ -96,6 +103,9 @@ export default function ThreatPage() {
     cells.push({ key: 'requests', label: 'Open installation requests', value: String(requests.filter(isOpenRequest).length), to: threatPath(id, 'preventive', 'requests'), icon: ClipboardList, iconClass: 'text-status-info' });
   else if (canThreat(role, id, 'preventive.view') && has('workflow'))
     cells.push({ key: 'workflow', label: 'Open preventive work', value: String(workflow.filter((item) => item.stage !== 'Done').length), to: threatPath(id, 'preventive', 'workflow'), icon: ListChecks, iconClass: 'text-status-info' });
+  else if (canThreat(role, id, 'events.view'))
+    // No preventive section yet: the fourth cell keeps the strip at four, with a count that is computed, not invented.
+    cells.push({ key: 'week', label: 'Events, last 7 days', value: String(threatAnalytics(threatEvents, [], getServerNow()).last7d), to: `${threatPath(id, 'analysis', 'events')}?time=7d`, icon: CalendarDays, iconClass: 'text-status-info' });
 
   // Open work per page, shown on the page tab so it matches the header cell it explains.
   const pageCount = (pageId: string) => {
@@ -109,16 +119,17 @@ export default function ThreatPage() {
       <ThreatPageHeader threat={threat} cells={cells} sectionLabel={current.label} />
 
       <div className="flex flex-col">
+        {/* Every threat shows the same three sections; one that is not defined yet stays visible but disabled. */}
         <TabNav
           label={`${threat.name} sections`}
           activeKey={current.id}
-          tabs={sections.map((item) => ({
-            key: item.id,
-            label: item.label,
-            route: threatPath(id, item.id, firstPage(role, id, item).id),
-          }))}
+          tabs={ALL_SECTIONS.map(({ id: sectionId, label }) => {
+            const defined = sections.find((item) => item.id === sectionId);
+            return defined
+              ? { key: sectionId, label, route: threatPath(id, sectionId, firstPage(role, id, defined).id) }
+              : { key: sectionId, label, route: '', disabled: true, hint: THREAT_MESSAGES.notDefined };
+          })}
         />
-        {sections.length < 3 && <InlineNote variant="neutral" compact className="mb-4">{THREAT_MESSAGES.notDefined}</InlineNote>}
 
         {current.pages.length > 1 && (
           <div role="tablist" aria-label={`${current.label} pages`} className="mb-4 flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted p-0.5 no-scrollbar">

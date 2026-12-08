@@ -15,7 +15,9 @@ contracts below are what the backend needs to provide.
 Routes: `/threats/:threat/:section/:page`, for example `/threats/animal/preventive/requests`.
 The old tab routes (`/analytics`, `/devices`, `/protections`, `/cases`...) redirect to the new pages.
 The structure is data (`THREAT_STRUCTURE` in `src/features/threats/config.ts`), so Construction
-can get its sections later without a new page.
+can get its sections later without a new page. Every threat shows the same three section tabs; a
+section that is not defined yet stays visible but disabled, with the hint "Not defined for this
+threat yet." Threats without Preventive show "Events, last 7 days" as the fourth header cell.
 
 Removed from the threat pages after the review: Assets (hard to separate by asset), Devices
 (replaced by Live camera), Cases (replaced by Preventive workflow) and Configuration (rules not
@@ -38,8 +40,12 @@ Every step writes a history entry (who, when, what, note).
 ## 3. Preventive workflow (Event to workflow)
 
 A workflow item has a title, the source event, a team, a due date, a note and a stage (To do,
-In progress, Done). It is started from the Workflow page or from an event page (Start workflow),
-and moved one stage at a time by `preventive.manage`. Overdue items are flagged.
+In progress, Done). It is started from the Workflow page, from an event page, or from the menu of an event row on the
+threat Events page (Start workflow), and moved one stage at a time by `preventive.manage`. Overdue
+items are flagged. Theft and vandalism follows the structure "Event to workflow": its page has
+`eventRequired`, so an item without a source event is rejected (`workflowNeedsEvent`). When the
+chosen event already has open work, the dialog says so before a second item is started. Threat
+pages have no cases, so Create case is removed from their row menus, cards and bulk bar.
 
 ## 4. Manual events (TFV 358)
 

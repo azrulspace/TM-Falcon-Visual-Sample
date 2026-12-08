@@ -78,7 +78,7 @@ export const THREAT_STRUCTURE: Readonly<Record<ThreatId, readonly ThreatSectionD
   theft: [
     { id: 'analysis', label: 'Analysis', pages: [{ ...PAGE.events, label: 'Events' }] },
     { id: 'deterrent', label: 'Deterrent', pages: [PAGE.methods] },
-    { id: 'preventive', label: 'Preventive', pages: [{ ...PAGE.workflow, label: 'Event to workflow' }] },
+    { id: 'preventive', label: 'Preventive', pages: [{ ...PAGE.workflow, label: 'Event to workflow', description: 'Preventive work started from an event, tracked from to do to done.', eventRequired: true }] },
   ],
   construction: [{ id: 'analysis', label: 'Analysis', pages: [{ ...PAGE.events, label: 'Events' }] }],
 };
@@ -139,11 +139,11 @@ export const SEED_DEVICES_BY_THREAT: Readonly<Record<ThreatId, readonly string[]
 export const THREAT_MESSAGES = {
   noAccess: 'You do not have access to this threat.',
   pageLocked: (page: string, threat: string) => `You do not have access to ${page.toLowerCase()} of ${threat.toLowerCase()}.`,
-  notDefined: 'Deterrent and Preventive are not defined for this threat yet.',
+  notDefined: 'Not defined for this threat yet.',
   noEvents: 'No events for this threat yet.',
   noCameras: 'No cameras watch for this threat yet.',
   noInstallations: 'No rollers are recorded on the cables yet.',
-  noMethods: 'Deterrent methods for this threat are not defined yet.',
+  noMethods: 'Deterrents such as sirens, lights or anti climb guards will be listed here once their records are defined.',
   noRequests: 'No installation requests yet.',
   noWorkflow: 'No preventive work yet. Start it from an event.',
   observedOnly: 'Observed data only.',

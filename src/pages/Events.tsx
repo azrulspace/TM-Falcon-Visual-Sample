@@ -9,7 +9,7 @@ import { BulkActionBar } from '@/components/events/BulkActionBar';
 import { useAppContext } from '@/contexts/AppContext';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { canAcknowledge } from '@/features/eventRisk/rules';
-import { canThreat } from '@/features/threats/rules';
+import { canThreat, hasWorkflow, threatPath } from '@/features/threats/rules';
 import type { ThreatId } from '@/features/threats/types';
 import { CreateCaseDialog } from '@/components/events/dialogs/CreateCaseDialog';
 import { DismissEventDialog } from '@/components/events/dialogs/DismissEventDialog';
@@ -325,6 +325,12 @@ export function EventInbox({ threatId }: EventInboxProps) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [lightboxEvent, setLightboxEvent] = useState<FalconEvent | null>(null);
 
+  // Event to workflow (threat pages): the workflow page opens Start workflow with this event chosen.
+  const startWorkflow =
+    threatId && hasWorkflow(threatId) && canThreat(role, threatId, 'preventive.manage')
+      ? (id: string) => navigate(`${threatPath(threatId, 'preventive', 'workflow')}?event=${encodeURIComponent(id)}`)
+      : undefined;
+
   const targetCreateCaseEvent = useMemo(
     () => events.find((e) => e.id === createCaseEventId) || null,
     [events, createCaseEventId]
@@ -503,6 +509,8 @@ export function EventInbox({ threatId }: EventInboxProps) {
                 onOpenAssignDialog={(id) => setAssignEventId(id)}
                 onOpenDismissDialog={(id) => setDismissEventId(id)}
                 onOpenCreateCaseDialog={(id) => setCreateCaseEventId(id)}
+                hideCreateCase={Boolean(threatId)}
+                onStartWorkflow={startWorkflow}
                 onOpenLightbox={(evt) => setLightboxEvent(evt)}
               />
             </div>
@@ -516,6 +524,8 @@ export function EventInbox({ threatId }: EventInboxProps) {
               onOpenAssignDialog={(id) => setAssignEventId(id)}
               onOpenDismissDialog={(id) => setDismissEventId(id)}
               onOpenCreateCaseDialog={(id) => setCreateCaseEventId(id)}
+              hideCreateCase={Boolean(threatId)}
+              onStartWorkflow={startWorkflow}
             />
           )}
         </div>
@@ -529,12 +539,16 @@ export function EventInbox({ threatId }: EventInboxProps) {
         onSelectAllResults={handleSelectAllResults}
         onAcknowledge={canAcknowledge(getRoleFromAccountLabel(accountLabel)) ? handleBulkAcknowledge : undefined}
         onAssign={() => setBulkAssignOpen(true)}
-        onCreateCase={() => {
-          if (selectedIds.size > 0) {
-            const firstId = Array.from(selectedIds)[0];
-            setCreateCaseEventId(firstId);
-          }
-        }}
+        onCreateCase={
+          threatId
+            ? undefined
+            : () => {
+                if (selectedIds.size > 0) {
+                  const firstId = Array.from(selectedIds)[0];
+                  setCreateCaseEventId(firstId);
+                }
+              }
+        }
         onDismiss={() => setBulkDismissOpen(true)}
         onExport={handleBulkExport}
         onClear={handleClearSelection}

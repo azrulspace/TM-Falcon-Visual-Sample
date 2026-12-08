@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CalendarDays, Plus, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, Info, Plus, Users } from 'lucide-react';
 import { SelectInput, TextAreaField, TextField } from '@/components/common/FormFields';
 import { ResponsiveDialogContent } from '@/components/common/ResponsiveDialogContent';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import { formatEventDate, getServerNow } from '@/lib/dateTime';
 import type { UserRole } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { THREAT_MESSAGES } from '@/features/threats/config';
-import { canThreat } from '@/features/threats/rules';
+import { canThreat, workflowNeedsEvent } from '@/features/threats/rules';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
 import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
 import type { ThreatDefinition } from '@/features/threats/types';
@@ -78,7 +78,7 @@ export function WorkflowPage({ threat, items, events, role, description }: { thr
     <div className="flex flex-col gap-4">
       <ThreatPageBar
         description={description}
-        meta={`${items.filter((item) => item.stage !== 'Done').length} open, ${items.filter((item) => item.stage === 'Done').length} done.`}
+        meta={`${items.filter((item) => item.stage !== 'Done').length} open, ${items.filter((item) => item.stage === 'Done').length} done.${workflowNeedsEvent(threat.id) ? ' You can also start one from the menu of an event.' : ''}`}
         actions={addButton}
       />
 
@@ -105,9 +105,9 @@ export function WorkflowPage({ threat, items, events, role, description }: { thr
                         <span className="shrink-0 font-mono text-xs text-muted-foreground">{item.id}</span>
                       </div>
                       {item.sourceEventId && (
-                        <Link to={`/events/${event?.uuid ?? item.sourceEventId}`} className="flex items-center gap-2 rounded-md border border-border bg-muted px-2 py-1.5 text-xs transition-colors hover:border-border-strong">
-                          <span className="font-mono font-semibold text-link">{item.sourceEventId}</span>
-                          <span className="truncate text-muted-foreground">{event?.type ?? 'Event'}</span>
+                        <Link to={`/events/${event?.uuid ?? item.sourceEventId}`} className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-muted px-2 py-1.5 text-xs transition-colors hover:border-border-strong">
+                          <span className="shrink-0 font-mono font-semibold text-link">{item.sourceEventId}</span>
+                          <span className="min-w-0 truncate text-muted-foreground">{event?.type ?? 'Event'}</span>
                         </Link>
                       )}
                       {item.note && <p className="text-xs text-muted-foreground">{item.note}</p>}
@@ -162,6 +162,7 @@ export function WorkflowPage({ threat, items, events, role, description }: { thr
         }}
         threat={threat}
         events={events}
+        items={items}
         sourceEventId={fromEvent}
       />
     </div>
@@ -169,7 +170,7 @@ export function WorkflowPage({ threat, items, events, role, description }: { thr
 }
 
 /** Start preventive work, from an event when there is one (Event to workflow). */
-function NewWorkflowDialog({ open, onOpenChange, threat, events, sourceEventId }: { open: boolean; onOpenChange: (open: boolean) => void; threat: ThreatDefinition; events: FalconEvent[]; sourceEventId: string | null }) {
+function NewWorkflowDialog({ open, onOpenChange, threat, events, items, sourceEventId }: { open: boolean; onOpenChange: (open: boolean) => void; threat: ThreatDefinition; events: FalconEvent[]; items: WorkflowItem[]; sourceEventId: string | null }) {
   const { addToast } = useToast();
   const [title, setTitle] = useState('');
   const [eventId, setEventId] = useState('');
@@ -201,6 +202,28 @@ function NewWorkflowDialog({ open, onOpenChange, threat, events, sourceEventId }
     return chosen && !list.includes(chosen) ? [chosen, ...list] : list;
   }, [events, sourceEventId]);
 
+  // Event to workflow: the event comes first and is required; otherwise it is an optional link.
+  const needsEvent = workflowNeedsEvent(threat.id);
+  const chooseEvent = (id: string) => {
+    const previous = events.find((item) => item.id === eventId);
+    const next = events.find((item) => item.id === id);
+    // Keep a typed title; replace only an empty one or the one suggested from the previous event.
+    if (next && (!title.trim() || (previous && title === `Follow up ${previous.type.toLowerCase()}`))) setTitle(`Follow up ${next.type.toLowerCase()}`);
+    setEventId(id);
+  };
+  const eventField = (
+    <SelectInput
+      label={needsEvent ? 'Event' : 'From event (optional)'}
+      value={eventId}
+      onChange={chooseEvent}
+      error={submitted ? errors.sourceEventId : undefined}
+      options={[{ value: '', label: needsEvent ? 'Choose an event' : 'No event' }, ...options.map((event) => ({ value: event.id, label: `${event.id} · ${event.type}` }))]}
+    />
+  );
+
+  // Work already started from the chosen event, so a second item is a choice, not an accident.
+  const existing = eventId ? items.filter((item) => item.sourceEventId === eventId && item.stage !== 'Done') : [];
+
   const submit = async () => {
     setSubmitted(true);
     if (Object.keys(errors).length) return;
@@ -222,7 +245,9 @@ function NewWorkflowDialog({ open, onOpenChange, threat, events, sourceEventId }
       <ResponsiveDialogContent className="sm:max-w-lg">
         <DialogHeader className="border-b border-border pb-3">
           <DialogTitle className="text-sm font-semibold text-foreground">Start workflow</DialogTitle>
-          <DialogDescription className="text-xs">Preventive work for {threat.name.toLowerCase()}. It starts in To do.</DialogDescription>
+          <DialogDescription className="text-xs">
+            {workflowNeedsEvent(threat.id) ? `Preventive work for ${threat.name.toLowerCase()}, started from an event. It starts in To do.` : `Preventive work for ${threat.name.toLowerCase()}. It starts in To do.`}
+          </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4 text-xs">
           {error && (
@@ -230,8 +255,11 @@ function NewWorkflowDialog({ open, onOpenChange, threat, events, sourceEventId }
               {error}
             </p>
           )}
+          {needsEvent && eventField}
+          {needsEvent && existing.length > 0 && <ExistingWorkNote eventId={eventId} items={existing} />}
           <TextField label="What needs to be done" value={title} onChange={setTitle} error={submitted ? errors.title : undefined} counter={`${title.length} / ${PREVENTIVE_CFG.titleMaxLength}`} />
-          <SelectInput label="From event (optional)" value={eventId} onChange={setEventId} options={[{ value: '', label: 'No event' }, ...options.map((event) => ({ value: event.id, label: `${event.id} · ${event.type}` }))]} />
+          {!needsEvent && eventField}
+          {!needsEvent && existing.length > 0 && <ExistingWorkNote eventId={eventId} items={existing} />}
           <div className="grid grid-cols-2 gap-3">
             <SelectInput label="Team" value={assignee} onChange={setAssignee} error={submitted ? errors.assignee : undefined} options={WORKFLOW_TEAMS.map((team) => ({ value: team, label: team }))} />
             <TextField label="Due date" type="date" value={dueDate} onChange={setDueDate} />
@@ -248,5 +276,17 @@ function NewWorkflowDialog({ open, onOpenChange, threat, events, sourceEventId }
         </DialogFooter>
       </ResponsiveDialogContent>
     </Dialog>
+  );
+}
+
+/** Says which open work an event already has, before a second item is started from it. */
+function ExistingWorkNote({ eventId, items }: { eventId: string; items: WorkflowItem[] }) {
+  return (
+    <p role="status" className="flex items-start gap-2 rounded-lg border border-status-info-border bg-status-info-tint px-3 py-2 text-xs text-status-info">
+      <Info className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.5} />
+      <span>
+        <span className="font-mono">{eventId}</span> already has open work: {items.map((item) => `${item.id} (${item.stage})`).join(', ')}. Starting another adds a second item.
+      </span>
+    </p>
   );
 }

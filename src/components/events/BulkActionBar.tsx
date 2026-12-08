@@ -18,7 +18,8 @@ export interface BulkActionBarProps {
   /** Left out for roles without events.acknowledge. Bulk acknowledge keeps each AI level (TFV 342 FR 4). */
   onAcknowledge?: () => void;
   onAssign?: () => void;
-  onCreateCase: () => void;
+  /** Left out on threat pages, which have no cases. */
+  onCreateCase?: () => void;
   onDismiss?: () => void;
   onExport: () => void;
   onClear: () => void;
@@ -89,6 +90,7 @@ export const BulkActionBar: React.FC<BulkActionBarProps> = ({
           </Button>
           )}
 
+{onCreateCase && (
           <Button
             variant="outline"
             size="sm"
@@ -99,6 +101,7 @@ export const BulkActionBar: React.FC<BulkActionBarProps> = ({
             <Briefcase className={`${isTablet ? 'size-4' : 'size-3.5'} text-amber-500`} />
             <span>Create case</span>
           </Button>
+          )}
 
           <Button
             variant="outline"
