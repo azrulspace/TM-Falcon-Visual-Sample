@@ -5,7 +5,22 @@ export type ThreatId = 'animal' | 'construction' | 'theft';
 export type ThreatSection = 'analysis' | 'deterrent' | 'preventive';
 
 /** The pages inside a section. Each threat uses only the ones its structure lists. */
-export type ThreatPageId = 'live' | 'events' | 'insights' | 'installations' | 'methods' | 'requests' | 'workflow';
+export type ThreatPageId =
+  | 'live'
+  | 'events'
+  | 'history'
+  | 'behaviour'
+  | 'hotspots'
+  | 'inventory'
+  | 'installations'
+  | 'cables'
+  | 'effectiveness'
+  | 'design'
+  | 'methods'
+  | 'requests'
+  | 'schedule'
+  | 'workflow'
+  | 'actions';
 
 /** Functions a role can hold per threat (permissions by threat and by function). */
 export type ThreatFunction =
@@ -14,6 +29,8 @@ export type ThreatFunction =
   | 'analytics.view'
   | 'deterrent.view'
   | 'deterrent.manage'
+  /** Record a roller inspection or a crossing observation. */
+  | 'deterrent.observe'
   | 'preventive.view'
   | 'preventive.request'
   | 'preventive.approve'
@@ -35,6 +52,8 @@ export interface ThreatPageDefinition {
 export interface ThreatSectionDefinition {
   id: ThreatSection;
   label: string;
+  /** One line shown under the threat name while this section is open. */
+  description?: string;
   pages: ThreatPageDefinition[];
 }
 

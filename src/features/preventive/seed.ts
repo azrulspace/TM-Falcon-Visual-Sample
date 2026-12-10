@@ -60,17 +60,22 @@ export function buildPreventiveSeed(now: Date, eventIds: { animal: string[]; the
     ],
     workflow: [
       {
-        id: 'WF-0001', threatId: 'animal', title: 'Trim the tree branches the monkeys use to reach the cable', sourceEventId: animal(0),
+        id: 'WF-0001', threatId: 'animal', kind: 'other', title: 'Trim the tree branches the monkeys use to reach the cable', sourceEventId: animal(0),
         stage: 'To do', assignee: 'Field Team Alpha', dueDate: day(3), note: '', createdBy: OPERATOR, createdAt: at(4),
         history: [{ at: at(4), by: OPERATOR, action: 'Started from the event' }],
       },
       {
-        id: 'WF-0002', threatId: 'animal', title: 'Check the cable cover for bite marks', sourceEventId: animal(3),
+        id: 'WF-0002', threatId: 'animal', kind: 'inspection', title: 'Check the cable cover for bite marks', sourceEventId: animal(3),
         stage: 'In progress', assignee: 'Field Team Beta', dueDate: day(1), note: 'Bring spare covers.', createdBy: OPERATOR, createdAt: at(28),
         history: [
           { at: at(20), by: FIELD, action: 'Moved to In progress' },
           { at: at(28), by: OPERATOR, action: 'Started from the event' },
         ],
+      },
+      {
+        id: 'WF-0006', threatId: 'animal', kind: 'maintenance', rollerKey: 'REQ-0004', title: 'Tighten the loose rollers on span TPG_C001A_FD1', sourceEventId: null,
+        stage: 'To do', assignee: 'Field Team Beta', dueDate: day(2), note: 'Two rollers move on the cable.', createdBy: OPERATOR, createdAt: at(20),
+        history: [{ at: at(20), by: OPERATOR, action: 'Created' }],
       },
       {
         id: 'WF-0003', threatId: 'theft', title: 'Patrol the poles near the fence line at night', sourceEventId: theft(0),

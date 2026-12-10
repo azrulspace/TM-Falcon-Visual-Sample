@@ -54,6 +54,9 @@ export interface InstallationRequest {
 
 export type WorkflowStage = 'To do' | 'In progress' | 'Done';
 
+/** What kind of preventive work an item is (Animal and rodent). */
+export type WorkKind = 'inspection' | 'maintenance' | 'replacement' | 'other';
+
 export interface WorkflowItem {
   id: string;
   threatId: ThreatId;
@@ -64,6 +67,10 @@ export interface WorkflowItem {
   assignee: string;
   dueDate: string;
   note: string;
+  /** Absent on items of threats that do not sort their work by kind. */
+  kind?: WorkKind;
+  /** The roller the work is for, when there is one. */
+  rollerKey?: string | null;
   createdBy: string;
   createdAt: string;
   history: HistoryEntry[];
@@ -93,4 +100,6 @@ export interface NewWorkflowInput {
   assignee: string;
   dueDate: string;
   note: string;
+  kind?: WorkKind;
+  rollerKey?: string | null;
 }

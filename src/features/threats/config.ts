@@ -57,23 +57,37 @@ export const UNASSIGNED_DETECTION_GROUPS = ['Foreign object', 'Vegetation'] as c
 const PAGE: Record<string, ThreatPageDefinition> = {
   live: { id: 'live', label: 'Live camera', description: 'Cameras that watch for this threat, with their latest event.', requires: 'events.view' },
   events: { id: 'events', label: 'Camera and manual events', description: 'Every event of this threat, from cameras and from operators.', requires: 'events.view' },
-  insights: { id: 'insights', label: 'Analysis and prediction', description: 'Observed activity, and predictions once a model is connected.', requires: 'analytics.view' },
+  history: { id: 'history', label: 'History and patterns', description: 'Past incidents, peak hours and predictions once a model is connected.', requires: 'analytics.view' },
+  behaviour: { id: 'behaviour', label: 'Behaviour', description: 'What the animals were doing, how many were seen and whether they touched the cable.', requires: 'analytics.view' },
+  hotspots: { id: 'hotspots', label: 'Hotspots', description: 'Places where animal events repeat.', requires: 'analytics.view' },
+  inventory: { id: 'inventory', label: 'Roller inventory', description: 'Every installed roller and its latest inspected condition.', requires: 'deterrent.view' },
   installations: { id: 'installations', label: 'Installation records', description: 'Rollers installed on the cables, with their installation details.', requires: 'deterrent.view' },
+  cables: { id: 'cables', label: 'Protected cables', description: 'Cable spans that carry rollers, and what is still planned on them.', requires: 'deterrent.view' },
+  effectiveness: { id: 'effectiveness', label: 'Effectiveness', description: 'Crossing attempts observed at rollers.', requires: 'deterrent.view' },
+  design: { id: 'design', label: 'Design references', description: 'Roller design documents and 3D design files.', requires: 'deterrent.view' },
   methods: { id: 'methods', label: 'Deterrent methods', description: 'The deterrents in place for this threat.', requires: 'deterrent.view' },
   requests: { id: 'requests', label: 'Installation requests', description: 'Roller installation requests, from the field team request to the completed installation.', requires: 'preventive.view' },
+  schedule: { id: 'schedule', label: 'Schedule', description: 'Installation dates, and approved requests that still need one.', requires: 'preventive.view' },
   workflow: { id: 'workflow', label: 'Workflow', description: 'Preventive work started from events, tracked from to do to done.', requires: 'preventive.view' },
+  actions: { id: 'actions', label: 'Action history', description: 'Every preventive step taken, newest first.', requires: 'preventive.view' },
 };
 
 /**
  * The structure of each threat page (developer meeting, Dec 2026). Animal and rodent has the full
- * structure; Theft and vandalism has events, deterrent methods and an event to workflow; the
- * Construction structure is not defined yet, so it shows its events only. 3D design is deferred.
+ * structure with 14 pages; Theft and vandalism has events, deterrent methods and an event to
+ * workflow; the Construction structure is not defined yet, so it shows its events only. Design
+ * references list the 3D files only; there is no 3D viewer.
  */
 export const THREAT_STRUCTURE: Readonly<Record<ThreatId, readonly ThreatSectionDefinition[]>> = {
   animal: [
-    { id: 'analysis', label: 'Analysis', pages: [PAGE.live, PAGE.events, PAGE.insights] },
-    { id: 'deterrent', label: 'Deterrent', pages: [PAGE.installations] },
-    { id: 'preventive', label: 'Preventive', pages: [PAGE.requests, PAGE.workflow] },
+    { id: 'analysis', label: 'Analysis', description: 'Understand monkey activity and behaviour.', pages: [PAGE.live, { ...PAGE.events, label: 'Events' }, PAGE.history, PAGE.behaviour, PAGE.hotspots] },
+    { id: 'deterrent', label: 'Deterrent', description: 'Manage physical protection and evaluate its effectiveness.', pages: [PAGE.inventory, PAGE.installations, PAGE.cables, PAGE.effectiveness, PAGE.design] },
+    {
+      id: 'preventive',
+      label: 'Preventive',
+      description: 'Coordinate actions to prevent animal related fibre damage.',
+      pages: [PAGE.requests, PAGE.schedule, { ...PAGE.workflow, label: 'Inspections and maintenance', description: 'Site inspections, roller maintenance and replacement, tracked from to do to done.' }, PAGE.actions],
+    },
   ],
   theft: [
     { id: 'analysis', label: 'Analysis', pages: [{ ...PAGE.events, label: 'Events' }] },
@@ -84,7 +98,7 @@ export const THREAT_STRUCTURE: Readonly<Record<ThreatId, readonly ThreatSectionD
 };
 
 const VIEW: ThreatFunction[] = ['events.view', 'analytics.view', 'deterrent.view', 'preventive.view', 'cases.view'];
-const OPERATE: ThreatFunction[] = [...VIEW, 'events.manage', 'preventive.approve', 'preventive.manage', 'cases.manage'];
+const OPERATE: ThreatFunction[] = [...VIEW, 'events.manage', 'deterrent.observe', 'preventive.approve', 'preventive.manage', 'cases.manage'];
 const ALL: ThreatFunction[] = [...OPERATE, 'deterrent.manage', 'preventive.request', 'preventive.record'];
 
 /**
@@ -99,7 +113,7 @@ export const THREAT_ROLE_GRANTS: Record<UserRole, Partial<Record<ThreatId | '*',
   System: { '*': VIEW },
   Viewer: { '*': VIEW },
   Field: {
-    animal: ['events.view', 'analytics.view', 'deterrent.view', 'preventive.view', 'preventive.request', 'preventive.manage', 'cases.view', 'cases.manage'],
+    animal: ['events.view', 'analytics.view', 'deterrent.view', 'deterrent.observe', 'preventive.view', 'preventive.request', 'preventive.manage', 'cases.view', 'cases.manage'],
     theft: ['events.view'],
   },
 };
@@ -146,6 +160,9 @@ export const THREAT_MESSAGES = {
   noMethods: 'Deterrents such as sirens, lights or anti climb guards will be listed here once their records are defined.',
   noRequests: 'No installation requests yet.',
   noWorkflow: 'No preventive work yet. Start it from an event.',
+  noRollers: 'No rollers are installed yet. They appear here once an installation is recorded.',
+  noObservations: 'No crossing observations yet.',
+  noHotspots: 'No event has a location yet.',
   observedOnly: 'Observed data only.',
   predictionNotAvailable: 'Not available yet: no prediction model is connected. Predictions will show here once the data analysis defines them.',
 } as const;

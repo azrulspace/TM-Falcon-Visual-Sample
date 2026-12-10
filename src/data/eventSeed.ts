@@ -149,6 +149,23 @@ export const AI_MODEL = 'openai/gpt-6-luna-decisions-20261006';
 export const AI_SUMMARY_MODEL = 'anthropic/claude-haiku-5.5';
 const BASE_LOCATION = { lat: 2.923637, lng: 101.468205 };
 
+/** Animal cameras watch fixed places beside the spans of the sample installation requests. */
+const ANIMAL_CAMERA_POINTS: Record<string, { lat: number; lng: number }> = {
+  'DEV-002': { lat: 2.94514, lng: 101.47732 },
+  'DEV-006': { lat: 2.90712, lng: 101.44612 },
+  'DEV-004': { lat: 2.93799, lng: 101.42857 },
+};
+
+/** A point beside the camera of an animal event, from the already drawn spread (no extra random draws). */
+function animalPoint(deviceId: string, spread: { lat: number; lng: number }) {
+  const anchor = ANIMAL_CAMERA_POINTS[deviceId];
+  if (!anchor) return spread;
+  return {
+    lat: +(anchor.lat + (spread.lat - BASE_LOCATION.lat) * 0.08).toFixed(6),
+    lng: +(anchor.lng + (spread.lng - BASE_LOCATION.lng) * 0.08).toFixed(6),
+  };
+}
+
 const DEVICE_INFO: Record<string, { status: SeedEvent['deviceStatus']; asset: string }> = {
   'DEV-001': { status: 'online', asset: 'AST-002' },
   'DEV-002': { status: 'online', asset: 'AST-003' },
@@ -209,9 +226,10 @@ type AiPlan =
   | { kind: 'failed'; error: string }
   | { kind: 'done'; level: 'Low' | 'Medium' | 'High' | string; summary: boolean; error?: string };
 
-function aiAttributes(plan: AiPlan, type: string, rand: () => number): Record<string, string> {
+function aiAttributes(plan: AiPlan, type: string, rand: () => number, seq: number): Record<string, string> {
   const label = /monkey|bird/i.test(type) ? 'animal' : /excavator|crane/i.test(type) ? 'machinery' : /truck|vehicle/i.test(type) ? 'vehicle' : 'person';
-  const count = label === 'person' ? 1 + Math.floor(rand() * 3) : 1;
+  // A group of monkeys has two to five animals.
+  const count = label === 'person' ? 1 + Math.floor(rand() * 3) : /^Monkeys/.test(type) ? 2 + (seq % 4) : 1;
   const detector: Record<string, string> = {
     'detector.counts': JSON.stringify({ [label]: count }),
     'detector.labels': label,
@@ -309,7 +327,7 @@ export function generateEventSeed(profile: EventSeedProfile, now: Date): EventSe
     // The camera follows the activity (a camera of the matching threat); the event inherits its threat.
     const deviceId = seedDeviceFor(type, seq);
     const device = { id: deviceId, ...(DEVICE_INFO[deviceId] ?? { status: 'online' as const, asset: 'AST-002' }) };
-    const attributes = aiAttributes(plan, type, rand);
+    const attributes = aiAttributes(plan, type, rand, seq);
     const caseIndex = (CASE_EVENT_SEQS as readonly number[]).indexOf(seq);
     events.push({
       uuid,
@@ -327,7 +345,7 @@ export function generateEventSeed(profile: EventSeedProfile, now: Date): EventSe
       ingestedAt: received.toISOString(),
       observedAt: null,
       minutesAgo,
-      location,
+      location: threatOfDevice(device.id) === 'animal' ? animalPoint(device.id, location) : location,
       attributes,
       riskLevel: riskLevelOf(attributes),
       ai: aiRecordOf(attributes),

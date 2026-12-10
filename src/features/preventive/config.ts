@@ -1,7 +1,7 @@
 /** Rule values and messages of preventive work. Each value is a prototype assumption to confirm. */
 export const PREVENTIVE_CFG = {
   storageKey: 'falcon.preventive.v1',
-  schemaVersion: 1,
+  schemaVersion: 2,
   reasonMaxLength: 300,
   titleMaxLength: 120,
   simulatedLatencyMs: 250,
@@ -9,6 +9,13 @@ export const PREVENTIVE_CFG = {
   requestSteps: ['Requested', 'Approved', 'Scheduled', 'Recorded', 'Completed'] as const,
   workflowStages: ['To do', 'In progress', 'Done'] as const,
 } as const;
+
+export const WORK_KINDS = [
+  { value: 'inspection', label: 'Site inspection' },
+  { value: 'maintenance', label: 'Roller maintenance' },
+  { value: 'replacement', label: 'Roller replacement' },
+  { value: 'other', label: 'Other work' },
+] as const;
 
 export const PREVENTIVE_MESSAGES = {
   forbidden: 'You do not have permission for this step.',

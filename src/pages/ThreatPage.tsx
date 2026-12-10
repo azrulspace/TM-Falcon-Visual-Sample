@@ -14,7 +14,13 @@ import { cn } from '@/lib/utils';
 import { EventInbox } from '@/pages/Events';
 import { canCreateManualEvent } from '@/features/manualEvents/rules';
 import { manualEventsStore } from '@/features/manualEvents/store';
+import { DesignReferencesPage } from '@/features/deterrent/DesignReferencesPage';
+import { EffectivenessPage } from '@/features/deterrent/EffectivenessPage';
+import { ProtectedCablesPage } from '@/features/deterrent/ProtectedCablesPage';
+import { RollerInventoryPage } from '@/features/deterrent/RollerInventoryPage';
+import { ActionHistoryPage } from '@/features/preventive/ActionHistoryPage';
 import { RequestsPage } from '@/features/preventive/RequestsPage';
+import { SchedulePage } from '@/features/preventive/SchedulePage';
 import { isOpenRequest } from '@/features/preventive/rules';
 import { usePreventive } from '@/features/preventive/store';
 import { WorkflowPage } from '@/features/preventive/WorkflowPage';
@@ -28,6 +34,8 @@ import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
 import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
 import { ThreatPageHeader, type ThreatSummaryCell } from '@/features/threats/ThreatPageHeader';
 import { AnalyticsTab } from '@/features/threats/tabs/AnalyticsTab';
+import { BehaviourTab } from '@/features/threats/tabs/BehaviourTab';
+import { HotspotsTab } from '@/features/threats/tabs/HotspotsTab';
 import { InstallationRecordsTab } from '@/features/threats/tabs/InstallationRecordsTab';
 import type { ThreatId, ThreatSection } from '@/features/threats/types';
 
@@ -40,12 +48,12 @@ const ALL_SECTIONS: ReadonlyArray<{ id: ThreatSection; label: string }> = [
 
 /** Old tab routes (TFV 357 first structure) and where they live now. */
 const LEGACY: Record<string, [string, string]> = {
-  analytics: ['analysis', 'insights'],
+  analytics: ['analysis', 'history'],
   events: ['analysis', 'events'],
   cases: ['analysis', 'events'],
   devices: ['analysis', 'live'],
-  configuration: ['analysis', 'insights'],
-  assets: ['analysis', 'insights'],
+  configuration: ['analysis', 'history'],
+  assets: ['analysis', 'history'],
   protections: ['deterrent', 'installations'],
 };
 
@@ -116,7 +124,7 @@ export default function ThreatPage() {
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-6 pb-8 animate-in fade-in duration-200">
-      <ThreatPageHeader threat={threat} cells={cells} sectionLabel={current.label} />
+      <ThreatPageHeader threat={threat} cells={cells} sectionLabel={current.label} description={current.description} />
 
       <div className="flex flex-col">
         {/* Every threat shows the same three sections; one that is not defined yet stays visible but disabled. */}
@@ -180,8 +188,24 @@ export default function ThreatPage() {
             />
             {threatEvents.length ? <EventInbox key={id} threatId={id} /> : <ThreatEmptyState title="No events" message={THREAT_MESSAGES.noEvents} />}
           </div>
-        ) : currentPage.id === 'insights' ? (
+        ) : currentPage.id === 'history' ? (
           <AnalyticsTab events={threatEvents} description={currentPage.description} />
+        ) : currentPage.id === 'behaviour' ? (
+          <BehaviourTab events={threatEvents} description={currentPage.description} />
+        ) : currentPage.id === 'hotspots' ? (
+          <HotspotsTab threat={threat} events={threatEvents} role={role} description={currentPage.description} />
+        ) : currentPage.id === 'inventory' ? (
+          <RollerInventoryPage threat={threat} role={role} description={currentPage.description} />
+        ) : currentPage.id === 'cables' ? (
+          <ProtectedCablesPage threat={threat} requests={requests} description={currentPage.description} />
+        ) : currentPage.id === 'effectiveness' ? (
+          <EffectivenessPage threat={threat} events={threatEvents} role={role} description={currentPage.description} />
+        ) : currentPage.id === 'design' ? (
+          <DesignReferencesPage description={currentPage.description} />
+        ) : currentPage.id === 'schedule' ? (
+          <SchedulePage threat={threat} requests={requests} events={threatEvents} role={role} description={currentPage.description} />
+        ) : currentPage.id === 'actions' ? (
+          <ActionHistoryPage threat={threat} requests={requests} workflow={workflow} description={currentPage.description} />
         ) : currentPage.id === 'installations' ? (
           <InstallationRecordsTab threat={threat} requests={requests} description={currentPage.description} />
         ) : currentPage.id === 'methods' ? (
@@ -189,7 +213,7 @@ export default function ThreatPage() {
         ) : currentPage.id === 'requests' ? (
           <RequestsPage threat={threat} requests={requests} events={threatEvents} role={role} siteIds={siteIds.length ? siteIds : ['site-tpg']} description={currentPage.description} />
         ) : (
-          <WorkflowPage threat={threat} items={workflow} events={threatEvents} role={role} description={currentPage.description} />
+          <WorkflowPage key={id} threat={threat} items={workflow} events={threatEvents} role={role} description={currentPage.description} byKind={has('inventory')} />
         )}
       </div>
     </div>

@@ -8,7 +8,7 @@ contracts below are what the backend needs to provide.
 
 | Threat | Analysis | Deterrent | Preventive |
 | --- | --- | --- | --- |
-| Animal and rodent | Live camera, Camera and manual events, Analysis and prediction | Installation records (3D design deferred) | Installation requests, Workflow |
+| Animal and rodent | Live camera, Events, History and patterns, Behaviour, Hotspots | Roller inventory, Installation records, Protected cables, Effectiveness, Design references | Installation requests, Schedule, Inspections and maintenance, Action history |
 | Theft and vandalism | Events | Deterrent methods (no installation records) | Event to workflow |
 | Construction | Events | Not defined yet | Not defined yet |
 
@@ -23,6 +23,54 @@ Removed from the threat pages after the review: Assets (hard to separate by asse
 (replaced by Live camera), Cases (replaced by Preventive workflow) and Configuration (rules not
 defined). Device registration still asks for the threat, and the case module stays reachable
 because TFV 358 still lets an operator create a case from a manual event.
+
+### Animal and rodent: where each item of the agreed list lives
+
+| Agreed item | Page | Source of the data |
+| --- | --- | --- |
+| Live camera monitoring | Analysis, Live camera | devices of the threat |
+| Camera events and manual events | Analysis, Events | events of the threat |
+| Historical incident analysis | Analysis, History and patterns | events in 7, 30 or 90 days |
+| Activity patterns and peak hours | Analysis, History and patterns | captured time in MYT |
+| Predictive analysis | Analysis, History and patterns | Not available yet |
+| Animal behaviour analysis | Analysis, Behaviour | read from the activity text |
+| Population and group size observations | Analysis, Behaviour | camera object count (`detector.counts`) |
+| Cable interaction analysis | Analysis, Behaviour | read from the activity text |
+| Geographical hotspots | Analysis, Hotspots | events within 250 m, with the closest cable span |
+| Roller design and 3D design references | Deterrent, Design references | Not available yet (no files, no 3D viewer) |
+| Roller inventory | Deterrent, Roller inventory | asset register plus recorded requests |
+| Roller condition monitoring | Deterrent, Roller inventory | inspections (new records) |
+| Installation records | Deterrent, Installation records | asset register plus recorded requests |
+| Protected cable associations | Deterrent, Protected cables | rollers grouped by cable span |
+| Roller effectiveness analysis | Deterrent, Effectiveness | crossing observations |
+| Successful and unsuccessful crossing observations | Deterrent, Effectiveness | crossing observations (new records) |
+| Installation requests and approval workflow | Preventive, Installation requests | requests |
+| Installation scheduling | Preventive, Schedule | approved and scheduled requests |
+| Site inspection requests | Preventive, Inspections and maintenance | work item of kind `inspection` |
+| Roller maintenance and replacement | Preventive, Inspections and maintenance | work item of kind `maintenance` or `replacement` |
+| Preventive action history | Preventive, Action history | history of requests and work items |
+
+Links between sections: a hotspot circle opens a popup (the Overview map popup frame) with its
+counts, camera, closest cable span and behaviour, and Request rollers opens a new installation
+request with the span filled in. Inspect on a roller sets its status (Good or Needs maintenance)
+with a required remark; a roller that needs maintenance can go on to a new installation request
+for the same span (install again), with the remark as its reason. A new roller has no inspection.
+Protected cables lists only the register rollers, the same ones the Passive protection layer of
+Asset Maps draws, and each row opens the span on Asset Maps.
+
+New records the backend needs:
+
+```ts
+RollerInspection { id, rollerKey, condition: 'Good'|'Needs maintenance',
+  inspectedAt, note /* remark, required */, by, at }
+CrossingObservation { id, rollerKey, result: 'successful'|'unsuccessful', observedAt, animals,
+  sourceEventId?, note, by, at }
+WorkflowItem adds { kind?: 'inspection'|'maintenance'|'replacement'|'other', rollerKey? }
+```
+
+Writing both new records needs the function `deterrent.observe` (Admin, Operator, Field).
+Behaviour and cable interaction are read from the activity text in the prototype. A real service
+should send them as event attributes.
 
 ## 2. Roller installation flow (Animal and rodent)
 
@@ -83,9 +131,9 @@ DetectionEvent (manual) { origin: 'manual', device_id: null, site_id, observed_l
 | Role | Grants |
 | --- | --- |
 | Admin | everything, including `preventive.record` and `deterrent.manage` |
-| Operator | view, `events.manage`, `preventive.approve`, `preventive.manage`, cases |
+| Operator | view, `events.manage`, `deterrent.observe`, `preventive.approve`, `preventive.manage`, cases |
 | Viewer, System | view only |
-| Field | Animal and rodent: view, `preventive.request`, `preventive.manage`, cases. Theft and vandalism: events only |
+| Field | Animal and rodent: view, `deterrent.observe`, `preventive.request`, `preventive.manage`, cases. Theft and vandalism: events only |
 
 ## 7. Open questions
 

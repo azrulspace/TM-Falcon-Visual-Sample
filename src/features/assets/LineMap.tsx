@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapPinOff } from 'lucide-react';
@@ -15,6 +15,29 @@ export interface MapLine {
   width?: number;
 }
 
+export interface MapPoint {
+  id: string;
+  lat: number;
+  lng: number;
+  /** A resolved colour value. */
+  colour: string;
+  /** Circle radius in pixels. */
+  radius: number;
+  /** Short text on the circle, such as a count. */
+  label: string;
+  /** Read out by screen readers, for example "Hotspot 1, 25 events". */
+  name?: string;
+}
+
+/** Where a selected circle sits on the map, so a popup can point at it. */
+export interface PointAnchor {
+  x: number;
+  y: number;
+  radius: number;
+  width: number;
+  height: number;
+}
+
 /**
  * Satellite map that draws cable lines with zoom controls and fits them in view. It can show one
  * marker and report clicks on a line.
@@ -29,6 +52,10 @@ export function LineMap({
   className,
   onPickPoint,
   onMoveMarker,
+  points,
+  selectedPointId,
+  onSelectPoint,
+  renderPointPopup,
 }: {
   lines: MapLine[];
   /** The view fits the lines again when this changes. */
@@ -37,13 +64,21 @@ export function LineMap({
   /** Called with every line under the pointer, topmost first, and the clicked point. */
   onPickLine?: (ids: string[], point: { lat: number; lng: number }) => void;
   /** Centres the view here instead of fitting all lines. */
-  focus?: { lat: number; lng: number; zoom: number } | null;
+  focus?: { lat: number; lng: number; zoom: number; /** Pixels below the centre, to leave room above for a popup. */ offsetY?: number } | null;
   label: string;
   className?: string;
   /** Called with any clicked point, also away from the lines (manual event location, TFV 358). */
   onPickPoint?: (point: { lat: number; lng: number }) => void;
   /** Makes the marker draggable and reports where it was dropped. */
   onMoveMarker?: (point: { lat: number; lng: number }) => void;
+  /** Sized circles with a short label, for example event hotspots. The view also fits them. */
+  points?: MapPoint[];
+  /** The circle whose popup is open. */
+  selectedPointId?: string | null;
+  /** Called with a clicked circle, or null when the map itself is clicked. */
+  onSelectPoint?: (id: string | null) => void;
+  /** The popup of the selected circle, placed against the circle on every move. */
+  renderPointPopup?: (anchor: PointAnchor) => ReactNode;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -54,10 +89,13 @@ export function LineMap({
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  const selectRef = useRef(onSelectPoint);
+  const [anchor, setAnchor] = useState<PointAnchor | null>(null);
   useEffect(() => {
     pickRef.current = onPickLine;
     pointRef.current = onPickPoint;
     moveRef.current = onMoveMarker;
+    selectRef.current = onSelectPoint;
   });
 
   useEffect(() => {
@@ -97,6 +135,7 @@ export function LineMap({
       setReady(true);
     });
     map.on('click', (event) => {
+      selectRef.current?.(null);
       pointRef.current?.({ lat: event.lngLat.lat, lng: event.lngLat.lng });
       if (!pickRef.current || !map.getLayer('lines')) return;
       const { x, y } = event.point;
@@ -135,10 +174,63 @@ export function LineMap({
     });
   }, [ready, lines]);
 
+  const circlesRef = useRef<maplibregl.Marker[]>([]);
+  useEffect(() => {
+    const map = mapRef.current;
+    circlesRef.current.forEach((circle) => circle.remove());
+    circlesRef.current = [];
+    if (!ready || !map || !points) return;
+    circlesRef.current = points.map((point) => {
+      const selected = point.id === selectedPointId;
+      const element = document.createElement('div');
+      element.className = `flex items-center justify-center rounded-full border-white font-mono text-xs font-bold text-white ${selected ? 'border-4' : 'border-2'} ${selectRef.current ? 'cursor-pointer' : ''}`;
+      element.style.width = element.style.height = `${point.radius * 2}px`;
+      element.style.backgroundColor = point.colour;
+      element.textContent = point.label;
+      if (selectRef.current) {
+        element.setAttribute('role', 'button');
+        element.setAttribute('tabindex', '0');
+        element.setAttribute('aria-label', point.name ?? point.label);
+        element.setAttribute('aria-pressed', String(selected));
+        const choose = (event: Event) => {
+          event.stopPropagation();
+          selectRef.current?.(point.id);
+        };
+        element.addEventListener('click', choose);
+        element.addEventListener('keydown', (event) => (event.key === 'Enter' || event.key === ' ') && choose(event));
+      }
+      return new maplibregl.Marker({ element }).setLngLat([point.lng, point.lat]).addTo(map);
+    });
+  }, [ready, points, selectedPointId]);
+
+  // Keep the popup on its circle while the map pans or zooms.
+  useEffect(() => {
+    const map = mapRef.current;
+    const point = points?.find((item) => item.id === selectedPointId);
+    if (!ready || !map || !point) {
+      setAnchor(null);
+      return;
+    }
+    const place = () => {
+      const { x, y } = map.project([point.lng, point.lat]);
+      const box = map.getContainer();
+      setAnchor({ x, y, radius: point.radius, width: box.clientWidth, height: box.clientHeight });
+    };
+    place();
+    map.on('move', place);
+    map.on('resize', place);
+    return () => {
+      map.off('move', place);
+      map.off('resize', place);
+    };
+  }, [ready, points, selectedPointId]);
+
   const linesRef = useRef(lines);
+  const pointsRef = useRef(points);
   const focusRef = useRef(focus);
   useEffect(() => {
     linesRef.current = lines;
+    pointsRef.current = points;
     focusRef.current = focus;
   });
   useEffect(() => {
@@ -146,12 +238,13 @@ export function LineMap({
     if (!ready || !map) return;
     const target = focusRef.current;
     if (target) {
-      map.jumpTo({ center: [target.lng, target.lat], zoom: target.zoom });
+      map.easeTo({ center: [target.lng, target.lat], zoom: target.zoom, offset: [0, target.offsetY ?? 0], duration: 0 });
       return;
     }
-    const points = linesRef.current.flatMap((line) => line.points);
-    if (!points.length) return;
-    const bounds = points.reduce((box, point) => box.extend(point), new maplibregl.LngLatBounds(points[0], points[0]));
+    // Circles, when given, set the view; lines are only context for them.
+    const shown: LinePoint[] = pointsRef.current?.length ? pointsRef.current.map((point) => [point.lng, point.lat]) : linesRef.current.flatMap((line) => line.points);
+    if (!shown.length) return;
+    const bounds = shown.reduce((box, point) => box.extend(point), new maplibregl.LngLatBounds(shown[0], shown[0]));
     map.fitBounds(bounds, { padding: 40, maxZoom: 17, duration: 0 });
   }, [ready, fitKey]);
 
@@ -184,6 +277,7 @@ export function LineMap({
   return (
     <div className={cn('relative h-80 overflow-hidden rounded-lg border border-border bg-muted', className)}>
       <div ref={containerRef} role="region" aria-label={label} data-map-ready={ready} className="absolute inset-0" />
+      {anchor && renderPointPopup?.(anchor)}
     </div>
   );
 }

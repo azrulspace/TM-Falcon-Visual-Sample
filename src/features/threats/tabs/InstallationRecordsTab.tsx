@@ -6,32 +6,17 @@ import { useSiteLabel } from '@/features/assets/hooks';
 import { cablePath, rollerMapPath } from '@/features/assets/paths';
 import { useAssetsSnapshot } from '@/features/assets/store';
 import type { InstallationRequest } from '@/features/preventive/types';
-import { formatEventDate } from '@/lib/dateTime';
+import { RollerCode } from '@/features/deterrent/badges';
+import { rollerRows } from '@/features/deterrent/rules';
 import { cn, EMPTY_VALUE } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUiMode } from '@/hooks/useUiMode';
+import { calendarDate } from '../calendarDate';
 import { THREAT_MESSAGES } from '../config';
 import { threatPath } from '../rules';
 import { ThreatEmptyState } from '../ThreatEmptyState';
 import { ThreatPageBar } from '../ThreatPageBar';
 import type { ThreatDefinition } from '../types';
 import { ROW, ROW_STATIC, TD, TH } from './table';
-
-interface Row {
-  key: string;
-  code: string;
-  cableCode: string;
-  cableId: string | null;
-  span: string;
-  lengthM: number | null;
-  siteId: string;
-  installedAt: string;
-  requestId: string | null;
-  mapHref: string | null;
-  inRegister: boolean;
-}
-
-const dateOnly = (value: string) => formatEventDate(value).split(',').slice(0, 2).join(',');
 
 /**
  * Installation records (Deterrent): the rollers on the cables, from the asset register, joined
@@ -41,24 +26,9 @@ const dateOnly = (value: string) => formatEventDate(value).split(',').slice(0, 2
 export function InstallationRecordsTab({ threat, requests, description }: { threat: ThreatDefinition; requests: InstallationRequest[]; description: string }) {
   const navigate = useNavigate();
   const { isTablet } = useUiMode();
-  const { protections, cableById, cables } = useAssetsSnapshot();
+  const { protections, cables } = useAssetsSnapshot();
   const site = useSiteLabel();
-  const rows = useMemo<Row[]>(() => {
-    const byProtection = new Map(requests.filter((item) => item.record?.protectionId).map((item) => [item.record!.protectionId!, item.id]));
-    const fromRegister: Row[] = protections
-      .filter((item) => !item.deleted)
-      .map((item) => {
-        const cable = cableById.get(item.cableId);
-        return { key: item.id, code: item.code, cableCode: cable?.code ?? 'Deleted cable', cableId: cable?.id ?? null, span: item.spanLabel, lengthM: item.lengthM, siteId: item.siteId, installedAt: item.installedAt, requestId: byProtection.get(item.id) ?? null, mapHref: rollerMapPath(item.id), inRegister: true };
-      });
-    const fromRequests: Row[] = requests
-      .filter((item) => item.record && !item.record.protectionId)
-      .map((item) => {
-        const cable = cables.find((entry) => entry.code === item.cableCode);
-        return { key: item.id, code: item.record!.rollerCode, cableCode: item.cableCode, cableId: cable?.id ?? null, span: cable?.spanLabel ?? EMPTY_VALUE, lengthM: item.record!.lengthM, siteId: item.siteId, installedAt: item.record!.installedAt, requestId: item.id, mapHref: null, inRegister: false };
-      });
-    return [...fromRegister, ...fromRequests].sort((a, b) => b.installedAt.localeCompare(a.installedAt));
-  }, [protections, cableById, cables, requests]);
+  const rows = useMemo(() => rollerRows(protections, cables, requests), [protections, cables, requests]);
 
   const requestsButton = (
     <Button size="sm" variant="outline" onClick={() => navigate(threatPath(threat.id, 'preventive', 'requests'))} className={cn('gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
@@ -87,16 +57,9 @@ export function InstallationRecordsTab({ threat, requests, description }: { thre
             </thead>
             <tbody className="divide-y divide-border">
               {rows.map((row) => (
-                <tr key={row.key} className={row.mapHref ? ROW : ROW_STATIC} onClick={() => row.mapHref && navigate(row.mapHref)}>
+                <tr key={row.key} className={row.protectionId ? ROW : ROW_STATIC} onClick={() => row.protectionId && navigate(rollerMapPath(row.protectionId))}>
                   <td className={TD}>
-                    {row.inRegister ? (
-                      <span className="font-mono font-semibold text-foreground">{row.code}</span>
-                    ) : (
-                      <Tooltip>
-                        <TooltipTrigger render={<span className="inline-flex h-6 items-center rounded-[6px] border border-status-warning-border bg-status-warning-tint px-2 font-medium text-status-warning">Not in register</span>} />
-                        <TooltipContent className="max-w-64 text-xs">Recorded on the request. The asset register has no roller for it yet, so it has no code or map point.</TooltipContent>
-                      </Tooltip>
-                    )}
+                    <RollerCode code={row.code} />
                   </td>
                   <td className={TD}>
                     {row.cableId ? (
@@ -107,10 +70,10 @@ export function InstallationRecordsTab({ threat, requests, description }: { thre
                       <span className="font-mono text-muted-foreground">{row.cableCode}</span>
                     )}
                   </td>
-                  <td className={`${TD} text-foreground`}>{row.span}</td>
+                  <td className={`${TD} text-foreground`}>{row.span ?? EMPTY_VALUE}</td>
                   <td className={`${TD} text-right tabular-nums text-foreground`}>{row.lengthM === null ? EMPTY_VALUE : `${row.lengthM} m`}</td>
                   <td className={`${TD} text-foreground`}>{site(row.siteId)}</td>
-                  <td className={`${TD} text-muted-foreground`}>{dateOnly(row.installedAt)}</td>
+                  <td className={`${TD} text-muted-foreground`}>{calendarDate(row.installedAt)}</td>
                   <td className={TD}>
                     {row.requestId ? (
                       <Link to={`${threatPath(threat.id, 'preventive', 'requests')}?request=${row.requestId}`} onClick={(e) => e.stopPropagation()} className="font-mono font-semibold text-link hover:underline">

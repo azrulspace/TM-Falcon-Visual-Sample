@@ -1,12 +1,17 @@
 import { useMemo } from 'react';
-import { Activity, BarChart3, Camera, Info, ShieldAlert, Sparkles } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Activity, BarChart3, Camera, Clock, ShieldAlert, Sparkles } from 'lucide-react';
+import { useUiMode } from '@/hooks/useUiMode';
 import { getServerNow } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import type { FalconEvent } from '@/data/events';
+import { activityPattern, hourLabel, withinDays } from '../animalAnalysis';
 import { threatAnalytics } from '../analytics';
 import { THREAT_MESSAGES } from '../config';
 import { ThreatEmptyState } from '../ThreatEmptyState';
 import { ThreatPageBar } from '../ThreatPageBar';
+import { Bars, Columns, StatStrip } from './charts';
+import { ObservedChip } from './ObservedChip';
 import { Section } from './Section';
 
 const RISK_BAR: Record<string, string> = {
@@ -16,84 +21,94 @@ const RISK_BAR: Record<string, string> = {
   none: 'bg-muted-foreground',
 };
 
-function Bars({ rows, colour }: { rows: Array<{ label: string; count: number; key?: string }>; colour?: (key?: string) => string }) {
-  const max = Math.max(1, ...rows.map((row) => row.count));
-  return (
-    <ul className="flex flex-col gap-3 p-4">
-      {rows.map((row) => (
-        <li key={row.label} className="flex flex-col gap-1.5 text-xs">
-          <span className="flex items-center justify-between gap-3">
-            <span className="truncate text-foreground">{row.label}</span>
-            <span className="font-mono tabular-nums text-muted-foreground">{row.count}</span>
-          </span>
-          <span className="h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
-            <span className={cn('block h-full rounded-full', colour ? colour(row.key) : 'bg-primary')} style={{ width: `${(row.count / max) * 100}%` }} />
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
+const PERIODS = [7, 30, 90] as const;
 
 /**
- * Analysis and prediction page: observed counts and trends of this threat's events, then the
- * prediction slot. No prediction model exists yet, so that slot says so and shows no numbers.
+ * History and patterns page: past incidents of this threat for a chosen period, peak hours and
+ * weekdays, then the prediction slot. No prediction model exists yet, so that slot says so.
  */
 export function AnalyticsTab({ events, description }: { events: FalconEvent[]; description: string }) {
-  const data = useMemo(() => threatAnalytics(events, [], getServerNow()), [events]);
+  const { isTablet } = useUiMode();
+  const [params, setParams] = useSearchParams();
+  const period = PERIODS.find((days) => String(days) === params.get('period')) ?? 30;
+  const { data, pattern, inPeriod } = useMemo(() => {
+    const now = getServerNow();
+    const list = withinDays(events, period, now);
+    return { inPeriod: list, data: threatAnalytics(list, [], now, period), pattern: activityPattern(list) };
+  }, [events, period]);
+
   if (!events.length) return <ThreatEmptyState title="No observed activity" message={THREAT_MESSAGES.noEvents} />;
-  const maxDay = Math.max(1, ...data.perDay.map((day) => day.count));
-  const kpis = [
-    { label: 'Last 24 hours', value: data.last24h },
-    { label: 'Last 7 days', value: data.last7d },
-    { label: 'Last 30 days', value: data.last30d },
-    { label: 'All events', value: data.total },
-  ];
+  const maxDay = Math.max(0, ...data.perDay.map((day) => day.count));
 
   return (
     <div className="flex flex-col gap-4">
       <ThreatPageBar
         description={description}
         actions={
-          <span className="inline-flex h-6 items-center gap-1 rounded-[6px] border border-border bg-muted px-2 text-xs font-medium text-muted-foreground">
-            <Info className="size-3 shrink-0" strokeWidth={1.5} />
-            {THREAT_MESSAGES.observedOnly.replace(/\.$/, '')}
-          </span>
+          <>
+            <ObservedChip />
+            <div role="group" aria-label="Period" className="flex items-center gap-1 rounded-lg border border-border bg-muted p-0.5">
+              {PERIODS.map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  aria-pressed={period === days}
+                  onClick={() => {
+                    const next = new URLSearchParams(params);
+                    next.set('period', String(days));
+                    setParams(next, { replace: true });
+                  }}
+                  className={cn(
+                    'rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                    isTablet ? 'h-11 px-4 text-sm' : 'h-7 px-2.5 text-xs',
+                    period === days ? 'bg-card font-semibold text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {days} days
+                </button>
+              ))}
+            </div>
+          </>
         }
       />
 
-      <Section title="Activity" icon={BarChart3} meta={<span className="text-xs text-muted-foreground">By captured time</span>}>
-        <dl className="grid grid-cols-2 border-b border-border lg:grid-cols-4">
-          {kpis.map((kpi, index) => (
-            <div key={kpi.label} className={cn('flex flex-col gap-1 border-border px-4 py-3', index % 2 === 1 && 'border-l', index >= 2 && 'border-t lg:border-t-0', index >= 1 && 'lg:border-l')}>
-              <dt className="text-xs text-muted-foreground">{kpi.label}</dt>
-              <dd className="text-2xl font-bold tabular-nums text-foreground">{kpi.value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="flex flex-col gap-2 p-4">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="font-semibold text-foreground">Events per day, last 30 days</span>
-            <span className="tabular-nums">Highest day: {maxDay}</span>
-          </div>
-          <div role="img" aria-label={`Events per day for the last 30 days. Highest day: ${maxDay} events.`} className="relative flex h-32 items-end gap-1 border-b border-border">
-            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-border" />
-            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-border" />
-            {data.perDay.map((day) => (
-              <div key={day.daysAgo} className="group relative flex h-full flex-1 items-end justify-center" title={`${day.daysAgo === 0 ? 'Today' : `${day.daysAgo}d ago`}: ${day.count} ${day.count === 1 ? 'event' : 'events'}`}>
-                {day.count > 0 && <div className="w-full max-w-6 rounded-t-sm bg-primary opacity-60 transition-opacity group-hover:opacity-100" style={{ height: `${Math.max(6, (day.count / maxDay) * 100)}%` }} />}
-              </div>
-            ))}
-          </div>
-          <div className="flex justify-between text-xs text-muted-foreground">
-            <span>30d ago</span>
-            <span>15d ago</span>
-            <span>Today</span>
-          </div>
-        </div>
+      <Section title="Incident history" icon={BarChart3} meta={<span className="text-xs text-muted-foreground">Last {period} days, by captured time</span>}>
+        <StatStrip
+          className="border-b border-border"
+          items={[
+            { label: `Events, last ${period} days`, value: inPeriod.length },
+            { label: 'High risk', value: data.highRisk },
+            { label: 'Not acknowledged', value: data.notAcknowledged },
+            { label: 'Peak hour (MYT)', value: pattern.peakHour === null ? '0' : hourLabel(pattern.peakHour) },
+          ]}
+        />
+        <Columns
+          title={`Events per day, last ${period} days`}
+          note={`Highest day: ${maxDay}`}
+          label={`Events per day for the last ${period} days. Highest day: ${maxDay} events.`}
+          values={data.perDay.map((day) => day.count)}
+          titles={data.perDay.map((day) => `${day.daysAgo === 0 ? 'Today' : `${day.daysAgo}d ago`}: ${day.count} ${day.count === 1 ? 'event' : 'events'}`)}
+          axis={[`${period}d ago`, 'Today']}
+        />
       </Section>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
+        <Section title="Peak hours" icon={Clock} className="xl:col-span-2" meta={<span className="text-xs text-muted-foreground">Hour of day, MYT</span>}>
+          <Columns
+            title="Events per hour of day"
+            note={pattern.peakHour === null ? 'No events' : `Peak: ${hourLabel(pattern.peakHour)} with ${pattern.peakCount}`}
+            label={pattern.peakHour === null ? 'No events in this period.' : `Events per hour of day. Peak at ${hourLabel(pattern.peakHour)}.`}
+            values={pattern.hours}
+            titles={pattern.hours.map((count, hour) => `${hourLabel(hour)}: ${count} ${count === 1 ? 'event' : 'events'}`)}
+            axis={['00:00', '06:00', '12:00', '18:00', '23:00']}
+          />
+        </Section>
+        <Section title="Day of week" icon={Activity}>
+          <Bars rows={pattern.weekdays} />
+        </Section>
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
         <Section title="By risk level" icon={ShieldAlert}>
           <Bars rows={data.byRisk.map((row) => ({ label: row.label, count: row.count, key: row.key }))} colour={(key) => RISK_BAR[key ?? 'none']} />
         </Section>

@@ -40,7 +40,8 @@ export function RequestsPage({ threat, requests, events, role, siteIds, descript
     return `/events/${event?.uuid ?? id}`;
   };
   const setParam = (key: string, value: string | null) => {
-    const next = new URLSearchParams(params);
+    // Read the live address: closing the dialog and opening the new request happen in one go.
+    const next = new URLSearchParams(window.location.search);
     if (value) next.set(key, value);
     else next.delete(key);
     setParams(next, { replace: true });
@@ -121,15 +122,14 @@ export function RequestsPage({ threat, requests, events, role, siteIds, descript
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] border-collapse text-xs">
+            <table className="w-full min-w-[860px] border-collapse text-xs">
               <thead className="border-b border-border bg-muted">
                 <tr>
                   <th className={TH}>Request</th>
                   <th className={TH}>Cable span</th>
                   <th className={TH}>Reason</th>
                   <th className={TH}>Event</th>
-                  <th className={TH}>Step</th>
-                  <th className={TH}>Next</th>
+                  <th className={TH}>Step and next</th>
                   <th className={TH}>Date</th>
                   <th className={TH}>Requested</th>
                 </tr>
@@ -139,7 +139,7 @@ export function RequestsPage({ threat, requests, events, role, siteIds, descript
                   <tr key={item.id} className={ROW} onClick={() => setParam('request', item.id)}>
                     <td className={`${TD} font-mono font-semibold text-link`}>{item.id}</td>
                     <td className={`${TD} font-mono text-foreground`}>{item.cableCode}</td>
-                    <td className="max-w-64 truncate px-4 py-2 text-foreground" title={item.reason}>
+                    <td className="max-w-48 truncate px-4 py-2 text-foreground" title={item.reason}>
                       {item.reason}
                     </td>
                     <td className={TD}>
@@ -151,10 +151,12 @@ export function RequestsPage({ threat, requests, events, role, siteIds, descript
                         <span className="text-muted-foreground">{EMPTY_VALUE}</span>
                       )}
                     </td>
-                    <td className={TD}>
-                      <StageBadge stage={item.stage} />
+                    <td className="px-4 py-2">
+                      <span className="flex flex-col items-start gap-1">
+                        <StageBadge stage={item.stage} />
+                        <span className="max-w-52 text-muted-foreground">{nextActor(item.stage)}</span>
+                      </span>
                     </td>
-                    <td className={`${TD} text-muted-foreground`}>{nextActor(item.stage)}</td>
                     <td className={`${TD} text-foreground`}>{item.scheduledFor ? formatEventDate(`${item.scheduledFor}T09:00:00+08:00`).split(',').slice(0, 2).join(',') : EMPTY_VALUE}</td>
                     <td className={`${TD} text-muted-foreground`}>
                       {item.requestedBy.replace(' (sample)', '')} · <RelativeTime date={item.requestedAt} showTooltip={false} />
@@ -169,8 +171,17 @@ export function RequestsPage({ threat, requests, events, role, siteIds, descript
 
       <RequestSheet request={requests.find((item) => item.id === openId) ?? null} role={role} eventRoute={eventRoute} onOpenChange={(open) => !open && setParam('request', null)} />
       <NewRequestDialog
-        open={newOpen}
-        onOpenChange={setNewOpen}
+        open={newOpen && canRequest}
+        onOpenChange={(open) => {
+          setNewOpen(open);
+          if (!open && (params.get('new') || params.get('cable'))) {
+            const next = new URLSearchParams(window.location.search);
+            ['new', 'cable', 'reason'].forEach((key) => next.delete(key));
+            setParams(next, { replace: true });
+          }
+        }}
+        initialCableCode={params.get('cable')}
+        initialReason={params.get('reason')}
         threatId={threat.id}
         siteIds={siteIds}
         events={events}

@@ -25,6 +25,8 @@ export function NewRequestDialog({
   siteIds,
   events,
   sourceEventId,
+  initialCableCode,
+  initialReason,
   onCreated,
 }: {
   open: boolean;
@@ -33,12 +35,17 @@ export function NewRequestDialog({
   siteIds: string[];
   events: FalconEvent[];
   sourceEventId?: string | null;
+  /** A span chosen elsewhere, for example from a hotspot. */
+  initialCableCode?: string | null;
+  /** A reason written elsewhere, for example the remark of an inspection. */
+  initialReason?: string | null;
   onCreated: (id: string) => void;
 }) {
   const { addToast } = useToast();
   const { sites } = useSites();
   const { cables } = useAssetsSnapshot();
-  const choices = sites.filter((site) => siteIds.includes(site.id));
+  const requested = cables.find((cable) => cable.code === initialCableCode);
+  const choices = sites.filter((site) => siteIds.includes(site.id) || site.id === requested?.siteId);
   const [siteId, setSiteId] = useState(choices[0]?.id ?? '');
   const [cableCode, setCableCode] = useState('');
   const [eventId, setEventId] = useState(sourceEventId ?? '');
@@ -49,10 +56,11 @@ export function NewRequestDialog({
 
   useEffect(() => {
     if (!open) return;
-    setSiteId(choices[0]?.id ?? '');
-    setCableCode('');
+    const span = cables.find((cable) => cable.code === initialCableCode);
+    setSiteId(span?.siteId ?? choices[0]?.id ?? '');
+    setCableCode(span?.code ?? '');
     setEventId(sourceEventId ?? '');
-    setReason('');
+    setReason((initialReason ?? '').slice(0, PREVENTIVE_CFG.reasonMaxLength));
     setSubmitted(false);
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps

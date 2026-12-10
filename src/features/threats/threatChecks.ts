@@ -45,8 +45,9 @@ export function runThreatChecks(now: Date = NOW): EventCheck[] {
       if (ids.indexOf('threats') !== ids.indexOf('home') + 1) return `Order is ${ids.join(', ')}`;
       return names === 'Animal and rodent, Construction, Theft and vandalism' ? true : `${names}`;
     }),
-    check('T2', 'Animal and rodent: Analysis (live camera, events, analysis and prediction), Deterrent (installation records), Preventive (requests, workflow)', () => {
-      const want = 'Analysis: Live camera, Camera and manual events, Analysis and prediction | Deterrent: Installation records | Preventive: Installation requests, Workflow';
+    check('T2', 'Animal and rodent: Analysis, Deterrent and Preventive with every page of the agreed structure', () => {
+      const want =
+        'Analysis: Live camera, Events, History and patterns, Behaviour, Hotspots | Deterrent: Roller inventory, Installation records, Protected cables, Effectiveness, Design references | Preventive: Installation requests, Schedule, Inspections and maintenance, Action history';
       return shape('animal') === want ? true : shape('animal');
     }),
     check('T3', 'Theft and vandalism: Analysis (events), Deterrent without installation records, Preventive (event to workflow)', () => {
