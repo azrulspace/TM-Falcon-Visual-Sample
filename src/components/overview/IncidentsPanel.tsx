@@ -188,7 +188,7 @@ export const IncidentsPanel: React.FC<IncidentsPanelProps> = ({
                     <div
                       className={`h-[18px] px-1.5 rounded flex items-center justify-center text-[10px] font-medium leading-none ${
                         isOffline
-                          ? 'dark:bg-[#e33f50]/15 bg-[#e33f50]/10 text-[#e33f50] border border-[#e33f50]/30'
+                          ? 'dark:bg-[#e33f50]/15 bg-[#e33f50]/10 text-destructive dark:text-[#e33f50] border border-[#e33f50]/30'
                           : 'bg-muted text-muted-foreground'
                       }`}
                       data-name="Status badge"

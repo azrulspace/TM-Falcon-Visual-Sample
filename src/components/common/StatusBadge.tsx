@@ -58,7 +58,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   // Event status mappings as specified in Section 5b
   if (norm === 'new') {
     // New: amber, alert icon
-    styles = 'bg-[#f59e0b]/10 text-[#d97706] dark:text-[#f59e0b] border-[#f59e0b]/30';
+    styles = 'bg-[#f59e0b]/10 text-status-warning dark:text-[#f59e0b] border-[#f59e0b]/30';
     Icon = AlertTriangle;
     text = label || 'New';
   } else if (norm === 'acknowledged') {
@@ -78,7 +78,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
     text = label || 'Dismissed';
   } else if (norm === 'resolved' || norm === 'closed') {
     // Resolved: green, check circle icon
-    styles = 'bg-[#10b981]/10 text-[#059669] dark:text-[#10b981] border-[#10b981]/30';
+    styles = 'bg-[#10b981]/10 text-status-online dark:text-[#10b981] border-[#10b981]/30';
     Icon = CheckCircle2;
     text = label || 'Resolved';
   } else if (norm === 'offline' || norm === 'critical' || norm === 'deleted') {

@@ -241,7 +241,7 @@ export const MonitorTile: React.FC<MonitorTileProps> = ({
       }`}
     >
       {/* 1. 16:9 Media Stage (Live Video OR Static Preview / Unplayable Reason) */}
-      <div className="relative aspect-video w-full bg-black overflow-hidden flex items-center justify-center">
+      <div className="media_surface relative aspect-video w-full bg-black overflow-hidden flex items-center justify-center">
         {/* Video element only active when this single tile is streaming */}
         <video
           ref={videoRef}

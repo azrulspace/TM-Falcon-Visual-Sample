@@ -74,10 +74,10 @@
     --input: #DDE3EE;
     --muted: #EEF2F8;
     --muted-foreground: #5B6780;
-    --placeholder: #94A3B8;
+    --placeholder: #64748B;
     --text-primary: #0F172A;
     --text-secondary: #334155;
-    --text-tertiary: #94A3B8;
+    --text-tertiary: #64748B;
     --text-muted: #5B6780;
     --foreground-high: #0F172A;
     --heading: #0F172A;
@@ -104,21 +104,21 @@
     --sidebar-ring: #2F6FED;
 
     /* Semantic Status Tokens */
-    --status-online: #15803D;
-    --status-online-tint: rgba(21, 128, 61, 0.10);
-    --status-online-border: rgba(21, 128, 61, 0.25);
+    --status-online: #166B37;
+    --status-online-tint: rgba(22, 107, 55, 0.10);
+    --status-online-border: rgba(22, 107, 55, 0.28);
 
     --status-offline: #B91C1C;
     --status-offline-tint: rgba(185, 28, 28, 0.10);
     --status-offline-border: rgba(185, 28, 28, 0.25);
 
-    --status-stale: #64748B;
-    --status-stale-tint: rgba(100, 116, 139, 0.10);
-    --status-stale-border: rgba(100, 116, 139, 0.25);
+    --status-stale: #4F5D75;
+    --status-stale-tint: rgba(79, 93, 117, 0.10);
+    --status-stale-border: rgba(79, 93, 117, 0.28);
 
-    --status-warning: #B45309;
-    --status-warning-tint: rgba(180, 83, 9, 0.10);
-    --status-warning-border: rgba(180, 83, 9, 0.25);
+    --status-warning: #9A4A08;
+    --status-warning-tint: rgba(154, 74, 8, 0.10);
+    --status-warning-border: rgba(154, 74, 8, 0.28);
 
     --status-info: #0369A1;
     --status-info-tint: rgba(3, 105, 161, 0.10);
@@ -127,22 +127,22 @@
     /* Severity Tokens */
     --severity-critical: #B91C1C;
     --severity-critical-tint: rgba(185, 28, 28, 0.10);
-    --severity-high: #C2410C;
-    --severity-high-tint: rgba(194, 65, 12, 0.10);
-    --severity-medium: #B45309;
-    --severity-medium-tint: rgba(180, 83, 9, 0.10);
+    --severity-high: #AE3A0A;
+    --severity-high-tint: rgba(174, 58, 10, 0.10);
+    --severity-medium: #9A4A08;
+    --severity-medium-tint: rgba(154, 74, 8, 0.10);
     --severity-low: #0369A1;
     --severity-low-tint: rgba(3, 105, 161, 0.10);
 
     /* Category palette (asset categories) */
     --category-purple: #7E22CE;
     --category-blue: #1D4ED8;
-    --category-teal: #0F766E;
-    --category-aqua: #0E7490;
-    --category-orange: #C2410C;
-    --category-amber: #A16207;
+    --category-teal: #0E665F;
+    --category-aqua: #0C627B;
+    --category-orange: #A8380A;
+    --category-amber: #854D0E;
     --category-slate: #475569;
-    --category-green: #4D7C0F;
+    --category-green: #3F660C;
     --category-red: #B91C1C;
 
     /* Icon colours placed on a custom category colour */
@@ -170,7 +170,9 @@
   .dark,
   .theme_dark,
   :root.theme_dark,
-  [data-theme="dark"] {
+  [data-theme="dark"],
+  html.theme_light .media_surface,
+  html.theme_light [data-slot='tooltip-content']:not(.bg-popover) > :not([data-side]) {
     color-scheme: dark;
 
     /* 1. Void (#08090a): Page canvas & full-bleed background */
@@ -301,6 +303,18 @@
     --scrim-bottom: linear-gradient(to top, rgba(8, 9, 10, 0.92) 0%, rgba(8, 9, 10, 0) 100%);
   }
 
+  /*
+   * Light theme only. `media_surface` marks video, snapshots and image viewers, which stay dark in
+   * both themes: they take the dark tokens above, and this gives their text the matching colour.
+   * `overlay_chip` gives a label that floats over a map or picture a solid background.
+   */
+  :where(html.theme_light .media_surface) {
+    color: var(--foreground);
+  }
+  :where(html.theme_light .overlay_chip) {
+    background-color: var(--card);
+  }
+
   * {
     @apply border-border;
   }
@@ -334,6 +348,11 @@
   to {
     stroke-dashoffset: 0;
   }
+}
+
+/* Light theme only: the "/" and "·" separators use the border colour, which is too faint as text. */
+html.theme_light .text-border {
+  color: var(--border-strong);
 }
 
 .data-flow-active {

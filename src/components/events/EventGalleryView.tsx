@@ -118,7 +118,7 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
             )}
           >
             {/* 16:9 Snapshot Thumbnail Container */}
-            <div className="relative aspect-video w-full bg-slate-950 overflow-hidden flex items-center justify-center">
+            <div className="media_surface relative aspect-video w-full bg-slate-950 overflow-hidden flex items-center justify-center">
               {thumbnail ? (
                 <img
                   src={thumbnail}

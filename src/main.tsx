@@ -5,6 +5,7 @@ import App from './App';
 import { ToastProvider } from './contexts/ToastContext';
 import './styles/tokens.css';
 import './styles/app_tokens.css';
+import './styles/palette.css';
 import './styles/utilities.css';
 import './styles/components.css';
 import './styles/app_layout.css';

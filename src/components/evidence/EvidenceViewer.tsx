@@ -264,7 +264,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
     return (
       <div className={`space-y-2 select-none ${className}`} data-testid="evidence-viewer-compact">
         {/* 16:9 Frame with fixed stable height */}
-        <div className="relative aspect-video w-full rounded-lg bg-black overflow-hidden border border-border shadow-sm flex items-center justify-center">
+        <div className="media_surface relative aspect-video w-full rounded-lg bg-black overflow-hidden border border-border shadow-sm flex items-center justify-center">
           {/* SNAPSHOT VIEW */}
           {activeTab === 'snapshot' && (
             <div className="relative w-full h-full flex items-center justify-center group">
@@ -687,7 +687,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
       </div>
 
       {/* 2. Main Stage (Always dark media stage in both dark & light themes, 1px border) */}
-      <div className="relative aspect-video w-full bg-black flex items-center justify-center overflow-hidden border-y border-border select-none">
+      <div className="media_surface relative aspect-video w-full bg-black flex items-center justify-center overflow-hidden border-y border-border select-none">
         {/* ================= SNAPSHOT TAB ================= */}
         {activeTab === 'snapshot' && (
           <div className="relative w-full h-full flex items-center justify-center overflow-hidden">

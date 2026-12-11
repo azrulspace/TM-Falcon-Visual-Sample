@@ -29,7 +29,9 @@
 :root.theme_dark,
 .theme_dark,
 .dark,
-[data-theme="dark"] {
+[data-theme="dark"],
+html.theme_light .media_surface,
+html.theme_light [data-slot='tooltip-content']:not(.bg-popover) > :not([data-side]) {
   --bg_sidebar: var(--neutral-carbon, #0f1011);
   --bg_sidebar_hover: var(--neutral-obsidian, #161718);
   --bg_sidebar_active: var(--neutral-obsidian, #161718);

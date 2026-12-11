@@ -1,5 +1,33 @@
 import type { Config } from 'tailwindcss'
 
+/** Palette shades whose text colour follows the theme. The values live in src/styles/palette.css. */
+const inkShades: Record<string, number[]> = {
+  amber: [200, 300, 400, 500, 600],
+  yellow: [300, 400, 500, 600],
+  orange: [300, 400, 500, 600],
+  red: [300, 400, 500, 600],
+  rose: [300, 400, 500, 600],
+  pink: [300, 400, 500, 600],
+  purple: [300, 400, 500, 600],
+  violet: [300, 400, 500, 600],
+  indigo: [300, 400, 500],
+  blue: [300, 400, 500, 600],
+  sky: [300, 400, 500, 600],
+  cyan: [300, 400, 500, 600],
+  teal: [300, 400, 500, 600],
+  emerald: [300, 400, 500, 600],
+  green: [300, 400, 500, 600],
+  slate: [300, 400],
+  zinc: [300, 400],
+}
+
+const themedInk = Object.fromEntries(
+  Object.entries(inkShades).map(([hue, shades]) => [
+    hue,
+    Object.fromEntries(shades.map((shade) => [shade, `rgb(var(--ink-${hue}-${shade}) / <alpha-value>)`])),
+  ]),
+)
+
 const config: Config = {
   darkMode: ['class', '.dark'],
   content: [
@@ -146,6 +174,7 @@ const config: Config = {
         'selected': 'var(--bg_selected)',
       },
       textColor: {
+        ...themedInk,
         'brand': 'var(--text_brand)',
         'brand-secondary': 'var(--text_brand_secondary)',
         'disabled': 'var(--text_disabled)',

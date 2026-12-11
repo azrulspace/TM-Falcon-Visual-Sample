@@ -354,7 +354,7 @@ export const EvidenceStudioCard: React.FC<EvidenceStudioCardProps> = ({
               setIsDragging(false);
             }}
             className={cn(
-              'relative w-full max-h-[56vh] min-h-[320px] bg-black overflow-hidden flex items-center justify-center select-none',
+              'media_surface relative w-full max-h-[56vh] min-h-[320px] bg-black overflow-hidden flex items-center justify-center select-none',
               zoomLevel > 1 ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'
             )}
             style={{ touchAction: 'none' }}

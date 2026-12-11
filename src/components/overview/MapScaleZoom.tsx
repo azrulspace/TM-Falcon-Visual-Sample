@@ -130,7 +130,7 @@ export const MapScaleZoom: React.FC<MapScaleZoomProps> = ({
       </div>
 
       {/* Attribution line matching Figma node 138:13613 (wraps cleanly to two lines on portrait) */}
-      <div className={`flex items-center gap-1.5 text-[10px] text-white/75 drop-shadow pr-0.5 ${isTabletPortrait ? 'max-w-[280px] text-right justify-end flex-wrap' : ''}`}>
+      <div className={`media_surface flex items-center gap-1.5 text-[10px] text-white/75 drop-shadow pr-0.5 ${isTabletPortrait ? 'max-w-[280px] text-right justify-end flex-wrap' : ''}`}>
         <span>Maxar Technologies, OpenStreetMap contributors | TM FALCON (Internal Use Only)</span>
         <Popover>
           <PopoverTrigger

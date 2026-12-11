@@ -49,8 +49,8 @@ export const CaseTabStateChip: React.FC<CaseTabStateChipProps> = ({
   };
 
   const variantStyles: Record<string, string> = {
-    success: 'bg-emerald-950/40 text-emerald-300 border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50',
-    warning: 'bg-amber-950/40 text-amber-300 border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50',
+    success: 'bg-status-online-tint text-status-online border-status-online-border dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50',
+    warning: 'bg-status-warning-tint text-status-warning border-status-warning-border dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50',
     muted: 'bg-muted/50 text-muted-foreground border-border',
     neutral: 'bg-muted/70 text-foreground border-border',
     count: 'bg-muted/70 text-foreground font-mono font-bold border-border',

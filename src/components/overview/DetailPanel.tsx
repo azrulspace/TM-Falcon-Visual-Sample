@@ -128,7 +128,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           }`}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-        <div className="absolute bottom-2 left-2 text-[10px] text-white/90 font-mono flex items-center gap-1.5">
+        <div className="media_surface absolute bottom-2 left-2 text-[10px] text-white/90 font-mono flex items-center gap-1.5">
           <Camera className="size-3 text-primary" />
           <span>Live Pole CCTV • {pole}</span>
         </div>

@@ -163,7 +163,7 @@ export const VendorDataDialog: React.FC<VendorDataDialogProps> = ({
           </div>
 
           {jsonExpanded && (
-            <pre className="p-3 bg-slate-950 text-slate-100 font-mono text-[11px] overflow-x-auto max-h-60 leading-relaxed">
+            <pre className="media_surface p-3 bg-slate-950 text-slate-100 font-mono text-[11px] overflow-x-auto max-h-60 leading-relaxed">
               {jsonString}
             </pre>
           )}

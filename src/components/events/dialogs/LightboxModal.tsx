@@ -142,7 +142,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[95vw] w-[1300px] h-[88vh] p-0 bg-slate-950 text-white border-slate-800 flex flex-col overflow-hidden shadow-2xl">
+      <DialogContent className="media_surface max-w-[95vw] w-[1300px] h-[88vh] p-0 bg-slate-950 text-white border-slate-800 flex flex-col overflow-hidden shadow-2xl">
         {/* Top Control Bar */}
         <div className="flex items-center justify-between px-5 py-3 bg-slate-900/90 border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-3">

@@ -34,7 +34,7 @@ export default function SignUp() {
   };
 
   return (
-    <div className="flex min-h-screen bg-primary relative">
+    <div className="flex min-h-screen bg-card dark:bg-primary relative">
       {reviewMode && (
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-brand-primary border border-brand rounded-[10px] text_xs flex gap-4">
           <div><span className="font-semibold">Page:</span> FAL_AUTH_02</div>

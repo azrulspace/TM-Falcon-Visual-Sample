@@ -114,7 +114,7 @@ export const LiveSideColumn: React.FC<LiveSideColumnProps> = ({
               className="w-full h-full pointer-events-none"
             />
             {/* Solid Card Surface Label Chip */}
-            <div className="absolute top-2.5 left-2.5 z-10 bg-card/95 border border-border text-foreground text-xs font-medium px-2.5 py-1 rounded-md flex items-center gap-1.5 font-sans">
+            <div className="overlay_chip absolute top-2.5 left-2.5 z-10 bg-card/95 border border-border text-foreground text-xs font-medium px-2.5 py-1 rounded-md flex items-center gap-1.5 font-sans">
               <MapPin className="size-3 text-primary shrink-0 stroke-[1.5]" />
               <span className="font-mono">Pole {installedPole!.identifier}</span>
               <span className="text-muted-foreground/50">·</span>

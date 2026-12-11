@@ -1058,7 +1058,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               )}
 
               {/* Bottom Log out button */}
-              <div className="p-3 border-t border-border mt-auto shrink-0">
+              <div className="p-3 border-t border-sidebar-border mt-auto shrink-0">
                 {isTabletLandscape ? (
                   <div
                     className="flex flex-col items-center justify-center h-[56px] w-full rounded-lg cursor-pointer text-xs font-medium transition-all text-sidebar hover:text-sidebar-active hover:bg-sidebar-hover"
@@ -1106,8 +1106,8 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
 
           {/* Mobile Sheet Navigation (< 1024px or Portrait Tablet) */}
           <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-            <SheetContent side="left" className="p-0 w-80 max-w-[85vw] bg-sidebar border-r border-sidebar-border flex flex-col">
-              <SheetHeader className="p-4 border-b border-sidebar-border flex flex-row items-center justify-between">
+            <SheetContent side="left" className="p-0 w-80 max-w-[85vw] bg-card dark:bg-sidebar border-r border-border dark:border-sidebar-border flex flex-col">
+              <SheetHeader className="p-4 border-b border-border dark:border-sidebar-border flex flex-row items-center justify-between">
                 <SheetTitle className="text-sm font-bold text-foreground">
                   <Logo className="h-6" />
                 </SheetTitle>
@@ -1179,7 +1179,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                 ))}
               </div>
 
-              <div className="p-3 border-t border-sidebar-border">
+              <div className="p-3 border-t border-border dark:border-sidebar-border">
                 <Button
                   variant="ghost"
                   className="w-full justify-start gap-2 min-h-[48px] h-12 text-xs text-muted-foreground hover:text-foreground"

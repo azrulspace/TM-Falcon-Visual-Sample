@@ -315,7 +315,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
               title="Show all authorised cameras in group"
             >
               <span>All</span>
-              <Badge variant="outline" className="text-xs px-1 py-0 font-mono font-normal">
+              <Badge variant="outline" className={`text-xs px-1 py-0 font-mono font-normal ${cameraFilter === 'all' ? 'text-primary-foreground' : ''}`}>
                 {groupCameras.length}
               </Badge>
             </Button>
@@ -332,7 +332,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
             >
               <span className="size-1.5 rounded-full bg-status-success shrink-0" />
               <span>Online</span>
-              <Badge variant="outline" className="text-xs px-1 py-0 font-mono font-normal">
+              <Badge variant="outline" className={`text-xs px-1 py-0 font-mono font-normal ${cameraFilter === 'online' ? 'text-primary-foreground' : ''}`}>
                 {onlineCameras.length}
               </Badge>
             </Button>
@@ -349,7 +349,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
             >
               <span className="size-1.5 rounded-full bg-destructive shrink-0" />
               <span>Offline</span>
-              <Badge variant="outline" className="text-xs px-1 py-0 font-mono font-normal">
+              <Badge variant="outline" className={`text-xs px-1 py-0 font-mono font-normal ${cameraFilter === 'offline' ? 'text-primary-foreground' : ''}`}>
                 {offlineCameras.length}
               </Badge>
             </Button>

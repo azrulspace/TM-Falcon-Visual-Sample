@@ -141,7 +141,7 @@ export const CaseLocationCard: React.FC<CaseLocationCardProps> = ({ caseData }) 
 
         {/* Real GIS Satellite attribution */}
         <div className="absolute bottom-1 right-2 z-10 pointer-events-none">
-          <span className="text-[9px] text-white/70 bg-black/60 px-1.5 py-0.5 rounded backdrop-blur-xs">
+          <span className="media_surface text-[9px] text-white/70 bg-black/60 px-1.5 py-0.5 rounded backdrop-blur-xs">
             Maxar Technologies, OpenStreetMap contributors | TM FALCON (Internal Use Only)
           </span>
         </div>

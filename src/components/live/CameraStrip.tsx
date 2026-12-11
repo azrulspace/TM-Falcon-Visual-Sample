@@ -172,7 +172,7 @@ export const CameraStrip: React.FC<CameraStripProps> = ({
                       <span>LIVE</span>
                     </div>
                   ) : (
-                    <div className="absolute top-1.5 right-1.5 z-10 bg-card/90 border border-border text-muted-foreground text-xs px-1.5 py-0.5 rounded font-medium">
+                    <div className="overlay_chip absolute top-1.5 right-1.5 z-10 bg-card/90 border border-border text-muted-foreground text-xs px-1.5 py-0.5 rounded font-medium">
                       Preview
                     </div>
                   )}

@@ -189,7 +189,7 @@ export const DockedInspector: React.FC<DockedInspectorProps> = ({
             <span className="text-[10px] text-muted-foreground font-mono">CCTV-KCH-04</span>
           </div>
 
-          <div className="relative rounded-lg overflow-hidden border border-border group bg-black aspect-video max-h-44">
+          <div className="media_surface relative rounded-lg overflow-hidden border border-border group bg-black aspect-video max-h-44">
             <img
               src={snapshotUrl}
               alt="Live pole snapshot"
@@ -314,7 +314,7 @@ export const DockedInspector: React.FC<DockedInspectorProps> = ({
 
       {/* Lightbox Dialog */}
       <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
-        <DialogContent className="max-w-3xl p-2 bg-black/95 border-border">
+        <DialogContent className="media_surface max-w-3xl p-2 bg-black/95 border-border">
           <div className="relative">
             <img
               src={snapshotUrl}

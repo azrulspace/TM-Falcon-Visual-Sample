@@ -415,7 +415,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                           )}
                           <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
                           {(event as any).clipStatus === 'ready' && (
-                            <div className="absolute bottom-1 right-1 bg-black/75 backdrop-blur-xs p-0.5 rounded text-emerald-400 border border-emerald-500/30" title="Recorded clip available">
+                            <div className="media_surface absolute bottom-1 right-1 bg-black/75 backdrop-blur-xs p-0.5 rounded text-emerald-400 border border-emerald-500/30" title="Recorded clip available">
                               <Film className="size-2.5 fill-emerald-400/20" />
                             </div>
                           )}
@@ -748,7 +748,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                   </span>
                 )}
                 {(event as any).clipStatus === 'ready' && (
-                  <div className="absolute bottom-1 right-1 bg-black/75 backdrop-blur-xs p-0.5 rounded text-emerald-400 border border-emerald-500/30" title="Recorded clip available">
+                  <div className="media_surface absolute bottom-1 right-1 bg-black/75 backdrop-blur-xs p-0.5 rounded text-emerald-400 border border-emerald-500/30" title="Recorded clip available">
                     <Film className="size-2.5 fill-emerald-400/20" />
                   </div>
                 )}
