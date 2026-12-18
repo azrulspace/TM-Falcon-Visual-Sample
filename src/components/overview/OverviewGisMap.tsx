@@ -1,29 +1,29 @@
-import React, { useEffect, useRef, useState, memo } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
+import type { FeatureCollection, Geometry } from 'geojson';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import {
-  OVERVIEW_SITE_CENTER,
-  stagingAssets,
-  stagingDevices,
-  stagingRiskZones,
-} from '@/data/overviewStagingFixtures';
+import { POPUP_HEIGHT_SHARE } from '@/lib/popupPlacement';
+import { IS_USING_MAPLIBRE_FALLBACK, hideMapPoiLayers } from '@/components/map/mapConfig';
+import { ensureMapLibreWorker } from '@/components/map/initMapLibre';
 import type { StagingMapLayers, MapStyleMode } from '@/contexts/OverviewContext';
+import type { MarkerTone, OverviewMarker } from '@/data/overviewMarkers';
+import { getOverviewNetwork } from '@/data/overviewNetwork';
+import { OVERVIEW_SITE_CENTER, stagingDevices } from '@/data/overviewStagingFixtures';
+import { readCategoryColour, readImageryCategoryColour, readImageryToken } from '@/features/assets/palette';
 import type { EntityType, SelectedEntity } from '@/lib/selection';
 import {
-  buildAssetsGeoJson,
   buildCameraActivityGeoJson,
-  buildRiskZonesGeoJson,
+  buildNetworkAssetsGeoJson,
+  buildNetworkCablesGeoJson,
   buildSignalRangeGeoJson,
-  createAssetSpriteImageData,
+  createAssetSprite,
   createMapLibreFallbackStyle,
 } from '@/lib/gisMapUtils';
+import { ASSET_LAYERS, CABLE_LAYERS } from './networkLayers';
 import { OVERVIEW_Z_INDEX } from './overviewLayers';
-import { hideMapPoiLayers } from '@/components/map/mapConfig';
-import { ensureMapLibreWorker } from '@/components/map/initMapLibre';
 
-export interface HoverTooltipData {
-  id: string;
+interface HoverTooltipData {
   title: string;
   subtitle: string;
   screenX: number;
@@ -33,7 +33,8 @@ export interface HoverTooltipData {
 export interface OverviewGisMapProps {
   stagingMapLayers: StagingMapLayers;
   mapStyle: MapStyleMode;
-  is3dEnabled: boolean;
+  /** Events, devices and rollers, from buildOverviewMarkers. */
+  markers: OverviewMarker[];
   selectedEntity: SelectedEntity | null;
   activePanel: 'attention' | 'assets' | null;
   popupCoordinates: { lat?: number; lng?: number } | null;
@@ -44,1030 +45,458 @@ export interface OverviewGisMapProps {
     timestamp: number;
   } | null;
   onSelectEntity: (type: EntityType, id: string, source: 'map') => void;
+  onOpenEvent: (routeId: string) => void;
   onEmptyMapClick: () => void;
   onAnchorScreenPosChange: (pos: { x: number; y: number } | null) => void;
   onContainerSizeChange: (size: { width: number; height: number }) => void;
-  /** Manual events drawn as pins (TFV 358 FR 10). Clicking one opens its event. */
-  manualEvents?: Array<{ id: string; routeId: string; lat: number; lng: number; label: string }>;
-  onOpenEvent?: (routeId: string) => void;
+  /** Shapes drawn with the network: areas and lines under the cables, dots and rings above them. */
+  overlay?: FeatureCollection<Geometry, MapOverlayShape>;
+  /** Where the map opens. Default: the site view of the Overview. */
+  initialView?: { lng: number; lat: number; zoom: number };
+  /** The map moves to this box when it changes. */
+  fitTo?: [west: number, south: number, east: number, north: number] | null;
 }
 
-const MAPBOX_TOKEN = (import.meta.env.VITE_MAPBOX_TOKEN as string | undefined)?.trim() || '';
-export const IS_USING_MAPLIBRE_FALLBACK = !MAPBOX_TOKEN;
+export interface MapOverlayShape {
+  shape: 'fill' | 'line' | 'dot' | 'ring';
+  tone: 'most' | 'several' | 'one' | 'selected';
+  /** Opacity of a fill. Default: one light step. */
+  strength?: number;
+}
 
-const OverviewGisMapInner: React.FC<OverviewGisMapProps> = ({
-  stagingMapLayers,
-  mapStyle,
-  is3dEnabled,
-  selectedEntity,
-  activePanel,
-  popupCoordinates,
-  flyToSignal,
-  onSelectEntity,
-  onEmptyMapClick,
-  onAnchorScreenPosChange,
-  onContainerSizeChange,
-  manualEvents = [],
-  onOpenEvent,
-}) => {
+const EMPTY_OVERLAY: FeatureCollection<Geometry, MapOverlayShape> = { type: 'FeatureCollection', features: [] };
+
+const MAPBOX_TOKEN = (import.meta.env.VITE_MAPBOX_TOKEN as string | undefined)?.trim() || '';
+
+const MAPBOX_STYLES: Record<MapStyleMode, string> = {
+  street: 'mapbox://styles/mapbox/streets-v12',
+  satellite: 'mapbox://styles/mapbox/satellite-streets-v12',
+};
+
+/** Zoom a selected record is shown at, close enough to read the points around it. */
+const SELECTED_ZOOM = 17.2;
+
+const ASSETS = 'falcon-assets';
+const CABLES = 'falcon-cables';
+const SIGNAL = 'falcon-signal-range';
+const ACTIVITY = 'falcon-camera-activity';
+const OVERLAY = 'falcon-overlay';
+
+const TONE_CLASS: Record<MarkerTone, string> = {
+  high: 'bg-destructive',
+  medium: 'bg-severity-high',
+  low: 'bg-primary',
+  online: 'bg-status-online',
+  offline: 'bg-destructive',
+  stale: 'bg-status-stale',
+  roller: 'bg-category-green',
+};
+
+const readToken = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/** The network never changes while the app runs, so its map data is built once. */
+let networkData: { assets: ReturnType<typeof buildNetworkAssetsGeoJson>; cables: ReturnType<typeof buildNetworkCablesGeoJson>; ids: Map<string, { source: string; feature: number }> } | null = null;
+function getNetworkData() {
+  if (networkData) return networkData;
+  const network = getOverviewNetwork();
+  const assets = buildNetworkAssetsGeoJson(network.assets);
+  const cables = buildNetworkCablesGeoJson(network.cables);
+  const ids = new Map<string, { source: string; feature: number }>();
+  assets.features.forEach((feature) => ids.set(feature.properties.id, { source: ASSETS, feature: Number(feature.id) }));
+  cables.features.forEach((feature) => ids.set(feature.properties.id, { source: CABLES, feature: Number(feature.id) }));
+  return (networkData = { assets, cables, ids });
+}
+
+/** The element of one marker: a 44 px hit box around a round mark, in the tone of its record. */
+function createMarkerElement(marker: OverviewMarker): HTMLDivElement {
+  const hit = document.createElement('div');
+  hit.className = 'falcon-marker-hit group rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+  hit.dataset.markerId = marker.id;
+  hit.setAttribute('role', 'button');
+  hit.setAttribute('tabindex', '0');
+  hit.setAttribute('aria-label', `${marker.title}, ${marker.subtitle}`);
+  const visual = document.createElement('div');
+  visual.className = `falcon-marker-visual size-7 rounded-full border-2 border-current text-sm font-bold text-primary-foreground group-data-[selected=true]:ring-4 group-data-[selected=true]:ring-primary ${TONE_CLASS[marker.tone]}`;
+  if (marker.glyph) {
+    visual.textContent = marker.glyph;
+  } else {
+    // The Lucide cylinder, the roller icon of the asset register.
+    visual.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/></svg>';
+  }
+  hit.appendChild(visual);
+  return hit;
+}
+
+/**
+ * The Overview map: network points and cables, signal and camera activity around the cameras, and
+ * one marker per event place, device and roller. The map is created once; every later change goes
+ * through refs and effects, so it never flickers.
+ */
+const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
+  const { stagingMapLayers, mapStyle, markers, selectedEntity, popupCoordinates, flyToSignal } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
-  const mapReadyRef = useRef(false);
-  const currentStyleRef = useRef<MapStyleMode>(mapStyle);
+  const markerCtorRef = useRef<any>(null);
+  const styleRef = useRef<MapStyleMode>(mapStyle);
+  const propsRef = useRef(props);
+  propsRef.current = props;
 
-  // Refs for latest props so map event listeners never require map recreation (Section 7.8)
-  const layersRef = useRef(stagingMapLayers);
-  layersRef.current = stagingMapLayers;
+  const domMarkersRef = useRef(new Map<string, { marker: any; element: HTMLDivElement; data: OverviewMarker }>());
+  const hoveredRef = useRef<{ source: string; id: number } | null>(null);
+  const selectedFeatureRef = useRef<{ source: string; id: number } | null>(null);
+  const [ready, setReady] = useState(false);
 
-  const selectedEntityRef = useRef(selectedEntity);
-  selectedEntityRef.current = selectedEntity;
-
-  const activePanelRef = useRef(activePanel);
-  activePanelRef.current = activePanel;
-
-  const is3dRef = useRef(is3dEnabled);
-  is3dRef.current = is3dEnabled;
-
-  const popupCoordsRef = useRef(popupCoordinates);
-  popupCoordsRef.current = popupCoordinates;
-
-  const onSelectRef = useRef(onSelectEntity);
-  onSelectRef.current = onSelectEntity;
-
-  const onEmptyClickRef = useRef(onEmptyMapClick);
-  onEmptyClickRef.current = onEmptyMapClick;
-
-  const onAnchorChangeRef = useRef(onAnchorScreenPosChange);
-  onAnchorChangeRef.current = onAnchorScreenPosChange;
-
-  const onContainerSizeRef = useRef(onContainerSizeChange);
-  onContainerSizeRef.current = onContainerSizeChange;
-
-  // Stable DOM marker registry (created once per feature, never unmounted on hover/state changes)
-  const domMarkersRef = useRef<Map<string, { marker: any; el: HTMLDivElement; badgeEl?: HTMLSpanElement | null }>>(
-    new Map()
-  );
-
-  // Feature-state tracking for GeoJSON assets hover & selection
-  const hoveredAssetFeatureIdRef = useRef<number | null>(null);
-  const selectedAssetFeatureIdRef = useRef<number | null>(null);
-
-  // Debounced hover tooltip state (120ms open delay, 100ms close delay per Section 5.3)
-  const [hoverTooltip, setHoverTooltip] = useState<HoverTooltipData | null>(null);
-  const hoverOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const scheduleShowTooltip = (data: HoverTooltipData) => {
-    if (hoverCloseTimerRef.current) {
-      clearTimeout(hoverCloseTimerRef.current);
-      hoverCloseTimerRef.current = null;
-    }
-    if (hoverOpenTimerRef.current) {
-      clearTimeout(hoverOpenTimerRef.current);
-    }
-    hoverOpenTimerRef.current = setTimeout(() => {
-      setHoverTooltip(data);
-    }, 120);
+  // A short delay on both sides, so moving across the map does not flash tooltips.
+  const [tooltip, setTooltip] = useState<HoverTooltipData | null>(null);
+  const tooltipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const planTooltip = (next: HoverTooltipData | null) => {
+    if (tooltipTimerRef.current) clearTimeout(tooltipTimerRef.current);
+    tooltipTimerRef.current = setTimeout(() => setTooltip(next), next ? 120 : 100);
   };
 
-  const scheduleHideTooltip = () => {
-    if (hoverOpenTimerRef.current) {
-      clearTimeout(hoverOpenTimerRef.current);
-      hoverOpenTimerRef.current = null;
-    }
-    if (hoverCloseTimerRef.current) {
-      clearTimeout(hoverCloseTimerRef.current);
-    }
-    hoverCloseTimerRef.current = setTimeout(() => {
-      setHoverTooltip(null);
-    }, 100);
-  };
-
-  // Precomputed GeoJSON data (memoized via refs since staging fixtures are static)
-  const assetsGeoJsonRef = useRef(buildAssetsGeoJson(stagingAssets));
-  const riskGeoJsonRef = useRef(buildRiskZonesGeoJson(stagingRiskZones));
-  const cameraActivityGeoJsonRef = useRef(buildCameraActivityGeoJson(stagingDevices));
-  const signalRangeGeoJsonRef = useRef(buildSignalRangeGeoJson(stagingDevices));
-
-  // Lookup numeric feature ID for asset code
-  const assetCodeToFeatureIdRef = useRef<Map<string, number>>(
-    new Map(
-      assetsGeoJsonRef.current.features.map((f) => [String(f.properties.code), Number(f.id)])
-    )
-  );
-
-  // Helper to project active popup lat/lng to screen coordinates
-  const emitAnchorPosition = () => {
+  const emitAnchor = () => {
     const map = mapRef.current;
-    const coords = popupCoordsRef.current;
-    if (!map || !coords || typeof coords.lat !== 'number' || typeof coords.lng !== 'number') {
-      onAnchorChangeRef.current(null);
+    const coordinates = propsRef.current.popupCoordinates;
+    if (!map || typeof coordinates?.lat !== 'number' || typeof coordinates.lng !== 'number') {
+      propsRef.current.onAnchorScreenPosChange(null);
       return;
     }
-    try {
-      const pt = map.project([coords.lng, coords.lat]);
-      onAnchorChangeRef.current({ x: pt.x, y: pt.y });
-    } catch {
-      onAnchorChangeRef.current(null);
-    }
+    const point = map.project([coordinates.lng, coordinates.lat]);
+    propsRef.current.onAnchorScreenPosChange({ x: point.x, y: point.y });
   };
 
-  // Apply visibility & filters to GeoJSON layers without re-creating the map
-  const syncGeoJsonLayerVisibility = (map: any, layers: StagingMapLayers) => {
-    if (!map || !map.isStyleLoaded?.()) return;
-
-    const setVis = (layerId: string, visible: boolean) => {
-      if (map.getLayer(layerId)) {
-        map.setLayoutProperty(layerId, 'visibility', visible ? 'visible' : 'none');
-      }
-    };
-
-    // Risk zones
-    setVis('falcon-risk-zones-fill', layers.risk);
-    setVis('falcon-risk-zones-outline', layers.risk);
-
-    // Signal range
-    setVis('falcon-signal-range-fill', layers.signal);
-    setVis('falcon-signal-range-outline', layers.signal);
-
-    // Camera activity glow
-    setVis('falcon-camera-activity-outer', layers.cameraActivity);
-    setVis('falcon-camera-activity-inner', layers.cameraActivity);
-
-    // Assets (58 RT + FDC GeoJSON layer)
-    const allowedTypes: string[] = [];
-    if (layers.assets && layers.rt) allowedTypes.push('rt');
-    if (layers.assets && layers.fdc) allowedTypes.push('fdc');
-    const showAssets = allowedTypes.length > 0;
-
-    setVis('falcon-assets-ring', showAssets);
-    setVis('falcon-assets-icons', showAssets);
-
-    if (showAssets) {
-      const filterExpr: any = ['in', ['get', 'assetType'], ['literal', allowedTypes]];
-      if (map.getLayer('falcon-assets-ring')) {
-        map.setFilter('falcon-assets-ring', filterExpr);
-      }
-      if (map.getLayer('falcon-assets-icons')) {
-        map.setFilter('falcon-assets-icons', filterExpr);
-      }
-    }
+  const syncLayers = () => {
+    const map = mapRef.current;
+    if (!map?.getLayer(`${ASSETS}-icons`)) return;
+    const layers = propsRef.current.stagingMapLayers;
+    const show = (id: string, visible: boolean) => map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+    show(`${SIGNAL}-fill`, layers.signal);
+    show(`${SIGNAL}-outline`, layers.signal);
+    show(ACTIVITY, layers.cameraActivity);
+    const assetKinds = layers.assets ? ASSET_LAYERS.map((layer) => layer.key).filter((key) => layers[key]) : [];
+    const cableKinds = CABLE_LAYERS.map((layer) => layer.key).filter((key) => layers[key]);
+    for (const id of [`${ASSETS}-ring`, `${ASSETS}-icons`]) map.setFilter(id, ['in', ['get', 'kind'], ['literal', assetKinds]]);
+    for (const id of [`${CABLES}-line`, `${CABLES}-hit`]) map.setFilter(id, ['in', ['get', 'kind'], ['literal', cableKinds]]);
+    domMarkersRef.current.forEach(({ element, data }) => {
+      element.style.display = layers[data.layer] ? '' : 'none';
+    });
   };
 
-  // Apply 3D terrain & sky settings (Section 7.3)
-  const sync3dTerrain = (map: any, enabled: boolean, animateCamera: boolean) => {
-    if (!map) return;
-    try {
-      if (enabled) {
-        if (!IS_USING_MAPLIBRE_FALLBACK) {
-          // Mapbox GL Terrain DEM v1
-          if (!map.getSource('mapbox-dem')) {
-            map.addSource('mapbox-dem', {
-              type: 'raster-dem',
-              url: 'mapbox://mapbox.mapbox-terrain-dem-v1',
-              tileSize: 512,
-              maxzoom: 14,
-            });
-          }
-          map.setTerrain({ source: 'mapbox-dem', exaggeration: 1.2 });
-          if (!map.getLayer('sky')) {
-            map.addLayer({
-              id: 'sky',
-              type: 'sky',
-              paint: {
-                'sky-type': 'atmosphere',
-                'sky-atmosphere-sun': [0.0, 0.0],
-                'sky-atmosphere-sun-intensity': 15,
-              },
-            });
-          }
-        } else {
-          // MapLibre GL Terrain DEM fallback (AWS Terrarium)
-          if (!map.getSource('terrarium-dem')) {
-            map.addSource('terrarium-dem', {
-              type: 'raster-dem',
-              tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-              encoding: 'terrarium',
-              tileSize: 256,
-              maxzoom: 14,
-            });
-          }
-          map.setTerrain({ source: 'terrarium-dem', exaggeration: 1.2 });
-          if (typeof map.setSky === 'function') {
-            map.setSky({
-              'sky-color': '#1e293b',
-              'horizon-color': '#334155',
-              'fog-color': '#0f172a',
-              'sky-horizon-blend': 0.5,
-            });
-          }
-        }
-        if (animateCamera) {
-          map.easeTo({ pitch: 52, bearing: -15, duration: 900 });
-        }
-      } else {
-        map.setTerrain(null);
-        if (map.getLayer('sky')) {
-          map.removeLayer('sky');
-        }
-        if (animateCamera) {
-          map.easeTo({ pitch: 0, bearing: 0, duration: 700 });
-        }
-      }
-    } catch {
-      // Gracefully degrade if WebGL terrain extension is unavailable
-    }
+  const syncSelection = () => {
+    const map = mapRef.current;
+    const selected = propsRef.current.selectedEntity;
+    domMarkersRef.current.forEach(({ element, data }) => {
+      element.dataset.selected = String(Boolean(selected && data.memberIds.includes(selected.id)));
+    });
+    if (!map?.getSource(ASSETS)) return;
+    if (selectedFeatureRef.current) map.setFeatureState(selectedFeatureRef.current, { selected: false });
+    const target = selected ? getNetworkData().ids.get(selected.id) : undefined;
+    selectedFeatureRef.current = target ? { source: target.source, id: target.feature } : null;
+    if (selectedFeatureRef.current) map.setFeatureState(selectedFeatureRef.current, { selected: true });
   };
 
-  // Attach all GeoJSON sources, sprite icons, and layers (called on load and after every style switch)
-  const attachCustomLayers = (map: any) => {
-    if (!map) return;
+  /** Sources, sprites and layers in the colours of the active theme. Runs after every style load. */
+  const attachLayers = () => {
+    const map = mapRef.current;
+    if (!map || map.getSource(ASSETS)) return;
+    const data = getNetworkData();
+    const ink = readToken('--primary-foreground');
+        // Lines and areas lie straight on the basemap: satellite imagery is dark in both themes.
+    const onImagery = styleRef.current === 'satellite';
+    const groundToken = onImagery ? readImageryToken : readToken;
+    const groundColour = onImagery ? readImageryCategoryColour : readCategoryColour;
+    const byKind = (layers: readonly { key: string; colour: string }[], read = readCategoryColour) => ['match', ['get', 'kind'], ...layers.flatMap((layer) => [layer.key, read(layer.colour)]), ink];
+    const state = (name: string) => ['boolean', ['feature-state', name], false];
 
-    // 1. Register 2x retina asset marker sprites (RT purple, FDC blue)
-    const rtImg = createAssetSpriteImageData('rt');
-    if (rtImg && !map.hasImage('falcon-rt-icon')) {
-      map.addImage('falcon-rt-icon', rtImg, { pixelRatio: 2 });
-    }
-    const fdcImg = createAssetSpriteImageData('fdc');
-    if (fdcImg && !map.hasImage('falcon-fdc-icon')) {
-      map.addImage('falcon-fdc-icon', fdcImg, { pixelRatio: 2 });
-    }
-
-    // 2. Risk zones source & layers
-    if (!map.getSource('falcon-risk-zones')) {
-      map.addSource('falcon-risk-zones', {
-        type: 'geojson',
-        data: riskGeoJsonRef.current,
-      });
-    }
-    if (!map.getLayer('falcon-risk-zones-fill')) {
-      map.addLayer({
-        id: 'falcon-risk-zones-fill',
-        type: 'fill',
-        source: 'falcon-risk-zones',
-        paint: {
-          'fill-color': [
-            'match',
-            ['get', 'level'],
-            'high',
-            '#ef4444',
-            'medium',
-            '#eab308',
-            'low',
-            '#22c55e',
-            '#38bdf8',
-          ],
-          'fill-opacity': 0.28,
-        },
-      });
-    }
-    if (!map.getLayer('falcon-risk-zones-outline')) {
-      map.addLayer({
-        id: 'falcon-risk-zones-outline',
-        type: 'line',
-        source: 'falcon-risk-zones',
-        paint: {
-          'line-color': [
-            'match',
-            ['get', 'level'],
-            'high',
-            '#f87171',
-            'medium',
-            '#facc15',
-            'low',
-            '#4ade80',
-            '#38bdf8',
-          ],
-          'line-width': 1.5,
-          'line-opacity': 0.78,
-        },
-      });
+    for (const layer of ASSET_LAYERS) {
+      const sprite = createAssetSprite(layer.key, readCategoryColour(layer.colour), ink);
+      const name = `falcon-${layer.key}-icon`;
+      if (sprite && !map.hasImage(name)) map.addImage(name, sprite, { pixelRatio: 2 });
     }
 
-    // 3. Signal / connectivity radius source & layers
-    if (!map.getSource('falcon-signal-range')) {
-      map.addSource('falcon-signal-range', {
-        type: 'geojson',
-        data: signalRangeGeoJsonRef.current,
-      });
-    }
-    if (!map.getLayer('falcon-signal-range-fill')) {
-      map.addLayer({
-        id: 'falcon-signal-range-fill',
-        type: 'fill',
-        source: 'falcon-signal-range',
-        paint: {
-          'fill-color': '#38bdf8',
-          'fill-opacity': 0.08,
-        },
-      });
-    }
-    if (!map.getLayer('falcon-signal-range-outline')) {
-      map.addLayer({
-        id: 'falcon-signal-range-outline',
-        type: 'line',
-        source: 'falcon-signal-range',
-        paint: {
-          'line-color': '#38bdf8',
-          'line-width': 1.25,
-          'line-dasharray': [3, 3],
-          'line-opacity': 0.55,
-        },
-      });
-    }
+    const purple = groundColour('purple');
+    map.addSource(SIGNAL, { type: 'geojson', data: buildSignalRangeGeoJson(stagingDevices) });
+    map.addLayer({ id: `${SIGNAL}-fill`, type: 'fill', source: SIGNAL, paint: { 'fill-color': purple, 'fill-opacity': 0.24 } });
+    map.addLayer({ id: `${SIGNAL}-outline`, type: 'line', source: SIGNAL, paint: { 'line-color': purple, 'line-width': 1.5, 'line-opacity': 0.9 } });
+    map.addSource(ACTIVITY, { type: 'geojson', data: buildCameraActivityGeoJson(stagingDevices) });
+    map.addLayer({
+      id: ACTIVITY,
+      type: 'circle',
+      source: ACTIVITY,
+      paint: {
+        // Grows with the zoom, so the glow keeps covering the same ground around the camera.
+        'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 12, 8, 14, 18, 17, 90, 19, 320],
+        'circle-color': purple,
+        'circle-opacity': ['*', 0.75, ['get', 'weight']],
+        'circle-blur': 0.9,
+      },
+    });
 
-    // 4. Camera activity purple glow (last 7 days)
-    if (!map.getSource('falcon-camera-activity')) {
-      map.addSource('falcon-camera-activity', {
-        type: 'geojson',
-        data: cameraActivityGeoJsonRef.current,
-      });
-    }
-    if (!map.getLayer('falcon-camera-activity-outer')) {
-      map.addLayer({
-        id: 'falcon-camera-activity-outer',
-        type: 'circle',
-        source: 'falcon-camera-activity',
-        paint: {
-          'circle-radius': 46,
-          'circle-color': '#a855f7',
-          'circle-opacity': 0.32,
-          'circle-blur': 0.75,
-        },
-      });
-    }
-    if (!map.getLayer('falcon-camera-activity-inner')) {
-      map.addLayer({
-        id: 'falcon-camera-activity-inner',
-        type: 'circle',
-        source: 'falcon-camera-activity',
-        paint: {
-          'circle-radius': 24,
-          'circle-color': '#c084fc',
-          'circle-opacity': 0.48,
-          'circle-blur': 0.35,
-        },
-      });
-    }
+    const overlayColour = ['match', ['get', 'tone'], 'most', groundToken('--destructive'), 'several', groundToken('--severity-high'), 'selected', groundColour('amber'), groundToken('--status-stale')];
+    const chosen = ['==', ['get', 'tone'], 'selected'];
+    const shape = (name: MapOverlayShape['shape']) => ['==', ['get', 'shape'], name];
+    map.addSource(OVERLAY, { type: 'geojson', data: propsRef.current.overlay ?? EMPTY_OVERLAY });
+    map.addLayer({ id: `${OVERLAY}-fill`, type: 'fill', source: OVERLAY, filter: shape('fill'), paint: { 'fill-color': overlayColour, 'fill-opacity': ['case', chosen, 0.25, ['coalesce', ['get', 'strength'], 0.14]] } });
 
-    // 5. 58 Assets GeoJSON Source + Hover/Selection Feature-State Ring + Icon Symbol Layer
-    if (!map.getSource('falcon-assets')) {
-      map.addSource('falcon-assets', {
-        type: 'geojson',
-        data: assetsGeoJsonRef.current,
-      });
-    }
-    if (!map.getLayer('falcon-assets-ring')) {
-      map.addLayer({
-        id: 'falcon-assets-ring',
-        type: 'circle',
-        source: 'falcon-assets',
-        paint: {
-          'circle-radius': [
-            'case',
-            ['boolean', ['feature-state', 'selected'], false],
-            18,
-            ['boolean', ['feature-state', 'hover'], false],
-            16,
-            0,
-          ],
-          'circle-color': [
-            'match',
-            ['get', 'assetType'],
-            'rt',
-            '#7c3aed',
-            'fdc',
-            '#2563eb',
-            '#3b82f6',
-          ],
-          'circle-opacity': [
-            'case',
-            ['boolean', ['feature-state', 'selected'], false],
-            0.3,
-            ['boolean', ['feature-state', 'hover'], false],
-            0.22,
-            0,
-          ],
-          'circle-stroke-width': [
-            'case',
-            ['boolean', ['feature-state', 'selected'], false],
-            2.5,
-            ['boolean', ['feature-state', 'hover'], false],
-            1.5,
-            0,
-          ],
-          'circle-stroke-color': [
-            'match',
-            ['get', 'assetType'],
-            'rt',
-            '#a78bfa',
-            'fdc',
-            '#60a5fa',
-            '#93c5fd',
-          ],
-        },
-      });
-    }
-    if (!map.getLayer('falcon-assets-icons')) {
-      map.addLayer({
-        id: 'falcon-assets-icons',
-        type: 'symbol',
-        source: 'falcon-assets',
-        layout: {
-          'icon-image': ['get', 'icon'],
-          'icon-size': 1,
-          'icon-allow-overlap': true,
-          'icon-ignore-placement': true,
-        },
-      });
-    }
+    map.addSource(CABLES, { type: 'geojson', data: data.cables });
+    map.addLayer({
+      id: `${CABLES}-line`,
+      type: 'line',
+      source: CABLES,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': byKind(CABLE_LAYERS, groundColour),
+        'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.6, 15, ['case', state('selected'), 4, 1.4], 18, ['case', state('selected'), 7, state('hover'), 4.5, 3]],
+      },
+    });
+    // A wide see-through line, so thin cables are easy to point at.
+    map.addLayer({ id: `${CABLES}-hit`, type: 'line', source: CABLES, paint: { 'line-color': ink, 'line-opacity': 0, 'line-width': 12 } });
 
-    // Restore feature-state selection if an asset is currently selected
-    const sel = selectedEntityRef.current;
-    if (sel && (sel.type === 'asset' || sel.type === 'pole')) {
-      const fid = assetCodeToFeatureIdRef.current.get(sel.id);
-      if (fid) {
-        selectedAssetFeatureIdRef.current = fid;
-        map.setFeatureState({ source: 'falcon-assets', id: fid }, { selected: true });
-      }
-    }
+    map.addLayer({
+      id: `${OVERLAY}-line`,
+      type: 'line',
+      source: OVERLAY,
+      filter: shape('line'),
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': overlayColour, 'line-width': ['case', chosen, 3.5, 2], 'line-opacity': ['case', chosen, 1, 0.8] },
+    });
 
-    syncGeoJsonLayerVisibility(map, layersRef.current);
-    if (is3dRef.current) {
-      sync3dTerrain(map, true, false);
-    }
+    map.addSource(ASSETS, { type: 'geojson', data: data.assets });
+    map.addLayer({
+      id: `${ASSETS}-ring`,
+      type: 'circle',
+      source: ASSETS,
+      paint: {
+        'circle-radius': ['case', state('selected'), 18, state('hover'), 15, 0],
+        'circle-color': byKind(ASSET_LAYERS),
+        'circle-opacity': ['case', state('selected'), 0.35, state('hover'), 0.25, 0],
+        'circle-stroke-color': byKind(ASSET_LAYERS),
+        'circle-stroke-width': ['case', state('selected'), 3, state('hover'), 1.5, 0],
+      },
+    });
+    map.addLayer({
+      id: `${ASSETS}-icons`,
+      type: 'symbol',
+      source: ASSETS,
+      layout: {
+        'icon-image': ['get', 'icon'],
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 13, ['match', ['get', 'kind'], 'fdp', 0.28, 0.7], 15.5, ['match', ['get', 'kind'], 'fdp', 0.6, 0.9], 17, 1],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+        'symbol-sort-key': ['match', ['get', 'kind'], 'rt', 2, 'fdc', 1, 0],
+      },
+    });
+    map.addLayer({
+      id: `${OVERLAY}-point`,
+      type: 'circle',
+      source: OVERLAY,
+      filter: ['in', ['get', 'shape'], ['literal', ['dot', 'ring']]],
+      paint: {
+        'circle-radius': ['case', shape('dot'), 8, 14],
+        'circle-color': overlayColour,
+        'circle-opacity': ['case', shape('dot'), 0.9, 0.12],
+        'circle-stroke-color': ['case', shape('dot'), ink, overlayColour],
+        'circle-stroke-width': ['case', chosen, 3.5, 2],
+      },
+    });
+    syncLayers();
+    syncSelection();
   };
 
-  // Create stable DOM markers ONCE per feature (Section 5: anti-flicker outer hit box + inner visual)
-  const attachStableDomMarkers = (map: any, MarkerCtor: any) => {
-    // 1. DEV-001 (Jalan Manggis): single grouped marker for DEV-001 + 30 events + 3 cases ('C' badge)
-    const dev001 = stagingDevices[0];
-    if (dev001 && !domMarkersRef.current.has('DEV-001')) {
-      const hitEl = document.createElement('div');
-      hitEl.className = 'falcon-marker-hit';
-      hitEl.setAttribute('data-marker-id', 'DEV-001');
-      hitEl.setAttribute('role', 'button');
-      hitEl.setAttribute('tabindex', '0');
-      hitEl.setAttribute('aria-label', 'DEV-001 at Jalan Manggis (30 events, 3 open cases)');
-
-      // Independent pulse layer (never resets on hover)
-      const pulseEl = document.createElement('span');
-      pulseEl.className = 'falcon-marker-pulse';
-      pulseEl.style.border = '2px solid rgba(59, 130, 246, 0.75)';
-      hitEl.appendChild(pulseEl);
-
-      // Visual child with pointer-events: none
-      const visualEl = document.createElement('div');
-      visualEl.className = 'falcon-marker-visual';
-      visualEl.style.width = '30px';
-      visualEl.style.height = '30px';
-      visualEl.style.borderRadius = '9999px';
-      visualEl.style.backgroundColor = '#2563eb';
-      visualEl.style.border = '2.5px solid #ffffff';
-      visualEl.style.boxShadow = '0 3px 10px rgba(0,0,0,0.45)';
-      visualEl.style.color = '#ffffff';
-      visualEl.style.fontWeight = '800';
-      visualEl.style.fontSize = '15px';
-      visualEl.textContent = '!';
-
-      // Purple 'C' case badge on top-right
-      const caseBadgeEl = document.createElement('span');
-      caseBadgeEl.style.position = 'absolute';
-      caseBadgeEl.style.top = '-5px';
-      caseBadgeEl.style.right = '-5px';
-      caseBadgeEl.style.width = '16px';
-      caseBadgeEl.style.height = '16px';
-      caseBadgeEl.style.borderRadius = '9999px';
-      caseBadgeEl.style.backgroundColor = '#9333ea';
-      caseBadgeEl.style.border = '1.5px solid #ffffff';
-      caseBadgeEl.style.color = '#ffffff';
-      caseBadgeEl.style.fontSize = '9px';
-      caseBadgeEl.style.fontWeight = '700';
-      caseBadgeEl.style.display = 'flex';
-      caseBadgeEl.style.alignItems = 'center';
-      caseBadgeEl.style.justifyContent = 'center';
-      caseBadgeEl.style.pointerEvents = 'none';
-      caseBadgeEl.textContent = 'C';
-      visualEl.appendChild(caseBadgeEl);
-
-      hitEl.appendChild(visualEl);
-
-      // Road label
-      const labelEl = document.createElement('span');
-      labelEl.className = 'falcon-marker-label';
-      labelEl.textContent = 'Jalan Manggis';
-      hitEl.appendChild(labelEl);
-
-      // Stable event listeners (no React state flicker on marker itself)
-      hitEl.addEventListener('click', (e) => {
-        e.stopPropagation();
-        scheduleHideTooltip();
-        onSelectRef.current('event', 'EVT-0394', 'map');
-      });
-      hitEl.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          e.stopPropagation();
-          onSelectRef.current('event', 'EVT-0394', 'map');
-        }
-      });
-      hitEl.addEventListener('mouseenter', () => {
-        const pt = map.project([dev001.coordinates.lng, dev001.coordinates.lat]);
-        scheduleShowTooltip({
-          id: 'DEV-001',
-          title: 'DEV-001 (KT-001) · Jalan Manggis',
-          subtitle: '30 events · 3 open cases · Online',
-          screenX: pt.x,
-          screenY: pt.y,
-        });
-      });
-      hitEl.addEventListener('mouseleave', () => {
-        scheduleHideTooltip();
-      });
-
-      const marker = new MarkerCtor({ element: hitEl, anchor: 'center' })
-        .setLngLat([dev001.coordinates.lng, dev001.coordinates.lat])
-        .addTo(map);
-
-      domMarkersRef.current.set('DEV-001', { marker, el: hitEl, badgeEl: caseBadgeEl });
-    }
-
-    // 2. GS6306423 (KT-002): Online device marker ('D' green circle matching Staging Screenshot 6)
-    const devGs = stagingDevices[1];
-    if (devGs && !domMarkersRef.current.has('GS6306423')) {
-      const hitEl = document.createElement('div');
-      hitEl.className = 'falcon-marker-hit';
-      hitEl.setAttribute('data-marker-id', 'GS6306423');
-      hitEl.setAttribute('role', 'button');
-      hitEl.setAttribute('tabindex', '0');
-      hitEl.setAttribute('aria-label', 'Device GS6306423 (KT-002) Online');
-
-      const visualEl = document.createElement('div');
-      visualEl.className = 'falcon-marker-visual';
-      visualEl.style.width = '24px';
-      visualEl.style.height = '24px';
-      visualEl.style.borderRadius = '9999px';
-      visualEl.style.backgroundColor = '#16a34a';
-      visualEl.style.border = '2px solid #ffffff';
-      visualEl.style.boxShadow = '0 2px 8px rgba(0,0,0,0.45)';
-      visualEl.style.color = '#ffffff';
-      visualEl.style.fontWeight = '700';
-      visualEl.style.fontSize = '11px';
-      visualEl.textContent = 'D';
-      hitEl.appendChild(visualEl);
-
-      hitEl.addEventListener('click', (e) => {
-        e.stopPropagation();
-        scheduleHideTooltip();
-        onSelectRef.current('device', 'GS6306423', 'map');
-      });
-      hitEl.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          e.stopPropagation();
-          onSelectRef.current('device', 'GS6306423', 'map');
-        }
-      });
-      hitEl.addEventListener('mouseenter', () => {
-        const pt = map.project([devGs.coordinates.lng, devGs.coordinates.lat]);
-        scheduleShowTooltip({
-          id: 'GS6306423',
-          title: 'GS6306423 (KT-002)',
-          subtitle: 'Device · Online',
-          screenX: pt.x,
-          screenY: pt.y,
-        });
-      });
-      hitEl.addEventListener('mouseleave', () => {
-        scheduleHideTooltip();
-      });
-
-      const marker = new MarkerCtor({ element: hitEl, anchor: 'center' })
-        .setLngLat([devGs.coordinates.lng, devGs.coordinates.lat])
-        .addTo(map);
-
-      domMarkersRef.current.set('GS6306423', { marker, el: hitEl });
-    }
-  };
-
-  // =========================================================================
-  // 1. INITIALIZE MAP ONCE (Section 7.8 — never recreated on state changes)
-  // =========================================================================
+  // The map is created once.
   useEffect(() => {
     const container = containerRef.current;
     if (!container || mapRef.current) return;
-
     let cancelled = false;
     let resizeObserver: ResizeObserver | null = null;
+    let themeObserver: MutationObserver | null = null;
+    const domMarkers = domMarkersRef.current;
 
-    const initMap = async () => {
-      let mapInstance: any;
-      let MarkerCtor: any;
-
-      if (!IS_USING_MAPLIBRE_FALLBACK) {
-        const mapboxMod = await import('mapbox-gl');
-        const mapboxgl = mapboxMod.default || mapboxMod;
-        if (cancelled) return;
-        mapboxgl.accessToken = MAPBOX_TOKEN;
-        MarkerCtor = mapboxgl.Marker;
-
-        mapInstance = new mapboxgl.Map({
-          container,
-          style:
-            currentStyleRef.current === 'street'
-              ? 'mapbox://styles/mapbox/streets-v12'
-              : 'mapbox://styles/mapbox/satellite-streets-v12',
-          center: [OVERVIEW_SITE_CENTER.lng, OVERVIEW_SITE_CENTER.lat],
-          zoom: OVERVIEW_SITE_CENTER.zoom,
-          maxZoom: 20,
-          maxPitch: 60,
-          pitch: 0,
-          bearing: 0,
-          attributionControl: false,
-        });
-
-        mapInstance.addControl(
-          new mapboxgl.NavigationControl({
-            showZoom: true,
-            showCompass: true,
-            visualizePitch: true,
-          }),
-          'top-right'
-        );
-        mapInstance.addControl(
-          new mapboxgl.ScaleControl({ maxWidth: 100, unit: 'metric' }),
-          'bottom-right'
-        );
-        mapInstance.addControl(
-          new mapboxgl.AttributionControl({ compact: false }),
-          'bottom-right'
-        );
-      } else {
+    const start = async () => {
+      const open = propsRef.current.initialView ?? OVERVIEW_SITE_CENTER;
+      const view = { container, center: [open.lng, open.lat] as [number, number], zoom: open.zoom, maxZoom: 20, attributionControl: false as const };
+      let lib: any = maplibregl;
+      let map: any;
+      if (IS_USING_MAPLIBRE_FALLBACK) {
         ensureMapLibreWorker();
-        MarkerCtor = maplibregl.Marker;
-        mapInstance = new maplibregl.Map({
-          container,
-          style: createMapLibreFallbackStyle(currentStyleRef.current),
-          center: [OVERVIEW_SITE_CENTER.lng, OVERVIEW_SITE_CENTER.lat],
-          zoom: OVERVIEW_SITE_CENTER.zoom,
-          maxZoom: 20,
-          maxPitch: 60,
-          pitch: 0,
-          bearing: 0,
-          attributionControl: false,
-        });
-
-        mapInstance.addControl(
-          new maplibregl.NavigationControl({
-            showZoom: true,
-            showCompass: true,
-            visualizePitch: true,
-          }),
-          'top-right'
-        );
-        mapInstance.addControl(
-          new maplibregl.ScaleControl({ maxWidth: 100, unit: 'metric' }),
-          'bottom-right'
-        );
-        mapInstance.addControl(
-          new maplibregl.AttributionControl({ compact: false }),
-          'bottom-right'
-        );
+        map = new maplibregl.Map({ ...view, style: createMapLibreFallbackStyle(styleRef.current) });
+      } else {
+        const module = await import('mapbox-gl');
+        if (cancelled) return;
+        lib = module.default || module;
+        lib.accessToken = MAPBOX_TOKEN;
+        map = new lib.Map({ ...view, style: MAPBOX_STYLES[styleRef.current] });
       }
+      map.addControl(new lib.NavigationControl({ showZoom: true, showCompass: true, visualizePitch: true }), 'top-right');
+      map.addControl(new lib.ScaleControl({ maxWidth: 100, unit: 'metric' }), 'bottom-right');
+      map.addControl(new lib.AttributionControl({ compact: false }), 'bottom-right');
+      mapRef.current = map;
+      markerCtorRef.current = lib.Marker;
 
-      mapRef.current = mapInstance;
-
-      // Re-attach custom GeoJSON layers on initial load and every style switch
-      mapInstance.on('style.load', () => {
-        mapReadyRef.current = true;
-        hideMapPoiLayers(mapInstance);
-        attachCustomLayers(mapInstance);
+      map.on('style.load', () => {
+        hideMapPoiLayers(map);
+        attachLayers();
+        // Markers do not wait for the imagery, which can take seconds.
+        setReady(true);
+        emitAnchor();
       });
 
-      mapInstance.on('load', () => {
-        mapReadyRef.current = true;
-        attachCustomLayers(mapInstance);
-        attachStableDomMarkers(mapInstance, MarkerCtor);
-        // Sync initial DOM marker visibility & selection state
-        const dev001Entry = domMarkersRef.current.get('DEV-001');
-        if (dev001Entry) {
-          dev001Entry.el.style.display =
-            layersRef.current.devices || layersRef.current.cases ? 'flex' : 'none';
-          if (dev001Entry.badgeEl) {
-            dev001Entry.badgeEl.style.display = layersRef.current.cases ? 'flex' : 'none';
-          }
-        }
-        const devGsEntry = domMarkersRef.current.get('GS6306423');
-        if (devGsEntry) {
-          devGsEntry.el.style.display = layersRef.current.devices ? 'flex' : 'none';
-        }
-        emitAnchorPosition();
-      });
-
-      // GeoJSON Asset interactions (hover feature-state + click selection)
-      mapInstance.on('mousemove', 'falcon-assets-icons', (e: any) => {
-        const feature = e.features?.[0];
-        if (!feature) return;
-        mapInstance.getCanvas().style.cursor = 'pointer';
-
-        const fid = Number(feature.id);
-        if (hoveredAssetFeatureIdRef.current !== null && hoveredAssetFeatureIdRef.current !== fid) {
-          mapInstance.setFeatureState(
-            { source: 'falcon-assets', id: hoveredAssetFeatureIdRef.current },
-            { hover: false }
-          );
-        }
-        hoveredAssetFeatureIdRef.current = fid;
-        mapInstance.setFeatureState({ source: 'falcon-assets', id: fid }, { hover: true });
-
-        const coords = feature.geometry?.coordinates;
-        if (Array.isArray(coords) && coords.length >= 2) {
-          const pt = mapInstance.project(coords);
-          scheduleShowTooltip({
-            id: String(feature.properties?.code || ''),
-            title: String(feature.properties?.code || ''),
-            subtitle: String(feature.properties?.category || feature.properties?.group || ''),
-            screenX: pt.x,
-            screenY: pt.y,
-          });
-        }
-      });
-
-      mapInstance.on('mouseleave', 'falcon-assets-icons', () => {
-        mapInstance.getCanvas().style.cursor = '';
-        if (hoveredAssetFeatureIdRef.current !== null) {
-          mapInstance.setFeatureState(
-            { source: 'falcon-assets', id: hoveredAssetFeatureIdRef.current },
-            { hover: false }
-          );
-          hoveredAssetFeatureIdRef.current = null;
-        }
-        scheduleHideTooltip();
-      });
-
-      mapInstance.on('click', 'falcon-assets-icons', (e: any) => {
-        const feature = e.features?.[0];
-        if (!feature) return;
-        e.originalEvent?.stopPropagation?.();
-        scheduleHideTooltip();
-        const code = String(feature.properties?.code || '');
-        if (code) {
-          onSelectRef.current('asset', code, 'map');
-        }
-      });
-
-      // Empty map click closes active popup & clears selection (Section 2.5)
-      mapInstance.on('click', (e: any) => {
-        const hitFeatures = mapInstance.queryRenderedFeatures(e.point, {
-          layers: mapInstance.getLayer('falcon-assets-icons') ? ['falcon-assets-icons'] : [],
-        });
-        if (hitFeatures && hitFeatures.length > 0) return;
-        onEmptyClickRef.current();
-      });
-
-      // Keep anchored popup synced with map pan/zoom/rotate/pitch
-      const handleCameraMove = () => {
-        emitAnchorPosition();
+      const hitAt = (point: { x: number; y: number }) => {
+        const layers = [`${ASSETS}-icons`, `${CABLES}-hit`].filter((id) => map.getLayer(id));
+        return layers.length ? map.queryRenderedFeatures(point, { layers })[0] : undefined;
       };
-      mapInstance.on('move', handleCameraMove);
-      mapInstance.on('zoom', handleCameraMove);
-      mapInstance.on('rotate', handleCameraMove);
-      mapInstance.on('pitch', handleCameraMove);
-      mapInstance.on('resize', handleCameraMove);
-
-      // Observe container size for popup safe-area calculations
-      const updateSize = () => {
-        const rect = container.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
-          onContainerSizeRef.current({ width: rect.width, height: rect.height });
-          mapInstance.resize();
-          emitAnchorPosition();
+      const clearHover = () => {
+        if (hoveredRef.current) map.setFeatureState(hoveredRef.current, { hover: false });
+        hoveredRef.current = null;
+        map.getCanvas().style.cursor = '';
+      };
+      map.on('mousemove', (event: any) => {
+        const feature = hitAt(event.point);
+        const id = feature ? Number(feature.id) : null;
+        if (hoveredRef.current && hoveredRef.current.id === id && hoveredRef.current.source === feature?.source) return;
+        const wasHovering = hoveredRef.current !== null;
+        clearHover();
+        if (!feature || id === null) {
+          if (wasHovering) planTooltip(null);
+          return;
         }
+        hoveredRef.current = { source: feature.source, id };
+        map.setFeatureState(hoveredRef.current, { hover: true });
+        map.getCanvas().style.cursor = 'pointer';
+        planTooltip({ title: String(feature.properties.title), subtitle: String(feature.properties.category), screenX: event.point.x, screenY: event.point.y });
+      });
+      map.on('mouseout', () => {
+        clearHover();
+        planTooltip(null);
+      });
+      // A click selects the asset or cable under it. A click on the empty map closes the popup.
+      map.on('click', (event: any) => {
+        planTooltip(null);
+        const feature = hitAt(event.point);
+        if (!feature) propsRef.current.onEmptyMapClick();
+        else propsRef.current.onSelectEntity(feature.source === CABLES ? 'span' : 'asset', String(feature.properties.id), 'map');
+      });
+      for (const name of ['move', 'resize']) map.on(name, emitAnchor);
+
+      const updateSize = () => {
+        const { width, height } = container.getBoundingClientRect();
+        if (!width || !height) return;
+        propsRef.current.onContainerSizeChange({ width, height });
+        map.resize();
+        emitAnchor();
       };
       updateSize();
       resizeObserver = new ResizeObserver(updateSize);
       resizeObserver.observe(container);
-    };
 
-    initMap();
+      // Canvas colours are read once, so a theme switch has to draw the layers again.
+      let theme = document.documentElement.dataset.theme;
+      themeObserver = new MutationObserver(() => {
+        if (document.documentElement.dataset.theme === theme) return;
+        theme = document.documentElement.dataset.theme;
+        map.setStyle(IS_USING_MAPLIBRE_FALLBACK ? createMapLibreFallbackStyle(styleRef.current) : MAPBOX_STYLES[styleRef.current], { diff: false });
+      });
+      themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    };
+    void start();
 
     return () => {
       cancelled = true;
-      if (resizeObserver) resizeObserver.disconnect();
-      if (hoverOpenTimerRef.current) clearTimeout(hoverOpenTimerRef.current);
-      if (hoverCloseTimerRef.current) clearTimeout(hoverCloseTimerRef.current);
-      domMarkersRef.current.forEach(({ marker }) => marker.remove());
-      domMarkersRef.current.clear();
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-      }
-      mapReadyRef.current = false;
+      resizeObserver?.disconnect();
+      themeObserver?.disconnect();
+      if (tooltipTimerRef.current) clearTimeout(tooltipTimerRef.current);
+      domMarkers.forEach(({ marker }) => marker.remove());
+      domMarkers.clear();
+      mapRef.current?.remove();
+      mapRef.current = null;
+      setReady(false);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // =========================================================================
-  // 2. SYNC MAP STYLE (Street <-> Satellite without losing layers/markers)
-  // =========================================================================
+  // Street and satellite. `style.load` puts the layers back.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || currentStyleRef.current === mapStyle) return;
-    currentStyleRef.current = mapStyle;
-
-    if (!IS_USING_MAPLIBRE_FALLBACK) {
-      map.setStyle(
-        mapStyle === 'street'
-          ? 'mapbox://styles/mapbox/streets-v12'
-          : 'mapbox://styles/mapbox/satellite-streets-v12'
-      );
-    } else {
-      map.setStyle(createMapLibreFallbackStyle(mapStyle));
-    }
+    if (!map || styleRef.current === mapStyle) return;
+    styleRef.current = mapStyle;
+    map.setStyle(IS_USING_MAPLIBRE_FALLBACK ? createMapLibreFallbackStyle(mapStyle) : MAPBOX_STYLES[mapStyle], { diff: false });
   }, [mapStyle]);
 
-  // =========================================================================
-  // 3. SYNC 3D TERRAIN TOGGLE (Section 7.3)
-  // =========================================================================
+  // Markers follow the events of the active window.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReadyRef.current) return;
-    sync3dTerrain(map, is3dEnabled, true);
-  }, [is3dEnabled]);
+    if (!ready || !map) return;
+    const registry = domMarkersRef.current;
+    registry.forEach(({ marker }) => marker.remove());
+    registry.clear();
+    for (const data of markers) {
+      const element = createMarkerElement(data);
+      const open = (event: Event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        planTooltip(null);
+        if ('route' in data.target) propsRef.current.onOpenEvent(data.target.route);
+        else propsRef.current.onSelectEntity(data.target.type, data.target.id, 'map');
+      };
+      element.addEventListener('click', open);
+      element.addEventListener('keydown', (event) => (event.key === 'Enter' || event.key === ' ') && open(event));
+      element.addEventListener('mouseenter', () => {
+        const point = map.project([data.lng, data.lat]);
+        planTooltip({ title: data.title, subtitle: data.subtitle, screenX: point.x, screenY: point.y });
+      });
+      element.addEventListener('mouseleave', () => planTooltip(null));
+      const marker = new markerCtorRef.current({ element, anchor: 'center' }).setLngLat([data.lng, data.lat]).addTo(map);
+      registry.set(data.id, { marker, element, data });
+    }
+    syncLayers();
+    syncSelection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, markers]);
 
-  // =========================================================================
-  // 4. SYNC LAYER VISIBILITY & DOM MARKER DISPLAY
-  // =========================================================================
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(syncLayers, [stagingMapLayers]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(syncSelection, [selectedEntity]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(emitAnchor, [popupCoordinates]);
+
+  useEffect(() => {
+    mapRef.current?.getSource(OVERLAY)?.setData(props.overlay ?? EMPTY_OVERLAY);
+  }, [props.overlay, ready]);
+
+  useEffect(() => {
+    if (!props.fitTo) return;
+    const [west, south, east, north] = props.fitTo;
+    mapRef.current?.fitBounds([[west, south], [east, north]], { padding: 56, maxZoom: 17, duration: 800 });
+  }, [props.fitTo]);
+
+  // Fly to a picked record, with room above it for the popup and clear of the open panel.
   useEffect(() => {
     const map = mapRef.current;
-    if (map && mapReadyRef.current) {
-      syncGeoJsonLayerVisibility(map, stagingMapLayers);
-    }
-
-    // Update DOM markers imperatively (no remounting)
-    const dev001Entry = domMarkersRef.current.get('DEV-001');
-    if (dev001Entry) {
-      // Visible when devices OR cases active (all events & cases are on DEV-001)
-      dev001Entry.el.style.display =
-        stagingMapLayers.devices || stagingMapLayers.cases ? 'flex' : 'none';
-      if (dev001Entry.badgeEl) {
-        dev001Entry.badgeEl.style.display = stagingMapLayers.cases ? 'flex' : 'none';
-      }
-    }
-
-    const devGsEntry = domMarkersRef.current.get('GS6306423');
-    if (devGsEntry) {
-      devGsEntry.el.style.display = stagingMapLayers.devices ? 'flex' : 'none';
-    }
-  }, [stagingMapLayers]);
-
-  // =========================================================================
-  // 5. SYNC SELECTION RINGS ON GEOJSON ASSETS & DOM MARKERS
-  // =========================================================================
-  useEffect(() => {
-    const map = mapRef.current;
-
-    // Clear previous GeoJSON selected feature state
-    if (map && mapReadyRef.current && selectedAssetFeatureIdRef.current !== null) {
-      try {
-        map.setFeatureState(
-          { source: 'falcon-assets', id: selectedAssetFeatureIdRef.current },
-          { selected: false }
-        );
-      } catch {
-        // ignore if source not ready during style reload
-      }
-      selectedAssetFeatureIdRef.current = null;
-    }
-
-    // Apply new GeoJSON selected feature state
-    if (map && mapReadyRef.current && selectedEntity && (selectedEntity.type === 'asset' || selectedEntity.type === 'pole')) {
-      const fid = assetCodeToFeatureIdRef.current.get(selectedEntity.id);
-      if (fid) {
-        selectedAssetFeatureIdRef.current = fid;
-        try {
-          map.setFeatureState({ source: 'falcon-assets', id: fid }, { selected: true });
-        } catch {
-          // ignore
-        }
-      }
-    }
-
-    // Update DOM marker selection attribute imperatively
-    const isDev001Selected = Boolean(
-      selectedEntity &&
-        (selectedEntity.id === 'DEV-001' ||
-          selectedEntity.type === 'event' ||
-          selectedEntity.type === 'case')
-    );
-    const isGsSelected = Boolean(
-      selectedEntity &&
-        (selectedEntity.id === 'GS6306423' || selectedEntity.rawId === 'GS6306423')
-    );
-
-    const dev001Entry = domMarkersRef.current.get('DEV-001');
-    if (dev001Entry) {
-      dev001Entry.el.setAttribute('data-selected', isDev001Selected ? 'true' : 'false');
-    }
-    const devGsEntry = domMarkersRef.current.get('GS6306423');
-    if (devGsEntry) {
-      devGsEntry.el.setAttribute('data-selected', isGsSelected ? 'true' : 'false');
-    }
-  }, [selectedEntity]);
-
-  // =========================================================================
-  // 6. SYNC POPUP ANCHOR SCREEN POSITION WHEN TARGET CHANGES
-  // =========================================================================
-  useEffect(() => {
-    emitAnchorPosition();
-  }, [popupCoordinates]);
-
-  // =========================================================================
-  // 7. SMOOTH FLY-TO WITH POPUP & PANEL SAFE PADDING (Section 2.4 & 7.1)
-  // =========================================================================
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !flyToSignal?.coordinates) return;
-    const { lat, lng } = flyToSignal.coordinates;
-    if (typeof lat !== 'number' || typeof lng !== 'number') return;
-
-    const currentZoom = typeof map.getZoom === 'function' ? map.getZoom() : OVERVIEW_SITE_CENTER.zoom;
-    const targetZoom = Math.max(currentZoom, 16.6);
-
+    const coordinates = flyToSignal?.coordinates;
+    if (!map || typeof coordinates?.lat !== 'number' || typeof coordinates.lng !== 'number') return;
+    // The centre between the paddings lands just under the tallest popup.
+    const height = map.getContainer().clientHeight;
     map.flyTo({
-      center: [lng, lat],
-      zoom: targetZoom,
+      center: [coordinates.lng, coordinates.lat],
+      zoom: Math.max(map.getZoom(), SELECTED_ZOOM),
       duration: 1200,
-      essential: true,
-      padding: {
-        top: 220, // leave generous space above marker for popup
-        bottom: 90, // clear of bottom-left toolbar
-        left: 60,
-        right: activePanelRef.current ? 360 : 64,
-      },
+      padding: { top: Math.max(0, (2 * POPUP_HEIGHT_SHARE - 1) * height + 160), bottom: 60, left: 60, right: propsRef.current.activePanel ? 392 : 64 },
     });
   }, [flyToSignal]);
 
-  // Manual events (TFV 358): one pin each, labelled, opening the event on click.
-  const openEventRef = useRef(onOpenEvent);
-  openEventRef.current = onOpenEvent;
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const markers = manualEvents.map((item) => {
-      const element = document.createElement('button');
-      element.type = 'button';
-      element.className = 'flex size-6 items-center justify-center rounded-full border-2 border-background bg-primary text-[10px] font-bold text-primary-foreground shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
-      element.textContent = 'M';
-      element.title = item.label;
-      element.setAttribute('aria-label', item.label);
-      element.addEventListener('click', (event) => {
-        event.stopPropagation();
-        openEventRef.current?.(item.routeId);
-      });
-      return new maplibregl.Marker({ element }).setLngLat([item.lng, item.lat]).addTo(map);
-    });
-    return () => markers.forEach((marker) => marker.remove());
-  }, [manualEvents]);
-
   return (
-    <div
-      className="falcon-gis-container relative w-full h-full overflow-hidden bg-background"
-      data-testid="overview-gis-map"
-      data-map-engine={IS_USING_MAPLIBRE_FALLBACK ? 'maplibre-esri-fallback' : 'mapbox-gl'}
-    >
-      {/* Map Canvas Mount Point */}
-      <div ref={containerRef} className="w-full h-full" />
-
-      {/* Fallback Engine Indicator Badge (bottom-left above toolbar, never covered) */}
-      {IS_USING_MAPLIBRE_FALLBACK && (
+    <div className="falcon-gis-container relative h-full w-full overflow-hidden bg-background" data-testid="overview-gis-map" data-map-engine={IS_USING_MAPLIBRE_FALLBACK ? 'maplibre-esri-fallback' : 'mapbox-gl'} data-map-ready={ready}>
+      <div ref={containerRef} className="h-full w-full" />
+      {tooltip && (
         <div
-          style={{ zIndex: OVERVIEW_Z_INDEX.markers }}
-          className="pointer-events-none absolute left-3 bottom-[62px] px-2.5 py-1 rounded-md bg-popover border border-border text-[10px] font-medium text-foreground shadow-md"
-        >
-          Esri Imagery · MapLibre
-        </div>
-      )}
-
-      {/* Debounced Marker Hover Tooltip (Section 5.3: pointer-events none, zIndex 15 < toolbar/popup/panels) */}
-      {hoverTooltip && (
-        <div
-          style={{
-            zIndex: OVERVIEW_Z_INDEX.markerHoverTooltip,
-            left: `${hoverTooltip.screenX}px`,
-            top: `${hoverTooltip.screenY}px`,
-            transform: 'translate(-50%, calc(-100% - 20px))',
-          }}
-          className="pointer-events-none absolute px-2.5 py-1.5 rounded-lg bg-popover border border-border shadow-xl text-foreground whitespace-nowrap select-none"
           role="tooltip"
+          style={{ zIndex: OVERVIEW_Z_INDEX.markerHoverTooltip, left: tooltip.screenX, top: tooltip.screenY, transform: 'translate(-50%, calc(-100% - 20px))' }}
+          className="pointer-events-none absolute select-none whitespace-nowrap rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs text-foreground"
         >
-          <div className="text-[11px] font-semibold font-mono leading-tight text-foreground">
-            {hoverTooltip.title}
-          </div>
-          {hoverTooltip.subtitle && (
-            <div className="text-[10px] text-muted-foreground leading-tight mt-0.5">
-              {hoverTooltip.subtitle}
-            </div>
-          )}
+          <div className="font-mono font-semibold">{tooltip.title}</div>
+          <div className="mt-0.5 text-muted-foreground">{tooltip.subtitle}</div>
         </div>
       )}
     </div>
@@ -1075,4 +504,3 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = ({
 };
 
 export const OverviewGisMap = memo(OverviewGisMapInner);
-export default OverviewGisMap;

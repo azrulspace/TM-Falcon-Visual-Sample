@@ -168,7 +168,7 @@ export const VersionHistorySheet: React.FC<VersionHistorySheetProps> = ({
                             aria-label="Newer version to compare"
                             value={compareIds[0]}
                             onChange={(e) => setCompareIds([e.target.value, compareIds[1]])}
-                            className="h-7 rounded border border-border bg-card px-2 text-xs font-mono"
+                            className="h-7 rounded border border-input bg-card px-2 text-xs font-mono"
                           >
                             {device.configVersions.map((v) => (
                               <option key={v.id} value={v.id}>
@@ -180,7 +180,7 @@ export const VersionHistorySheet: React.FC<VersionHistorySheetProps> = ({
                             aria-label="Baseline version to compare"
                             value={compareIds[1]}
                             onChange={(e) => setCompareIds([compareIds[0], e.target.value])}
-                            className="h-7 rounded border border-border bg-card px-2 text-xs font-mono"
+                            className="h-7 rounded border border-input bg-card px-2 text-xs font-mono"
                           >
                             {device.configVersions.map((v) => (
                               <option key={v.id} value={v.id}>
@@ -347,7 +347,7 @@ export const VersionHistorySheet: React.FC<VersionHistorySheetProps> = ({
               value={rollbackReason}
               onChange={(e) => setRollbackReason(e.target.value)}
               placeholder="Explain why you are restoring this earlier version..."
-              className="w-full rounded-lg border border-border bg-background p-2.5 text-xs"
+              className="w-full rounded-lg border border-input bg-background p-2.5 text-xs"
             />
           </div>
 

@@ -39,7 +39,7 @@ export default function SignIn() {
   };
 
   return (
-    <div className="flex min-h-screen bg-card dark:bg-primary relative">
+    <div className="flex min-h-screen bg-card relative">
       {/* Review Mode Banner for Auth */}
       {reviewMode && (
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-brand-primary border border-brand rounded-[10px] text_xs flex gap-4">
@@ -72,25 +72,25 @@ export default function SignIn() {
       <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12">
         <div className="w-full max-w-[400px]">
           <Logo className="h-8 mb-8" />
-          <h2 className="text-2xl font-semibold text-slate-900">Sign in</h2>
-          <p className="text-base text-slate-500 mt-2 mb-8">Enter your credentials to access your account.</p>
+          <h2 className="text-2xl font-semibold text-foreground">Sign in</h2>
+          <p className="text-base text-muted-foreground mt-2 mb-8">Enter your credentials to access your account.</p>
           
           <form onSubmit={handleSignIn} className="flex flex-col gap-5">
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-slate-700" htmlFor="email">Email <span className="text-red-500">*</span></label>
+              <label className="text-sm font-medium text-foreground" htmlFor="email">Email <span className="text-destructive">*</span></label>
               <div className="relative h-11 w-full flex items-center">
-                <Mail className="absolute left-3.5 w-5 h-5 text-slate-400" />
-                <input id="email" className={`w-full h-full pl-10 pr-4 rounded-[10px] border ${error && !email ? 'border-red-500 focus:ring-red-500' : 'border-slate-200 focus:ring-indigo-600 focus:border-indigo-600'} bg-white text-base text-slate-900 focus:outline-none focus:ring-2 transition-shadow`} type="email" placeholder="name@falcon.example" value={email} onChange={e => {setEmail(e.target.value); setError(false);}} />
+                <Mail className="absolute left-3.5 w-5 h-5 text-muted-foreground" />
+                <input id="email" className={`w-full h-full pl-10 pr-4 rounded-[10px] border ${error && !email ? 'border-destructive focus:ring-destructive' : 'border-input focus:ring-ring focus:border-ring'} bg-background text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 transition-shadow`} type="email" placeholder="name@falcon.example" value={email} onChange={e => {setEmail(e.target.value); setError(false);}} />
               </div>
-              {error && !email && <p className="text-xs text-red-500">Enter your email address.</p>}
+              {error && !email && <p className="text-xs text-destructive">Enter your email address.</p>}
             </div>
             
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-slate-700" htmlFor="password">Password <span className="text-red-500">*</span></label>
+              <label className="text-sm font-medium text-foreground" htmlFor="password">Password <span className="text-destructive">*</span></label>
               <div className="relative h-11 w-full flex items-center">
-                <Lock className="absolute left-3.5 w-5 h-5 text-slate-400" />
-                <input id="password" className={`w-full h-full pl-10 pr-12 rounded-[10px] border ${error && !password ? 'border-red-500 focus:ring-red-500' : 'border-slate-200 focus:ring-indigo-600 focus:border-indigo-600'} bg-white text-base text-slate-900 focus:outline-none focus:ring-2 transition-shadow`} type={showPassword ? "text" : "password"} placeholder="Enter password" value={password} onChange={e => {setPassword(e.target.value); setError(false);}} />
-                <button type="button" className="absolute right-3.5 text-slate-400 hover:text-slate-600" onClick={() => setShowPassword(!showPassword)}>
+                <Lock className="absolute left-3.5 w-5 h-5 text-muted-foreground" />
+                <input id="password" className={`w-full h-full pl-10 pr-12 rounded-[10px] border ${error && !password ? 'border-destructive focus:ring-destructive' : 'border-input focus:ring-ring focus:border-ring'} bg-background text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 transition-shadow`} type={showPassword ? "text" : "password"} placeholder="Enter password" value={password} onChange={e => {setPassword(e.target.value); setError(false);}} />
+                <button type="button" className="absolute right-3.5 text-muted-foreground hover:text-foreground" onClick={() => setShowPassword(!showPassword)}>
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
               </div>
@@ -104,38 +104,38 @@ export default function SignIn() {
             )}
 
             <div className="flex flex-col gap-4 mt-2">
-              <button type="submit" className="w-full h-11 rounded-[10px] bg-slate-950 hover:bg-slate-900 text-white font-medium shadow-sm transition-all flex items-center justify-center" disabled={loading}>
+              <button type="submit" className="w-full h-11 rounded-[10px] bg-primary hover:bg-brand-solid-hover text-primary-foreground font-medium shadow-sm transition-all flex items-center justify-center" disabled={loading}>
                 {loading ? <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2"></span> : null}
                 {loading ? 'Signing in...' : 'Sign in'}
               </button>
               
               <div className="relative flex items-center py-2">
-                <div className="flex-grow border-t border-slate-200"></div>
-                <span className="flex-shrink-0 mx-4 text-sm font-medium text-slate-400">or</span>
-                <div className="flex-grow border-t border-slate-200"></div>
+                <div className="flex-grow border-t border-border"></div>
+                <span className="flex-shrink-0 mx-4 text-sm font-medium text-muted-foreground">or</span>
+                <div className="flex-grow border-t border-border"></div>
               </div>
               
               <Dialog.Root>
                 <Dialog.Trigger asChild>
-                  <button type="button" className="w-full h-11 rounded-[10px] bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium border border-slate-200 shadow-sm transition-all flex items-center justify-center">Revoke Access</button>
+                  <button type="button" className="w-full h-11 rounded-[10px] bg-card hover:bg-muted text-foreground font-medium border border-border shadow-sm transition-all flex items-center justify-center">Revoke Access</button>
                 </Dialog.Trigger>
                 <Dialog.Portal>
                   <Dialog.Overlay className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 animate-in fade-in-0 duration-200" />
-                  <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white p-6 rounded-2xl shadow-xl z-50 w-full max-w-md border border-slate-200">
-                    <Dialog.Title className="text-lg font-semibold mb-4 text-slate-900">Revoke Access</Dialog.Title>
+                  <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-popover p-6 rounded-2xl shadow-xl z-50 w-full max-w-md border border-border">
+                    <Dialog.Title className="text-lg font-semibold mb-4 text-foreground">Revoke Access</Dialog.Title>
                       <div className="flex flex-col gap-1.5 mb-6">
-                        <label className="text-sm font-medium text-slate-700">Email</label>
+                        <label className="text-sm font-medium text-foreground">Email</label>
                         <div className="relative h-11 w-full flex items-center">
-                          <Mail className="absolute left-3.5 w-5 h-5 text-slate-400" />
-                          <input className="w-full h-full pl-10 pr-4 rounded-[10px] border border-slate-200 bg-white text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 transition-shadow" type="email" placeholder="name@falcon.example" value={recoverEmail} onChange={e => setRecoverEmail(e.target.value)} />
+                          <Mail className="absolute left-3.5 w-5 h-5 text-muted-foreground" />
+                          <input className="w-full h-full pl-10 pr-4 rounded-[10px] border border-input bg-background text-base text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring transition-shadow" type="email" placeholder="name@falcon.example" value={recoverEmail} onChange={e => setRecoverEmail(e.target.value)} />
                         </div>
                       </div>
                       <div className="flex justify-end gap-3">
                         <Dialog.Close asChild>
-                          <button className="h-10 px-4 rounded-[10px] border border-slate-200 text-slate-700 font-medium hover:bg-slate-50 transition-colors">Cancel</button>
+                          <button className="h-10 px-4 rounded-[10px] border border-border text-foreground font-medium hover:bg-muted transition-colors">Cancel</button>
                         </Dialog.Close>
                         <Dialog.Close asChild>
-                          <button className="h-10 px-4 rounded-[10px] bg-slate-950 text-white font-medium hover:bg-slate-900 transition-colors" onClick={() => addToast('info', 'Sample only. No email was sent.')}>Send recovery link</button>
+                          <button className="h-10 px-4 rounded-[10px] bg-primary text-primary-foreground font-medium hover:bg-brand-solid-hover transition-colors" onClick={() => addToast('info', 'Sample only. No email was sent.')}>Send recovery link</button>
                         </Dialog.Close>
                       </div>
                     </Dialog.Content>

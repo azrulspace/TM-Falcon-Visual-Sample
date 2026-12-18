@@ -32,7 +32,7 @@ export function createPointAssetSprite(kind: PointAssetCode): SpriteImageData | 
   // High-contrast obsidian base + low-opacity categorical tint + crisp hue border + glyph in type hue
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = '#161718';
+  ctx.fillStyle = '#1c1d20';
   ctx.fill();
 
   ctx.save();
@@ -120,7 +120,7 @@ export function createDeviceStatusSprite(state: DeviceSpriteState): SpriteImageD
     online: '#16a34a',
     stale: '#64748b',
     offline: '#dc2626',
-    not_installed: '#23252a',
+    not_installed: '#232529',
   };
 
   // Outer state ring (non-color differentiator: solid / dashed / double / dotted)
@@ -164,7 +164,7 @@ export function createDeviceStatusSprite(state: DeviceSpriteState): SpriteImageD
   const by = cy + 12;
   ctx.beginPath();
   ctx.arc(bx, by, 6.5, 0, Math.PI * 2);
-  ctx.fillStyle = '#0f1011';
+  ctx.fillStyle = '#141517';
   ctx.fill();
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = '#ffffff';

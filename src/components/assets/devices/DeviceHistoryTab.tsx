@@ -161,7 +161,7 @@ export const DeviceHistoryTab: React.FC<DeviceHistoryTabProps> = ({ device }) =>
             className={cn(
               'flex items-center gap-1.5 px-3 h-7 rounded-md text-xs font-medium cursor-pointer transition-all',
               subView === 'connectivity'
-                ? 'bg-card text-foreground shadow-xs font-semibold'
+                ? 'bg-segment-active text-foreground shadow-xs font-semibold'
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
@@ -174,7 +174,7 @@ export const DeviceHistoryTab: React.FC<DeviceHistoryTabProps> = ({ device }) =>
             className={cn(
               'flex items-center gap-1.5 px-3 h-7 rounded-md text-xs font-medium cursor-pointer transition-all',
               subView === 'timeline'
-                ? 'bg-card text-foreground shadow-xs font-semibold'
+                ? 'bg-segment-active text-foreground shadow-xs font-semibold'
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
@@ -361,7 +361,7 @@ export const DeviceHistoryTab: React.FC<DeviceHistoryTabProps> = ({ device }) =>
                 value={timelineSearch}
                 onChange={(e) => setTimelineSearch(e.target.value)}
                 placeholder="Search timeline..."
-                className="w-full h-8 rounded-lg border border-border bg-background pl-8 pr-7 text-xs"
+                className="w-full h-8 rounded-lg border border-input bg-background pl-8 pr-7 text-xs"
               />
               {timelineSearch && (
                 <button

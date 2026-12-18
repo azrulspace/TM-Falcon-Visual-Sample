@@ -320,32 +320,6 @@ export function getPreviewBenchmarkAssetMapFeatures(): AssetMapFeature[] {
     });
   }
 
-  // Add 1 extra preview device (Stale) so Devices = 3 (318 + 3 = 321 matching staging total)
-  extra.push({
-    id: 'DEV-BRA-003',
-    kind: 'device',
-    code: 'DEV-BRA-003',
-    name: 'DEV-BRA-003',
-    alias: 'BR-003',
-    serial: 'SN_BRA_003',
-    category: 'Device · Camera',
-    deviceType: 'Camera',
-    model: 'DS-2CFSP4/4G',
-    manufacturer: 'Hikvision',
-    installedPoleId: null,
-    isInstalled: false,
-    connectivityState: 'stale',
-    lastContactAt: '2026-11-24T09:10:00+08:00',
-    batteryPercent: 42,
-    eventCount: 0,
-    isCamera: true,
-    site: 'Bukit Raja',
-    hasLocation: true,
-    coordinates: { lat: 3.0585, lng: 101.4465 },
-    detailRoute: '/assets/inventory/devices/DEV-BRA-003',
-    isPreviewSample: true,
-  });
-
   // Add preview cables (FCBL, JNT, TRUNK) in addition to FD6 (FDCBL)
   extra.push(
     {

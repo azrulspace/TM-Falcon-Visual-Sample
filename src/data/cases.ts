@@ -6,7 +6,7 @@ const CASE_RECORDS: FalconCase[] = [
   {
     id: 'CAS-0007',
     sourceEventId: 'EVT-0547',
-    title: 'Incident on CBL-005: Monkey near cable',
+    title: 'Incident on CBL-005: Person on the power cable',
     status: 'Open',
     assignee: null,
     assigneeType: 'unassigned',
@@ -41,7 +41,7 @@ const CASE_RECORDS: FalconCase[] = [
   {
     id: 'CAS-0006',
     sourceEventId: 'EVT-0538',
-    title: 'Incident on CBL-005: Monkey near cable',
+    title: 'Incident on CBL-005: People near the power line',
     status: 'Open',
     assignee: null,
     assigneeType: 'unassigned',

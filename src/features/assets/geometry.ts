@@ -18,9 +18,10 @@ const STREET = 0.00065;
 
 /**
  * The line of a cable around its home site, following a street like grid. The shape depends on
- * the cable id only, so moving the record to another site never changes it.
+ * the cable id only (or is the known route of the cable), so moving the record to another site never changes it.
  */
-export function cableLine(cable: Pick<Cable, 'id' | 'lengthM'>, home: { lat: number; lng: number }): LinePoint[] {
+export function cableLine(cable: Pick<Cable, 'id' | 'lengthM' | 'path'>, home: { lat: number; lng: number }): LinePoint[] {
+  if (cable.path) return cable.path;
   const random = seededRandom(hashText(cable.id));
   const snap = (offset: number) => Math.round(offset / STREET) * STREET;
   const start: LinePoint = [home.lng + snap((random() - 0.5) * 0.06), home.lat + snap((random() - 0.5) * 0.048)];
@@ -55,4 +56,23 @@ export function lineMidpoint(line: LinePoint[]): { lat: number; lng: number } {
     walked += part;
   }
   return { lng: line[0][0], lat: line[0][1] };
+}
+
+/** The point of a line that is closest to a place, with the distance in metres. */
+export function closestOnLine(line: LinePoint[], place: { lat: number; lng: number }): { lat: number; lng: number; metres: number } {
+  // Flat metres round the place are exact enough over the length of a cable span.
+  const mLat = 110_574;
+  const mLng = mLat * Math.cos((place.lat * Math.PI) / 180);
+  let best = { lat: line[0][1], lng: line[0][0], metres: Infinity };
+  for (let index = 0; index < line.length; index += 1) {
+    const [lngA, latA] = line[Math.max(0, index - 1)];
+    const [lngB, latB] = line[index];
+    const [ax, ay] = [(lngA - place.lng) * mLng, (latA - place.lat) * mLat];
+    const [dx, dy] = [(lngB - lngA) * mLng, (latB - latA) * mLat];
+    const size = dx * dx + dy * dy;
+    const share = size ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / size)) : 0;
+    const metres = Math.hypot(ax + dx * share, ay + dy * share);
+    if (metres < best.metres) best = { lat: latA + (latB - latA) * share, lng: lngA + (lngB - lngA) * share, metres };
+  }
+  return best;
 }

@@ -61,7 +61,7 @@ export interface AuditEntry {
   events?: number;
 }
 
-/** The single JSON document stored under falcon.tags.v1. */
+/** The single JSON document stored under falcon.tags.v2. */
 export interface TagsDocument {
   schemaVersion: number;
   /** Increases on every write. Used to detect a change made in another tab. */

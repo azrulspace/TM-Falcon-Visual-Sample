@@ -6,7 +6,7 @@ import { createMemoryTextStorage, type TextStorage } from '../../lib/jsonStorage
 import type { UserRole } from '../../lib/permissions.ts';
 import { canThreat } from '../threats/rules.ts';
 import { PREVENTIVE_CFG, PREVENTIVE_MESSAGES } from './config.ts';
-import { REQUEST_TRANSITIONS, moveStage, nextId, todayMyt, validateNewRequest, validateRecord, validateSchedule, validateWorkflow } from './rules.ts';
+import { REQUEST_TRANSITIONS, moveStage, nextId, todayMyt, validateNewRequest, validateSchedule, validateWorkflow } from './rules.ts';
 import type { InstallationRequest, NewRequestInput, NewWorkflowInput, PreventiveDocument, RequestAction, WorkflowItem } from './types.ts';
 
 export class PreventiveError extends Error {
@@ -21,7 +21,8 @@ export class PreventiveError extends Error {
 export interface ActionPayload {
   reason?: string;
   date?: string;
-  record?: { rollerCode: string; protectionId: string | null; lengthM: number | null; installedAt: string; note: string };
+  /** The protection that was just added to the asset register. */
+  record?: { rollerCode: string; protectionId: string };
 }
 
 export interface PreventiveApi {
@@ -36,13 +37,8 @@ export interface PreventiveApi {
   resetToSeed(): void;
 }
 
-const ACTION_TEXT: Record<RequestAction, string> = {
-  approve: 'Approved the installation',
-  reject: 'Rejected the request',
-  schedule: 'Arranged the installation date',
-  record: 'Inserted the installation record',
-  complete: 'Completed the installation',
-};
+/** The role label without its sample mark, as the records show it. */
+const personName = (name: string) => name.replace(' (sample)', '');
 
 function parse(text: string | null): PreventiveDocument | null {
   if (!text) return null;
@@ -91,15 +87,18 @@ export function createLocalPreventiveApi(options: { seed: () => PreventiveDocume
       require(canThreat(actor.role, input.threatId, 'preventive.request'));
       const errors = validateNewRequest(input);
       if (Object.keys(errors).length) throw new PreventiveError('validation', Object.values(errors)[0]!);
-      const at = now().toISOString();
+      const { lat, lng, ...event } = input.event!;
       const request: InstallationRequest = {
-        id: nextId('REQ', doc.requests.map((item) => item.id)),
-        ...input,
+        id: nextId('PPR', doc.requests.map((item) => item.id)),
+        threatId: input.threatId,
+        siteId: input.siteId,
+        lat,
+        lng,
+        event,
         reason: input.reason.trim(),
         stage: 'Requested',
-        requestedBy: actor.name,
-        requestedAt: at,
-        history: [{ at, by: actor.name, action: 'Requested the installation' }],
+        requestedBy: personName(actor.name),
+        requestedAt: now().toISOString(),
       };
       commit({ ...doc, requests: [request, ...doc.requests] });
       return request;
@@ -109,32 +108,24 @@ export function createLocalPreventiveApi(options: { seed: () => PreventiveDocume
       const current = doc.requests.find((item) => item.id === id);
       if (!current) throw new PreventiveError('not_found', 'This request does not exist.');
       const rule = REQUEST_TRANSITIONS[action];
-      require(rule.requires.some((fn) => canThreat(actor.role, current.threatId, fn)));
+      require(canThreat(actor.role, current.threatId, rule.requires));
       if (current.stage !== rule.from) throw new PreventiveError('wrong_stage', PREVENTIVE_MESSAGES.wrongStage);
       const at = now().toISOString();
+      const by = personName(actor.name);
       const next: InstallationRequest = { ...current, stage: rule.to };
-      let note: string | undefined;
-      if (action === 'approve') Object.assign(next, { approvedBy: actor.name, approvedAt: at });
-      if (action === 'reject') {
-        if (!payload.reason?.trim()) throw new PreventiveError('validation', PREVENTIVE_MESSAGES.rejectReasonRequired);
-        next.rejectReason = payload.reason.trim();
-        note = next.rejectReason;
-      }
-      if (action === 'schedule') {
+      if (action === 'approve') {
         const error = validateSchedule(payload.date ?? '', todayMyt(now()));
         if (error) throw new PreventiveError('validation', error);
-        Object.assign(next, { scheduledFor: payload.date, scheduledBy: actor.name });
-        note = payload.date;
+        Object.assign(next, { approvedBy: by, approvedAt: at, plannedFor: payload.date });
+      }
+      if (action === 'reject') {
+        if (!payload.reason?.trim()) throw new PreventiveError('validation', PREVENTIVE_MESSAGES.rejectReasonRequired);
+        Object.assign(next, { rejectedBy: by, rejectedAt: at, rejectReason: payload.reason.trim() });
       }
       if (action === 'record') {
-        const record = payload.record;
-        const errors = validateRecord({ lengthM: record?.lengthM ?? null, installedAt: record?.installedAt ?? '' }, todayMyt(now()));
-        if (!record || Object.keys(errors).length) throw new PreventiveError('validation', Object.values(errors)[0] ?? PREVENTIVE_MESSAGES.lengthRequired);
-        next.record = { rollerCode: record.rollerCode, protectionId: record.protectionId, lengthM: record.lengthM!, installedAt: record.installedAt, note: record.note.trim(), recordedBy: actor.name, recordedAt: at };
-        note = `${record.lengthM} m installed`;
+        if (!payload.record) throw new PreventiveError('validation', PREVENTIVE_MESSAGES.recordRequired);
+        next.record = { ...payload.record, recordedBy: by, recordedAt: at };
       }
-      if (action === 'complete') Object.assign(next, { completedBy: actor.name, completedAt: at });
-      next.history = [{ at, by: actor.name, action: ACTION_TEXT[action], ...(note ? { note } : {}) }, ...current.history];
       commit({ ...doc, requests: doc.requests.map((item) => (item.id === id ? next : item)) });
       return next;
     },
@@ -178,7 +169,7 @@ export function createLocalPreventiveApi(options: { seed: () => PreventiveDocume
 /** Production adapter while no preventive service exists: reads nothing, refuses writes. */
 export const readOnlyPreventiveApi: PreventiveApi = {
   available: false,
-  getSnapshot: () => ({ schemaVersion: PREVENTIVE_CFG.schemaVersion, revision: 0, requests: [], workflow: [] }),
+  getSnapshot: () => emptyDocument,
   subscribe: () => () => undefined,
   setActor: () => undefined,
   createRequest: () => Promise.reject(new PreventiveError('not_available', PREVENTIVE_MESSAGES.notAvailable)),
@@ -187,3 +178,6 @@ export const readOnlyPreventiveApi: PreventiveApi = {
   moveWorkflowItem: () => Promise.reject(new PreventiveError('not_available', PREVENTIVE_MESSAGES.notAvailable)),
   resetToSeed: () => undefined,
 };
+
+/** One object, so a reader sees no change between two reads. */
+const emptyDocument: PreventiveDocument = { schemaVersion: PREVENTIVE_CFG.schemaVersion, revision: 0, requests: [], workflow: [] };

@@ -116,7 +116,7 @@ export const ManageInstallationDialog: React.FC<ManageInstallationDialogProps> =
               className={cn(
                 'px-3 h-7 rounded-md text-xs font-medium cursor-pointer transition-all',
                 mode === 'install'
-                  ? 'bg-card text-foreground shadow-xs font-semibold'
+                  ? 'bg-segment-active text-foreground shadow-xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -128,7 +128,7 @@ export const ManageInstallationDialog: React.FC<ManageInstallationDialogProps> =
               className={cn(
                 'px-3 h-7 rounded-md text-xs font-medium cursor-pointer transition-all',
                 mode === 'uninstall'
-                  ? 'bg-card text-red-500 shadow-xs font-semibold'
+                  ? 'bg-segment-active text-red-500 shadow-xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -148,7 +148,7 @@ export const ManageInstallationDialog: React.FC<ManageInstallationDialogProps> =
                   value={poleSearch}
                   onChange={(e) => setPoleSearch(e.target.value)}
                   placeholder="Search pole ID, name, or site..."
-                  className="w-full h-8 rounded-lg border border-border bg-background pl-8 pr-3 text-xs"
+                  className="w-full h-8 rounded-lg border border-input bg-background pl-8 pr-3 text-xs"
                 />
               </div>
 
@@ -188,7 +188,7 @@ export const ManageInstallationDialog: React.FC<ManageInstallationDialogProps> =
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="e.g. Mounted on upper cross-arm facing feeder line"
-                  className="w-full h-8 rounded-lg border border-border bg-background px-2.5 text-xs"
+                  className="w-full h-8 rounded-lg border border-input bg-background px-2.5 text-xs"
                 />
               </div>
             </div>
@@ -251,7 +251,7 @@ export const ManageInstallationDialog: React.FC<ManageInstallationDialogProps> =
                 value={uninstallReason}
                 onChange={(e) => setUninstallReason(e.target.value)}
                 placeholder="Explain why the device is being removed (e.g. Returned for depot RMA)..."
-                className="w-full rounded-lg border border-border bg-background p-2.5 text-xs"
+                className="w-full rounded-lg border border-input bg-background p-2.5 text-xs"
               />
             </div>
           </div>

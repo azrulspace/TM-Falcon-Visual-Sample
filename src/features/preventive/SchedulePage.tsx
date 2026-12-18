@@ -1,95 +1,70 @@
-import { useSearchParams } from 'react-router-dom';
-import { CalendarClock, CalendarDays } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { CalendarDays, Wrench } from 'lucide-react';
+import { TablePagination } from '@/components/common/TableParts';
 import { useSiteLabel } from '@/features/assets/hooks';
-import type { FalconEvent } from '@/data/events';
 import { ActionButton } from '@/features/threats/ActionButton';
 import { calendarDate } from '@/features/threats/calendarDate';
-import { canThreat } from '@/features/threats/rules';
 import { Section } from '@/features/threats/tabs/Section';
-import { ROW, TD, TH } from '@/features/threats/tabs/table';
+import { ROW_STATIC, TD } from '@/features/threats/tabs/table';
+import { CODE_LINK, TableCard } from '@/features/threats/tabs/TableCard';
+import { usePage } from '@/features/threats/tabs/usePage';
+import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
 import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
-import type { ThreatDefinition } from '@/features/threats/types';
-import { getServerNow } from '@/lib/dateTime';
 import type { UserRole } from '@/lib/permissions';
-import { cn } from '@/lib/utils';
-import { installationSchedule } from './history';
-import { RequestSheet } from './RequestSheet';
-import { todayMyt } from './rules';
+import { EMPTY_VALUE } from '@/lib/utils';
+import { PREVENTIVE_MESSAGES } from './config';
+import { recordInstallationPath, requestPath } from './paths';
+import { canTakeAction, scheduledRequests } from './rules';
 import type { InstallationRequest } from './types';
 
-/**
- * Installation scheduling: approved requests that still need a date, then the booked dates in
- * order. A row opens the same request panel, where the operator sets the date.
- */
-export function SchedulePage({ threat, requests, events, role, description }: { threat: ThreatDefinition; requests: InstallationRequest[]; events: FalconEvent[]; role: UserRole; description: string }) {
-  const [params, setParams] = useSearchParams();
+/** Schedule: the installation date of every approved request, the earliest first. */
+export function SchedulePage({ requests, role, description }: { requests: InstallationRequest[]; role: UserRole; description: string }) {
+  const navigate = useNavigate();
   const site = useSiteLabel();
-  const { waiting, scheduled } = installationSchedule(requests);
-  const today = todayMyt(getServerNow());
-  const canSchedule = canThreat(role, threat.id, 'preventive.approve');
-  const open = (id: string | null) => {
-    const next = new URLSearchParams(params);
-    if (id) next.set('request', id);
-    else next.delete('request');
-    setParams(next, { replace: true });
-  };
-
-  const table = (rows: InstallationRequest[], dated: boolean) => (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] table-fixed border-collapse text-xs">
-        <thead className="border-b border-border bg-muted">
-          <tr>
-            <th className={`${TH} w-48`}>{dated ? 'Installation date' : 'Approved on'}</th>
-            <th className={`${TH} w-32`}>Request</th>
-            <th className={`${TH} w-48`}>Cable span</th>
-            <th className={TH}>Site</th>
-            <th className={`${TH} w-40`}>
-              <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {rows.map((item) => {
-            const late = dated && (item.scheduledFor ?? '') < today;
-            return (
-              <tr key={item.id} className={ROW} onClick={() => open(item.id)}>
-                <td className={cn(TD, late ? 'font-semibold text-status-offline' : 'text-foreground')}>
-                  {dated ? `${calendarDate(item.scheduledFor!)}${item.scheduledFor === today ? ', today' : late ? ', not recorded' : ''}` : item.approvedAt ? calendarDate(item.approvedAt.slice(0, 10)) : ''}
-                </td>
-                <td className={TD}>
-                  <button type="button" className="font-mono font-semibold text-link hover:underline">
-                    {item.id}
-                  </button>
-                </td>
-                <td className={`${TD} font-mono text-foreground`}>{item.cableCode}</td>
-                <td className={`${TD} truncate text-foreground`}>{site(item.siteId)}</td>
-                <td className={`${TD} text-right`}>
-                  {!dated && <ActionButton variant="outline" icon={CalendarDays} label="Set date" disabledReason={canSchedule ? undefined : 'An operator arranges the installation date.'} onClick={() => open(item.id)} />}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-  const empty = (text: string) => <p className="px-4 py-6 text-center text-xs text-muted-foreground">{text}</p>;
+  const scheduled = scheduledRequests(requests);
+  const { rows, footer } = usePage(scheduled);
 
   return (
     <div className="flex flex-col gap-4">
-      <ThreatPageBar description={description} meta={`${scheduled.length} scheduled, ${waiting.length} waiting for a date.`} />
-      <Section title="Waiting for a date" icon={CalendarClock}>
-        {waiting.length ? table(waiting, false) : empty('Every approved request has a date.')}
-      </Section>
-      <Section title="Scheduled installations" icon={CalendarDays}>
-        {scheduled.length ? table(scheduled, true) : empty('No installation is scheduled.')}
-      </Section>
-      <RequestSheet
-        request={requests.find((item) => item.id === params.get('request')) ?? null}
-        role={role}
-        eventRoute={(id) => `/events/${events.find((event) => event.id === id)?.uuid ?? id}`}
-        onOpenChange={(next) => !next && open(null)}
-      />
+      <ThreatPageBar description={description} meta={`${scheduled.length} ${scheduled.length === 1 ? 'installation' : 'installations'} scheduled.`} />
+      {!scheduled.length ? (
+        <ThreatEmptyState icon={CalendarDays} title="No installations scheduled" message="Approved requests show here with their installation date." />
+      ) : (
+        <Section title="Scheduled installations" icon={CalendarDays}>
+          <TableCard
+            label="Scheduled installations"
+            framed={false}
+            minWidth="min-w-[760px]"
+            heads={[{ label: 'Installation date' }, { label: 'Request' }, { label: 'Cable span' }, { label: 'Site' }, { label: 'Actions', hidden: true }]}
+            footer={<TablePagination {...footer} range noun={['installation', 'installations']} />}
+          >
+            {rows.map((item) => (
+              <tr key={item.id} className={ROW_STATIC}>
+                <td className={`${TD} text-foreground`}>{calendarDate(item.plannedFor!)}</td>
+                <td className={TD}>
+                  <Link to={requestPath(item.id)} className={`${CODE_LINK} font-mono`}>
+                    {item.id}
+                  </Link>
+                </td>
+                <td className={`${TD} text-muted-foreground`}>{EMPTY_VALUE}</td>
+                <td className={`${TD} text-foreground`}>{site(item.siteId)}</td>
+                <td className={TD}>
+                  <span className="flex justify-end">
+                    <ActionButton
+                      variant="outline"
+                      label="Record installation"
+                      ariaLabel={`Record installation for ${item.id}`}
+                      icon={Wrench}
+                      disabledReason={canTakeAction(role, item, 'record') ? undefined : PREVENTIVE_MESSAGES.forbidden}
+                      onClick={() => navigate(recordInstallationPath(item.id))}
+                    />
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </TableCard>
+        </Section>
+      )}
     </div>
   );
 }

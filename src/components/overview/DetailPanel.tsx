@@ -180,16 +180,16 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
       <Tabs value={tab} onValueChange={setTab} className="flex-1 flex flex-col overflow-hidden">
         <div className="px-3 pt-2 border-b border-border bg-card">
           <TabsList className="h-7 w-full p-0.5 bg-muted/60 border border-border grid grid-cols-4 rounded-md">
-            <TabsTrigger value="details" className="text-[11px] h-6 px-1 data-[state=active]:bg-card font-medium">
+            <TabsTrigger value="details" className="text-[11px] h-6 px-1 data-[state=active]:bg-segment-active font-medium">
               Details
             </TabsTrigger>
-            <TabsTrigger value="live" className="text-[11px] h-6 px-1 data-[state=active]:bg-card font-medium">
+            <TabsTrigger value="live" className="text-[11px] h-6 px-1 data-[state=active]:bg-segment-active font-medium">
               Live view
             </TabsTrigger>
-            <TabsTrigger value="history" className="text-[11px] h-6 px-1 data-[state=active]:bg-card font-medium">
+            <TabsTrigger value="history" className="text-[11px] h-6 px-1 data-[state=active]:bg-segment-active font-medium">
               History ({relatedHistory.length})
             </TabsTrigger>
-            <TabsTrigger value="assets" className="text-[11px] h-6 px-1 data-[state=active]:bg-card font-medium">
+            <TabsTrigger value="assets" className="text-[11px] h-6 px-1 data-[state=active]:bg-segment-active font-medium">
               Related
             </TabsTrigger>
           </TabsList>

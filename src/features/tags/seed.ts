@@ -1,8 +1,10 @@
 /**
- * Seed data (events only). Event ids come from src/data/events.ts (first rows of the inbox, newest first),
- * so the seed never becomes a second source of truth for events.
+ * Seed data (events only). Event ids come from src/data/events.ts, so the seed never becomes a second
+ * source of truth for events. Every event of the staging snapshot carries the tag of its threat; the
+ * hand picked samples sit on the older events.
  */
-import { events } from '../../data/events.ts';
+import { SEED_EVENTS_LIST, STAGING_EVENTS } from '../../data/events.ts';
+import { THREAT_TAG_IDS } from '../threats/config.ts';
 import { TAGS_SCHEMA_VERSION } from './config.ts';
 import { tagNameKey } from './rules.ts';
 import type { AuditEntry, EventTagLink, Tag, TagSource, TagStatus, TagsDocument } from './types.ts';
@@ -13,8 +15,8 @@ const DANIEL = 'Daniel Tan';
 const PRIYA = 'Priya Nair';
 
 /** Events used by the seed. Acknowledged and dismissed (Resolved in the inbox) events show that any state can be tagged. */
-const ROWS = events.map((event) => event.id);
-const firstWithState = (state: string, fallback: number) => events.find((event, index) => index >= 19 && event.state === state)?.id ?? ROWS[fallback];
+const ROWS = SEED_EVENTS_LIST.map((event) => event.id);
+const firstWithState = (state: string, fallback: number) => SEED_EVENTS_LIST.find((event, index) => index >= 19 && event.state === state)?.id ?? ROWS[fallback];
 export const SEED_EVENTS = {
   threeTags: ROWS[12],
   monkey: ROWS[13],
@@ -32,8 +34,8 @@ export const SEED_EVENTS = {
  * Ids stay stable; the names follow the threat names.
  */
 const STARTING_LIST = [
-  { id: 'tag_monkey', name: 'Animal and rodent' },
-  { id: 'tag_theft', name: 'Theft and vandalism' },
+  { id: 'tag_monkey', name: 'Animal & rodent' },
+  { id: 'tag_theft', name: 'Theft & vandalism' },
   { id: 'tag_construction', name: 'Construction' },
 ];
 
@@ -60,7 +62,7 @@ const USER_CREATED = [
   'loose cover',
 ];
 
-/** The first twelve rows of the Event inbox (newest first) with 0 to 20 tags, so the Tags column can be checked at every size. */
+/** The twelve newest older events with 0 to 20 tags, so the Tags column can be checked at every size. */
 export const SAMPLE_EVENTS: ReadonlyArray<{ id: string; tags: number }> = [0, 1, 2, 3, 5, 0, 8, 10, 14, 17, 20, 2].map((tags, row) => ({ id: ROWS[row], tags }));
 
 const idOf = (name: string) => `tag_${name.toLowerCase().replace(/\s+/g, '_')}`;
@@ -125,6 +127,11 @@ export function buildSeed(now: Date = new Date()): TagsDocument {
           : take(row * 3, sample.tags);
     ids.forEach((tagId) => linkEvent(sample.id, tagId, PRIYA, 2));
   });
+
+  // The staging snapshot: one tag per event, added by the rule that raised it.
+  STAGING_EVENTS.forEach((event) => event.threatId && eventLinks.push({ eventId: event.id, tagId: THREAT_TAG_IDS[event.threatId], addedBy: 'Platform', addedAt: event.receivedAt ?? event.captured }));
+  // Two more tags on the event of request PPR 0001, as staging shows it.
+  for (const tagId of [construction, theft]) linkEvent('EVT-0677', tagId, ADMIN, 1);
 
   const audit: AuditEntry[] = [
     { id: 'audit_seed_8', at: at(1, 11, 40), actor: AISHA, action: 'event.tag.added', tagId: drone, eventId: SEED_EVENTS.threeTags, tagName: 'drone' },

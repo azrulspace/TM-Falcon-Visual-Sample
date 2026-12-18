@@ -24,7 +24,7 @@ export function EventTagSummary({ eventId, max = 2, className, emptyLabel }: { e
               <button
                 type="button"
                 aria-label={`Show all ${items.length} tags on ${eventId}`}
-                className="inline-flex h-6 items-center rounded-full border border-border bg-background px-2 font-mono text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-primary"
+                className="inline-flex h-6 items-center rounded-full border border-border bg-muted px-2 font-mono text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-primary"
               />
             }
           >

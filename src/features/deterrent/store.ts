@@ -15,7 +15,7 @@ import { buildDeterrentSeed } from './seed';
 
 export const deterrentApi = preventivePreview
   ? createLocalDeterrentApi({
-      seed: () => buildDeterrentSeed(new Date()),
+      seed: buildDeterrentSeed,
       storage: createBrowserTextStorage(DETERRENT_CFG.storageKey),
       latencyMs: DETERRENT_CFG.simulatedLatencyMs,
     })
@@ -30,7 +30,7 @@ export function useDeterrent() {
   return useSyncExternalStore(deterrentApi.subscribe, deterrentApi.getSnapshot, deterrentApi.getSnapshot);
 }
 
-/** Every installed roller, from the asset register and the installation requests. */
+/** Every installed roller, from the asset register, with the request each one came from. */
 export function useRollers() {
   const { protections, cables } = useAssetsSnapshot();
   const { requests } = usePreventive();

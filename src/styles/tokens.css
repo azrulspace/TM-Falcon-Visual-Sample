@@ -154,15 +154,15 @@
   --text_placeholder:var(--color_neutral_500);
   --text_disabled:var(--color_neutral_400);
   --text_white:var(--color_white);
-  --text_brand:var(--color_brand_900);
-  --text_brand_secondary:var(--color_brand_700);
+  --text_brand:var(--link);
+  --text_brand_secondary:var(--link);
   --text_success:var(--color_success_700);
   --text_info:var(--color_info_700);
   --text_warning:var(--color_warning_700);
   --text_error:var(--color_error_700);
-  --text_link:var(--color_brand_600);
-  --text_link_hover:var(--color_brand_700);
-  --icon_brand:var(--color_brand_500);
+  --text_link:var(--link);
+  --text_link_hover:var(--foreground);
+  --icon_brand:var(--primary);
   --text_sidebar:var(--color_white);
   --text_sidebar_muted:var(--color_brand_200);
   --text_sidebar_label:var(--color_brand_300);
@@ -174,10 +174,10 @@
   --bg_quaternary:var(--color_neutral_200);
   --bg_elevated:var(--color_white);
   --bg_disabled:var(--color_neutral_100);
-  --bg_brand_solid:var(--color_brand_900);
-  --bg_brand_solid_hover:var(--color_brand_800);
-  --bg_brand_primary:var(--color_brand_50);
-  --bg_brand_secondary:var(--color_brand_100);
+  --bg_brand_solid:var(--primary);
+  --bg_brand_solid_hover:var(--falcon-500);
+  --bg_brand_primary:var(--accent);
+  --bg_brand_secondary:var(--secondary);
   --bg_success_primary:var(--color_success_50);
   --bg_success_solid:var(--color_success_700);
   --bg_info_primary:var(--color_info_50);
@@ -187,7 +187,7 @@
   --bg_error_primary:var(--color_error_50);
   --bg_error_solid:var(--color_error_600);
   --bg_overlay:rgba(0,0,0,0.7);
-  --bg_selected:var(--color_brand_50);
+  --bg_selected:var(--accent);
   --bg_row_hover:var(--color_neutral_50);
   --bg_segment:var(--color_neutral_100);
   --bg_segment_active:var(--color_white);
@@ -203,15 +203,15 @@
   --border_control_hover:var(--color_neutral_600);
   --border_hover:var(--color_neutral_400);
   --border_disabled:var(--color_neutral_200);
-  --border_brand:var(--color_brand_400);
-  --border_brand_solid:var(--color_brand_900);
+  --border_brand:var(--ring);
+  --border_brand_solid:var(--primary);
   --border_success:var(--color_success_300);
   --border_success_solid:var(--color_success_600);
   --border_info:var(--color_info_300);
   --border_warning:var(--color_warning_300);
   --border_error:var(--color_error_300);
   --border_error_solid:var(--color_error_600);
-  --border_sidebar_accent:var(--color_brand_400);
+  --border_sidebar_accent:var(--sidebar-ring);
 
   /* Shadow */
   --shadow_xs:0px 1px 2px 0px rgba(16,24,40,0.05);
@@ -223,10 +223,10 @@
   --shadow_3xl:0px 32px 64px -12px rgba(16,24,40,0.14);
 
   /* Focus ring */
-  --ring_brand:0 0 0 2px var(--bg_primary),0 0 0 4px var(--color_brand_500);
-  --ring_gray:0 0 0 4px var(--color_brand_100);
+  --ring_brand:0 0 0 2px var(--bg_primary),0 0 0 4px var(--ring);
+  --ring_gray:0 0 0 3px color-mix(in srgb,var(--ring) 30%,transparent);
   --ring_error:0 0 0 4px var(--color_error_100);
-  --ring_sidebar:0 0 0 2px var(--bg_sidebar),0 0 0 4px var(--color_brand_300);
+  --ring_sidebar:0 0 0 2px var(--bg_sidebar),0 0 0 4px var(--sidebar-ring);
 
   /* Map */
   --map_risk_high:var(--color_error_600);
@@ -247,35 +247,35 @@ html.theme_light [data-slot='tooltip-content']:not(.bg-popover) > :not([data-sid
   /* Text mapped to Neutrals */
   --text_primary:var(--neutral-paper, #ffffff);
   --text_secondary:var(--neutral-mist, #d0d6e0);
-  --text_tertiary:var(--neutral-fog, #8a8f98);
+  --text_tertiary:var(--neutral-fog, #959aa3);
   --text_quaternary:var(--neutral-ash, #62666d);
-  --text_placeholder:var(--neutral-fog, #8a8f98);
+  --text_placeholder:var(--neutral-fog, #959aa3);
   --text_disabled:var(--neutral-ash, #62666d);
   --text_white:#ffffff;
-  --text_brand:var(--color_brand_200);
-  --text_brand_secondary:var(--color_brand_200);
+  --text_brand:var(--link);
+  --text_brand_secondary:var(--link);
   --text_success:var(--color_success_400);
   --text_info:var(--color_info_400);
   --text_warning:var(--color_warning_400);
   --text_error:var(--color_error_400);
-  --text_link:var(--color_brand_300);
-  --text_link_hover:var(--color_brand_200);
-  --icon_brand:var(--color_brand_400);
+  --text_link:var(--link);
+  --text_link_hover:var(--foreground);
+  --icon_brand:var(--primary);
   --text_sidebar:var(--neutral-mist, #d0d6e0);
   --text_sidebar_muted:var(--neutral-ash, #62666d);
-  --text_sidebar_label:var(--neutral-fog, #8a8f98);
+  --text_sidebar_label:var(--neutral-fog, #959aa3);
 
   /* Background mapped to Neutrals */
   --bg_primary:var(--neutral-void, #08090a);
-  --bg_secondary:var(--neutral-carbon, #0f1011);
-  --bg_tertiary:var(--neutral-obsidian, #161718);
-  --bg_quaternary:var(--neutral-obsidian, #161718);
-  --bg_elevated:var(--neutral-obsidian, #161718);
-  --bg_disabled:var(--neutral-obsidian, #161718);
-  --bg_brand_solid:var(--color_brand_500);
-  --bg_brand_solid_hover:var(--color_brand_600);
-  --bg_brand_primary:var(--color_brand_700);
-  --bg_brand_secondary:var(--color_brand_600);
+  --bg_secondary:var(--neutral-carbon, #141517);
+  --bg_tertiary:var(--neutral-obsidian, #1c1d20);
+  --bg_quaternary:var(--neutral-obsidian, #1c1d20);
+  --bg_elevated:var(--neutral-onyx, #1c1e21);
+  --bg_disabled:var(--neutral-obsidian, #1c1d20);
+  --bg_brand_solid:var(--primary);
+  --bg_brand_solid_hover:var(--falcon-700);
+  --bg_brand_primary:var(--accent);
+  --bg_brand_secondary:var(--secondary);
   --bg_success_primary:var(--color_success_950);
   --bg_success_solid:var(--color_success_700);
   --bg_info_primary:var(--color_info_950);
@@ -285,31 +285,31 @@ html.theme_light [data-slot='tooltip-content']:not(.bg-popover) > :not([data-sid
   --bg_error_primary:var(--color_error_950);
   --bg_error_solid:var(--color_error_600);
   --bg_overlay:rgba(0,0,0,0.7);
-  --bg_selected:rgba(255,255,255,0.06);
+  --bg_selected:var(--accent);
   --bg_row_hover:rgba(255,255,255,0.04);
-  --bg_segment:var(--neutral-obsidian, #161718);
-  --bg_segment_active:var(--neutral-graphite, #23252a);
-  --bg_sidebar:var(--neutral-carbon, #0f1011);
-  --bg_sidebar_hover:var(--neutral-obsidian, #161718);
-  --bg_sidebar_active:var(--neutral-obsidian, #161718);
+  --bg_segment:var(--neutral-obsidian, #1c1d20);
+  --bg_segment_active:var(--neutral-iron, #2a2d31);
+  --bg_sidebar:var(--neutral-carbon, #141517);
+  --bg_sidebar_hover:var(--neutral-iron, #2a2d31);
+  --bg_sidebar_active:var(--neutral-iron, #2a2d31);
 
   /* Border mapped to Neutrals */
-  --border_primary:var(--neutral-graphite, #23252a);
+  --border_primary:var(--neutral-graphite, #232529);
   --border_secondary:var(--neutral-smoke, #383b3f);
   --border_tertiary:var(--neutral-smoke, #383b3f);
-  --border_control:var(--neutral-graphite, #23252a);
-  --border_control_hover:var(--neutral-smoke, #383b3f);
+  --border_control:var(--neutral-steel, #3e4147);
+  --border_control_hover:var(--neutral-ash, #62666d);
   --border_hover:var(--neutral-smoke, #383b3f);
-  --border_disabled:var(--neutral-graphite, #23252a);
-  --border_brand:var(--color_brand_400);
-  --border_brand_solid:var(--color_brand_500);
+  --border_disabled:var(--neutral-graphite, #232529);
+  --border_brand:var(--ring);
+  --border_brand_solid:var(--primary);
   --border_success:var(--color_success_700);
   --border_success_solid:var(--color_success_400);
   --border_info:var(--color_info_700);
   --border_warning:var(--color_warning_700);
   --border_error:var(--color_error_700);
   --border_error_solid:var(--color_error_400);
-  --border_sidebar_accent:var(--color_brand_400);
+  --border_sidebar_accent:var(--sidebar-ring);
 
   /* Shadow */
   --shadow_xs:0px 1px 2px 0px rgba(0,0,0,0.125);
@@ -321,10 +321,10 @@ html.theme_light [data-slot='tooltip-content']:not(.bg-popover) > :not([data-sid
   --shadow_3xl:0px 32px 64px -12px rgba(0,0,0,0.35000000000000003);
 
   /* Focus ring */
-  --ring_brand:0 0 0 2px var(--bg_primary),0 0 0 4px var(--color_brand_300);
-  --ring_gray:0 0 0 4px var(--color_brand_600);
+  --ring_brand:0 0 0 2px var(--bg_primary),0 0 0 4px var(--ring);
+  --ring_gray:0 0 0 3px color-mix(in srgb,var(--ring) 30%,transparent);
   --ring_error:0 0 0 4px var(--color_error_900);
-  --ring_sidebar:0 0 0 2px var(--bg_sidebar),0 0 0 4px var(--color_brand_300);
+  --ring_sidebar:0 0 0 2px var(--bg_sidebar),0 0 0 4px var(--sidebar-ring);
 
   /* Map */
   --map_risk_high:var(--color_error_400);

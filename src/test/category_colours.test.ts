@@ -13,8 +13,8 @@ test('hex input: three or six digits, trimmed and upper case', () => {
 
 test('contrast against the dark surface, and the mark colour on a custom colour', () => {
   assert.equal(Math.round(contrastRatio('#FFFFFF', '#000000')), 21);
-  assert.ok(contrastRatio('#101216', '#0F1011') < 3);
-  assert.ok(contrastRatio('#2F6FED', '#0F1011') >= 3);
+  assert.ok(contrastRatio('#101216', '#141517') < 3);
+  assert.ok(contrastRatio('#2F6FED', '#141517') >= 3);
   assert.equal(readableOn('#101216'), 'light');
   assert.equal(readableOn('#FACC15'), 'dark');
 });

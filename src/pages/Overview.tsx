@@ -1,8 +1,3 @@
-import { useEvents } from '@/contexts/EventsContext';
-import { useAppContext } from '@/contexts/AppContext';
-import { getRoleFromAccountLabel } from '@/lib/permissions';
-import { canThreat } from '@/features/threats/rules';
-import { ThreatOverviewRow } from '@/features/threats/ThreatOverviewRow';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { OverviewGisMap } from '@/components/overview/OverviewGisMap';
@@ -14,6 +9,9 @@ import { MapLayersToolbar } from '@/components/overview/MapLayersToolbar';
 import { NetworkSummaryRow } from '@/components/overview/NetworkSummaryRow';
 import { OVERVIEW_Z_INDEX } from '@/components/overview/overviewLayers';
 import { useOverview } from '@/contexts/OverviewContext';
+import { useUserManualEvents } from '@/components/overview/useUserManualEvents';
+import { buildOverviewMarkers } from '@/data/overviewMarkers';
+import { stagingDevices, stagingRollers } from '@/data/overviewStagingFixtures';
 import type { EntityType } from '@/lib/selection';
 
 export default function Overview() {
@@ -30,17 +28,13 @@ export default function Overview() {
     setCableSubLayer,
     mapStyle,
     setMapStyle,
-    is3dEnabled,
-    setIs3dEnabled,
-    rtCount,
-    fdcCount,
+    overviewMapEvents,
     toastNotification,
     setToastNotification,
     timeMode,
     setTimeMode,
     historyRange,
     setHistoryRange,
-    setScrubPercent,
   } = useOverview();
 
   const [anchorScreenPos, setAnchorScreenPos] = useState<{ x: number; y: number } | null>(null);
@@ -80,7 +74,7 @@ export default function Overview() {
       if (upper.startsWith('EVT')) type = 'event';
       else if (upper.startsWith('TPG_')) type = 'asset';
       else if (upper.startsWith('AST') || upper.startsWith('POL')) type = 'pole';
-      else if (upper.startsWith('CBL') || upper.startsWith('SEG')) type = 'span';
+      else if (/^(CBL|SEG|FCBL|FDCBL|JNT)/.test(upper)) type = 'span';
       else if (upper.startsWith('CAS')) type = 'case';
       selectEntity(type, id, { fly: true, source: 'url' });
     },
@@ -129,16 +123,9 @@ export default function Overview() {
     };
   }, [activePopup?.data?.coordinates?.lat, activePopup?.data?.coordinates?.lng]);
 
-  // Manual events of the threats the role may see, as map pins (TFV 358 FR 10).
-  const { events: allEvents } = useEvents();
-  const { accountLabel } = useAppContext();
   const navigate = useNavigate();
-  const manualPins = useMemo(() => {
-    const role = getRoleFromAccountLabel(accountLabel);
-    return allEvents
-      .filter((event) => event.origin === 'manual' && event.location && (!event.threatId || canThreat(role, event.threatId, 'events.view')))
-      .map((event) => ({ id: event.id, routeId: event.uuid ?? event.id, lat: event.location!.lat, lng: event.location!.lng, label: `Manual event ${event.id}: ${event.type}` }));
-  }, [allEvents, accountLabel]);
+  const manual = useUserManualEvents();
+  const markers = useMemo(() => buildOverviewMarkers({ events: overviewMapEvents, devices: stagingDevices, rollers: stagingRollers, manual }), [overviewMapEvents, manual]);
   const openEvent = useCallback((routeId: string) => navigate(`/events/${routeId}`), [navigate]);
 
   return (
@@ -149,9 +136,6 @@ export default function Overview() {
       {/* 1. Network Summary Row (Stats Bar) */}
       <NetworkSummaryRow />
 
-      {/* 1b. Threats the role may see, consolidated (TFV 357) */}
-      <ThreatOverviewRow />
-
       {/* 2. Map Workspace (fills exact remaining viewport height between stats bar and bottom bar) */}
       <div className="flex-1 min-h-0 w-full relative overflow-hidden">
         {/* 2a. Full-bleed GIS Map Engine (zIndex: 0) */}
@@ -159,7 +143,7 @@ export default function Overview() {
           <OverviewGisMap
             stagingMapLayers={stagingMapLayers}
             mapStyle={mapStyle}
-            is3dEnabled={is3dEnabled}
+            markers={markers}
             selectedEntity={selectedEntity}
             activePanel={activePanel}
             popupCoordinates={popupCoordinates}
@@ -168,16 +152,21 @@ export default function Overview() {
             onEmptyMapClick={handleEmptyMapClick}
             onAnchorScreenPosChange={setAnchorScreenPos}
             onContainerSizeChange={setMapContainerSize}
-            manualEvents={manualPins}
             onOpenEvent={openEvent}
           />
         </div>
 
-        {/* 2b. Top-Left Map Legend Overlays (Risk & Camera Activity, zIndex: 20) */}
-        <MapLegendOverlays
-          showRiskLegend={stagingMapLayers.risk}
-          showCameraActivityLegend={stagingMapLayers.cameraActivity}
-        />
+        {/* 2b. Camera activity legend (zIndex: 20) */}
+        <MapLegendOverlays showCameraActivityLegend={stagingMapLayers.cameraActivity} />
+
+        {/* A cable has no marker of its own, so a ring shows where its popup points. */}
+        {activePopup?.type === 'span' && anchorScreenPos && (
+          <span
+            style={{ zIndex: OVERVIEW_Z_INDEX.markers, left: anchorScreenPos.x, top: anchorScreenPos.y }}
+            className="pointer-events-none absolute size-9 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4 ring-primary"
+            aria-hidden="true"
+          />
+        )}
 
         {/* 2c. Unified Anchored MapPopup (zIndex: 30) */}
         <OverviewMapPopup
@@ -196,7 +185,7 @@ export default function Overview() {
           <FloatingIconStack />
         </div>
 
-        {/* 2e. Bottom-Left 8-Button Toolbar & Map Controls (ALWAYS visible in all states, zIndex: 20) */}
+        {/* 2e. Bottom-Left Toolbar & Map Controls (ALWAYS visible in all states, zIndex: 20) */}
         <div
           style={{ zIndex: OVERVIEW_Z_INDEX.toolbarAndLegend }}
           className="absolute bottom-3 left-3 pointer-events-none"
@@ -208,10 +197,6 @@ export default function Overview() {
             onSetCableSubLayer={setCableSubLayer}
             mapStyle={mapStyle}
             onMapStyleChange={setMapStyle}
-            is3dEnabled={is3dEnabled}
-            on3dEnabledChange={setIs3dEnabled}
-            rtCount={rtCount}
-            fdcCount={fdcCount}
             maxPanelHeight={mapContainerSize.height - 88}
           />
         </div>
@@ -227,14 +212,8 @@ export default function Overview() {
         )}
       </div>
 
-      {/* 3. Docked Activity Timeline / TimeBar */}
-      <TimeBar
-        timeMode={timeMode}
-        onTimeModeChange={setTimeMode}
-        historyRange={historyRange}
-        onHistoryRangeChange={setHistoryRange}
-        onScrubTime={setScrubPercent}
-      />
+      {/* 3. Time bar: Active now or History */}
+      <TimeBar timeMode={timeMode} onTimeModeChange={setTimeMode} historyRange={historyRange} onHistoryRangeChange={setHistoryRange} />
     </div>
   );
 }

@@ -18,7 +18,6 @@ import { DesignReferencesPage } from '@/features/deterrent/DesignReferencesPage'
 import { EffectivenessPage } from '@/features/deterrent/EffectivenessPage';
 import { ProtectedCablesPage } from '@/features/deterrent/ProtectedCablesPage';
 import { RollerInventoryPage } from '@/features/deterrent/RollerInventoryPage';
-import { ActionHistoryPage } from '@/features/preventive/ActionHistoryPage';
 import { RequestsPage } from '@/features/preventive/RequestsPage';
 import { SchedulePage } from '@/features/preventive/SchedulePage';
 import { isOpenRequest } from '@/features/preventive/rules';
@@ -26,6 +25,7 @@ import { usePreventive } from '@/features/preventive/store';
 import { WorkflowPage } from '@/features/preventive/WorkflowPage';
 import { eventsOfThreat, threatAnalytics } from '@/features/threats/analytics';
 import { getServerNow } from '@/lib/dateTime';
+import { ThreatPredictivePage } from '@/features/predictive/ThreatPredictivePage';
 import { THREAT_MESSAGES } from '@/features/threats/config';
 import { DeterrentMethodsPage } from '@/features/threats/pages/DeterrentMethodsPage';
 import { LiveCameraPage } from '@/features/threats/pages/LiveCameraPage';
@@ -33,9 +33,8 @@ import { canOpenPage, canThreat, canViewThreat, firstPage, isThreatId, threatByI
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
 import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
 import { ThreatPageHeader, type ThreatSummaryCell } from '@/features/threats/ThreatPageHeader';
-import { AnalyticsTab } from '@/features/threats/tabs/AnalyticsTab';
-import { BehaviourTab } from '@/features/threats/tabs/BehaviourTab';
-import { HotspotsTab } from '@/features/threats/tabs/HotspotsTab';
+import { HistoryPage } from '@/features/threats/history/HistoryPage';
+import { HotspotsPage } from '@/features/threats/hotspots/HotspotsPage';
 import { InstallationRecordsTab } from '@/features/threats/tabs/InstallationRecordsTab';
 import type { ThreatId, ThreatSection } from '@/features/threats/types';
 
@@ -63,7 +62,7 @@ const LEGACY: Record<string, [string, string]> = {
  * A role without access to the threat gets Access denied; locked pages say why.
  */
 export default function ThreatPage() {
-  const { threatId, section, page } = useParams<{ threatId: string; section?: string; page?: string }>();
+  const { threatId, section, page, reference } = useParams<{ threatId: string; section?: string; page?: string; reference?: string }>();
   const navigate = useNavigate();
   const { accountLabel } = useAppContext();
   const role = getRoleFromAccountLabel(accountLabel);
@@ -80,7 +79,7 @@ export default function ThreatPage() {
 
   const threatEvents = useMemo(() => (valid ? eventsOfThreat(events, threatId) : []), [events, threatId, valid]);
   const devices = useMemo(() => (valid ? richDevices.filter((device) => (device.threatId ?? threatOfDevice(device.identifier)) === threatId) : []), [richDevices, threatId, valid]);
-  const siteIds = useMemo(() => [...new Set(devices.flatMap((device) => (device.siteId ? [device.siteId] : [])))], [devices]);
+  const siteId = devices.find((device) => device.siteId)?.siteId ?? 'site-tpg';
   const requests = useMemo(() => preventive.requests.filter((item) => item.threatId === threatId), [preventive.requests, threatId]);
   const workflow = useMemo(() => preventive.workflow.filter((item) => item.threatId === threatId), [preventive.workflow, threatId]);
 
@@ -124,7 +123,7 @@ export default function ThreatPage() {
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-6 pb-8 animate-in fade-in duration-200">
-      <ThreatPageHeader threat={threat} cells={cells} sectionLabel={current.label} description={current.description} />
+      <ThreatPageHeader threat={threat} cells={cells} />
 
       <div className="flex flex-col">
         {/* Every threat shows the same three sections; one that is not defined yet stays visible but disabled. */}
@@ -154,13 +153,13 @@ export default function ThreatPage() {
                   className={cn(
                     'flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
                     isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs',
-                    active ? 'bg-card font-semibold text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+                    active ? 'bg-segment-active font-semibold text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
                   {locked && <Lock className="size-3 shrink-0" aria-label="Locked" />}
                   {item.label}
                   {pageCount(item.id) !== undefined && (
-                    <span className={cn('rounded-full px-1.5 font-mono text-xs tabular-nums', active ? 'bg-muted text-foreground' : 'bg-card text-muted-foreground')}>{pageCount(item.id)}</span>
+                    <span className="rounded-md bg-background px-1.5 font-mono text-xs tabular-nums text-muted-foreground">{pageCount(item.id)}</span>
                   )}
                 </button>
               );
@@ -176,10 +175,10 @@ export default function ThreatPage() {
           <div className="flex flex-col gap-4">
             <ThreatPageBar
               description={currentPage.description}
-              meta={`${threatEvents.length} ${threatEvents.length === 1 ? 'event' : 'events'}, ${threatEvents.filter((event) => event.origin === 'manual').length} manual.`}
+              meta={`${threatEvents.length} ${threatEvents.length === 1 ? 'event' : 'events'}.`}
               actions={
                 canCreate && (
-                  <Button size="sm" onClick={() => navigate(`/events/new?threat=${id}`)} className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
+                  <Button size="sm" onClick={() => navigate('/events/new')} className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
                     <Plus className={isTablet ? 'size-4' : 'size-3.5'} />
                     Create event
                   </Button>
@@ -189,31 +188,29 @@ export default function ThreatPage() {
             {threatEvents.length ? <EventInbox key={id} threatId={id} /> : <ThreatEmptyState title="No events" message={THREAT_MESSAGES.noEvents} />}
           </div>
         ) : currentPage.id === 'history' ? (
-          <AnalyticsTab events={threatEvents} description={currentPage.description} />
-        ) : currentPage.id === 'behaviour' ? (
-          <BehaviourTab events={threatEvents} description={currentPage.description} />
+          <HistoryPage />
         ) : currentPage.id === 'hotspots' ? (
-          <HotspotsTab threat={threat} events={threatEvents} role={role} description={currentPage.description} />
+          <HotspotsPage events={threatEvents} />
+        ) : currentPage.id === 'predictive' ? (
+          <ThreatPredictivePage threat={threat} description={currentPage.description} />
         ) : currentPage.id === 'inventory' ? (
           <RollerInventoryPage threat={threat} role={role} description={currentPage.description} />
         ) : currentPage.id === 'cables' ? (
-          <ProtectedCablesPage threat={threat} requests={requests} description={currentPage.description} />
+          <ProtectedCablesPage description={currentPage.description} />
         ) : currentPage.id === 'effectiveness' ? (
-          <EffectivenessPage threat={threat} events={threatEvents} role={role} description={currentPage.description} />
+          <EffectivenessPage events={threatEvents} role={role} description={currentPage.description} />
         ) : currentPage.id === 'design' ? (
-          <DesignReferencesPage description={currentPage.description} />
+          <DesignReferencesPage reference={reference} description={currentPage.description} />
         ) : currentPage.id === 'schedule' ? (
-          <SchedulePage threat={threat} requests={requests} events={threatEvents} role={role} description={currentPage.description} />
-        ) : currentPage.id === 'actions' ? (
-          <ActionHistoryPage threat={threat} requests={requests} workflow={workflow} description={currentPage.description} />
+          <SchedulePage requests={requests} role={role} description={currentPage.description} />
         ) : currentPage.id === 'installations' ? (
-          <InstallationRecordsTab threat={threat} requests={requests} description={currentPage.description} />
+          <InstallationRecordsTab threat={threat} description={currentPage.description} />
         ) : currentPage.id === 'methods' ? (
           <DeterrentMethodsPage threat={threat} description={currentPage.description} />
         ) : currentPage.id === 'requests' ? (
-          <RequestsPage threat={threat} requests={requests} events={threatEvents} role={role} siteIds={siteIds.length ? siteIds : ['site-tpg']} description={currentPage.description} />
+          <RequestsPage threat={threat} requests={requests} events={threatEvents} role={role} siteId={siteId} description={currentPage.description} />
         ) : (
-          <WorkflowPage key={id} threat={threat} items={workflow} events={threatEvents} role={role} description={currentPage.description} byKind={has('inventory')} />
+          <WorkflowPage key={id} threat={threat} items={workflow} events={threatEvents} role={role} description={currentPage.description} />
         )}
       </div>
     </div>

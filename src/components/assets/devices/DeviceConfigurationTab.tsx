@@ -320,7 +320,7 @@ export const DeviceConfigurationTab: React.FC<DeviceConfigurationTabProps> = ({
                         value={String(val ?? '')}
                         onChange={(e) => updateField(field.key, e.target.value)}
                         className={cn(
-                          'w-full h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50',
+                          'w-full h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50',
                           (!active || !permissions.canConfigureDevice) &&
                             'opacity-55 cursor-not-allowed bg-muted/40'
                         )}
@@ -343,7 +343,7 @@ export const DeviceConfigurationTab: React.FC<DeviceConfigurationTabProps> = ({
                         onChange={(e) => updateField(field.key, e.target.value)}
                         placeholder={field.placeholder}
                         className={cn(
-                          'w-full rounded-lg border border-border bg-background p-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50',
+                          'w-full rounded-lg border border-input bg-background p-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50',
                           (!active || !permissions.canConfigureDevice) &&
                             'opacity-55 cursor-not-allowed bg-muted/40'
                         )}
@@ -519,7 +519,7 @@ export const DeviceConfigurationTab: React.FC<DeviceConfigurationTabProps> = ({
                 value={changeNote}
                 onChange={(e) => setChangeNote(e.target.value)}
                 placeholder="Reason for adjusting Edge settings..."
-                className="w-full rounded-lg border border-border bg-background p-2.5 text-xs"
+                className="w-full rounded-lg border border-input bg-background p-2.5 text-xs"
               />
             </div>
 

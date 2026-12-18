@@ -103,7 +103,7 @@ test('moving a record changes both counts by one and moves the record', async ()
 test('usage derives events and tagged events from records', async () => {
   const siteEvents = records.events.filter((event) => event.siteId === DEFAULT_SITE_ID).slice(0, 2).map((event) => event.id);
   const api = make(createMemoryTextStorage(SITES_STORAGE_KEY), [...siteEvents, siteEvents[0], 'EVT_UNKNOWN']);
-  assert.equal(api.getSiteUsage(DEFAULT_SITE_ID).events, 309);
+  assert.equal(api.getSiteUsage(DEFAULT_SITE_ID).events, 803);
   assert.equal(api.getSiteUsage(DEFAULT_SITE_ID).taggedEvents, 2);
   assert.equal(api.getSiteUsage(BUKIT_RAJA_SITE_ID).taggedEvents, 0);
 });
@@ -156,9 +156,12 @@ test('unknown or deleted site ids in a URL are reported as missing', () => {
 
 test('grouping distance and window change the groups and related events', () => {
   const located = allOverviewEvents.map((event) => ({ id: event.id, siteId: DEFAULT_SITE_ID, at: event.capturedAt, location: event.location }));
-  const target = located.find((event) => event.id === 'EVT-0393')!;
-  assert.equal(relatedEvents(target, located, 100, 15).length, 5);
-  assert.equal(relatedEvents(target, located, 100, 5).length, 1);
+  const start = Date.parse('2026-12-17T04:00:00Z');
+  const burst = [0, 4, 9, 14, 40].map((minutes, i) => ({ id: `b${i}`, siteId: 'a', at: new Date(start + minutes * 60_000).toISOString(), location: { lat: 3, lng: 101 } }));
+  assert.equal(relatedEvents(burst[0], burst, 100, 15).length, 3);
+  assert.equal(relatedEvents(burst[0], burst, 100, 5).length, 1);
+  // The newest staging event stands alone within 15 minutes, as its page says.
+  assert.equal(relatedEvents(located[0], located, 100, 15).length, 0);
   const points = [0, 0.0005, 0.003].map((offset, i) => ({ id: `e${i}`, siteId: 'a', at: '2026-01-01T00:00:00Z', location: { lat: 3 + offset, lng: 101 } }));
   assert.equal(getEventGroups('a', points, 100).length, 2);
   assert.equal(getEventGroups('a', points, 1000).length, 1);

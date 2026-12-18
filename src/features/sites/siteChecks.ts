@@ -74,7 +74,7 @@ const ROWS: Row[] = [
       expect(count === expected && count > 0, `expected ${expected}, got ${count}`);
       expect(world.factory().getSiteUsage(DEFAULT_SITE_ID).taggedEvents === 0, 'without a tag layer the count must be zero');
       const untagged = events.find((event) => event.siteId === DEFAULT_SITE_ID && !tagged.has(event.id))!;
-      await world.tags.addEventTag(untagged.id, 'Animal and rodent');
+      await world.tags.addEventTag(untagged.id, 'Animal & rodent');
       expect(world.sites.getSiteUsage(DEFAULT_SITE_ID).taggedEvents === count + 1, 'a new tag link did not raise the count');
       const listed = filterEvents(events, { siteId: DEFAULT_SITE_ID, tagEventIds: [...eventIdsWithTags(world.tags.getSnapshot())] });
       expect(listed.length === count + 1, `the inbox link lists ${listed.length} events`);
@@ -150,7 +150,8 @@ const ROWS: Row[] = [
     title: 'Changing the grouping distance or window changes groups and related events',
     run: async (world) => {
       const all = buildSiteEvents();
-      const target = all.find((event) => event.id === 'EVT-0393')!;
+      // An event whose related events spread over more than five minutes.
+      const target = all.find((event) => relatedEvents(event, all, 100, 15).length > relatedEvents(event, all, 250, 5).length)!;
       const measure = () => {
         const site = world.sites.getSite(DEFAULT_SITE_ID)!;
         return { groups: getEventGroups(site.id, all, site.groupingDistanceM).length, related: relatedEvents(target, all, site.groupingDistanceM, site.relatedWindowMin).length };

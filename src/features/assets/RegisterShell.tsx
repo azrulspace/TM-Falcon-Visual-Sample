@@ -6,15 +6,17 @@ import { TabNav } from '@/components/common/TabNav';
 import { REGISTER_TABS, type RegisterTab } from './paths';
 import { assetsPreview } from './store';
 
-export function Breadcrumbs({ items }: { items: Array<{ label: string; to?: string }> }) {
+export function Breadcrumbs({ items, root = true }: { items: Array<{ label: string; to?: string }>; /** False starts at the first item, without the Falcon link. */ root?: boolean }) {
   return (
     <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
-      <Link to="/overview" className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
-        Falcon
-      </Link>
-      {items.map((item) => (
+      {root && (
+        <Link to="/overview" className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+          Falcon
+        </Link>
+      )}
+      {items.map((item, index) => (
         <span key={item.label} className="flex items-center gap-1.5">
-          <ChevronRight className="size-3" aria-hidden="true" />
+          {(root || index > 0) && <ChevronRight className="size-3" aria-hidden="true" />}
           {item.to ? (
             <Link to={item.to} className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
               {item.label}

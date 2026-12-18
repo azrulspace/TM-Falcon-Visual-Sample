@@ -13,6 +13,8 @@ export interface MapPopupShellProps {
   id: string;
   badge?: React.ReactNode;
   title?: string;
+  /** A line under the id in the header. */
+  subtitle?: string;
   unlocated?: boolean;
   maxHeight?: number;
   onClose: () => void;
@@ -32,6 +34,7 @@ export const MapPopupShell: React.FC<MapPopupShellProps> = ({
   id,
   badge,
   title,
+  subtitle,
   unlocated = false,
   maxHeight,
   onClose,
@@ -113,13 +116,16 @@ export const MapPopupShell: React.FC<MapPopupShellProps> = ({
         )}
 
         {/* Fixed Header */}
-        <div className="flex items-center justify-between h-[44px] px-4 border-b border-border bg-card shrink-0 z-10">
+        <div className="flex items-center justify-between min-h-[44px] py-2 px-4 border-b border-border bg-card shrink-0 z-10">
+          <div className="min-w-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className={`px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider border font-sans ${chipColorClass}`}>
+            <span className={`px-2 py-0.5 rounded text-[11px] font-semibold border font-sans ${chipColorClass}`}>
               {typeChip}
             </span>
-            <span className="font-mono text-xs font-bold text-foreground truncate">{id}</span>
+            <span className="font-mono text-sm font-bold text-foreground truncate">{id}</span>
             {badge}
+          </div>
+          {subtitle && <p className="mt-1 truncate text-xs text-muted-foreground">{subtitle}</p>}
           </div>
           <Button
             variant="ghost"
@@ -204,15 +210,18 @@ export const MapPopupShell: React.FC<MapPopupShellProps> = ({
         )}
 
         {/* 1. Fixed Header (never scrolls) */}
-        <div className="flex items-center justify-between h-[44px] px-3.5 border-b border-border bg-card shrink-0 z-10">
+        <div className="flex items-center justify-between min-h-[44px] py-2 px-3.5 border-b border-border bg-card shrink-0 z-10">
+          <div className="min-w-0">
           <div className="flex items-center gap-2 min-w-0">
             <span
-              className={`px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider border font-sans shrink-0 ${chipColorClass}`}
+              className={`px-2 py-0.5 rounded text-[11px] font-semibold border font-sans shrink-0 ${chipColorClass}`}
             >
               {typeChip}
             </span>
-            <span className="font-mono text-xs font-bold text-foreground truncate">{id}</span>
+            <span className="font-mono text-sm font-bold text-foreground truncate">{id}</span>
             {badge}
+          </div>
+          {subtitle && <p className="mt-1 truncate text-xs text-muted-foreground">{subtitle}</p>}
           </div>
 
           <Button

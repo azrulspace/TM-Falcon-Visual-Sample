@@ -15,9 +15,9 @@ const VENDOR_OPEN_STORAGE_KEY = 'falcon_event_vendor_data_open';
 
 function readOpen(): boolean {
   try {
-    return localStorage.getItem(VENDOR_OPEN_STORAGE_KEY) === 'true';
+    return localStorage.getItem(VENDOR_OPEN_STORAGE_KEY) !== 'false';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -32,7 +32,7 @@ function isJsonText(value: string): boolean {
  * what Edge sent even when a value is bad. The vendor priority shows here only (SCRUM 438 rule 5).
  */
 export const VendorDataCard: React.FC<VendorDataCardProps> = ({ event, sourceEvent }) => {
-  // Collapsed by default; the choice is kept per browser.
+  // Open by default; the choice is kept per browser.
   const [open, setOpen] = useState(readOpen);
   const toggle = () =>
     setOpen((prev) => {

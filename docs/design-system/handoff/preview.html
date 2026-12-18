@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TM Falcon design tokens</title>
+<!-- Generated from the TM Falcon design tokens. Do not edit by hand. -->
+<style>
+/*
+ * TM Falcon design tokens. Generated from the TM Falcon design tokens. Do not edit by hand.
+ *
+ * 1. Primitives: the raw palette. Never use these in a component.
+ * 2. Semantic tokens: the only colours a component uses. They change with the theme.
+ *
+ * Theme: put class="dark" on <html> for dark, which is the Falcon default. Without it the page is light.
+ */
+:root {
+  --neutral-void: #08090A;
+  --neutral-carbon: #141517;
+  --neutral-obsidian: #1C1D20;
+  --neutral-onyx: #1C1E21;
+  --neutral-graphite: #232529;
+  --neutral-iron: #2A2D31;
+  --neutral-smoke: #383B3F;
+  --neutral-steel: #3E4147;
+  --neutral-ash: #62666D;
+  --neutral-fog: #959AA3;
+  --neutral-mist: #D0D6E0;
+  --neutral-bone: #E5E5E6;
+  --neutral-paper: #FFFFFF;
+  --cool-50: #F6F8FC;
+  --cool-100: #EEF2F8;
+  --cool-200: #DDE3EE;
+  --cool-400: #94A3B8;
+  --cool-500: #7C8AA3;
+  --cool-600: #5B6780;
+  --cool-950: #0F172A;
+  --brand-100: #E1DFFC;
+  --brand-700: #261C80;
+  --brand-800: #160F5C;
+  --brand-900: #06013A;
+  --falcon-400: #4C86F5;
+  --falcon-500: #2F6FED;
+  --falcon-700: #1D4ED8;
+  --red-400: #F87171;
+  --red-500: #EF4444;
+  --red-600: #D92D20;
+  --red-700: #B91C1C;
+  --orange-400: #FB923C;
+  --orange-500: #F97316;
+  --orange-ink: #A8380A;
+  --amber-signal: #F5B301;
+  --yellow-400: #FACC15;
+  --yellow-800: #854D0E;
+  --lime-500: #84CC16;
+  --lime-ink: #3F660C;
+  --green-500: #22C55E;
+  --green-ink: #166B37;
+  --teal-400: #2DD4BF;
+  --teal-ink: #0E665F;
+  --cyan-400: #22D3EE;
+  --cyan-ink: #0C627B;
+  --sky-400: #38BDF8;
+  --sky-700: #0369A1;
+  --blue-400: #60A5FA;
+  --purple-400: #C084FC;
+  --purple-700: #7E22CE;
+  --slate-400: #94A3B8;
+  --slate-600: #475569;
+  --slate-ink: #4F5D75;
+  --alpha-red-500-14: rgba(239, 68, 68, 0.14);
+  --alpha-red-500-35: rgba(239, 68, 68, 0.35);
+  --alpha-orange-500-14: rgba(249, 115, 22, 0.14);
+  --alpha-amber-signal-14: rgba(245, 179, 1, 0.14);
+  --alpha-amber-signal-35: rgba(245, 179, 1, 0.35);
+  --alpha-green-500-14: rgba(34, 197, 94, 0.14);
+  --alpha-green-500-35: rgba(34, 197, 94, 0.35);
+  --alpha-sky-400-14: rgba(56, 189, 248, 0.14);
+  --alpha-sky-400-35: rgba(56, 189, 248, 0.35);
+  --alpha-slate-400-14: rgba(148, 163, 184, 0.14);
+  --alpha-slate-400-35: rgba(148, 163, 184, 0.35);
+  --alpha-black-0: rgba(0, 0, 0, 0);
+  --alpha-black-12: rgba(0, 0, 0, 0.125);
+  --alpha-black-50: rgba(0, 0, 0, 0.5);
+  --alpha-black-55: rgba(0, 0, 0, 0.55);
+  --alpha-black-70: rgba(0, 0, 0, 0.7);
+  --alpha-cool-950-4: rgba(15, 23, 42, 0.04);
+  --alpha-cool-950-8: rgba(15, 23, 42, 0.08);
+  --alpha-cool-950-12: rgba(15, 23, 42, 0.12);
+  --alpha-shadow-5: rgba(16, 24, 40, 0.05);
+
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root,
+.theme_light,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Surface */
+  --background: var(--cool-50); /* Page canvas */
+  --card: var(--neutral-paper); /* Cards, panels, tables, top bar */
+  --popover: var(--neutral-paper); /* Menus, dialogs, sheets */
+  --muted: var(--cool-100); /* Table heads, hover, inset areas */
+  --secondary: var(--cool-100); /* Secondary button */
+  --accent: var(--cool-100); /* Highlighted menu item */
+  --segment-active: var(--neutral-paper); /* Selected tab in a segmented control */
+  --bg_overlay: var(--alpha-black-70); /* Scrim behind dialogs */
+
+  /* Text */
+  --foreground: var(--cool-950); /* Titles, values, primary text */
+  --card-foreground: var(--cool-950); /* Text on cards */
+  --popover-foreground: var(--cool-950); /* Text in menus and dialogs */
+  --secondary-foreground: var(--cool-950); /* Text on secondary buttons */
+  --accent-foreground: var(--cool-950); /* Text on highlighted items */
+  --muted-foreground: var(--cool-600); /* Labels, captions, helper text */
+  --placeholder: var(--cool-600); /* Input placeholder */
+  --disabled: var(--cool-400); /* Disabled text only */
+
+  /* Icon */
+  --icon-default: var(--cool-600); /* Icons beside text */
+  --icon-inactive: var(--cool-500); /* Inactive icons */
+
+  /* Border */
+  --border: var(--cool-200); /* Cards, rows, dividers */
+  --border-strong: var(--cool-400); /* Hover and active borders */
+  --input: var(--cool-500); /* Form field boundary */
+  --ring: var(--falcon-500); /* Focus ring */
+
+  /* Action */
+  --primary: var(--falcon-700); /* Main action, selection */
+  --link: var(--falcon-700); /* Text links */
+  --primary-foreground: var(--neutral-paper); /* Text on primary */
+  --destructive: var(--red-700); /* Destructive text and borders */
+  --destructive-foreground: var(--neutral-paper); /* Text on destructive */
+  --bg_error_solid: var(--red-600); /* Destructive button fill */
+
+  /* Sidebar */
+  --sidebar: var(--brand-900); /* Sidebar background */
+  --sidebar-foreground: var(--brand-100); /* Sidebar labels and icons */
+  --sidebar-primary: var(--falcon-700); /* Sidebar main action */
+  --sidebar-primary-foreground: var(--neutral-paper); /* Text on active marker */
+  --sidebar-accent: var(--brand-700); /* Hover and active item */
+  --sidebar-accent-foreground: var(--neutral-paper); /* Text on active item */
+  --sidebar-border: var(--brand-800); /* Sidebar dividers */
+  --sidebar-ring: var(--falcon-400); /* Active marker and focus ring */
+
+  /* Status */
+  --status-online: var(--green-ink); /* Online, healthy, done */
+  --status-online-tint: var(--alpha-green-500-14); /* Online, healthy, done (fill) */
+  --status-online-border: var(--alpha-green-500-35); /* Online, healthy, done (border) */
+  --status-offline: var(--red-700); /* Offline, failed */
+  --status-offline-tint: var(--alpha-red-500-14); /* Offline, failed (fill) */
+  --status-offline-border: var(--alpha-red-500-35); /* Offline, failed (border) */
+  --status-stale: var(--slate-ink); /* Stale, no recent data */
+  --status-stale-tint: var(--alpha-slate-400-14); /* Stale, no recent data (fill) */
+  --status-stale-border: var(--alpha-slate-400-35); /* Stale, no recent data (border) */
+  --status-warning: var(--yellow-800); /* Needs attention */
+  --status-warning-tint: var(--alpha-amber-signal-14); /* Needs attention (fill) */
+  --status-warning-border: var(--alpha-amber-signal-35); /* Needs attention (border) */
+  --status-info: var(--sky-700); /* Information, in progress */
+  --status-info-tint: var(--alpha-sky-400-14); /* Information, in progress (fill) */
+  --status-info-border: var(--alpha-sky-400-35); /* Information, in progress (border) */
+
+  /* Severity */
+  --severity-critical: var(--red-700); /* Critical risk */
+  --severity-critical-tint: var(--alpha-red-500-14); /* Critical risk (fill) */
+  --severity-high: var(--orange-ink); /* High risk */
+  --severity-high-tint: var(--alpha-orange-500-14); /* High risk (fill) */
+  --severity-medium: var(--yellow-800); /* Medium risk */
+  --severity-medium-tint: var(--alpha-amber-signal-14); /* Medium risk (fill) */
+  --severity-low: var(--sky-700); /* Low risk */
+  --severity-low-tint: var(--alpha-sky-400-14); /* Low risk (fill) */
+
+  /* Category */
+  --category-purple: var(--purple-700); /* Asset category purple */
+  --category-blue: var(--falcon-700); /* Asset category blue */
+  --category-teal: var(--teal-ink); /* Asset category teal */
+  --category-aqua: var(--cyan-ink); /* Asset category aqua */
+  --category-orange: var(--orange-ink); /* Asset category orange */
+  --category-amber: var(--yellow-800); /* Asset category amber */
+  --category-slate: var(--slate-600); /* Asset category slate */
+  --category-green: var(--lime-ink); /* Asset category green */
+  --category-red: var(--red-700); /* Asset category red */
+
+  /* Elevation */
+  --shadow_xs: 0 1px 2px 0 var(--alpha-shadow-5);
+  --overlay-shadow: 0 8px 32px 0 var(--alpha-cool-950-8), 0 2px 6px -1px var(--alpha-cool-950-4);
+  --pin-shadow: var(--alpha-cool-950-12);
+}
+
+.dark,
+.theme_dark,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Surface */
+  --background: var(--neutral-void); /* Page canvas */
+  --card: var(--neutral-carbon); /* Cards, panels, tables, top bar */
+  --popover: var(--neutral-onyx); /* Menus, dialogs, sheets */
+  --muted: var(--neutral-obsidian); /* Table heads, hover, inset areas */
+  --secondary: var(--neutral-obsidian); /* Secondary button */
+  --accent: var(--neutral-iron); /* Highlighted menu item */
+  --segment-active: var(--neutral-iron); /* Selected tab in a segmented control */
+  --bg_overlay: var(--alpha-black-70); /* Scrim behind dialogs */
+
+  /* Text */
+  --foreground: var(--neutral-paper); /* Titles, values, primary text */
+  --card-foreground: var(--neutral-mist); /* Text on cards */
+  --popover-foreground: var(--neutral-mist); /* Text in menus and dialogs */
+  --secondary-foreground: var(--neutral-mist); /* Text on secondary buttons */
+  --accent-foreground: var(--neutral-paper); /* Text on highlighted items */
+  --muted-foreground: var(--neutral-fog); /* Labels, captions, helper text */
+  --placeholder: var(--neutral-fog); /* Input placeholder */
+  --disabled: var(--neutral-ash); /* Disabled text only */
+
+  /* Icon */
+  --icon-default: var(--neutral-fog); /* Icons beside text */
+  --icon-inactive: var(--neutral-ash); /* Inactive icons */
+
+  /* Border */
+  --border: var(--neutral-graphite); /* Cards, rows, dividers */
+  --border-strong: var(--neutral-smoke); /* Hover and active borders */
+  --input: var(--neutral-steel); /* Form field boundary */
+  --ring: var(--falcon-400); /* Focus ring */
+
+  /* Action */
+  --primary: var(--falcon-500); /* Main action, selection */
+  --link: var(--falcon-400); /* Text links */
+  --primary-foreground: var(--neutral-paper); /* Text on primary */
+  --destructive: var(--red-500); /* Destructive text and borders */
+  --destructive-foreground: var(--neutral-paper); /* Text on destructive */
+  --bg_error_solid: var(--red-600); /* Destructive button fill */
+
+  /* Sidebar */
+  --sidebar: var(--neutral-carbon); /* Sidebar background */
+  --sidebar-foreground: var(--neutral-mist); /* Sidebar labels and icons */
+  --sidebar-primary: var(--falcon-500); /* Sidebar main action */
+  --sidebar-primary-foreground: var(--neutral-paper); /* Text on active marker */
+  --sidebar-accent: var(--neutral-iron); /* Hover and active item */
+  --sidebar-accent-foreground: var(--neutral-paper); /* Text on active item */
+  --sidebar-border: var(--neutral-graphite); /* Sidebar dividers */
+  --sidebar-ring: var(--falcon-400); /* Active marker and focus ring */
+
+  /* Status */
+  --status-online: var(--green-500); /* Online, healthy, done */
+  --status-online-tint: var(--alpha-green-500-14); /* Online, healthy, done (fill) */
+  --status-online-border: var(--alpha-green-500-35); /* Online, healthy, done (border) */
+  --status-offline: var(--red-500); /* Offline, failed */
+  --status-offline-tint: var(--alpha-red-500-14); /* Offline, failed (fill) */
+  --status-offline-border: var(--alpha-red-500-35); /* Offline, failed (border) */
+  --status-stale: var(--slate-400); /* Stale, no recent data */
+  --status-stale-tint: var(--alpha-slate-400-14); /* Stale, no recent data (fill) */
+  --status-stale-border: var(--alpha-slate-400-35); /* Stale, no recent data (border) */
+  --status-warning: var(--amber-signal); /* Needs attention */
+  --status-warning-tint: var(--alpha-amber-signal-14); /* Needs attention (fill) */
+  --status-warning-border: var(--alpha-amber-signal-35); /* Needs attention (border) */
+  --status-info: var(--sky-400); /* Information, in progress */
+  --status-info-tint: var(--alpha-sky-400-14); /* Information, in progress (fill) */
+  --status-info-border: var(--alpha-sky-400-35); /* Information, in progress (border) */
+
+  /* Severity */
+  --severity-critical: var(--red-500); /* Critical risk */
+  --severity-critical-tint: var(--alpha-red-500-14); /* Critical risk (fill) */
+  --severity-high: var(--orange-500); /* High risk */
+  --severity-high-tint: var(--alpha-orange-500-14); /* High risk (fill) */
+  --severity-medium: var(--amber-signal); /* Medium risk */
+  --severity-medium-tint: var(--alpha-amber-signal-14); /* Medium risk (fill) */
+  --severity-low: var(--sky-400); /* Low risk */
+  --severity-low-tint: var(--alpha-sky-400-14); /* Low risk (fill) */
+
+  /* Category */
+  --category-purple: var(--purple-400); /* Asset category purple */
+  --category-blue: var(--blue-400); /* Asset category blue */
+  --category-teal: var(--teal-400); /* Asset category teal */
+  --category-aqua: var(--cyan-400); /* Asset category aqua */
+  --category-orange: var(--orange-400); /* Asset category orange */
+  --category-amber: var(--yellow-400); /* Asset category amber */
+  --category-slate: var(--slate-400); /* Asset category slate */
+  --category-green: var(--lime-500); /* Asset category green */
+  --category-red: var(--red-400); /* Asset category red */
+
+  /* Elevation */
+  --shadow_xs: 0 1px 2px 0 var(--alpha-black-12);
+  --overlay-shadow: 0 8px 32px 0 var(--alpha-black-50), 0 2px 6px -1px var(--alpha-black-0);
+  --pin-shadow: var(--alpha-black-55);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--foreground); font: 400 14px/1.45 var(--font-sans); }
+main { max-width: 1280px; margin: 0 auto; padding: 40px 24px 80px; }
+h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.3; font-weight: 600; }
+h2 { margin: 40px 0 12px; font-size: 20px; line-height: 1.4; font-weight: 600; }
+p { margin: 0; max-width: 65ch; text-wrap: pretty; color: var(--muted-foreground); }
+.bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 12px; align-items: end; flex-wrap: wrap; padding: 16px 0; margin-top: 16px; background: var(--background); border-bottom: 1px solid var(--border); }
+label { display: grid; gap: 4px; flex: 1 1 260px; max-width: 420px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+input { height: 40px; padding: 0 12px; font: inherit; font-size: 14px; color: var(--foreground); background: var(--card); border: 1px solid var(--input); border-radius: 8px; }
+#theme { height: 40px; padding: 0 16px; font: 500 14px var(--font-sans); color: var(--primary-foreground); background: var(--primary); border: 0; border-radius: 6px; cursor: pointer; }
+.wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+table { width: 100%; min-width: 1080px; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
+th:nth-child(-n+2) { width: 64px; }
+th:nth-child(3) { width: 250px; }
+th:nth-child(4) { width: 230px; }
+th:nth-child(5), th:nth-child(6) { width: 190px; }
+input::placeholder { color: var(--placeholder); opacity: 1; }
+th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+th { font-weight: 500; color: var(--muted-foreground); background: var(--muted); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+.mono, td button { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
+td button { padding: 4px 6px; margin: -4px 0 -4px -6px; color: var(--foreground); background: none; border: 0; border-radius: 4px; cursor: copy; }
+td button:hover { background: var(--muted); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.swatch { display: block; width: 40px; height: 28px; overflow: hidden; background: var(--card); border: 1px solid var(--border-strong); border-radius: 6px; }
+.swatch i { display: block; height: 100%; }
+#status { min-height: 20px; font-size: 12px; color: var(--muted-foreground); }
+</style>
+</head>
+<body>
+<main>
+<h1>TM Falcon design tokens</h1>
+<p>Every colour with its Tailwind class and CSS variable. Click a class or variable to copy it.</p>
+<div class="bar"><label>Find a token<input id="find" type="search" placeholder="card, primary, #2F6FED"></label><button id="theme" type="button">Switch to light</button><span id="status" role="status"></span></div>
+<section><h2>Surface</h2><div class="wrap"><table><thead><tr><th>Dark</th><th>Light</th><th>Class</th><th>CSS variable</th><th>Dark value</th><th>Light value</th><th>Use for</th></tr></thead><tbody>
+<tr data-find="surface/background bg-background --background page canvas #08090a #f6f8fc">
+<td><span class="swatch dark"><i style="background:var(--neutral-void)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-50)"></i></span></td>
+<td><button type="button" data-copy="bg-background">bg-background</button></td><td><button type="button" data-copy="var(--background)">--background</button></td>
+<td class="mono">#08090A</td><td class="mono">#F6F8FC</td><td>Page canvas</td></tr>
+<tr data-find="surface/card bg-card --card cards, panels, tables, top bar #141517 #ffffff">
+<td><span class="swatch dark"><i style="background:var(--neutral-carbon)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--neutral-paper)"></i></span></td>
+<td><button type="button" data-copy="bg-card">bg-card</button></td><td><button type="button" data-copy="var(--card)">--card</button></td>
+<td class="mono">#141517</td><td class="mono">#FFFFFF</td><td>Cards, panels, tables, top bar</td></tr>
+<tr data-find="surface/popover bg-popover --popover menus, dialogs, sheets #1c1e21 #ffffff">
+<td><span class="swatch dark"><i style="background:var(--neutral-onyx)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--neutral-paper)"></i></span></td>
+<td><button type="button" data-copy="bg-popover">bg-popover</button></td><td><button type="button" data-copy="var(--popover)">--popover</button></td>
+<td class="mono">#1C1E21</td><td class="mono">#FFFFFF</td><td>Menus, dialogs, sheets</td></tr>
+<tr data-find="surface/muted bg-muted --muted table heads, hover, inset areas #1c1d20 #eef2f8">
+<td><span class="swatch dark"><i style="background:var(--neutral-obsidian)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-100)"></i></span></td>
+<td><button type="button" data-copy="bg-muted">bg-muted</button></td><td><button type="button" data-copy="var(--muted)">--muted</button></td>
+<td class="mono">#1C1D20</td><td class="mono">#EEF2F8</td><td>Table heads, hover, inset areas</td></tr>
+<tr data-find="surface/secondary bg-secondary --secondary secondary button #1c1d20 #eef2f8">
+<td><span class="swatch dark"><i style="background:var(--neutral-obsidian)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-100)"></i></span></td>
+<td><button type="button" data-copy="bg-secondary">bg-secondary</button></td><td><button type="button" data-copy="var(--secondary)">--secondary</button></td>
+<td class="mono">#1C1D20</td><td class="mono">#EEF2F8</td><td>Secondary button</td></tr>
+<tr data-find="surface/accent bg-accent --accent highlighted menu item #2a2d31 #eef2f8">
+<td><span class="swatch dark"><i style="background:var(--neutral-iron)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-100)"></i></span></td>
+<td><button type="button" data-copy="bg-accent">bg-accent</button></td><td><button type="button" data-copy="var(--accent)">--accent</button></td>
+<td class="mono">#2A2D31</td><td class="mono">#EEF2F8</td><td>Highlighted menu item</td></tr>
+<tr data-find="surface/segment-active bg-segment-active --segment-active selected tab in a segmented control #2a2d31 #ffffff">
+<td><span class="swatch dark"><i style="background:var(--neutral-iron)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--neutral-paper)"></i></span></td>
+<td><button type="button" data-copy="bg-segment-active">bg-segment-active</button></td><td><button type="button" data-copy="var(--segment-active)">--segment-active</button></td>
+<td class="mono">#2A2D31</td><td class="mono">#FFFFFF</td><td>Selected tab in a segmented control</td></tr>
+<tr data-find="surface/overlay bg-overlay --bg_overlay scrim behind dialogs rgba(0, 0, 0, 0.7) rgba(0, 0, 0, 0.7)">
+<td><span class="swatch dark"><i style="background:var(--alpha-black-70)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-black-70)"></i></span></td>
+<td><button type="button" data-copy="bg-overlay">bg-overlay</button></td><td><button type="button" data-copy="var(--bg_overlay)">--bg_overlay</button></td>
+<td class="mono">rgba(0, 0, 0, 0.7)</td><td class="mono">rgba(0, 0, 0, 0.7)</td><td>Scrim behind dialogs</td></tr>
+</tbody></table></div></section>
+<section><h2>Text</h2><div class="wrap"><table><thead><tr><th>Dark</th><th>Light</th><th>Class</th><th>CSS variable</th><th>Dark value</th><th>Light value</th><th>Use for</th></tr></thead><tbody>
+<tr data-find="text/foreground text-foreground --foreground titles, values, primary text #ffffff #0f172a">
+<td><span class="swatch dark"><i style="background:var(--neutral-paper)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-950)"></i></span></td>
+<td><button type="button" data-copy="text-foreground">text-foreground</button></td><td><button type="button" data-copy="var(--foreground)">--foreground</button></td>
+<td class="mono">#FFFFFF</td><td class="mono">#0F172A</td><td>Titles, values, primary text</td></tr>
+<tr data-find="text/card-foreground text-card-foreground --card-foreground text on cards #d0d6e0 #0f172a">
+<td><span class="swatch dark"><i style="background:var(--neutral-mist)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-950)"></i></span></td>
+<td><button type="button" data-copy="text-card-foreground">text-card-foreground</button></td><td><button type="button" data-copy="var(--card-foreground)">--card-foreground</button></td>
+<td class="mono">#D0D6E0</td><td class="mono">#0F172A</td><td>Text on cards</td></tr>
+<tr data-find="text/popover-foreground text-popover-foreground --popover-foreground text in menus and dialogs #d0d6e0 #0f172a">
+<td><span class="swatch dark"><i style="background:var(--neutral-mist)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-950)"></i></span></td>
+<td><button type="button" data-copy="text-popover-foreground">text-popover-foreground</button></td><td><button type="button" data-copy="var(--popover-foreground)">--popover-foreground</button></td>
+<td class="mono">#D0D6E0</td><td class="mono">#0F172A</td><td>Text in menus and dialogs</td></tr>
+<tr data-find="text/secondary-foreground text-secondary-foreground --secondary-foreground text on secondary buttons #d0d6e0 #0f172a">
+<td><span class="swatch dark"><i style="background:var(--neutral-mist)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-950)"></i></span></td>
+<td><button type="button" data-copy="text-secondary-foreground">text-secondary-foreground</button></td><td><button type="button" data-copy="var(--secondary-foreground)">--secondary-foreground</button></td>
+<td class="mono">#D0D6E0</td><td class="mono">#0F172A</td><td>Text on secondary buttons</td></tr>
+<tr data-find="text/accent-foreground text-accent-foreground --accent-foreground text on highlighted items #ffffff #0f172a">
+<td><span class="swatch dark"><i style="background:var(--neutral-paper)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-950)"></i></span></td>
+<td><button type="button" data-copy="text-accent-foreground">text-accent-foreground</button></td><td><button type="button" data-copy="var(--accent-foreground)">--accent-foreground</button></td>
+<td class="mono">#FFFFFF</td><td class="mono">#0F172A</td><td>Text on highlighted items</td></tr>
+<tr data-find="text/muted-foreground text-muted-foreground --muted-foreground labels, captions, helper text #959aa3 #5b6780">
+<td><span class="swatch dark"><i style="background:var(--neutral-fog)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-600)"></i></span></td>
+<td><button type="button" data-copy="text-muted-foreground">text-muted-foreground</button></td><td><button type="button" data-copy="var(--muted-foreground)">--muted-foreground</button></td>
+<td class="mono">#959AA3</td><td class="mono">#5B6780</td><td>Labels, captions, helper text</td></tr>
+<tr data-find="text/placeholder text-placeholder --placeholder input placeholder #959aa3 #5b6780">
+<td><span class="swatch dark"><i style="background:var(--neutral-fog)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-600)"></i></span></td>
+<td><button type="button" data-copy="text-placeholder">text-placeholder</button></td><td><button type="button" data-copy="var(--placeholder)">--placeholder</button></td>
+<td class="mono">#959AA3</td><td class="mono">#5B6780</td><td>Input placeholder</td></tr>
+<tr data-find="text/disabled text-disabled --disabled disabled text only #62666d #94a3b8">
+<td><span class="swatch dark"><i style="background:var(--neutral-ash)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-400)"></i></span></td>
+<td><button type="button" data-copy="text-disabled">text-disabled</button></td><td><button type="button" data-copy="var(--disabled)">--disabled</button></td>
+<td class="mono">#62666D</td><td class="mono">#94A3B8</td><td>Disabled text only</td></tr>
+</tbody></table></div></section>
+<section><h2>Icon</h2><div class="wrap"><table><thead><tr><th>Dark</th><th>Light</th><th>Class</th><th>CSS variable</th><th>Dark value</th><th>Light value</th><th>Use for</th></tr></thead><tbody>
+<tr data-find="icon/icon-default text-icon-default --icon-default icons beside text #959aa3 #5b6780">
+<td><span class="swatch dark"><i style="background:var(--neutral-fog)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-600)"></i></span></td>
+<td><button type="button" data-copy="text-icon-default">text-icon-default</button></td><td><button type="button" data-copy="var(--icon-default)">--icon-default</button></td>
+<td class="mono">#959AA3</td><td class="mono">#5B6780</td><td>Icons beside text</td></tr>
+<tr data-find="icon/icon-inactive text-icon-inactive --icon-inactive inactive icons #62666d #7c8aa3">
+<td><span class="swatch dark"><i style="background:var(--neutral-ash)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-500)"></i></span></td>
+<td><button type="button" data-copy="text-icon-inactive">text-icon-inactive</button></td><td><button type="button" data-copy="var(--icon-inactive)">--icon-inactive</button></td>
+<td class="mono">#62666D</td><td class="mono">#7C8AA3</td><td>Inactive icons</td></tr>
+</tbody></table></div></section>
+<section><h2>Border</h2><div class="wrap"><table><thead><tr><th>Dark</th><th>Light</th><th>Class</th><th>CSS variable</th><th>Dark value</th><th>Light value</th><th>Use for</th></tr></thead><tbody>
+<tr data-find="border/border border-border --border cards, rows, dividers #232529 #dde3ee">
+<td><span class="swatch dark"><i style="background:var(--neutral-graphite)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-200)"></i></span></td>
+<td><button type="button" data-copy="border-border">border-border</button></td><td><button type="button" data-copy="var(--border)">--border</button></td>
+<td class="mono">#232529</td><td class="mono">#DDE3EE</td><td>Cards, rows, dividers</td></tr>
+<tr data-find="border/border-strong border-border-strong --border-strong hover and active borders #383b3f #94a3b8">
+<td><span class="swatch dark"><i style="background:var(--neutral-smoke)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-400)"></i></span></td>
+<td><button type="button" data-copy="border-border-strong">border-border-strong</button></td><td><button type="button" data-copy="var(--border-strong)">--border-strong</button></td>
+<td class="mono">#383B3F</td><td class="mono">#94A3B8</td><td>Hover and active borders</td></tr>
+<tr data-find="border/input border-input --input form field boundary #3e4147 #7c8aa3">
+<td><span class="swatch dark"><i style="background:var(--neutral-steel)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cool-500)"></i></span></td>
+<td><button type="button" data-copy="border-input">border-input</button></td><td><button type="button" data-copy="var(--input)">--input</button></td>
+<td class="mono">#3E4147</td><td class="mono">#7C8AA3</td><td>Form field boundary</td></tr>
+<tr data-find="border/ring ring-ring --ring focus ring #4c86f5 #2f6fed">
+<td><span class="swatch dark"><i style="background:var(--falcon-400)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--falcon-500)"></i></span></td>
+<td><button type="button" data-copy="ring-ring">ring-ring</button></td><td><button type="button" data-copy="var(--ring)">--ring</button></td>
+<td class="mono">#4C86F5</td><td class="mono">#2F6FED</td><td>Focus ring</td></tr>
+</tbody></table></div></section>
+<section><h2>Action</h2><div class="wrap"><table><thead><tr><th>Dark</th><th>Light</th><th>Class</th><th>CSS variable</th><th>Dark value</th><th>Light value</th><th>Use for</th></tr></thead><tbody>
+<tr data-find="action/primary bg-primary text-primary --primary main action, selection #2f6fed #1d4ed8">
+<td><span class="swatch dark"><i style="background:var(--falcon-500)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--falcon-700)"></i></span></td>
+<td><button type="button" data-copy="bg-primary">bg-primary</button> <button type="button" data-copy="text-primary">text-primary</button></td><td><button type="button" data-copy="var(--primary)">--primary</button></td>
+<td class="mono">#2F6FED</td><td class="mono">#1D4ED8</td><td>Main action, selection</td></tr>
+<tr data-find="action/link bg-link text-link --link text links #4c86f5 #1d4ed8">
+<td><span class="swatch dark"><i style="background:var(--falcon-400)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--falcon-700)"></i></span></td>
+<td><button type="button" data-copy="bg-link">bg-link</button> <button type="button" data-copy="text-link">text-link</button></td><td><button type="button" data-copy="var(--link)">--link</button></td>
+<td class="mono">#4C86F5</td><td class="mono">#1D4ED8</td><td>Text links</td></tr>
+<tr data-find="action/primary-foreground text-primary-foreground --primary-foreground text on primary #ffffff #ffffff">
+<td><span class="swatch dark"><i style="background:var(--neutral-paper)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--neutral-paper)"></i></span></td>
+<td><button type="button" data-copy="text-primary-foreground">text-primary-foreground</button></td><td><button type="button" data-copy="var(--primary-foreground)">--primary-foreground</button></td>
+<td class="mono">#FFFFFF</td><td class="mono">#FFFFFF</td><td>Text on primary</td></tr>
+<tr data-find="action/destructive bg-destructive text-destructive --destructive destructive text and borders #ef4444 #b91c1c">
+<td><span class="swatch dark"><i style="background:var(--red-500)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--red-700)"></i></span></td>
+<td><button type="button" data-copy="bg-destructive">bg-destructive</button> <button type="button" data-copy="text-destructive">text-destructive</button></td><td><button type="button" data-copy="var(--destructive)">--destructive</button></td>
+<td class="mono">#EF4444</td><td class="mono">#B91C1C</td><td>Destructive text and borders</td></tr>
+<tr data-find="action/destructive-foreground text-destructive-foreground --destructive-foreground text on destructive #ffffff #ffffff">
+<td><span class="swatch dark"><i style="background:var(--neutral-paper)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--neutral-paper)"></i></span></td>
+<td><button type="button" data-copy="text-destructive-foreground">text-destructive-foreground</button></td><td><button type="button" data-copy="var(--destructive-foreground)">--destructive-foreground</button></td>
+<td class="mono">#FFFFFF</td><td class="mono">#FFFFFF</td><td>Text on destructive</td></tr>
+<tr data-find="action/error-solid bg-error-solid --bg_error_solid destructive button fill #d92d20 #d92d20">
+<td><span class="swatch dark"><i style="background:var(--red-600)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--red-600)"></i></span></td>
+<td><button type="button" data-copy="bg-error-solid">bg-error-solid</button></td><td><button type="button" data-copy="var(--bg_error_solid)">--bg_error_solid</button></td>
+<td class="mono">#D92D20</td><td class="mono">#D92D20</td><td>Destructive button fill</td></tr>
+</tbody></table></div></section>
+<section><h2>Sidebar</h2><div class="wrap"><table><thead><tr><th>Dark</th><th>Light</th><th>Class</th><th>CSS variable</th><th>Dark value</th><th>Light value</th><th>Use for</th></tr></thead><tbody>
+<tr data-find="sidebar/sidebar bg-sidebar --sidebar sidebar background #141517 #06013a">
+<td><span class="swatch dark"><i style="background:var(--neutral-carbon)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--brand-900)"></i></span></td>
+<td><button type="button" data-copy="bg-sidebar">bg-sidebar</button></td><td><button type="button" data-copy="var(--sidebar)">--sidebar</button></td>
+<td class="mono">#141517</td><td class="mono">#06013A</td><td>Sidebar background</td></tr>
+<tr data-find="sidebar/sidebar-foreground text-sidebar-foreground --sidebar-foreground sidebar labels and icons #d0d6e0 #e1dffc">
+<td><span class="swatch dark"><i style="background:var(--neutral-mist)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--brand-100)"></i></span></td>
+<td><button type="button" data-copy="text-sidebar-foreground">text-sidebar-foreground</button></td><td><button type="button" data-copy="var(--sidebar-foreground)">--sidebar-foreground</button></td>
+<td class="mono">#D0D6E0</td><td class="mono">#E1DFFC</td><td>Sidebar labels and icons</td></tr>
+<tr data-find="sidebar/sidebar-primary bg-sidebar-primary text-sidebar-primary --sidebar-primary sidebar main action #2f6fed #1d4ed8">
+<td><span class="swatch dark"><i style="background:var(--falcon-500)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--falcon-700)"></i></span></td>
+<td><button type="button" data-copy="bg-sidebar-primary">bg-sidebar-primary</button> <button type="button" data-copy="text-sidebar-primary">text-sidebar-primary</button></td><td><button type="button" data-copy="var(--sidebar-primary)">--sidebar-primary</button></td>
+<td class="mono">#2F6FED</td><td class="mono">#1D4ED8</td><td>Sidebar main action</td></tr>
+<tr data-find="sidebar/sidebar-primary-foreground text-sidebar-primary-foreground --sidebar-primary-foreground text on active marker #ffffff #ffffff">
+<td><span class="swatch dark"><i style="background:var(--neutral-paper)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--neutral-paper)"></i></span></td>
+<td><button type="button" data-copy="text-sidebar-primary-foreground">text-sidebar-primary-foreground</button></td><td><button type="button" data-copy="var(--sidebar-primary-foreground)">--sidebar-primary-foreground</button></td>
+<td class="mono">#FFFFFF</td><td class="mono">#FFFFFF</td><td>Text on active marker</td></tr>
+<tr data-find="sidebar/sidebar-accent bg-sidebar-accent --sidebar-accent hover and active item #2a2d31 #261c80">
+<td><span class="swatch dark"><i style="background:var(--neutral-iron)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--brand-700)"></i></span></td>
+<td><button type="button" data-copy="bg-sidebar-accent">bg-sidebar-accent</button></td><td><button type="button" data-copy="var(--sidebar-accent)">--sidebar-accent</button></td>
+<td class="mono">#2A2D31</td><td class="mono">#261C80</td><td>Hover and active item</td></tr>
+<tr data-find="sidebar/sidebar-accent-foreground text-sidebar-accent-foreground --sidebar-accent-foreground text on active item #ffffff #ffffff">
+<td><span class="swatch dark"><i style="background:var(--neutral-paper)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--neutral-paper)"></i></span></td>
+<td><button type="button" data-copy="text-sidebar-accent-foreground">text-sidebar-accent-foreground</button></td><td><button type="button" data-copy="var(--sidebar-accent-foreground)">--sidebar-accent-foreground</button></td>
+<td class="mono">#FFFFFF</td><td class="mono">#FFFFFF</td><td>Text on active item</td></tr>
+<tr data-find="sidebar/sidebar-border border-sidebar-border --sidebar-border sidebar dividers #232529 #160f5c">
+<td><span class="swatch dark"><i style="background:var(--neutral-graphite)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--brand-800)"></i></span></td>
+<td><button type="button" data-copy="border-sidebar-border">border-sidebar-border</button></td><td><button type="button" data-copy="var(--sidebar-border)">--sidebar-border</button></td>
+<td class="mono">#232529</td><td class="mono">#160F5C</td><td>Sidebar dividers</td></tr>
+<tr data-find="sidebar/sidebar-ring ring-sidebar-ring --sidebar-ring active marker and focus ring #4c86f5 #4c86f5">
+<td><span class="swatch dark"><i style="background:var(--falcon-400)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--falcon-400)"></i></span></td>
+<td><button type="button" data-copy="ring-sidebar-ring">ring-sidebar-ring</button></td><td><button type="button" data-copy="var(--sidebar-ring)">--sidebar-ring</button></td>
+<td class="mono">#4C86F5</td><td class="mono">#4C86F5</td><td>Active marker and focus ring</td></tr>
+</tbody></table></div></section>
+<section><h2>Status</h2><div class="wrap"><table><thead><tr><th>Dark</th><th>Light</th><th>Class</th><th>CSS variable</th><th>Dark value</th><th>Light value</th><th>Use for</th></tr></thead><tbody>
+<tr data-find="status/status-online bg-status-online text-status-online --status-online online, healthy, done #22c55e #166b37">
+<td><span class="swatch dark"><i style="background:var(--green-500)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--green-ink)"></i></span></td>
+<td><button type="button" data-copy="bg-status-online">bg-status-online</button> <button type="button" data-copy="text-status-online">text-status-online</button></td><td><button type="button" data-copy="var(--status-online)">--status-online</button></td>
+<td class="mono">#22C55E</td><td class="mono">#166B37</td><td>Online, healthy, done</td></tr>
+<tr data-find="status/status-online-tint bg-status-online-tint --status-online-tint online, healthy, done (fill) rgba(34, 197, 94, 0.14) rgba(34, 197, 94, 0.14)">
+<td><span class="swatch dark"><i style="background:var(--alpha-green-500-14)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-green-500-14)"></i></span></td>
+<td><button type="button" data-copy="bg-status-online-tint">bg-status-online-tint</button></td><td><button type="button" data-copy="var(--status-online-tint)">--status-online-tint</button></td>
+<td class="mono">rgba(34, 197, 94, 0.14)</td><td class="mono">rgba(34, 197, 94, 0.14)</td><td>Online, healthy, done (fill)</td></tr>
+<tr data-find="status/status-online-border border-status-online-border --status-online-border online, healthy, done (border) rgba(34, 197, 94, 0.35) rgba(34, 197, 94, 0.35)">
+<td><span class="swatch dark"><i style="background:var(--alpha-green-500-35)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-green-500-35)"></i></span></td>
+<td><button type="button" data-copy="border-status-online-border">border-status-online-border</button></td><td><button type="button" data-copy="var(--status-online-border)">--status-online-border</button></td>
+<td class="mono">rgba(34, 197, 94, 0.35)</td><td class="mono">rgba(34, 197, 94, 0.35)</td><td>Online, healthy, done (border)</td></tr>
+<tr data-find="status/status-offline bg-status-offline text-status-offline --status-offline offline, failed #ef4444 #b91c1c">
+<td><span class="swatch dark"><i style="background:var(--red-500)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--red-700)"></i></span></td>
+<td><button type="button" data-copy="bg-status-offline">bg-status-offline</button> <button type="button" data-copy="text-status-offline">text-status-offline</button></td><td><button type="button" data-copy="var(--status-offline)">--status-offline</button></td>
+<td class="mono">#EF4444</td><td class="mono">#B91C1C</td><td>Offline, failed</td></tr>
+<tr data-find="status/status-offline-tint bg-status-offline-tint --status-offline-tint offline, failed (fill) rgba(239, 68, 68, 0.14) rgba(239, 68, 68, 0.14)">
+<td><span class="swatch dark"><i style="background:var(--alpha-red-500-14)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-red-500-14)"></i></span></td>
+<td><button type="button" data-copy="bg-status-offline-tint">bg-status-offline-tint</button></td><td><button type="button" data-copy="var(--status-offline-tint)">--status-offline-tint</button></td>
+<td class="mono">rgba(239, 68, 68, 0.14)</td><td class="mono">rgba(239, 68, 68, 0.14)</td><td>Offline, failed (fill)</td></tr>
+<tr data-find="status/status-offline-border border-status-offline-border --status-offline-border offline, failed (border) rgba(239, 68, 68, 0.35) rgba(239, 68, 68, 0.35)">
+<td><span class="swatch dark"><i style="background:var(--alpha-red-500-35)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-red-500-35)"></i></span></td>
+<td><button type="button" data-copy="border-status-offline-border">border-status-offline-border</button></td><td><button type="button" data-copy="var(--status-offline-border)">--status-offline-border</button></td>
+<td class="mono">rgba(239, 68, 68, 0.35)</td><td class="mono">rgba(239, 68, 68, 0.35)</td><td>Offline, failed (border)</td></tr>
+<tr data-find="status/status-stale bg-status-stale text-status-stale --status-stale stale, no recent data #94a3b8 #4f5d75">
+<td><span class="swatch dark"><i style="background:var(--slate-400)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--slate-ink)"></i></span></td>
+<td><button type="button" data-copy="bg-status-stale">bg-status-stale</button> <button type="button" data-copy="text-status-stale">text-status-stale</button></td><td><button type="button" data-copy="var(--status-stale)">--status-stale</button></td>
+<td class="mono">#94A3B8</td><td class="mono">#4F5D75</td><td>Stale, no recent data</td></tr>
+<tr data-find="status/status-stale-tint bg-status-stale-tint --status-stale-tint stale, no recent data (fill) rgba(148, 163, 184, 0.14) rgba(148, 163, 184, 0.14)">
+<td><span class="swatch dark"><i style="background:var(--alpha-slate-400-14)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-slate-400-14)"></i></span></td>
+<td><button type="button" data-copy="bg-status-stale-tint">bg-status-stale-tint</button></td><td><button type="button" data-copy="var(--status-stale-tint)">--status-stale-tint</button></td>
+<td class="mono">rgba(148, 163, 184, 0.14)</td><td class="mono">rgba(148, 163, 184, 0.14)</td><td>Stale, no recent data (fill)</td></tr>
+<tr data-find="status/status-stale-border border-status-stale-border --status-stale-border stale, no recent data (border) rgba(148, 163, 184, 0.35) rgba(148, 163, 184, 0.35)">
+<td><span class="swatch dark"><i style="background:var(--alpha-slate-400-35)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-slate-400-35)"></i></span></td>
+<td><button type="button" data-copy="border-status-stale-border">border-status-stale-border</button></td><td><button type="button" data-copy="var(--status-stale-border)">--status-stale-border</button></td>
+<td class="mono">rgba(148, 163, 184, 0.35)</td><td class="mono">rgba(148, 163, 184, 0.35)</td><td>Stale, no recent data (border)</td></tr>
+<tr data-find="status/status-warning bg-status-warning text-status-warning --status-warning needs attention #f5b301 #854d0e">
+<td><span class="swatch dark"><i style="background:var(--amber-signal)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--yellow-800)"></i></span></td>
+<td><button type="button" data-copy="bg-status-warning">bg-status-warning</button> <button type="button" data-copy="text-status-warning">text-status-warning</button></td><td><button type="button" data-copy="var(--status-warning)">--status-warning</button></td>
+<td class="mono">#F5B301</td><td class="mono">#854D0E</td><td>Needs attention</td></tr>
+<tr data-find="status/status-warning-tint bg-status-warning-tint --status-warning-tint needs attention (fill) rgba(245, 179, 1, 0.14) rgba(245, 179, 1, 0.14)">
+<td><span class="swatch dark"><i style="background:var(--alpha-amber-signal-14)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-amber-signal-14)"></i></span></td>
+<td><button type="button" data-copy="bg-status-warning-tint">bg-status-warning-tint</button></td><td><button type="button" data-copy="var(--status-warning-tint)">--status-warning-tint</button></td>
+<td class="mono">rgba(245, 179, 1, 0.14)</td><td class="mono">rgba(245, 179, 1, 0.14)</td><td>Needs attention (fill)</td></tr>
+<tr data-find="status/status-warning-border border-status-warning-border --status-warning-border needs attention (border) rgba(245, 179, 1, 0.35) rgba(245, 179, 1, 0.35)">
+<td><span class="swatch dark"><i style="background:var(--alpha-amber-signal-35)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-amber-signal-35)"></i></span></td>
+<td><button type="button" data-copy="border-status-warning-border">border-status-warning-border</button></td><td><button type="button" data-copy="var(--status-warning-border)">--status-warning-border</button></td>
+<td class="mono">rgba(245, 179, 1, 0.35)</td><td class="mono">rgba(245, 179, 1, 0.35)</td><td>Needs attention (border)</td></tr>
+<tr data-find="status/status-info bg-status-info text-status-info --status-info information, in progress #38bdf8 #0369a1">
+<td><span class="swatch dark"><i style="background:var(--sky-400)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--sky-700)"></i></span></td>
+<td><button type="button" data-copy="bg-status-info">bg-status-info</button> <button type="button" data-copy="text-status-info">text-status-info</button></td><td><button type="button" data-copy="var(--status-info)">--status-info</button></td>
+<td class="mono">#38BDF8</td><td class="mono">#0369A1</td><td>Information, in progress</td></tr>
+<tr data-find="status/status-info-tint bg-status-info-tint --status-info-tint information, in progress (fill) rgba(56, 189, 248, 0.14) rgba(56, 189, 248, 0.14)">
+<td><span class="swatch dark"><i style="background:var(--alpha-sky-400-14)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-sky-400-14)"></i></span></td>
+<td><button type="button" data-copy="bg-status-info-tint">bg-status-info-tint</button></td><td><button type="button" data-copy="var(--status-info-tint)">--status-info-tint</button></td>
+<td class="mono">rgba(56, 189, 248, 0.14)</td><td class="mono">rgba(56, 189, 248, 0.14)</td><td>Information, in progress (fill)</td></tr>
+<tr data-find="status/status-info-border border-status-info-border --status-info-border information, in progress (border) rgba(56, 189, 248, 0.35) rgba(56, 189, 248, 0.35)">
+<td><span class="swatch dark"><i style="background:var(--alpha-sky-400-35)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-sky-400-35)"></i></span></td>
+<td><button type="button" data-copy="border-status-info-border">border-status-info-border</button></td><td><button type="button" data-copy="var(--status-info-border)">--status-info-border</button></td>
+<td class="mono">rgba(56, 189, 248, 0.35)</td><td class="mono">rgba(56, 189, 248, 0.35)</td><td>Information, in progress (border)</td></tr>
+</tbody></table></div></section>
+<section><h2>Severity</h2><div class="wrap"><table><thead><tr><th>Dark</th><th>Light</th><th>Class</th><th>CSS variable</th><th>Dark value</th><th>Light value</th><th>Use for</th></tr></thead><tbody>
+<tr data-find="severity/severity-critical bg-severity-critical text-severity-critical --severity-critical critical risk #ef4444 #b91c1c">
+<td><span class="swatch dark"><i style="background:var(--red-500)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--red-700)"></i></span></td>
+<td><button type="button" data-copy="bg-severity-critical">bg-severity-critical</button> <button type="button" data-copy="text-severity-critical">text-severity-critical</button></td><td><button type="button" data-copy="var(--severity-critical)">--severity-critical</button></td>
+<td class="mono">#EF4444</td><td class="mono">#B91C1C</td><td>Critical risk</td></tr>
+<tr data-find="severity/severity-critical-tint bg-severity-critical-tint --severity-critical-tint critical risk (fill) rgba(239, 68, 68, 0.14) rgba(239, 68, 68, 0.14)">
+<td><span class="swatch dark"><i style="background:var(--alpha-red-500-14)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-red-500-14)"></i></span></td>
+<td><button type="button" data-copy="bg-severity-critical-tint">bg-severity-critical-tint</button></td><td><button type="button" data-copy="var(--severity-critical-tint)">--severity-critical-tint</button></td>
+<td class="mono">rgba(239, 68, 68, 0.14)</td><td class="mono">rgba(239, 68, 68, 0.14)</td><td>Critical risk (fill)</td></tr>
+<tr data-find="severity/severity-high bg-severity-high text-severity-high --severity-high high risk #f97316 #a8380a">
+<td><span class="swatch dark"><i style="background:var(--orange-500)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--orange-ink)"></i></span></td>
+<td><button type="button" data-copy="bg-severity-high">bg-severity-high</button> <button type="button" data-copy="text-severity-high">text-severity-high</button></td><td><button type="button" data-copy="var(--severity-high)">--severity-high</button></td>
+<td class="mono">#F97316</td><td class="mono">#A8380A</td><td>High risk</td></tr>
+<tr data-find="severity/severity-high-tint bg-severity-high-tint --severity-high-tint high risk (fill) rgba(249, 115, 22, 0.14) rgba(249, 115, 22, 0.14)">
+<td><span class="swatch dark"><i style="background:var(--alpha-orange-500-14)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-orange-500-14)"></i></span></td>
+<td><button type="button" data-copy="bg-severity-high-tint">bg-severity-high-tint</button></td><td><button type="button" data-copy="var(--severity-high-tint)">--severity-high-tint</button></td>
+<td class="mono">rgba(249, 115, 22, 0.14)</td><td class="mono">rgba(249, 115, 22, 0.14)</td><td>High risk (fill)</td></tr>
+<tr data-find="severity/severity-medium bg-severity-medium text-severity-medium --severity-medium medium risk #f5b301 #854d0e">
+<td><span class="swatch dark"><i style="background:var(--amber-signal)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--yellow-800)"></i></span></td>
+<td><button type="button" data-copy="bg-severity-medium">bg-severity-medium</button> <button type="button" data-copy="text-severity-medium">text-severity-medium</button></td><td><button type="button" data-copy="var(--severity-medium)">--severity-medium</button></td>
+<td class="mono">#F5B301</td><td class="mono">#854D0E</td><td>Medium risk</td></tr>
+<tr data-find="severity/severity-medium-tint bg-severity-medium-tint --severity-medium-tint medium risk (fill) rgba(245, 179, 1, 0.14) rgba(245, 179, 1, 0.14)">
+<td><span class="swatch dark"><i style="background:var(--alpha-amber-signal-14)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-amber-signal-14)"></i></span></td>
+<td><button type="button" data-copy="bg-severity-medium-tint">bg-severity-medium-tint</button></td><td><button type="button" data-copy="var(--severity-medium-tint)">--severity-medium-tint</button></td>
+<td class="mono">rgba(245, 179, 1, 0.14)</td><td class="mono">rgba(245, 179, 1, 0.14)</td><td>Medium risk (fill)</td></tr>
+<tr data-find="severity/severity-low bg-severity-low text-severity-low --severity-low low risk #38bdf8 #0369a1">
+<td><span class="swatch dark"><i style="background:var(--sky-400)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--sky-700)"></i></span></td>
+<td><button type="button" data-copy="bg-severity-low">bg-severity-low</button> <button type="button" data-copy="text-severity-low">text-severity-low</button></td><td><button type="button" data-copy="var(--severity-low)">--severity-low</button></td>
+<td class="mono">#38BDF8</td><td class="mono">#0369A1</td><td>Low risk</td></tr>
+<tr data-find="severity/severity-low-tint bg-severity-low-tint --severity-low-tint low risk (fill) rgba(56, 189, 248, 0.14) rgba(56, 189, 248, 0.14)">
+<td><span class="swatch dark"><i style="background:var(--alpha-sky-400-14)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-sky-400-14)"></i></span></td>
+<td><button type="button" data-copy="bg-severity-low-tint">bg-severity-low-tint</button></td><td><button type="button" data-copy="var(--severity-low-tint)">--severity-low-tint</button></td>
+<td class="mono">rgba(56, 189, 248, 0.14)</td><td class="mono">rgba(56, 189, 248, 0.14)</td><td>Low risk (fill)</td></tr>
+</tbody></table></div></section>
+<section><h2>Category</h2><div class="wrap"><table><thead><tr><th>Dark</th><th>Light</th><th>Class</th><th>CSS variable</th><th>Dark value</th><th>Light value</th><th>Use for</th></tr></thead><tbody>
+<tr data-find="category/category-purple bg-category-purple text-category-purple --category-purple asset category purple #c084fc #7e22ce">
+<td><span class="swatch dark"><i style="background:var(--purple-400)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--purple-700)"></i></span></td>
+<td><button type="button" data-copy="bg-category-purple">bg-category-purple</button> <button type="button" data-copy="text-category-purple">text-category-purple</button></td><td><button type="button" data-copy="var(--category-purple)">--category-purple</button></td>
+<td class="mono">#C084FC</td><td class="mono">#7E22CE</td><td>Asset category purple</td></tr>
+<tr data-find="category/category-blue bg-category-blue text-category-blue --category-blue asset category blue #60a5fa #1d4ed8">
+<td><span class="swatch dark"><i style="background:var(--blue-400)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--falcon-700)"></i></span></td>
+<td><button type="button" data-copy="bg-category-blue">bg-category-blue</button> <button type="button" data-copy="text-category-blue">text-category-blue</button></td><td><button type="button" data-copy="var(--category-blue)">--category-blue</button></td>
+<td class="mono">#60A5FA</td><td class="mono">#1D4ED8</td><td>Asset category blue</td></tr>
+<tr data-find="category/category-teal bg-category-teal text-category-teal --category-teal asset category teal #2dd4bf #0e665f">
+<td><span class="swatch dark"><i style="background:var(--teal-400)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--teal-ink)"></i></span></td>
+<td><button type="button" data-copy="bg-category-teal">bg-category-teal</button> <button type="button" data-copy="text-category-teal">text-category-teal</button></td><td><button type="button" data-copy="var(--category-teal)">--category-teal</button></td>
+<td class="mono">#2DD4BF</td><td class="mono">#0E665F</td><td>Asset category teal</td></tr>
+<tr data-find="category/category-aqua bg-category-aqua text-category-aqua --category-aqua asset category aqua #22d3ee #0c627b">
+<td><span class="swatch dark"><i style="background:var(--cyan-400)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--cyan-ink)"></i></span></td>
+<td><button type="button" data-copy="bg-category-aqua">bg-category-aqua</button> <button type="button" data-copy="text-category-aqua">text-category-aqua</button></td><td><button type="button" data-copy="var(--category-aqua)">--category-aqua</button></td>
+<td class="mono">#22D3EE</td><td class="mono">#0C627B</td><td>Asset category aqua</td></tr>
+<tr data-find="category/category-orange bg-category-orange text-category-orange --category-orange asset category orange #fb923c #a8380a">
+<td><span class="swatch dark"><i style="background:var(--orange-400)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--orange-ink)"></i></span></td>
+<td><button type="button" data-copy="bg-category-orange">bg-category-orange</button> <button type="button" data-copy="text-category-orange">text-category-orange</button></td><td><button type="button" data-copy="var(--category-orange)">--category-orange</button></td>
+<td class="mono">#FB923C</td><td class="mono">#A8380A</td><td>Asset category orange</td></tr>
+<tr data-find="category/category-amber bg-category-amber text-category-amber --category-amber asset category amber #facc15 #854d0e">
+<td><span class="swatch dark"><i style="background:var(--yellow-400)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--yellow-800)"></i></span></td>
+<td><button type="button" data-copy="bg-category-amber">bg-category-amber</button> <button type="button" data-copy="text-category-amber">text-category-amber</button></td><td><button type="button" data-copy="var(--category-amber)">--category-amber</button></td>
+<td class="mono">#FACC15</td><td class="mono">#854D0E</td><td>Asset category amber</td></tr>
+<tr data-find="category/category-slate bg-category-slate text-category-slate --category-slate asset category slate #94a3b8 #475569">
+<td><span class="swatch dark"><i style="background:var(--slate-400)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--slate-600)"></i></span></td>
+<td><button type="button" data-copy="bg-category-slate">bg-category-slate</button> <button type="button" data-copy="text-category-slate">text-category-slate</button></td><td><button type="button" data-copy="var(--category-slate)">--category-slate</button></td>
+<td class="mono">#94A3B8</td><td class="mono">#475569</td><td>Asset category slate</td></tr>
+<tr data-find="category/category-green bg-category-green text-category-green --category-green asset category green #84cc16 #3f660c">
+<td><span class="swatch dark"><i style="background:var(--lime-500)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--lime-ink)"></i></span></td>
+<td><button type="button" data-copy="bg-category-green">bg-category-green</button> <button type="button" data-copy="text-category-green">text-category-green</button></td><td><button type="button" data-copy="var(--category-green)">--category-green</button></td>
+<td class="mono">#84CC16</td><td class="mono">#3F660C</td><td>Asset category green</td></tr>
+<tr data-find="category/category-red bg-category-red text-category-red --category-red asset category red #f87171 #b91c1c">
+<td><span class="swatch dark"><i style="background:var(--red-400)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--red-700)"></i></span></td>
+<td><button type="button" data-copy="bg-category-red">bg-category-red</button> <button type="button" data-copy="text-category-red">text-category-red</button></td><td><button type="button" data-copy="var(--category-red)">--category-red</button></td>
+<td class="mono">#F87171</td><td class="mono">#B91C1C</td><td>Asset category red</td></tr>
+</tbody></table></div></section>
+<section><h2>Elevation</h2><div class="wrap"><table><thead><tr><th>Dark</th><th>Light</th><th>Class</th><th>CSS variable</th><th>Dark value</th><th>Light value</th><th>Use for</th></tr></thead><tbody>
+<tr data-find="elevation/shadow-xs shadow-xs --shadow_xs card shadow rgba(0, 0, 0, 0.125) rgba(16, 24, 40, 0.05)">
+<td><span class="swatch dark"><i style="background:var(--alpha-black-12)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-shadow-5)"></i></span></td>
+<td><button type="button" data-copy="shadow-xs">shadow-xs</button></td><td><button type="button" data-copy="var(--shadow_xs)">--shadow_xs</button></td>
+<td class="mono">rgba(0, 0, 0, 0.125)</td><td class="mono">rgba(16, 24, 40, 0.05)</td><td>Card shadow</td></tr>
+<tr data-find="elevation/shadow-overlay shadow-overlay --overlay-shadow dialog and menu shadow rgba(0, 0, 0, 0.5) rgba(15, 23, 42, 0.08)">
+<td><span class="swatch dark"><i style="background:var(--alpha-black-50)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-cool-950-8)"></i></span></td>
+<td><button type="button" data-copy="shadow-overlay">shadow-overlay</button></td><td><button type="button" data-copy="var(--overlay-shadow)">--overlay-shadow</button></td>
+<td class="mono">rgba(0, 0, 0, 0.5)</td><td class="mono">rgba(15, 23, 42, 0.08)</td><td>Dialog and menu shadow</td></tr>
+<tr data-find="elevation/shadow-overlay-contact shadow-overlay --overlay-shadow second layer, light only rgba(0, 0, 0, 0) rgba(15, 23, 42, 0.04)">
+<td><span class="swatch dark"><i style="background:var(--alpha-black-0)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-cool-950-4)"></i></span></td>
+<td><button type="button" data-copy="shadow-overlay">shadow-overlay</button></td><td><button type="button" data-copy="var(--overlay-shadow)">--overlay-shadow</button></td>
+<td class="mono">rgba(0, 0, 0, 0)</td><td class="mono">rgba(15, 23, 42, 0.04)</td><td>Second layer, light only</td></tr>
+<tr data-find="elevation/pin-shadow var(--pin-shadow) --pin-shadow beside pinned table columns rgba(0, 0, 0, 0.55) rgba(15, 23, 42, 0.12)">
+<td><span class="swatch dark"><i style="background:var(--alpha-black-55)"></i></span></td><td><span class="swatch theme_light"><i style="background:var(--alpha-cool-950-12)"></i></span></td>
+<td><button type="button" data-copy="var(--pin-shadow)">var(--pin-shadow)</button></td><td><button type="button" data-copy="var(--pin-shadow)">--pin-shadow</button></td>
+<td class="mono">rgba(0, 0, 0, 0.55)</td><td class="mono">rgba(15, 23, 42, 0.12)</td><td>Beside pinned table columns</td></tr>
+</tbody></table></div></section>
+</main>
+<script>
+const status = document.getElementById('status');
+document.getElementById('theme').addEventListener('click', (event) => {
+  const dark = document.documentElement.classList.toggle('dark');
+  event.currentTarget.textContent = dark ? 'Switch to light' : 'Switch to dark';
+});
+document.getElementById('find').addEventListener('input', (event) => {
+  const query = event.target.value.trim().toLowerCase();
+  let count = 0;
+  for (const section of document.querySelectorAll('section')) {
+    let shown = 0;
+    for (const row of section.querySelectorAll('tbody tr')) { row.hidden = !row.dataset.find.includes(query); if (!row.hidden) shown += 1; }
+    section.hidden = shown === 0;
+    count += shown;
+  }
+  status.textContent = query ? count + (count === 1 ? ' token' : ' tokens') : '';
+});
+document.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-copy]');
+  if (!button) return;
+  try { await navigator.clipboard.writeText(button.dataset.copy); status.textContent = 'Copied ' + button.dataset.copy; }
+  catch { getSelection().selectAllChildren(button); status.textContent = 'Press Ctrl or Cmd + C to copy'; }
+});
+</script>
+</body>
+</html>

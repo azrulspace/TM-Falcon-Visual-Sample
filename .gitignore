@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Built by npm run design:handoff
+docs/design-system/falcon-design-tokens.zip

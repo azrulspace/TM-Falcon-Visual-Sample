@@ -1,6 +1,6 @@
 /**
  * Storage for the single tags JSON document.
- * The drivers come from lib/jsonStorage: localStorage under falcon.tags.v1 with the storage
+ * The drivers come from lib/jsonStorage: localStorage under falcon.tags.v2 with the storage
  * event for cross tab sync, and memory drivers for tests and connection checks.
  */
 import { TAG_MESSAGES, TAGS_SCHEMA_VERSION, TAGS_STORAGE_KEY } from './config.ts';

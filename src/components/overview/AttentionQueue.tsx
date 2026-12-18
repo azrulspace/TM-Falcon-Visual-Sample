@@ -239,16 +239,16 @@ export const AttentionQueue: React.FC<AttentionQueueProps> = ({
         {/* Full-width Tabs Row (D1) */}
         <Tabs value={tab} onValueChange={(val: any) => setTab(val)} className="w-full">
           <TabsList className="h-7 w-full p-0.5 bg-muted/60 border border-border grid grid-cols-4 rounded-md">
-            <TabsTrigger value="All" className="text-xs h-6 px-1 data-[state=active]:bg-card font-medium">
+            <TabsTrigger value="All" className="text-xs h-6 px-1 data-[state=active]:bg-segment-active font-medium">
               All ({enrichedItems.length})
             </TabsTrigger>
-            <TabsTrigger value="EVENT" className="text-xs h-6 px-1 data-[state=active]:bg-card font-medium">
+            <TabsTrigger value="EVENT" className="text-xs h-6 px-1 data-[state=active]:bg-segment-active font-medium">
               Events ({enrichedItems.filter((i) => i.kind === 'EVENT').length})
             </TabsTrigger>
-            <TabsTrigger value="DEVICE" className="text-xs h-6 px-1 data-[state=active]:bg-card font-medium">
+            <TabsTrigger value="DEVICE" className="text-xs h-6 px-1 data-[state=active]:bg-segment-active font-medium">
               Devices ({enrichedItems.filter((i) => i.kind === 'DEVICE').length})
             </TabsTrigger>
-            <TabsTrigger value="CASE" className="text-xs h-6 px-1 data-[state=active]:bg-card font-medium">
+            <TabsTrigger value="CASE" className="text-xs h-6 px-1 data-[state=active]:bg-segment-active font-medium">
               Cases ({enrichedItems.filter((i) => i.kind === 'CASE').length})
             </TabsTrigger>
           </TabsList>

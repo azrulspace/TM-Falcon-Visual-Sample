@@ -225,12 +225,21 @@ function siteCableDrafts(prefix: string, siteId: string, total: number): CableDr
   return drafts;
 }
 
+/**
+ * The two distribution cables of Teluk Panglima Garang that carry rollers, with the code, source id
+ * and length staging shows. Both run along Jalan Manggis and pass camera DEV-001.
+ */
+const JALAN_MANGGIS_CABLES: ReadonlyArray<{ replaces: string; code: string; sourceId: string; lengthM: number | null; path: Array<[number, number]> }> = [
+  { replaces: 'TPG_C016A_FD1', code: 'FD1', sourceId: '832475001', lengthM: 135.6, path: [[101.468205, 2.923637], [101.469425, 2.923622]] },
+  { replaces: 'TPG_C016A_FD4', code: 'FD4', sourceId: '832475015', lengthM: null, path: [[101.4656, 2.92366], [101.46714, 2.92364], [101.468205, 2.923641], [101.469, 2.92363]] },
+];
+
 export function generateCables(): Cable[] {
   const random = seededRandom(796423616);
   const drafts = SEED_TOTALS.sites.flatMap((site) => siteCableDrafts(site.prefix, site.siteId, site.cables));
   const pool = statePool(SEED_TOTALS.cableStates, drafts.filter((draft) => !draft.staging).length, random);
   let next = 0;
-  return drafts.map((draft, index) => ({
+  const cables = drafts.map((draft, index): Cable => ({
     id: seededId('cable', index + 1),
     code: draft.code,
     name: draft.code,
@@ -246,32 +255,65 @@ export function generateCables(): Cable[] {
     lengthM: draft.lengthM,
     homeSiteId: draft.siteId,
   }));
+  for (const { replaces, ...known } of JALAN_MANGGIS_CABLES) {
+    const index = cables.findIndex((cable) => cable.code === replaces);
+    // The feature state moves to another cable, so the totals per state stay as staging has them.
+    const inService = cables.findIndex((cable, at) => at > index && cable.siteId === DEFAULT_SITE_ID && cable.featureStateCode === 'ASB');
+    if (cables[index].featureStateCode !== 'ASB') cables[inService] = { ...cables[inService], featureStateCode: cables[index].featureStateCode };
+    cables[index] = { ...cables[index], ...known, name: known.code, className: null, featureStateCode: 'ASB' };
+  }
+  return cables;
 }
 
 /** Roller codes keep the staging form: the category code, a hyphen and four digits. */
 export const protectionCode = (typeCode: string, number: number) => `${typeCode}-${pad(number, 4)}`;
 
-/** The two rollers staging lists, placed on their distribution spans. */
+/** Where the rollers of staging stand: at camera DEV-001, and further along Jalan Manggis. */
+const AT_CAMERA = { lat: 2.923637, lng: 101.468205 };
+/** A little north of the camera, so rollers at one place keep the order staging lists them in. */
+const beside = (metres: number) => ({ ...AT_CAMERA, lat: AT_CAMERA.lat + metres / 110_574 });
+
+/**
+ * The five rollers staging lists, then the two older test rollers of Bukit Raja, which staging does
+ * not list any more. They stay as deleted records, so their codes are never used again.
+ */
 export function seedProtections(cables: Cable[], pointOn: (cable: Cable) => { lat: number; lng: number }): PassiveProtection[] {
-  const span = (code: string) => cables.find((cable) => cable.code === code)!;
-  const roller = (number: string, cableCode: string, installedAt: string, note: string): PassiveProtection => {
-    const cable = span(cableCode);
+  const roller = (
+    number: number,
+    cableCode: string,
+    lengthM: number,
+    installedAt: string,
+    note: string,
+    more: Partial<Pick<PassiveProtection, 'lat' | 'lng' | 'addedAt' | 'updatedAt' | 'deleted'>>,
+  ): PassiveProtection => {
+    const cable = cables.find((item) => item.code === cableCode)!;
     return {
-      id: seededId('protection', Number(number)),
-      code: protectionCode('ROL', Number(number)),
+      id: seededId('protection', number),
+      code: protectionCode('ROL', number),
       typeCode: 'ROL',
       siteId: cable.siteId,
       cableId: cable.id,
       spanLabel: cable.spanLabel!,
-      lengthM: 1,
+      lengthM,
       installedAt,
       ...pointOn(cable),
       note,
-      updatedAt: SEED_UPDATED_AT,
+      addedAt: more.addedAt ?? SEED_UPDATED_AT,
+      addedBy: 'Admin',
+      updatedAt: more.updatedAt ?? more.addedAt ?? SEED_UPDATED_AT,
       deleted: false,
+      ...more,
     };
   };
-  return [roller('0002', 'BRA_C001A_FD6', '2026-11-19', 'Test'), roller('0003', 'BRA_C001A_FD2', '2026-11-13', '')];
+  return [
+    roller(4, 'FD1', 1.5, '2026-11-30', 'Testing BAC', { lat: 2.923624, lng: 101.46928, addedAt: '2026-12-01T09:23:00+08:00', updatedAt: '2026-12-08T08:36:00+08:00' }),
+    roller(5, 'FD4', 20, '2026-12-08', 'New Roller installed', { ...beside(0.2), addedAt: '2026-12-08T14:26:00+08:00' }),
+    roller(6, 'FD4', 3, '2026-12-14', '', { ...AT_CAMERA, addedAt: '2026-12-14T15:38:00+08:00' }),
+    roller(7, 'FD4', 2, '2026-12-15', '', { lat: 2.923642, lng: 101.46702, addedAt: '2026-12-15T10:12:00+08:00' }),
+    roller(8, 'FD4', 3, '2026-12-15', '', { ...beside(0.4), addedAt: '2026-12-15T15:20:00+08:00' }),
+    roller(2, 'BRA_C001A_FD6', 1, '2026-11-19', 'Test', { deleted: true }),
+    roller(3, 'BRA_C001A_FD2', 1, '2026-11-13', '', { deleted: true }),
+  ];
 }
 
 /** The ten past imports staging lists, newest first. */

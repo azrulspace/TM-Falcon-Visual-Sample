@@ -10,6 +10,8 @@ export interface PriorityBadgeProps {
   className?: string;
   size?: 'sm' | 'default';
   showIcon?: boolean;
+  /** Replaces the level name, for example "Low priority". */
+  label?: string;
 }
 
 export const PriorityBadge: React.FC<PriorityBadgeProps> = ({
@@ -18,6 +20,7 @@ export const PriorityBadge: React.FC<PriorityBadgeProps> = ({
   className,
   size = 'default',
   showIcon = true,
+  label: labelOverride,
 }) => {
   const norm = (priority || severity || '').toLowerCase().trim();
 
@@ -53,7 +56,7 @@ export const PriorityBadge: React.FC<PriorityBadgeProps> = ({
       )}
     >
       {showIcon && <Icon className={size === 'sm' ? 'size-2.5 shrink-0' : 'size-3 shrink-0'} />}
-      <span>{label}</span>
+      <span>{labelOverride ?? label}</span>
     </span>
   );
 };

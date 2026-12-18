@@ -345,7 +345,7 @@ export const CABLE_TYPE_META: Record<CableTypeCode, CableSymbolMeta> = {
 };
 
 export const NEUTRAL_CLUSTER_COLORS = {
-  fillDark: '#161718',
+  fillDark: '#1c1d20',
   strokeDark: '#d0d6e0',
   textDark: '#ffffff',
   fillLight: '#ffffff',

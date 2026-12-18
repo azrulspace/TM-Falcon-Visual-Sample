@@ -64,7 +64,7 @@ export const DeviceEventsTab: React.FC<DeviceEventsTabProps> = ({ device }) => {
               aria-label="Filter device events by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-7 rounded-md border border-border bg-card px-2 text-xs text-foreground"
+              className="h-7 rounded-md border border-input bg-card px-2 text-xs text-foreground"
             >
               <option value="ALL">All statuses</option>
               <option value="New">New</option>
@@ -82,7 +82,7 @@ export const DeviceEventsTab: React.FC<DeviceEventsTabProps> = ({ device }) => {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search event ID, rule..."
-                className="w-full h-7 rounded-md border border-border bg-background pl-8 pr-6 text-xs"
+                className="w-full h-7 rounded-md border border-input bg-background pl-8 pr-6 text-xs"
               />
               {search && (
                 <button

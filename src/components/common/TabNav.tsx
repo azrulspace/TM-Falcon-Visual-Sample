@@ -58,7 +58,7 @@ export function TabNav<K extends string>({ label, tabs, activeKey }: { label: st
               className={cn(
                 'flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
                 isTablet ? 'px-4 py-3 text-sm min-h-[44px]' : 'px-3.5 py-2.5 text-xs font-medium',
-                isActive ? 'border-primary text-primary font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
+                isActive ? 'border-ring text-primary font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
               )}
             >
               {tab.icon}

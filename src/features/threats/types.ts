@@ -9,8 +9,8 @@ export type ThreatPageId =
   | 'live'
   | 'events'
   | 'history'
-  | 'behaviour'
   | 'hotspots'
+  | 'predictive'
   | 'inventory'
   | 'installations'
   | 'cables'
@@ -19,8 +19,7 @@ export type ThreatPageId =
   | 'methods'
   | 'requests'
   | 'schedule'
-  | 'workflow'
-  | 'actions';
+  | 'workflow';
 
 /** Functions a role can hold per threat (permissions by threat and by function). */
 export type ThreatFunction =
@@ -29,7 +28,7 @@ export type ThreatFunction =
   | 'analytics.view'
   | 'deterrent.view'
   | 'deterrent.manage'
-  /** Record a roller inspection or a crossing observation. */
+  /** Request a roller inspection or record a crossing observation. */
   | 'deterrent.observe'
   | 'preventive.view'
   | 'preventive.request'

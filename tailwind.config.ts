@@ -1,4 +1,15 @@
 import type { Config } from 'tailwindcss'
+import plugin from 'tailwindcss/plugin'
+
+/**
+ * Type scale, the same list as the Figma text styles: `type-16` is "Body 1/16". Size and unitless
+ * line height only, so weight and family stay with font-* classes. These are not `text-16`, because
+ * cn() reads that as a text colour and drops the real one.
+ */
+const typeScale: Record<number, number> = {
+  64: 1.2, 56: 1.2, 48: 1.25, 40: 1.25, 32: 1.3, 28: 1.35, 24: 1.35,
+  20: 1.4, 18: 1.45, 16: 1.5, 14: 1.45, 12: 1.35, 10: 1.3, 8: 1.25,
+}
 
 /** Palette shades whose text colour follows the theme. The values live in src/styles/palette.css. */
 const inkShades: Record<string, number[]> = {
@@ -55,8 +66,11 @@ const config: Config = {
           void: 'var(--neutral-void)',
           carbon: 'var(--neutral-carbon)',
           obsidian: 'var(--neutral-obsidian)',
+          onyx: 'var(--neutral-onyx)',
           graphite: 'var(--neutral-graphite)',
+          iron: 'var(--neutral-iron)',
           smoke: 'var(--neutral-smoke)',
+          steel: 'var(--neutral-steel)',
           ash: 'var(--neutral-ash)',
           fog: 'var(--neutral-fog)',
           mist: 'var(--neutral-mist)',
@@ -91,6 +105,19 @@ const config: Config = {
           DEFAULT: 'var(--destructive)',
           foreground: 'var(--destructive-foreground)',
         },
+        category: {
+          purple: 'var(--category-purple)',
+          blue: 'var(--category-blue)',
+          teal: 'var(--category-teal)',
+          aqua: 'var(--category-aqua)',
+          orange: 'var(--category-orange)',
+          amber: 'var(--category-amber)',
+          slate: 'var(--category-slate)',
+          green: 'var(--category-green)',
+          red: 'var(--category-red)',
+        },
+        'icon-default': 'var(--icon-default)',
+        'icon-inactive': 'var(--icon-inactive)',
         border: 'var(--border)',
         input: 'var(--input)',
         ring: 'var(--ring)',
@@ -105,6 +132,7 @@ const config: Config = {
           ring: 'var(--sidebar-ring)',
         },
         status: {
+          success: 'var(--status-online)',
           online: 'var(--status-online)',
           'online-tint': 'var(--status-online-tint)',
           'online-border': 'var(--status-online-border)',
@@ -133,8 +161,8 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["'Inter Variable'", "-apple-system", "BlinkMacSystemFont", "'Segoe UI'", "Roboto", "sans-serif"],
-        mono: ["'JetBrains Mono'", "'Geist Mono'", "ui-monospace", "SFMono-Regular", "Menlo", "Monaco", "Consolas", "monospace"],
+        sans: ["'Inter'", "-apple-system", "BlinkMacSystemFont", "'Segoe UI'", "Roboto", "sans-serif"],
+        mono: ["'Geist Mono'", "ui-monospace", "SFMono-Regular", "Menlo", "Monaco", "Consolas", "monospace"],
       },
       backgroundColor: {
         'brand-primary': 'var(--bg_brand_primary)',
@@ -160,6 +188,7 @@ const config: Config = {
         popover: 'var(--popover)',
         muted: 'var(--muted)',
         accent: 'var(--accent)',
+        'segment-active': 'var(--segment-active)',
         destructive: 'var(--destructive)',
         canvas: 'var(--canvas)',
         'surface-1': 'var(--surface-1)',
@@ -169,6 +198,7 @@ const config: Config = {
         'sidebar': 'var(--sidebar)',
         'sidebar-hover': 'var(--sidebar-accent)',
         'sidebar-active': 'var(--sidebar-accent)',
+        'sidebar-ring': 'var(--sidebar-ring)',
         'auth-panel': 'var(--bg_auth_panel)',
         'neutral-solid': 'var(--bg_neutral_solid)',
         'selected': 'var(--bg_selected)',
@@ -177,7 +207,7 @@ const config: Config = {
         ...themedInk,
         'brand': 'var(--text_brand)',
         'brand-secondary': 'var(--text_brand_secondary)',
-        'disabled': 'var(--text_disabled)',
+        'disabled': 'var(--disabled)',
         'error': 'var(--text_error)',
         'info': 'var(--text_info)',
         'placeholder': 'var(--placeholder)',
@@ -199,8 +229,8 @@ const config: Config = {
         'sidebar': 'var(--sidebar-foreground)',
         'sidebar-muted': 'var(--sidebar-foreground)',
         'sidebar-label': 'var(--sidebar-foreground)',
-        'sidebar-active': 'var(--sidebar-foreground)',
-        'link': 'var(--text_link)',
+        'sidebar-active': 'var(--sidebar-accent-foreground)',
+        'link': 'var(--link)',
         'link-hover': 'var(--text_link_hover)',
         'icon-brand': 'var(--icon_brand)',
       },
@@ -245,6 +275,17 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    plugin(({ addUtilities }) => {
+      addUtilities(
+        Object.fromEntries(
+          Object.entries(typeScale).map(([size, lineHeight]) => [
+            `.type-${size}`,
+            { fontSize: `${Number(size) / 16}rem`, lineHeight: String(lineHeight) },
+          ]),
+        ),
+      )
+    }),
+  ],
 }
 export default config

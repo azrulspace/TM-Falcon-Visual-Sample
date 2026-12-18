@@ -90,11 +90,9 @@ export function nextEventSeq(events: Pick<FalconEvent, 'id'>[]): number {
   return events.reduce((max, event) => Math.max(max, Number(event.id.replace(/\D/g, '')) || 0), 0) + 1;
 }
 
-/** The activity text of the inbox: the first sentence of the description, or a fixed label. */
+/** The activity text of the inbox: the first 100 characters of the description, or a fixed label. */
 export function manualActivityText(description: string): string {
-  const first = description.trim().split(/(?<=[.!?])\s/)[0] ?? '';
-  if (!first) return MANUAL_EVENT_CFG.detectionLabel;
-  return first.length > MANUAL_EVENT_CFG.typeMaxLength ? `${first.slice(0, MANUAL_EVENT_CFG.typeMaxLength - 3)}...` : first;
+  return description.trim().slice(0, MANUAL_EVENT_CFG.typeMaxLength).trim() || MANUAL_EVENT_CFG.detectionLabel;
 }
 
 /**

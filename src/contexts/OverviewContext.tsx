@@ -8,7 +8,8 @@ import {
   parseSelectionFromUrl,
 } from '@/lib/selection';
 import type { LayerVisibility } from '@/components/overview/LayerRail';
-import { getOverviewMetrics, CHIP_COUNT_MODE } from '@/data/overviewStagingFixtures';
+import { getOverviewEvents, getOverviewMapEvents, getOverviewMetrics, type StagingEvent } from '@/data/overviewStagingFixtures';
+import type { DateRange } from '@/lib/calendar';
 
 export type KpiFilter = 'all' | 'online' | 'offline' | 'stale' | 'attention';
 
@@ -17,13 +18,11 @@ export interface StagingMapLayers {
   devices: boolean;
   signal: boolean;
   cameraActivity: boolean;
-  cases: boolean;
-  risk: boolean;
   // Asset sub-layers (Map controls)
   rt: boolean;
   fdc: boolean;
   fdp: boolean;
-  // Cable sub-layers (Map controls, 0 cables at site)
+  // Cable sub-layers (Map controls)
   fcbl: boolean;
   fdcbl: boolean;
   jnt: boolean;
@@ -31,6 +30,10 @@ export interface StagingMapLayers {
 }
 
 export type MapStyleMode = 'satellite' | 'street';
+export type AssetLayerKey = 'rt' | 'fdc' | 'fdp';
+export type CableLayerKey = 'fcbl' | 'fdcbl' | 'jnt' | 'trunk';
+/** The stats bar chips that open the Needs attention panel. */
+export type SummaryFilter = 'events' | 'attention';
 
 export interface OverviewContextType {
   // Device & KPI filters
@@ -73,12 +76,10 @@ export interface OverviewContextType {
 
   stagingMapLayers: StagingMapLayers;
   toggleStagingLayer: (key: keyof StagingMapLayers) => void;
-  setAssetSubLayer: (key: 'rt' | 'fdc' | 'fdp', checked: boolean) => void;
-  setCableSubLayer: (key: 'fcbl' | 'fdcbl' | 'jnt' | 'trunk', checked: boolean) => void;
+  setAssetSubLayer: (key: AssetLayerKey, checked: boolean) => void;
+  setCableSubLayer: (key: CableLayerKey, checked: boolean) => void;
   mapStyle: MapStyleMode;
   setMapStyle: (style: MapStyleMode) => void;
-  is3dEnabled: boolean;
-  setIs3dEnabled: (enabled: boolean) => void;
 
   // Notifications/Toasts (e.g. "Devices layer turned on to show DEV-001")
   toastNotification: string | null;
@@ -97,21 +98,25 @@ export interface OverviewContextType {
   triggerAssetPulse: (assetClass: 'poles' | 'cables' | 'cameras' | 'sites') => void;
 
   // Summary row filter & staging metric counts
-  summaryFilter: 'events' | 'cases' | 'attention' | null;
-  setSummaryFilter: React.Dispatch<React.SetStateAction<'events' | 'cases' | 'attention' | null>>;
-  toggleSummaryFilter: (filter: 'events' | 'cases' | 'attention') => void;
+  summaryFilter: SummaryFilter | null;
+  setSummaryFilter: React.Dispatch<React.SetStateAction<SummaryFilter | null>>;
+  toggleSummaryFilter: (filter: SummaryFilter) => void;
   assetTypeFilter: 'all' | 'pole' | 'span' | 'device';
   setAssetTypeFilter: React.Dispatch<React.SetStateAction<'all' | 'pole' | 'span' | 'device'>>;
-  chipCountMode: 'list' | 'map';
-  setChipCountMode: (mode: 'list' | 'map') => void;
-  eventsCount: number;
-  openCasesCount: number;
+  /** Loaded events, with a plus when more are waiting ("30+"). */
+  eventsCountLabel: string;
+  /** The loaded events of the list: waiting now, or captured in the picked History dates. */
+  overviewEvents: StagingEvent[];
+  /** Every event of that window, for the map markers. */
+  overviewMapEvents: StagingEvent[];
   needingAttentionCount: number;
   cableSpansCount: number;
   devicesCount: number;
 
   // Calculated single source of truth counts
   bellBadgeCount: number;
+  /** Bell badge text, with a plus when more events are waiting ("32+"). */
+  bellBadgeLabel: string;
   totalDevices: number;
   onlineDevices: number;
   offlineDevices: number;
@@ -123,16 +128,15 @@ export interface OverviewContextType {
   cablesLengthKm: number;
   camerasCount: number;
   sitesCount: number;
-  totalFeaturesCount: number; // 60 = 8 RT + 50 FDC + 2 devices
-  rtCount: number;
-  fdcCount: number;
-  unlocatedAssetsCount: number;
+  /** Assets, cables and devices together. */
+  totalFeaturesCount: number;
 
   // Time & Live simulation state
   timeMode: 'Active now' | 'History';
   setTimeMode: (mode: 'Active now' | 'History') => void;
-  historyRange: string;
-  setHistoryRange: (range: string) => void;
+  /** The picked dates of History, or null until dates are picked. */
+  historyRange: DateRange | null;
+  setHistoryRange: (range: DateRange | null) => void;
   scrubPercent: number;
   setScrubPercent: (val: number) => void;
 
@@ -224,22 +228,18 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     sites: true,
   });
 
-  // Staging GIS Map Layers (Section 6 defaults: Devices, Signal, Cases ON; Assets, Camera activity, Risk OFF)
+  // Every layer starts on, as in staging. Trunk cables start off: the site has none.
   const [stagingMapLayers, setStagingMapLayers] = useState<StagingMapLayers>({
-    assets: false,
+    assets: true,
     devices: true,
     signal: true,
-    cameraActivity: false,
-    cases: true,
-    risk: false,
-    // Map controls defaults: RT and FDC checked, FDP unchecked
+    cameraActivity: true,
     rt: true,
     fdc: true,
-    fdp: false,
-    // Cable layers: all unchecked (0 cables at site)
-    fcbl: false,
-    fdcbl: false,
-    jnt: false,
+    fdp: true,
+    fcbl: true,
+    fdcbl: true,
+    jnt: true,
     trunk: false,
   });
 
@@ -258,15 +258,13 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, []);
 
-  const [is3dEnabled, setIs3dEnabled] = useState<boolean>(false);
-
   const toggleStagingLayer = useCallback((key: keyof StagingMapLayers) => {
     setStagingMapLayers((prev) => {
       if (key === 'assets') {
         const nextAssets = !prev.assets;
-        // If turning Assets ON when both RT and FDC were unchecked, turn both back ON
-        if (nextAssets && !prev.rt && !prev.fdc) {
-          return { ...prev, assets: true, rt: true, fdc: true };
+        // Turning Assets on with every asset layer unchecked checks them all again.
+        if (nextAssets && !prev.rt && !prev.fdc && !prev.fdp) {
+          return { ...prev, assets: true, rt: true, fdc: true, fdp: true };
         }
         return { ...prev, assets: nextAssets };
       }
@@ -274,20 +272,17 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     });
   }, []);
 
-  const setAssetSubLayer = useCallback((key: 'rt' | 'fdc' | 'fdp', checked: boolean) => {
+  const setAssetSubLayer = useCallback((key: AssetLayerKey, checked: boolean) => {
     setStagingMapLayers((prev) => {
       const next = { ...prev, [key]: checked };
-      // If both RT and FDC are unchecked, Assets toolbar toggle becomes inactive
-      if (!next.rt && !next.fdc) {
-        next.assets = false;
-      } else if (checked && (key === 'rt' || key === 'fdc')) {
-        next.assets = true;
-      }
+      // The Assets toggle is off when no asset layer is checked.
+      if (!next.rt && !next.fdc && !next.fdp) next.assets = false;
+      else if (checked) next.assets = true;
       return next;
     });
   }, []);
 
-  const setCableSubLayer = useCallback((key: 'fcbl' | 'fdcbl' | 'jnt' | 'trunk', checked: boolean) => {
+  const setCableSubLayer = useCallback((key: CableLayerKey, checked: boolean) => {
     setStagingMapLayers((prev) => ({ ...prev, [key]: checked }));
   }, []);
 
@@ -316,7 +311,7 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const [activeAssetPulse, setActiveAssetPulse] = useState<string | null>(null);
   const [timeMode, setTimeMode] = useState<'Active now' | 'History'>('Active now');
-  const [historyRange, setHistoryRange] = useState<string>('Last 24 hours');
+  const [historyRange, setHistoryRange] = useState<DateRange | null>(null);
   const [scrubPercent, setScrubPercent] = useState<number>(100);
 
   const [liveState, setLiveState] = useState<'live' | 'paused'>('live');
@@ -325,10 +320,10 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [lastFetchTimestamp, setLastFetchTimestamp] = useState<number>(() => Date.now() - 5000);
   const [isShimmering, setIsShimmering] = useState<boolean>(false);
 
-  const [summaryFilter, setSummaryFilterState] = useState<'events' | 'cases' | 'attention' | null>(null);
+  const [summaryFilter, setSummaryFilterState] = useState<SummaryFilter | null>(null);
   const [assetTypeFilter, setAssetTypeFilter] = useState<'all' | 'pole' | 'span' | 'device'>('all');
 
-  const setSummaryFilter: React.Dispatch<React.SetStateAction<'events' | 'cases' | 'attention' | null>> = useCallback(
+  const setSummaryFilter: React.Dispatch<React.SetStateAction<SummaryFilter | null>> = useCallback(
     (action) => {
       setSummaryFilterState(action);
     },
@@ -336,7 +331,7 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
 
   const toggleSummaryFilter = useCallback(
-    (filter: 'events' | 'cases' | 'attention') => {
+    (filter: SummaryFilter) => {
       setSummaryFilterState((prev) => {
         if (prev === filter) {
           // Deactivate
@@ -357,33 +352,26 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     []
   );
 
-  const [chipCountMode, setChipCountMode] = useState<'list' | 'map'>(CHIP_COUNT_MODE);
-  const metrics = useMemo(() => getOverviewMetrics(chipCountMode), [chipCountMode]);
+  const metrics = useMemo(() => getOverviewMetrics({ mode: timeMode, range: historyRange }), [timeMode, historyRange]);
+  const overviewEvents = useMemo(() => getOverviewEvents({ mode: timeMode, range: historyRange }).list, [timeMode, historyRange]);
+  const overviewMapEvents = useMemo(() => getOverviewMapEvents({ mode: timeMode, range: historyRange }), [timeMode, historyRange]);
 
-  // Single source of truth counts derived from staging fixtures
-  const totalDevices = metrics.devicesCount; // 2
-  const onlineDevices = metrics.onlineDevicesCount; // 2
-  const offlineDevices = 0;
+  const totalDevices = metrics.devicesCount;
+  const onlineDevices = metrics.onlineDevicesCount;
+  const offlineDevices = metrics.offlineDevicesCount;
   const staleDevices = 0;
-  const needingAttentionCount = metrics.attentionDevicesCount; // 0 Devices needing attention
-  const bellBadgeCount = metrics.bellBadgeCount; // 33
-  const attentionDevices = metrics.bellBadgeCount; // 33 for bell button badge
-
-  // Events & Cases counts matching staging target
-  const eventsCount = metrics.eventsChipCount; // 30 in list mode, 1 in map mode
-  const openCasesCount = metrics.openCasesCount; // 3
-
-  // Asset counts matching staging
-  const polesCount = metrics.unlocatedAssetsCount; // 58 Assets
-  const cableSpansCount = metrics.cablesCount; // 0 Cables
+  const needingAttentionCount = metrics.attentionDevicesCount;
+  const bellBadgeCount = metrics.bellBadgeCount;
+  const bellBadgeLabel = metrics.bellBadgeLabel;
+  const attentionDevices = metrics.attentionDevicesCount;
+  const eventsCountLabel = metrics.eventsLabel;
+  const polesCount = metrics.assetsCount;
+  const cableSpansCount = metrics.cablesCount;
   const cablesLengthKm = 0;
-  const devicesCount = metrics.devicesCount; // 2 Devices
-  const camerasCount = 2;
+  const devicesCount = metrics.devicesCount;
+  const camerasCount = metrics.devicesCount;
   const sitesCount = 1;
-  const totalFeaturesCount = metrics.totalAssetsBadgeCount; // 60 = 58 unlocated + 0 cables + 2 devices
-  const rtCount = metrics.rtCount; // 8
-  const fdcCount = metrics.fdcCount; // 50
-  const unlocatedAssetsCount = metrics.unlocatedAssetsCount; // 58
+  const totalFeaturesCount = metrics.totalAssetsBadgeCount;
 
   const setKpiFilter = useCallback((filter: KpiFilter) => {
     setKpiFilterState((prev) => (prev === filter ? 'all' : filter));
@@ -429,7 +417,7 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           setToastNotification(`Devices layer turned on to show ${formattedId}`);
         }
       } else if (type === 'asset' || type === 'pole') {
-        const assetGroup = resolved.data?.assetType as 'rt' | 'fdc' | undefined;
+        const assetGroup = resolved.data?.assetType as AssetLayerKey | undefined;
         if (!stagingMapLayers.assets || (assetGroup && !stagingMapLayers[assetGroup])) {
           setStagingMapLayers((prev) => ({
             ...prev,
@@ -438,10 +426,11 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           }));
           setToastNotification(`Assets layer turned on to show ${formattedId}`);
         }
-      } else if (type === 'case') {
-        if (!stagingMapLayers.cases) {
-          setStagingMapLayers((prev) => ({ ...prev, cases: true }));
-          setToastNotification(`Cases layer turned on to show ${formattedId}`);
+      } else if (type === 'span') {
+        const cableGroup = resolved.data?.cableType as CableLayerKey | undefined;
+        if (cableGroup && !stagingMapLayers[cableGroup]) {
+          setStagingMapLayers((prev) => ({ ...prev, [cableGroup]: true }));
+          setToastNotification(`${cableGroup.toUpperCase()} layer turned on to show ${resolved.title}`);
         }
       }
 
@@ -490,7 +479,7 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (upper.startsWith('EVT')) type = 'event';
       else if (upper.startsWith('TPG_')) type = 'asset';
       else if (upper.startsWith('AST') || upper.startsWith('POL')) type = 'pole';
-      else if (upper.startsWith('CBL')) type = 'span';
+      else if (/^(CBL|FCBL|FDCBL|JNT)/.test(upper)) type = 'span';
       else if (upper.startsWith('CAS')) type = 'case';
       selectEntity(type, id);
     },
@@ -530,17 +519,14 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     toggleSummaryFilter,
     assetTypeFilter,
     setAssetTypeFilter,
-    chipCountMode,
-    setChipCountMode,
-    eventsCount,
-    openCasesCount,
+    eventsCountLabel,
+    overviewEvents,
+    overviewMapEvents,
     needingAttentionCount,
     cableSpansCount,
     devicesCount,
     bellBadgeCount,
-    rtCount,
-    fdcCount,
-    unlocatedAssetsCount,
+    bellBadgeLabel,
     kpiFilter,
     setKpiFilter,
     clearKpiFilters,
@@ -566,8 +552,6 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setCableSubLayer,
     mapStyle,
     setMapStyle,
-    is3dEnabled,
-    setIs3dEnabled,
     toastNotification,
     setToastNotification,
     flyToSignal,

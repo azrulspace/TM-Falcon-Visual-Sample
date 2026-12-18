@@ -66,13 +66,16 @@ test('first rows match staging', () => {
 
 test('rollers sit on their distribution spans', () => {
   const snapshot = createMemoryAssetsAdapter().getSnapshot();
-  assert.deepEqual(snapshot.protections.map((item) => [item.code.slice(4), item.spanLabel, item.installedAt]), [
-    ['0002', 'FD6', '2026-11-19'],
-    ['0003', 'FD2', '2026-11-13'],
+  assert.deepEqual(snapshot.protections.filter((item) => !item.deleted).map((item) => [item.code.slice(4), item.spanLabel, item.installedAt]), [
+    ['0004', 'FD1', '2026-11-30'],
+    ['0005', 'FD4', '2026-12-08'],
+    ['0006', 'FD4', '2026-12-14'],
+    ['0007', 'FD4', '2026-12-15'],
+    ['0008', 'FD4', '2026-12-15'],
   ]);
   const cable = snapshot.cableById.get(snapshot.protections[0].cableId)!;
   const home = buildSitesSeed().sites.find((site) => site.id === cable.homeSiteId)!;
-  assert.equal(lineLengthM(cableLine(cable, home)).toFixed(1), '510.6');
+  assert.equal(lineLengthM(cableLine(cable, home)).toFixed(1), '135.5');
 });
 
 test('search and filters combine, and the address keeps them', () => {
@@ -165,11 +168,11 @@ test('passive protection sits on distribution spans only', async () => {
   await assert.rejects(api.createProtection({ ...base, cableId: feeder.id }), { message: ASSET_MESSAGES.wrongSpan });
   await assert.rejects(api.createProtection({ ...base, cableId: '' }), { message: ASSET_MESSAGES.noSpan });
   await assert.rejects(api.createProtection({ ...base, lengthM: 0 }), { message: ASSET_MESSAGES.noLength });
-  await assert.rejects(api.createProtection({ ...base, lengthM: 511 }), { message: ASSET_MESSAGES.longLength });
+  await assert.rejects(api.createProtection({ ...base, lengthM: 137 }), { message: ASSET_MESSAGES.longLength });
   await assert.rejects(api.createProtection({ ...base, installedAt: '2026-12-01' }), { message: ASSET_MESSAGES.badDate });
   await assert.rejects(api.createProtection({ ...base, installedAt: '2026-02-30' }), { message: ASSET_MESSAGES.badDate });
-  const created = await api.createProtection({ ...base, lengthM: 510.6 });
-  assert.equal(created.code.slice(4), '0004');
+  const created = await api.createProtection({ ...base, lengthM: 135 });
+  assert.equal(created.code.slice(4), '0009');
   await api.deleteProtection(created.id);
   await api.restoreProtection(created.id);
   assert.deepEqual(api.getSnapshot().audit.map((entry) => entry.action), ['restored', 'deleted', 'created']);

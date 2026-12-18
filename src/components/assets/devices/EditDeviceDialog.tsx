@@ -263,7 +263,7 @@ export const EditDeviceDialog: React.FC<EditDeviceDialogProps> = ({
               rows={2}
               value={componentsText}
               onChange={(e) => setComponentsText(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background p-2.5 text-xs"
+              className="w-full rounded-lg border border-input bg-background p-2.5 text-xs"
             />
           </div>
 

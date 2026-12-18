@@ -359,7 +359,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
               onChange={(e) => setRootCause(e.target.value)}
               disabled={isClosed}
               placeholder="State the verified physical or environmental root cause..."
-              className="w-full h-8 px-2.5 rounded-lg border border-border bg-muted/20 text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"
+              className="w-full h-8 px-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"
             />
           </div>
 
@@ -381,7 +381,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
               onChange={(e) => setResolutionNotes(e.target.value)}
               disabled={isClosed}
               placeholder="Summary of repair actions taken, cable telemetry restored, and validation performed..."
-              className="w-full p-2.5 rounded-lg border border-border bg-muted/20 text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y leading-relaxed"
+              className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y leading-relaxed"
             />
           </div>
 
@@ -418,7 +418,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
                 <select
                   value={closedBy}
                   onChange={(e) => setClosedBy(e.target.value)}
-                  className="w-full h-8 px-2 rounded-lg border border-border bg-card text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                  className="w-full h-8 px-2 rounded-lg border border-input bg-card text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                 >
                   {AUTHORIZED_AUTHORITIES.map((opt) => (
                     <option key={opt.id} value={opt.name}>

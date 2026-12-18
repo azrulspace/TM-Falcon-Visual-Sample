@@ -1,168 +1,132 @@
-import { RelatedEvents } from '@/features/sites/RelatedEvents';
-import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
-import { tagsPreview } from '@/features/tags/store';
-import React from 'react';
-import { Clock } from 'lucide-react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { formatId } from '@/lib/utils';
-import { useOverview } from '@/contexts/OverviewContext';
-import { useEvents } from '@/contexts/EventsContext';
-import type { ResolvedEntity } from '@/lib/selection';
+import { ClipboardCheck, ExternalLink, ShieldPlus, Tag, type LucideIcon } from 'lucide-react';
 import { EvidenceViewer } from '@/components/evidence/EvidenceViewer';
-import { allOverviewEvents } from '@/data/overviewStagingFixtures';
-import { formatOverviewPopupMYT, formatOverviewRelativeMYT } from '@/lib/dateTime';
+import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useAppContext } from '@/contexts/AppContext';
+import { useEvents } from '@/contexts/EventsContext';
+import { useOverview } from '@/contexts/OverviewContext';
+import { stagingDevices } from '@/data/overviewStagingFixtures';
+import { AcknowledgeDialog } from '@/features/eventRisk/AcknowledgeDialog';
+import { canAcknowledge } from '@/features/eventRisk/rules';
+import { RelatedEvents } from '@/features/sites/RelatedEvents';
+import { EventTagsDialog } from '@/features/tags/event/EventTagsCard';
+import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
+import { useCan, useEventTags } from '@/features/tags/hooks';
+import { tagsApi } from '@/features/tags/store';
+import { canThreat, preventiveStart, threatPath } from '@/features/threats/rules';
+import { formatEventDate, formatOverviewRelativeMYT } from '@/lib/dateTime';
+import { getRoleFromAccountLabel } from '@/lib/permissions';
+import type { ResolvedEntity } from '@/lib/selection';
+import { EMPTY_VALUE, cn, formatId } from '@/lib/utils';
+import { PopupField } from './PopupField';
 
 export interface EventPopupContentProps {
   entity: ResolvedEntity;
   onClose: () => void;
-  onOpenLiveStream?: (deviceId: string) => void;
 }
 
-export const EventPopupContent: React.FC<EventPopupContentProps> = ({
-  entity,
-  onClose,
-}) => {
+/** A square action of the popup: icon above its label. A disabled one says why. */
+function ActionTile({ label, icon: Icon, onClick, disabledReason }: { label: string; icon: LucideIcon; onClick: () => void; disabledReason?: string }) {
+  const tile = (
+    <Button type="button" variant="outline" disabled={Boolean(disabledReason)} onClick={onClick} className="h-14 w-full flex-col gap-1 text-xs">
+      <Icon className="size-4" />
+      {label}
+    </Button>
+  );
+  if (!disabledReason) return tile;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className="inline-flex">{tile}</span>} />
+      <TooltipContent className="text-xs">{disabledReason}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Event popup of the maps: the key facts, the evidence, related events and the three actions. */
+export function EventPopupContent({ entity, onClose }: EventPopupContentProps) {
   const navigate = useNavigate();
   const { selectEntity } = useOverview();
+  const { events } = useEvents();
+  const { accountLabel } = useAppContext();
+  const role = getRoleFromAccountLabel(accountLabel);
+  const canTag = useCan('events.tag') && tagsApi.available;
+  const { count: tagCount } = useEventTags(entity.id);
+  const [tagging, setTagging] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
 
-  // Find staging event record
-  const stagingEvt = allOverviewEvents.find(
-    (e) => formatId(e.id) === entity.id || e.rawId === entity.rawId
-  );
+  const event = events.find((item) => formatId(item.id) === entity.id);
+  const captured = event?.captured ?? entity.event?.captured;
+  const deviceId = event?.device ?? entity.event?.device;
+  const device = stagingDevices.find((item) => item.id === deviceId);
+  const online = (device?.status ?? entity.deviceStatus) === 'online';
+  const threatId = event?.threatId;
 
-  const title = stagingEvt?.title || entity.title || 'Person on the ground';
-  const rawDeviceId = stagingEvt?.deviceId || entity.event?.device || 'DEV-001';
-  const deviceId = formatId(rawDeviceId);
-  const detection = stagingEvt?.detection || entity.event?.detection || 'KT-001-Motion Detection';
-  const capturedAt = stagingEvt?.capturedAt || entity.event?.captured || '2026-11-25T14:49:00+08:00';
-  const snapshotList = stagingEvt?.snapshotUrl
-    ? [stagingEvt.snapshotUrl]
-    : entity.event?.snapshots && entity.event.snapshots.length > 0
-    ? entity.event.snapshots
-    : ['/monkey-fiber.jpg'];
-
-  const absoluteTimeMYT = formatOverviewPopupMYT(capturedAt);
-  const relativeTime = formatOverviewRelativeMYT(capturedAt);
-
-  const handleOpenEventDetail = () => {
-    sessionStorage.setItem(
-      'falcon_return_to_map',
-      JSON.stringify({ entityId: entity.id, entityType: 'event' })
-    );
+  const openPage = (path: string) => {
+    sessionStorage.setItem('falcon_return_to_map', JSON.stringify({ entityId: entity.id, entityType: 'event' }));
     onClose();
-    navigate(`/events/${encodeURIComponent(entity.id)}?source=overview`);
+    navigate(path);
+  };
+  const eventPath = `/events/${encodeURIComponent(entity.id)}?source=overview`;
+
+  const reviewReason = event?.state !== 'New' ? 'This event is already reviewed' : canAcknowledge(role) ? undefined : 'Your role cannot acknowledge events';
+  const canProtect = Boolean(threatId && preventiveStart(threatId) && canThreat(role, threatId, 'preventive.view'));
+  const protect = () => {
+    if (!threatId) return;
+    const page = preventiveStart(threatId);
+    if (page) openPage(`${threatPath(threatId, 'preventive', page)}?${page === 'requests' ? 'new=1&' : ''}event=${entity.id}`);
   };
 
   return (
-    <div className="space-y-3" data-testid="event-popup-content">
-      {/* 1. Title & Captured Timestamp */}
-      <div className="space-y-1">
-        <h3 className="text-sm font-bold text-foreground leading-snug">{title}</h3>
-        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <Clock className="size-3 text-muted-foreground shrink-0" />
-          <span>Captured</span>
-          <span className="font-medium text-foreground">
-            {absoluteTimeMYT} ({relativeTime})
+    <div className="space-y-4" data-testid="event-popup-content">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+        <PopupField label="Captured">
+          {formatEventDate(captured)}
+          <span className="block font-normal text-muted-foreground">{formatOverviewRelativeMYT(captured)}</span>
+        </PopupField>
+        <PopupField label="Detection">{event?.detection ?? entity.event?.detection ?? EMPTY_VALUE}</PopupField>
+        <PopupField label="Tags" className="col-span-2">
+          <span className="flex items-center gap-2">
+            {tagCount > 0 ? <EventTagSummary eventId={entity.id} max={3} /> : <span className="font-normal text-muted-foreground">No tags yet.</span>}
+            {canTag && (
+              <Button type="button" variant="outline" size="icon-sm" className="size-7" aria-label={`Add tags to ${entity.id}`} onClick={() => setTagging(true)}>
+                <Tag className="size-3.5" />
+              </Button>
+            )}
           </span>
-        </div>
+        </PopupField>
+        <PopupField label="Captured by" className="col-span-2">
+          {deviceId ? (
+            <button
+              type="button"
+              onClick={() => selectEntity('device', deviceId, { fly: true })}
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-muted px-2 font-mono text-link hover:text-link-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+            >
+              {formatId(deviceId)}
+              <span className={cn('size-2 rounded-full', online ? 'bg-status-online' : 'bg-status-offline')} title={online ? 'Online' : 'Offline'} />
+            </button>
+          ) : (
+            'Manual report'
+          )}
+        </PopupField>
+      </dl>
+
+      <section aria-label="Evidence" className="space-y-2 border-t border-border pt-3">
+        <h3 className="font-semibold text-foreground">Evidence</h3>
+        <EvidenceViewer eventId={entity.id} snapshots={event?.snapshots ?? entity.event?.snapshots ?? []} capturedTimeMYT={formatEventDate(captured)} deviceIsOnline={online} compact tabStyle="thumbnails" />
+      </section>
+
+      <RelatedEvents eventId={entity.id} onOpen={onClose} summary />
+
+      <div className="grid grid-cols-3 gap-2 border-t border-border pt-3">
+        <ActionTile label="Open" icon={ExternalLink} onClick={() => openPage(eventPath)} />
+        <ActionTile label="Review" icon={ClipboardCheck} onClick={() => setReviewing(true)} disabledReason={reviewReason} />
+        <ActionTile label="Protect" icon={ShieldPlus} onClick={protect} disabledReason={canProtect ? undefined : 'No preventive work for this event'} />
       </div>
 
-      {tagsPreview && <EventTagSummary eventId={formatId(entity.id)} max={4} />}
-
-      {/* 2. Detection & Captured By (Two columns) */}
-      <div className="grid grid-cols-2 gap-3 p-2.5 rounded-lg bg-muted/40 border border-border text-xs">
-        <div className="flex flex-col gap-0.5 min-w-0">
-          <span className="text-[10px] text-muted-foreground">Detection</span>
-          <span className="font-medium text-foreground truncate" title={detection}>
-            {detection}
-          </span>
-        </div>
-        <div className="flex flex-col gap-0.5 min-w-0">
-          <span className="text-[10px] text-muted-foreground">Captured by</span>
-          <button
-            type="button"
-            onClick={() => selectEntity('device', deviceId, { fly: true })}
-            className="flex items-center gap-1.5 text-primary hover:underline font-semibold cursor-pointer text-left truncate"
-            title={`Select device ${deviceId}`}
-          >
-            <span className="size-2 rounded-full shrink-0 bg-emerald-400" />
-            <span className="truncate">{deviceId}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 3. Shared EvidenceViewer (connected via useEventEvidence store; Clip NOT auto-requested) */}
-      <EvidenceViewer
-        eventId={entity.id}
-        snapshots={snapshotList}
-        capturedTimeMYT={absoluteTimeMYT}
-        initialClipStatus="not_requested"
-        deviceIsOnline={true}
-        compact
-        onOpenDetail={handleOpenEventDetail}
-      />
-
-      {/* 4. Related events, driven by the site settings */}
-      <RelatedEvents eventId={formatId(entity.id)} onOpen={onClose} />
+      <EventTagsDialog eventId={tagging ? entity.id : null} onClose={() => setTagging(false)} />
+      <AcknowledgeDialog event={reviewing && event ? event : null} onClose={() => setReviewing(false)} />
     </div>
   );
-};
-
-export interface EventPopupFooterProps {
-  entity: ResolvedEntity;
-  onClose: () => void;
-  onOpenLiveStream?: (deviceId: string) => void;
 }
-
-export const EventPopupFooter: React.FC<EventPopupFooterProps> = ({
-  entity,
-  onClose,
-}) => {
-  const navigate = useNavigate();
-  const { setActiveEventId, acknowledgeEvent } = useEvents();
-
-  const handleOpenEvent = () => {
-    sessionStorage.setItem(
-      'falcon_return_to_map',
-      JSON.stringify({ entityId: entity.id, entityType: 'event' })
-    );
-    onClose();
-    navigate(`/events/${encodeURIComponent(entity.id)}?source=overview`);
-  };
-
-  // Uses existing Events review/acknowledge workflow rather than inventing a new action (Section 3.4)
-  const handleReviewEvent = () => {
-    sessionStorage.setItem(
-      'falcon_return_to_map',
-      JSON.stringify({ entityId: entity.id, entityType: 'event' })
-    );
-    setActiveEventId(entity.id);
-    acknowledgeEvent(entity.id);
-    onClose();
-    navigate(`/events/${encodeURIComponent(entity.id)}?source=overview`);
-  };
-
-  return (
-    <div className="w-full flex items-center justify-between gap-2" data-testid="event-popup-footer">
-      <div className="flex items-center gap-2">
-        <Button
-          size="sm"
-          onClick={handleOpenEvent}
-          className="h-8 px-3 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs cursor-pointer"
-        >
-          Open event
-        </Button>
-
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={handleReviewEvent}
-          className="h-8 px-3 text-xs font-medium bg-card dark:bg-popover border border-border hover:border-border-strong text-secondary-foreground hover:text-foreground cursor-pointer"
-        >
-          Review
-        </Button>
-      </div>
-    </div>
-  );
-};

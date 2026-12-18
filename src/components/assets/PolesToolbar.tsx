@@ -326,7 +326,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
                 'flex items-center rounded-md font-medium transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
                 isTablet ? 'h-[44px] px-3.5 text-sm gap-2' : 'h-8 px-3 text-xs gap-1.5',
                 filters.statusTab === 'active'
-                  ? 'bg-card text-foreground font-semibold shadow-xs'
+                  ? 'bg-segment-active text-foreground font-semibold shadow-xs'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
               )}
             >
@@ -358,7 +358,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
                 'flex items-center rounded-md font-medium transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
                 isTablet ? 'h-[44px] px-3.5 text-sm gap-2' : 'h-8 px-3 text-xs gap-1.5',
                 filters.statusTab === 'deleted'
-                  ? 'bg-card text-foreground font-semibold shadow-xs'
+                  ? 'bg-segment-active text-foreground font-semibold shadow-xs'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
               )}
             >
@@ -392,7 +392,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
                   'flex items-center gap-1.5 rounded-md font-medium transition-colors cursor-pointer',
                   isTablet ? 'h-[44px] px-3 text-sm' : 'h-8 px-2.5 text-xs',
                   filters.viewMode === 'table'
-                    ? 'bg-card text-foreground font-semibold shadow-xs'
+                    ? 'bg-segment-active text-foreground font-semibold shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -409,7 +409,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
                   'flex items-center gap-1.5 rounded-md font-medium transition-colors cursor-pointer',
                   isTablet ? 'h-[44px] px-3 text-sm' : 'h-8 px-2.5 text-xs',
                   filters.viewMode === 'map'
-                    ? 'bg-card text-foreground font-semibold shadow-xs'
+                    ? 'bg-segment-active text-foreground font-semibold shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -438,7 +438,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
               placeholder="Search identifier or name"
               aria-label="Search identifier or name"
               className={cn(
-                'w-full pr-7 bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-xs transition-colors',
+                'w-full pr-7 bg-card border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-xs transition-colors',
                 isTablet ? 'h-[44px] pl-9 text-sm' : 'h-8 pl-8 text-xs'
               )}
             />
@@ -521,7 +521,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
                           type="text"
                           value={editingViewName}
                           onChange={(e) => setEditingViewName(e.target.value)}
-                          className="h-6 px-1.5 text-xs bg-card border border-border rounded flex-1 outline-none"
+                          className="h-6 px-1.5 text-xs bg-card border border-input rounded flex-1 outline-none"
                           autoFocus
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
@@ -607,7 +607,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
                       placeholder="e.g. TPG Missing Location"
                       value={saveViewName}
                       onChange={(e) => setSaveViewName(e.target.value)}
-                      className="w-full h-8 px-2 text-xs border border-border rounded mb-3 bg-card text-foreground"
+                      className="w-full h-8 px-2 text-xs border border-input rounded mb-3 bg-card text-foreground"
                     />
                     <div className="flex justify-end gap-2">
                       <Button variant="ghost" size="sm" onClick={() => setSaveViewOpen(false)}>
@@ -1087,7 +1087,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
               <select
                 value={filters.site || defaultSite}
                 onChange={(e) => setFilters((p) => ({ ...p, site: e.target.value }))}
-                className="w-full h-11 px-3 rounded-lg border border-border bg-card text-foreground text-sm"
+                className="w-full h-11 px-3 rounded-lg border border-input bg-card text-foreground text-sm"
               >
                 <option value="ALL">All sites</option>
                 {sites.map((s) => (
@@ -1185,7 +1185,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
                 onChange={(e) =>
                   setFilters((p) => ({ ...p, updatedRange: e.target.value as any }))
                 }
-                className="w-full h-11 px-3 rounded-lg border border-border bg-card text-foreground text-sm"
+                className="w-full h-11 px-3 rounded-lg border border-input bg-card text-foreground text-sm"
               >
                 <option value="all">All time</option>
                 <option value="24h">Last 24 hours</option>

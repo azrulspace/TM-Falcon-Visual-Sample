@@ -11,14 +11,25 @@ export function readCategoryColour(colour: string | undefined): string {
   return getComputedStyle(document.documentElement).getPropertyValue(`--category-${key}`).trim().toUpperCase();
 }
 
-/** The card colour of the dark theme, read from the tokens whichever theme is active. */
-export function readDarkSurface(): string {
+/** One token of the dark theme, whichever theme is active. */
+function readDarkToken(name: string): string {
   const probe = document.createElement('div');
   probe.className = 'dark';
   document.body.appendChild(probe);
-  const value = getComputedStyle(probe).getPropertyValue('--card').trim();
+  const value = getComputedStyle(probe).getPropertyValue(name).trim();
   probe.remove();
   return value;
+}
+
+/** The card colour of the dark theme. */
+export const readDarkSurface = () => readDarkToken('--card');
+
+/** A token as a line or area over satellite imagery, which is dark in both themes. */
+export const readImageryToken = (name: string) => readDarkToken(name);
+
+/** A category colour as a line over satellite imagery. A custom colour stays as it is. */
+export function readImageryCategoryColour(colour: string | undefined): string {
+  return isPaletteKey(colour) || !normalizeHex(colour ?? '') ? readDarkToken(`--category-${isPaletteKey(colour) ? colour : 'slate'}`).toUpperCase() : readCategoryColour(colour);
 }
 
 export const CATEGORY_ICONS: Record<string, { label: string; icon: LucideIcon }> = {

@@ -8,7 +8,7 @@ import { TagChip } from './TagChip';
 import type { EventTagLink } from './types';
 
 const SHOWN = 2;
-const chip = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2 text-xs';
+const chip = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 text-xs';
 /** Clicks and keys inside the cell never open or select the row, also from the portal popover. */
 const stop = (event: SyntheticEvent) => event.stopPropagation();
 
@@ -74,7 +74,7 @@ function TagCell({ items, subject, className }: { items: ResolvedLink<EventTagLi
           }}
         >
           {items.slice(0, SHOWN).map(({ tag }) => (
-            <span key={tag.id} data-cell-chip className={cn(chip, 'max-w-[76px] min-w-0 shrink', tag.status === 'Inactive' ? 'bg-muted text-muted-foreground' : 'text-foreground')}>
+            <span key={tag.id} data-cell-chip className={cn(chip, 'min-w-0 shrink', items.length > 1 && 'max-w-[76px]', tag.status === 'Inactive' ? 'bg-muted text-muted-foreground' : 'text-foreground')}>
               {tag.status === 'Inactive' && (
                 <span title="Inactive" className="inline-flex">
                   <Pause className="size-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />

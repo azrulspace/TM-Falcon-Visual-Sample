@@ -11,6 +11,8 @@ export interface DeviceChipProps {
   status?: 'online' | 'offline' | 'stale' | string;
   className?: string;
   showDot?: boolean;
+  /** Shows the vendor serial conflict mark. */
+  showConflict?: boolean;
 }
 
 export const DeviceChip: React.FC<DeviceChipProps> = ({
@@ -18,6 +20,7 @@ export const DeviceChip: React.FC<DeviceChipProps> = ({
   status,
   className,
   showDot = true,
+  showConflict = true,
 }) => {
   const { getDeviceById, vendorRecords } = useAssets();
 
@@ -43,9 +46,9 @@ export const DeviceChip: React.FC<DeviceChipProps> = ({
     status || richMatch?.connectivityState || vendorUnregistered?.vendorState || fallbackMatch?.status || 'offline';
   const normStatus = resolvedStatus.toLowerCase();
 
-  let dotColor = 'bg-[#10b981]';
-  if (normStatus === 'offline') dotColor = 'bg-[#ef4444]';
-  else if (normStatus === 'stale') dotColor = 'bg-[#f59e0b]';
+  let dotColor = 'bg-status-online';
+  if (normStatus === 'offline') dotColor = 'bg-status-offline';
+  else if (normStatus === 'stale') dotColor = 'bg-status-warning';
 
   const targetUrl = vendorUnregistered
     ? '/assets/inventory/vendor-discovery'
@@ -74,7 +77,7 @@ export const DeviceChip: React.FC<DeviceChipProps> = ({
           Not registered
         </span>
       )}
-      {richMatch?.vendorConflict && (
+      {showConflict && richMatch?.vendorConflict && (
         <Tooltip>
           <TooltipTrigger
             render={

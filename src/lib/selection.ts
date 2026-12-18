@@ -5,12 +5,8 @@ import { mapMarkers, mapPoles } from '../data/map.ts';
 import { segments } from '../data/segments.ts';
 import { cases } from '../data/cases.ts';
 import type { FalconCase } from '../types/cases.ts';
-import {
-  allOverviewEvents,
-  stagingDevices,
-  stagingCases,
-  stagingAssets,
-} from '../data/overviewStagingFixtures.ts';
+import { allOverviewEvents, stagingDevices, stagingRollers } from '../data/overviewStagingFixtures.ts';
+import { ASSET_KIND_LABELS, CABLE_KIND_LABELS, NETWORK_SITE, cableCentre, findNetworkRecord, isNetworkCable } from '../data/overviewNetwork.ts';
 
 export type EntityType = 'event' | 'device' | 'pole' | 'asset' | 'span' | 'case';
 
@@ -68,7 +64,7 @@ export function parseSelectionFromUrl(search: string): { type: EntityType; id: s
       else if (idUpper.startsWith('DEV') || idUpper.startsWith('GS') || idUpper.startsWith('KT')) type = 'device';
       else if (idUpper.startsWith('TPG_')) type = 'asset';
       else if (idUpper.startsWith('AST') || idUpper.startsWith('POL')) type = 'pole';
-      else if (idUpper.startsWith('CBL')) type = 'span';
+      else if (/^(CBL|FCBL|FDCBL|JNT)/.test(idUpper)) type = 'span';
       else if (idUpper.startsWith('CAS')) type = 'case';
     }
 
@@ -116,15 +112,16 @@ export function resolveEntityData(type: EntityType, id: string): ResolvedEntityD
         title = stagingEvt.title;
         subtitle = `Captured ${stagingEvt.capturedDisplayMYT}`;
         relatedSpanId = null;
-        deviceStatus = 'online';
-        deviceSerial = 'SN_DEV_001';
+        const source = stagingDevices.find((d) => d.id === stagingEvt.deviceId);
+        deviceStatus = source?.status ?? 'online';
+        deviceSerial = source?.serial ?? null;
         coordinates = {
           x: 260,
           y: 310,
           lat: stagingEvt.location.lat,
           lng: stagingEvt.location.lng,
         };
-        hasLocation = true;
+        hasLocation = stagingEvt.hasLocation;
         eventMatch = {
           id: stagingEvt.id,
           type: stagingEvt.title,
@@ -133,7 +130,7 @@ export function resolveEntityData(type: EntityType, id: string): ResolvedEntityD
           priority: stagingEvt.priority.toLowerCase() as any,
           location: stagingEvt.location,
           detection: stagingEvt.detection,
-          snapshots: stagingEvt.snapshotUrl ? [stagingEvt.snapshotUrl] : ['/monkey-fiber.jpg'],
+          snapshots: stagingEvt.snapshotUrl ? [stagingEvt.snapshotUrl] : [],
         } as any;
         break;
       }
@@ -234,27 +231,23 @@ export function resolveEntityData(type: EntityType, id: string): ResolvedEntityD
 
     case 'asset':
     case 'pole': {
-      const stagingA = stagingAssets.find(
-        (a) => a.code === id || a.id === id || formatId(a.id) === normId
-      );
-      if (stagingA) {
-        title = stagingA.name;
-        subtitle = `${stagingA.category} • ${stagingA.site}`;
-        entitySite = stagingA.site;
-        hasLocation = stagingA.hasLocation;
-        coordinates = stagingA.hasLocation
-          ? { x: 0, y: 0, lat: stagingA.coordinates.lat, lng: stagingA.coordinates.lng }
-          : null;
-        extraData = {
-          code: stagingA.code,
-          name: stagingA.name,
-          group: stagingA.group,
-          assetType: stagingA.type,
-          category: stagingA.category,
-          featureState: stagingA.featureState,
-          site: stagingA.site,
-          sampleFiller: stagingA.sampleFiller,
-        };
+      const record = findNetworkRecord(id);
+      if (record && !isNetworkCable(record)) {
+        const labels = ASSET_KIND_LABELS[record.kind];
+        title = record.name;
+        subtitle = `${labels.category} • ${NETWORK_SITE}`;
+        entitySite = NETWORK_SITE;
+        coordinates = { x: 0, y: 0, lat: record.lat, lng: record.lng };
+        extraData = { code: record.code, name: record.name, ...labels, assetType: record.kind, featureState: record.featureState, site: NETWORK_SITE };
+        break;
+      }
+      const roller = stagingRollers.find((item) => item.code === id.toUpperCase());
+      if (roller) {
+        title = roller.name;
+        subtitle = `${roller.category} • ${roller.site}`;
+        entitySite = roller.site;
+        coordinates = { x: 0, y: 0, ...roller.coordinates };
+        extraData = { code: roller.code, name: roller.name, group: 'ROL', category: roller.category, featureState: roller.featureState, site: roller.site };
         break;
       }
 
@@ -281,6 +274,16 @@ export function resolveEntityData(type: EntityType, id: string): ResolvedEntityD
     }
 
     case 'span': {
+      const cable = findNetworkRecord(id);
+      if (cable && isNetworkCable(cable)) {
+        const labels = CABLE_KIND_LABELS[cable.kind];
+        title = cable.name;
+        subtitle = `${labels.category} • ${NETWORK_SITE}`;
+        entitySite = NETWORK_SITE;
+        coordinates = { x: 0, y: 0, ...cableCentre(cable) };
+        extraData = { code: cable.code, name: cable.name, ...labels, cableType: cable.kind, cableClass: cable.cableClass, featureState: cable.featureState, site: NETWORK_SITE };
+        break;
+      }
       spanMatch = segments.find((s) => formatId(s.id) === normId || s.id === rawId) || null;
       title = normId;
       subtitle = 'Single-Mode Fibre Span';
@@ -290,23 +293,6 @@ export function resolveEntityData(type: EntityType, id: string): ResolvedEntityD
     }
 
     case 'case': {
-      const stagingC = stagingCases.find((c) => formatId(c.id) === normId);
-      if (stagingC) {
-        title = stagingC.title;
-        subtitle = `Case ${stagingC.id} • ${stagingC.status}`;
-        coordinates = { x: 260, y: 310, lat: stagingC.location.lat, lng: stagingC.location.lng };
-        hasLocation = true;
-        caseMatch = {
-          id: stagingC.id,
-          title: stagingC.title,
-          status: stagingC.status,
-          assignee: stagingC.assignee,
-          sourceEventId: stagingC.sourceEventId,
-          createdAt: stagingC.createdAt,
-        } as any;
-        break;
-      }
-
       caseMatch = cases.find((c) => formatId(c.id) === normId || c.id === rawId) || null;
       if (caseMatch) {
         title = caseMatch.title;

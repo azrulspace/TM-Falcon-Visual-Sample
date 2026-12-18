@@ -66,6 +66,7 @@ export function TablePagination({
   onPage,
   onPageSize,
   summary,
+  range = false,
 }: {
   page: number;
   pageSize: number;
@@ -75,6 +76,8 @@ export function TablePagination({
   onPageSize: (size: number) => void;
   /** A record count line such as "7,052 assets". It replaces the range text and shows "Page 1 of N". */
   summary?: string;
+  /** The staging list footer: "Showing 1–5 of 5 records" and "Page 1 of 1" with icon buttons. */
+  range?: boolean;
 }) {
   const { isTablet } = useUiMode();
   const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -85,6 +88,14 @@ export function TablePagination({
       {summary ? (
         <div className="font-medium tabular-nums text-muted-foreground" role="status" aria-live="polite">
           {summary}
+        </div>
+      ) : range ? (
+        <div className="text-muted-foreground" role="status" aria-live="polite">
+          Showing{' '}
+          <span className="font-semibold tabular-nums text-foreground">
+            {start}–{end}
+          </span>{' '}
+          of <span className="font-semibold tabular-nums text-foreground">{total}</span> {total === 1 ? noun[0] : noun[1]}
         </div>
       ) : (
       <div className="text-muted-foreground">
@@ -130,9 +141,7 @@ export function TablePagination({
           <Button variant="ghost" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page" className={cn('p-0', isTablet ? 'size-11' : 'size-8')}>
             <ChevronLeft className="size-4" />
           </Button>
-          <span className="w-12 text-center font-mono font-medium tabular-nums text-foreground">
-            {page} / {pages}
-          </span>
+          <span className={cn('text-center font-medium tabular-nums text-foreground', range ? 'px-2' : 'w-12 font-mono')}>{range ? `Page ${page} of ${pages}` : `${page} / ${pages}`}</span>
           <Button variant="ghost" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Next page" className={cn('p-0', isTablet ? 'size-11' : 'size-8')}>
             <ChevronRight className="size-4" />
           </Button>
@@ -176,4 +185,4 @@ export function TableEmpty({ icon, title, action }: { icon: ReactNode; title: st
 }
 
 export const tableFieldClass =
-  'h-8 rounded-lg border border-border bg-card px-2.5 text-xs text-foreground shadow-xs focus:outline-none focus:ring-1 focus:ring-primary';
+  'h-8 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground shadow-xs focus:outline-none focus:ring-1 focus:ring-primary';

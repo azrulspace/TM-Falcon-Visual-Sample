@@ -44,8 +44,8 @@ export function TagChip({
   return (
     <span
       className={cn(
-        'group/chip inline-flex h-6 max-w-full items-center rounded-full border border-border bg-background text-xs text-foreground',
-        tag.status === 'Inactive' && 'bg-muted text-muted-foreground',
+        'group/chip inline-flex h-6 max-w-full items-center rounded-full border border-border bg-muted text-xs text-foreground',
+        tag.status === 'Inactive' && 'text-muted-foreground',
         saving && 'opacity-60',
         className,
       )}

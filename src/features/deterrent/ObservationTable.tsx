@@ -1,0 +1,62 @@
+import { Link } from 'react-router-dom';
+import { rollerPath } from '@/features/assets/paths';
+import { ROW_STATIC, TD } from '@/features/threats/tabs/table';
+import { CODE_LINK, TableCard } from '@/features/threats/tabs/TableCard';
+import { formatEventDate } from '@/lib/dateTime';
+import { EMPTY_VALUE } from '@/lib/utils';
+import { ObservationBadge } from './badges';
+import type { CrossingObservation, RollerRow } from './types';
+
+/** The recorded crossing observations, newest first, with the empty line staging shows. */
+export function ObservationTable({ observations, rollers, framed }: { observations: CrossingObservation[]; rollers: RollerRow[]; framed: boolean }) {
+  const byKey = new Map(rollers.map((row) => [row.key, row]));
+  const rows = [...observations].sort((a, b) => b.observedAt.localeCompare(a.observedAt));
+  return (
+    <TableCard
+      label="Crossing observations"
+      framed={framed}
+      minWidth="min-w-[960px]"
+      heads={[{ label: 'Observed' }, { label: 'Result' }, { label: 'Roller' }, { label: 'Cable span' }, { label: 'Animals', align: 'right' }, { label: 'Event' }, { label: 'Note' }, { label: 'By' }]}
+    >
+      {!rows.length && (
+        <tr>
+          <td colSpan={8} className="px-4 py-12 text-center text-muted-foreground">
+            No crossing observations recorded yet.
+          </td>
+        </tr>
+      )}
+      {rows.map((item) => {
+        const roller = byKey.get(item.rollerKey);
+        return (
+          <tr key={item.id} className={ROW_STATIC}>
+            <td className={`${TD} text-foreground`}>{formatEventDate(item.observedAt)}</td>
+            <td className={TD}>
+              <ObservationBadge status={item.status} />
+            </td>
+            <td className={TD}>
+              {roller ? (
+                <Link to={rollerPath(roller.key)} className={`${CODE_LINK} font-mono`}>
+                  {roller.code}
+                </Link>
+              ) : (
+                <span className="text-muted-foreground">Deleted roller</span>
+              )}
+            </td>
+            <td className={`${TD} text-foreground`}>{roller?.span ?? EMPTY_VALUE}</td>
+            <td className={`${TD} text-right tabular-nums text-foreground`}>{item.animals}</td>
+            <td className={TD}>
+              <Link to={`/events/${item.sourceEventId}`} className={`${CODE_LINK} font-mono`}>
+                {item.sourceEventId}
+              </Link>
+            </td>
+            <td className="min-w-48 max-w-72 px-4 py-2 text-foreground">
+              {item.note}
+              {(item.imageName || item.videoName) && <span className="block truncate text-muted-foreground">{[item.imageName, item.videoName].filter(Boolean).join(', ')}</span>}
+            </td>
+            <td className={`${TD} text-foreground`}>{item.by}</td>
+          </tr>
+        );
+      })}
+    </TableCard>
+  );
+}

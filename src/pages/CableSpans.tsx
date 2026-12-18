@@ -249,14 +249,14 @@ export default function CableSpans() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search identifier, route, or pole..."
-                className="w-full h-8 pl-8 pr-3 text-xs rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className="w-full h-8 pl-8 pr-3 text-xs rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
 
             <select
               value={siteFilter}
               onChange={(e) => setSiteFilter(e.target.value)}
-              className="h-8 px-2.5 text-xs rounded-lg border border-border bg-background text-foreground cursor-pointer"
+              className="h-8 px-2.5 text-xs rounded-lg border border-input bg-background text-foreground cursor-pointer"
               aria-label="Filter cable spans by site"
             >
               <option value="ALL">All sites</option>

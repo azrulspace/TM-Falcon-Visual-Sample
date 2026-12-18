@@ -346,7 +346,7 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
                   'flex items-center rounded-md font-medium transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
                   isTablet ? 'h-[44px] px-3.5 text-sm gap-2' : 'h-8 px-3 text-xs gap-1.5',
                   isActive
-                    ? 'bg-card text-foreground font-semibold shadow-xs'
+                    ? 'bg-segment-active text-foreground font-semibold shadow-xs'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
                 )}
               >
@@ -399,7 +399,7 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
                           type="text"
                           value={editingViewName}
                           onChange={(e) => setEditingViewName(e.target.value)}
-                          className="h-6 px-1.5 text-xs border border-border rounded bg-card flex-1"
+                          className="h-6 px-1.5 text-xs border border-input rounded bg-card flex-1"
                           autoFocus
                         />
                         <Button
@@ -489,7 +489,7 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
                       placeholder="e.g. Unassigned High Priority"
                       value={saveViewName}
                       onChange={(e) => setSaveViewName(e.target.value)}
-                      className="w-full h-8 px-2 text-xs border border-border rounded mb-3 bg-card"
+                      className="w-full h-8 px-2 text-xs border border-input rounded mb-3 bg-card"
                     />
                     <div className="flex justify-end gap-2">
                       <Button variant="ghost" size="sm" onClick={() => setSaveViewOpen(false)}>
@@ -532,7 +532,7 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
               onChange={(e) => setLocalSearch(e.target.value)}
               placeholder="Search by ID, event, asset, device, owner..."
               className={cn(
-                "w-full pr-7 bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-xs transition-colors",
+                "w-full pr-7 bg-card border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-xs transition-colors",
                 isTablet ? "h-[44px] pl-9 text-sm" : "h-8 pl-8 text-xs"
               )}
             />
@@ -784,13 +784,13 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
                     type="date"
                     value={customStart}
                     onChange={(e) => setCustomStart(e.target.value)}
-                    className="h-7 px-1 text-[11px] border border-border rounded bg-card"
+                    className="h-7 px-1 text-[11px] border border-input rounded bg-card"
                   />
                   <input
                     type="date"
                     value={customEnd}
                     onChange={(e) => setCustomEnd(e.target.value)}
-                    className="h-7 px-1 text-[11px] border border-border rounded bg-card"
+                    className="h-7 px-1 text-[11px] border border-input rounded bg-card"
                   />
                 </div>
                 <Button

@@ -52,6 +52,8 @@ export interface Cable {
   lengthM: number | null;
   /** Site the line was drawn on. Moving the record never moves the line. */
   homeSiteId: string;
+  /** The drawn line as longitude and latitude pairs, for the cables whose route is known. */
+  path?: Array<[lng: number, lat: number]>;
 }
 
 export interface PassiveProtection {
@@ -67,6 +69,9 @@ export interface PassiveProtection {
   lat: number;
   lng: number;
   note: string;
+  /** When and by whom the record was added. */
+  addedAt?: string;
+  addedBy?: string;
   updatedAt: string;
   deleted: boolean;
 }

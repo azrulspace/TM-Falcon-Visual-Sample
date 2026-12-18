@@ -180,7 +180,7 @@ export default function DeviceDetail() {
                 className={cn(
                   'flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors',
                   isActive
-                    ? 'border-primary text-primary font-semibold'
+                    ? 'border-ring text-primary font-semibold'
                     : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
                 )}
               >

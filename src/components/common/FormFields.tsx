@@ -54,6 +54,8 @@ export function TextField({
   inputMode,
   type = 'text',
   max,
+  min,
+  placeholder,
 }: FieldProps & {
   value: string;
   onChange: (value: string) => void;
@@ -63,6 +65,8 @@ export function TextField({
   inputMode?: 'decimal' | 'text' | 'numeric';
   type?: 'text' | 'date' | 'datetime-local';
   max?: string;
+  min?: string;
+  placeholder?: string;
 }) {
   const id = useId();
   return (
@@ -71,6 +75,8 @@ export function TextField({
         id={id}
         type={type}
         max={max}
+        min={min}
+        placeholder={placeholder}
         value={value}
         autoFocus={autoFocus}
         disabled={disabled}
@@ -79,7 +85,7 @@ export function TextField({
         onBlur={onBlur}
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy(id, error, hint)}
-        className={cn(controlClass, 'h-9', error ? 'border-destructive' : 'border-border', inputMode === 'decimal' && 'font-mono')}
+        className={cn(controlClass, 'h-9', error ? 'border-destructive' : 'border-input', inputMode === 'decimal' && 'font-mono')}
       />
     </FieldFrame>
   );
@@ -105,7 +111,7 @@ export function SelectInput({
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy(id, error, hint)}
-        className={cn(controlClass, 'h-9', error ? 'border-destructive' : 'border-border')}
+        className={cn(controlClass, 'h-9', error ? 'border-destructive' : 'border-input')}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -126,19 +132,21 @@ export function TextAreaField({
   onChange,
   disabled,
   rows = 3,
-}: FieldProps & { value: string; onChange: (value: string) => void; disabled?: boolean; rows?: number }) {
+  placeholder,
+}: FieldProps & { value: string; onChange: (value: string) => void; disabled?: boolean; rows?: number; placeholder?: string }) {
   const id = useId();
   return (
     <FieldFrame id={id} label={label} error={error} hint={hint} counter={counter}>
       <textarea
         id={id}
         rows={rows}
+        placeholder={placeholder}
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy(id, error, hint)}
-        className={cn(controlClass, 'resize-y py-2 leading-5', error ? 'border-destructive' : 'border-border')}
+        className={cn(controlClass, 'resize-y py-2 leading-5', error ? 'border-destructive' : 'border-input')}
       />
     </FieldFrame>
   );

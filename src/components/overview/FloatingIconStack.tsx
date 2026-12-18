@@ -1,212 +1,106 @@
 import React, { useEffect } from 'react';
-import { Bell, Layers } from 'lucide-react';
-import { useOverview } from '@/contexts/OverviewContext';
-import { useUiMode } from '@/hooks/useUiMode';
-import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
-import { NeedsAttentionPanel } from '@/components/overview/panels/NeedsAttentionPanel';
+import { Link } from 'react-router-dom';
+import { Bell, Plus, Router, type LucideIcon } from 'lucide-react';
 import { AssetsAndDevicesPanel } from '@/components/overview/panels/AssetsAndDevicesPanel';
-import { OVERVIEW_Z_INDEX } from '@/components/overview/overviewLayers';
-import {
-  Sheet,
-  SheetContent,
-} from '@/components/ui/sheet';
+import { NeedsAttentionPanel } from '@/components/overview/panels/NeedsAttentionPanel';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useAppContext } from '@/contexts/AppContext';
+import { useOverview } from '@/contexts/OverviewContext';
+import { canCreateManualEvent } from '@/features/manualEvents/rules';
+import { manualEventsStore } from '@/features/manualEvents/store';
+import { useUiMode } from '@/hooks/useUiMode';
+import { getRoleFromAccountLabel } from '@/lib/permissions';
+import { cn } from '@/lib/utils';
 
-export interface FloatingIconStackProps {
-  className?: string;
-  renderAttentionPanel?: () => React.ReactNode;
-  renderAssetsPanel?: () => React.ReactNode;
-}
+type PanelKey = 'attention' | 'assets';
 
-export const FloatingIconStack: React.FC<FloatingIconStackProps> = ({
-  className = '',
-  renderAttentionPanel,
-  renderAssetsPanel,
-}) => {
-  const {
-    activePanel,
-    setActivePanel,
-    bellBadgeCount,
-    totalFeaturesCount,
-    activePopup,
-    closePopup,
-    setSummaryFilter,
-  } = useOverview();
+const iconButton = 'pointer-events-auto relative flex shrink-0 items-center justify-center rounded-xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
 
+/**
+ * Right side of the Overview map: Needs attention, Assets & devices and Create event. An open panel
+ * takes the place of its icon, and the other icons stay around it.
+ */
+export const FloatingIconStack: React.FC = () => {
+  const { activePanel, setActivePanel, bellBadgeLabel, totalFeaturesCount, activePopup, closePopup, setSummaryFilter } = useOverview();
+  const { accountLabel } = useAppContext();
   const { resolvedMode, orientation } = useUiMode();
   const isTablet = resolvedMode === 'tablet';
-  const isTabletPortrait = isTablet && orientation === 'portrait';
+  const asSheet = isTablet && orientation === 'portrait';
+  const canCreate = canCreateManualEvent(getRoleFromAccountLabel(accountLabel)) && manualEventsStore.available;
 
-  // Escape key handler: closes active panel only if popup is NOT currently active
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (!activePopup && activePanel) {
-          setActivePanel(null);
-          setSummaryFilter(null);
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activePopup, activePanel, setActivePanel, setSummaryFilter]);
-
-  const attentionCount = bellBadgeCount; // 33 (30 events + 3 cases + 0 devices)
-  const assetsCount = totalFeaturesCount; // 60 (8 RT + 50 FDC + 2 devices)
-  const buttonSizeClass = isTablet ? 'size-12' : 'size-10';
-
-  const isAttentionActive = activePanel === 'attention';
-  const isAssetsActive = activePanel === 'assets';
-
-  const handleCloseAttention = () => {
+  const close = () => {
     setActivePanel(null);
     setSummaryFilter(null);
   };
-
-  const handleCloseAssets = () => {
-    setActivePanel(null);
+  const open = (panel: PanelKey) => {
+    closePopup();
+    setSummaryFilter(null);
+    setActivePanel(panel);
   };
 
+  // Escape closes the popup first, then the panel.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || activePopup || !activePanel) return;
+      setActivePanel(null);
+      setSummaryFilter(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activePopup, activePanel, setActivePanel, setSummaryFilter]);
+
+  const panels: { key: PanelKey; label: string; icon: LucideIcon; badge: string; badgeClass: string; content: React.ReactNode }[] = [
+    { key: 'attention', label: 'Needs attention', icon: Bell, badge: bellBadgeLabel, badgeClass: 'bg-destructive text-destructive-foreground', content: <NeedsAttentionPanel onClose={close} /> },
+    { key: 'assets', label: 'Assets & devices', icon: Router, badge: String(totalFeaturesCount), badgeClass: 'bg-primary text-primary-foreground', content: <AssetsAndDevicesPanel onClose={close} /> },
+  ];
+
   return (
-    <>
-      <div
-        style={{ zIndex: OVERVIEW_Z_INDEX.rightPanelsAndFloatingIcons }}
-        className={`pointer-events-none flex flex-col items-end gap-2.5 h-full min-h-0 ${className}`}
-        data-testid="floating-icon-stack"
-      >
-        {/* ================= SLOT 1: Needs Attention ================= */}
-        {activePanel === 'attention' && !isTabletPortrait ? (
-          <div className="pointer-events-auto w-[320px] max-w-[calc(100vw-32px)] min-h-0 max-h-[calc(100%-52px)] flex flex-col animate-in fade-in-50 zoom-in-95 duration-180 motion-reduce:duration-0 shadow-2xl rounded-xl overflow-hidden border border-border bg-popover">
-            {renderAttentionPanel ? (
-              renderAttentionPanel()
-            ) : (
-              <NeedsAttentionPanel onClose={handleCloseAttention} />
-            )}
+    <div className="pointer-events-none flex h-full min-h-0 flex-col items-end gap-3" data-testid="floating-icon-stack">
+      {panels.map(({ key, label, icon: Icon, badge, badgeClass, content }) =>
+        activePanel === key && !asSheet ? (
+          <div key={key} className="pointer-events-auto flex min-h-0 w-[22rem] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-xl border border-border bg-popover">
+            {content}
           </div>
         ) : (
-          /* Collapsed Icon Button 1: Alerts / Needs attention */
-          <Tooltip>
+          <Tooltip key={key}>
             <TooltipTrigger
               render={
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (activePanel === 'attention') {
-                      setActivePanel(null);
-                      setSummaryFilter(null);
-                    } else {
-                      closePopup();
-                      setActivePanel('attention');
-                      setSummaryFilter(null); // Unfiltered mode from Bell icon
-                    }
-                  }}
-                  aria-expanded={isAttentionActive}
-                  aria-controls="needs-attention-panel"
-                  aria-label={`Needs attention (${attentionCount})`}
-                  className={`pointer-events-auto relative shrink-0 ${buttonSizeClass} rounded-xl border border-border bg-popover shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-180 cursor-pointer ${
-                    isAttentionActive
-                      ? 'ring-2 ring-amber-500/80 border-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <Bell
-                    className={`${isTablet ? 'size-5' : 'size-4'} ${
-                      isAttentionActive
-                        ? 'text-amber-500 dark:text-amber-400'
-                        : 'text-muted-foreground'
-                    }`}
-                  />
-                  {attentionCount > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#e33f50] text-white text-[10px] font-bold font-mono flex items-center justify-center shadow-md border-2 border-background">
-                      {attentionCount}
-                    </span>
-                  )}
+                <button type="button" onClick={() => (activePanel === key ? close() : open(key))} aria-expanded={activePanel === key} aria-label={`${label} (${badge})`} className={cn(iconButton, 'cursor-pointer border-border bg-popover text-foreground hover:bg-muted', isTablet ? 'size-12' : 'size-10')}>
+                  <Icon className="size-4" />
+                  <span className={cn('absolute -right-2 -top-2 rounded-full px-1.5 font-mono text-xs font-bold tabular-nums', badgeClass)}>{badge}</span>
                 </button>
               }
             />
-            <TooltipContent side="left" className="text-xs font-medium">
-              Needs attention ({attentionCount})
+            <TooltipContent side="left" className="text-xs">
+              {label} ({badge})
             </TooltipContent>
           </Tooltip>
-        )}
-
-        {/* ================= SLOT 2: Assets and Devices ================= */}
-        {activePanel === 'assets' && !isTabletPortrait ? (
-          <div className="pointer-events-auto w-[320px] max-w-[calc(100vw-32px)] min-h-0 max-h-[calc(100%-52px)] flex flex-col animate-in fade-in-50 zoom-in-95 duration-180 motion-reduce:duration-0 shadow-2xl rounded-xl overflow-hidden border border-border bg-popover">
-            {renderAssetsPanel ? (
-              renderAssetsPanel()
-            ) : (
-              <AssetsAndDevicesPanel onClose={handleCloseAssets} />
-            )}
-          </div>
-        ) : (
-          /* Collapsed Icon Button 2: Assets and devices */
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (activePanel === 'assets') {
-                      setActivePanel(null);
-                    } else {
-                      closePopup();
-                      setSummaryFilter(null);
-                      setActivePanel('assets');
-                    }
-                  }}
-                  aria-expanded={isAssetsActive}
-                  aria-controls="assets-and-devices-panel"
-                  aria-label={`Assets and devices (${assetsCount})`}
-                  className={`pointer-events-auto relative shrink-0 ${buttonSizeClass} rounded-xl border border-border bg-popover shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-180 cursor-pointer ${
-                    isAssetsActive
-                      ? 'ring-2 ring-primary/80 border-primary/50 shadow-[0_0_15px_rgba(59,130,246,0.25)]'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <Layers className={`${isTablet ? 'size-5' : 'size-4'} text-primary`} />
-                  <span className="absolute -top-1.5 -right-2 min-w-[20px] h-[18px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold font-mono flex items-center justify-center shadow-md border-2 border-background">
-                    {assetsCount}
-                  </span>
-                </button>
-              }
-            />
-            <TooltipContent side="left" className="text-xs font-medium">
-              Assets and devices ({assetsCount})
-            </TooltipContent>
-          </Tooltip>
-        )}
-      </div>
-
-      {/* Portrait Tablet Drawer Mode for Active Panel */}
-      {isTabletPortrait && activePanel === 'attention' && (
-        <Sheet open={true} onOpenChange={(open) => { if (!open) handleCloseAttention(); }}>
-          <SheetContent side="bottom" className="p-0 max-h-[75vh] flex flex-col rounded-t-2xl overflow-hidden border-t border-border shadow-2xl">
-            <div className="w-12 h-1.5 rounded-full bg-muted-foreground/30 mx-auto my-2.5 shrink-0" />
-            <div className="flex-1 overflow-y-auto min-h-0">
-              {renderAttentionPanel ? (
-                renderAttentionPanel()
-              ) : (
-                <NeedsAttentionPanel onClose={handleCloseAttention} />
-              )}
-            </div>
-          </SheetContent>
-        </Sheet>
+        ),
       )}
-
-      {isTabletPortrait && activePanel === 'assets' && (
-        <Sheet open={true} onOpenChange={(open) => { if (!open) handleCloseAssets(); }}>
-          <SheetContent side="bottom" className="p-0 max-h-[75vh] flex flex-col rounded-t-2xl overflow-hidden border-t border-border shadow-2xl">
-            <div className="w-12 h-1.5 rounded-full bg-muted-foreground/30 mx-auto my-2.5 shrink-0" />
-            <div className="flex-1 overflow-y-auto min-h-0">
-              {renderAssetsPanel ? (
-                renderAssetsPanel()
-              ) : (
-                <AssetsAndDevicesPanel onClose={handleCloseAssets} />
-              )}
-            </div>
-          </SheetContent>
-        </Sheet>
+      {canCreate && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Link to="/events/new" aria-label="Create event" className={cn(iconButton, 'border-transparent bg-destructive text-destructive-foreground', isTablet ? 'size-12' : 'size-10')}>
+                <Plus className="size-4" />
+              </Link>
+            }
+          />
+          <TooltipContent side="left" className="text-xs">
+            Create event
+          </TooltipContent>
+        </Tooltip>
       )}
-    </>
+      {asSheet &&
+        panels.map(({ key, label, content }) => (
+          <Sheet key={key} open={activePanel === key} onOpenChange={(next) => !next && close()}>
+            <SheetContent side="bottom" className="max-h-[75vh] overflow-hidden p-0 pr-8">
+              <SheetTitle className="sr-only">{label}</SheetTitle>
+              {content}
+            </SheetContent>
+          </Sheet>
+        ))}
+    </div>
   );
 };

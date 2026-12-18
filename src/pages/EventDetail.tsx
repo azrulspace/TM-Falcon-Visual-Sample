@@ -9,6 +9,7 @@ import { DetectionSpecificationCard } from '@/components/events/detail/Detection
 import { RiskHistorySheet } from '@/components/events/detail/RiskHistorySheet';
 import { VendorDataCard } from '@/components/events/detail/VendorDataCard';
 import { AlertHistoryCard } from '@/components/events/detail/AlertHistoryCard';
+import { EventTagHistoryCard } from '@/features/tags/event/EventTagHistoryCard';
 import { EventTagsCard } from '@/features/tags/event/EventTagsCard';
 import { tagsPreview } from '@/features/tags/store';
 import { LightboxModal } from '@/components/events/dialogs/LightboxModal';
@@ -22,6 +23,7 @@ import { findEventByRouteId } from '@/data/events';
 import { AccessDenied } from '@/components/common/AccessDenied';
 import { ManualEvidenceCard } from '@/features/manualEvents/ManualEvidenceCard';
 import { EventPreventiveCard } from '@/features/preventive/EventPreventiveCard';
+import { EventZoneCard } from '@/features/threats/EventZoneCard';
 import { canThreat } from '@/features/threats/rules';
 import { useEvents } from '@/contexts/EventsContext';
 import { useAppContext } from '@/contexts/AppContext';
@@ -419,6 +421,7 @@ export default function EventDetail() {
 
             {/* Narrow screens: Tags follow the evidence. */}
             {!hasRail && tagsCard}
+            {!hasRail && tagsPreview && <EventTagHistoryCard eventId={event.id} />}
             {!hasRail && rawEvent?.threatId && <EventPreventiveCard eventId={rawEvent.id} threatId={rawEvent.threatId} role={getRoleFromAccountLabel(accountLabel)} />}
 
             {/* Single-column mobile/tablet inline operational context (<1280px) */}
@@ -430,6 +433,7 @@ export default function EventDetail() {
                 onOpenAssign={() => setAssignOpen(true)}
               />
               <LocationCard event={event} defaultCollapsed={isPortrait} />
+              <EventZoneCard key={`zone-${event.id}`} place={rawEvent?.location} />
             </div>
 
             <DetectionSpecificationCard event={event} manualDescription={isManual ? rawEvent?.description ?? '' : undefined} />
@@ -445,6 +449,7 @@ export default function EventDetail() {
           {/* Right rail (>=1280px): starts at the same top edge as the left column */}
           <div className="hidden xl:flex xl:col-span-4 flex-col gap-4 self-start">
             <LocationCard event={event} defaultCollapsed={false} />
+            <EventZoneCard key={`zone-${event.id}`} place={rawEvent?.location} />
             <KeyFactsCard
               manual={manualFacts}
               event={event}
@@ -453,6 +458,7 @@ export default function EventDetail() {
             />
             {/* Tags describe what the event shows, apart from the risk assessment. */}
             {hasRail && tagsCard}
+            {hasRail && tagsPreview && <EventTagHistoryCard eventId={event.id} />}
             {rawEvent?.threatId && <EventPreventiveCard eventId={rawEvent.id} threatId={rawEvent.threatId} role={getRoleFromAccountLabel(accountLabel)} />}
             <AlertHistoryCard event={event} />
           </div>

@@ -85,9 +85,9 @@ export function RecordPage<T extends Asset | Cable>({
     <div className="mx-auto w-full max-w-[1600px] pb-16">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-2">
-          <Breadcrumbs items={[{ label: parent.label, to: parent.to }, { label: record.code }]} />
+          <Breadcrumbs root={false} items={[{ label: parent.label, to: parent.to }, { label: record.code }]} />
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="break-all font-mono text-2xl font-semibold tracking-tight text-foreground">{record.code}</h1>
+            <h1 className="break-all text-2xl font-semibold tracking-tight text-foreground">{record.code}</h1>
             <PrototypeNotice available={assetsPreview} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -149,18 +149,32 @@ export function RecordPage<T extends Asset | Cable>({
 }
 
 /** A titled card with labelled values. */
-export function DetailCard({ title, items, columns = 3 }: { title: string; items: Array<{ label: string; value: ReactNode }>; columns?: 2 | 3 }) {
+export function DetailCard({
+  title,
+  items,
+  columns = 3,
+  lead,
+}: {
+  title: string;
+  items: Array<{ label: string; value: ReactNode; /** Takes the whole row. */ wide?: boolean }>;
+  columns?: 2 | 3;
+  /** Shown above the values, for example the event a record comes from. */
+  lead?: ReactNode;
+}) {
   return (
     <section aria-label={title} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
       <h2 className="border-b border-border px-4 py-3 text-sm font-semibold text-foreground">{title}</h2>
+      {lead && <div className={cn('flex flex-col gap-3 px-4 pt-4 text-xs text-muted-foreground', !items.length && 'pb-4')}>{lead}</div>}
+      {items.length > 0 && (
       <dl className={cn('grid grid-cols-1 gap-4 p-4 text-xs sm:grid-cols-2', columns === 3 && 'lg:grid-cols-3')}>
         {items.map((item) => (
-          <div key={item.label} className="min-w-0">
+          <div key={item.label} className={cn('min-w-0', item.wide && 'sm:col-span-full')}>
             <dt className="mb-0.5 text-muted-foreground">{item.label}</dt>
             <dd className="break-words text-foreground">{item.value}</dd>
           </div>
         ))}
       </dl>
+      )}
     </section>
   );
 }

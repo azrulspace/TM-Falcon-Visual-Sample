@@ -72,17 +72,17 @@ export const STAGING_V1_PALETTE: PaletteMapping = {
  */
 export const ANTIGRAVITY_V2_PALETTE: PaletteMapping = {
   background: '#08090a',      // Void canvas
-  card: '#0f1011',            // Carbon card surface
-  cardElevated: '#161718',    // Obsidian surface
-  muted: '#1c1e22',           // Graphite muted
+  card: '#141517',            // Carbon card surface
+  cardElevated: '#1c1e21',    // Onyx surface
+  muted: '#1c1d20',           // Obsidian muted
   stageBackground: '#08090a', // Canvas neutral black
 
-  border: '#23252a',          // Graphite border
+  border: '#232529',          // Graphite border
   borderSecondary: '#383b3f', // Smoke divider
 
   textPrimary: '#ffffff',     // Paper
   textSecondary: '#d0d6e0',   // Mist (~12:1)
-  textTertiary: '#8a8f98',    // Fog (~5.9:1, meets AA)
+  textTertiary: '#959aa3',    // Fog (~6.5:1, meets AA)
   textDisabled: '#62666d',    // Ash (disabled/placeholders only)
 
   primary: '#3b82f6',         // Brand blue

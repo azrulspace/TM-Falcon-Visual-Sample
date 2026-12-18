@@ -24,7 +24,7 @@ const KINDS: { value: SiteRecordKind; label: string }[] = assetsPreview
       { value: 'device', label: 'Device' },
       { value: 'cable', label: 'Cable' },
     ];
-const field = 'mt-1 h-9 w-full rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40';
+const field = 'mt-1 h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40';
 const statusClass: Record<SiteCheckResult['status'], string> = {
   PASS: 'text-foreground',
   FAIL: 'border-destructive/40 bg-destructive/10 text-destructive',

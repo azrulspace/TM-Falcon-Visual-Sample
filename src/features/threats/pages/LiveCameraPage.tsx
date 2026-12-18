@@ -6,7 +6,7 @@ import { DeviceConnectivityBadge } from '@/components/assets/devices/DeviceState
 import { buttonVariants } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUiMode } from '@/hooks/useUiMode';
-import { getCapturedInstant } from '@/lib/dateTime';
+import { getCapturedInstant, getServerNow } from '@/lib/dateTime';
 import { cn, EMPTY_VALUE } from '@/lib/utils';
 import type { FalconEvent } from '@/data/events';
 import type { DeviceWithRelations } from '@/types/devices';
@@ -31,6 +31,14 @@ export function LiveCameraPage({ threat, devices, events, description }: { threa
       if (!current || time(event) > time(current)) map.set(event.device, event);
     }
     return map;
+  }, [events]);
+
+  // Counted from the events of the threat, so the card agrees with the Events tab.
+  const recent = useMemo(() => {
+    const since = getServerNow().getTime() - 30 * 86_400_000;
+    const counts = new Map<string, number>();
+    for (const event of events) if (event.device && (getCapturedInstant(event.captured)?.date.getTime() ?? 0) >= since) counts.set(event.device, (counts.get(event.device) ?? 0) + 1);
+    return counts;
   }, [events]);
 
   const { isTablet } = useUiMode();
@@ -64,7 +72,7 @@ export function LiveCameraPage({ threat, devices, events, description }: { threa
                 <div className="min-w-0">
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="font-mono text-sm font-semibold text-foreground">{camera.identifier}</p>
-                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{camera.events30dCount} events in 30 days</span>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{recent.get(camera.identifier) ?? 0} events in 30 days</span>
                   </div>
                   <p className="truncate text-xs text-muted-foreground">
                     {camera.model} · {camera.siteName ?? EMPTY_VALUE}

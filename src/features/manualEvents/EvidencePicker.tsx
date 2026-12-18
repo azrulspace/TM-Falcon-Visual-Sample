@@ -1,5 +1,5 @@
 import { useId, useRef } from 'react';
-import { Film, ImageIcon, Trash2, Upload } from 'lucide-react';
+import { Film, ImageIcon, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { EvidenceFile } from './types';
@@ -48,9 +48,9 @@ export function EvidencePicker({ kind, value, error, onChange }: { kind: 'photo'
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1.5 text-xs">
       <label htmlFor={id} className="text-xs font-semibold text-foreground">
-        {isPhoto ? 'Photo' : 'Video'} <span className="font-normal text-muted-foreground">(optional)</span>
+        {isPhoto ? 'Photo' : 'Video'} (optional)
       </label>
       <input id={id} ref={inputRef} type="file" accept={accept} className="sr-only" onChange={(event) => void pick(event.target.files?.[0])} />
       {value ? (
@@ -75,15 +75,15 @@ export function EvidencePicker({ kind, value, error, onChange }: { kind: 'photo'
           </div>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          className="flex aspect-video flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-muted px-3 text-center transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <Upload className="size-5 text-muted-foreground" strokeWidth={1.5} />
-          <span className="text-xs font-medium text-foreground">Upload {isPhoto ? 'a photo' : 'a video'}</span>
-          <span className="text-xs text-muted-foreground">{rule}</span>
-        </button>
+        <>
+          <div className={cn('flex h-9 items-center gap-2 rounded-md border bg-background px-1.5', error ? 'border-destructive' : 'border-input')}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => inputRef.current?.click()} className="h-6 px-2 text-xs">
+              Choose file
+            </Button>
+            <span className="text-foreground">No file chosen</span>
+          </div>
+          <p className="text-muted-foreground">{rule}</p>
+        </>
       )}
       {error && (
         <p role="alert" className="text-xs text-destructive">

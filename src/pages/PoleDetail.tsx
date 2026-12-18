@@ -180,7 +180,7 @@ export default function PoleDetail() {
                       className={cn(
                         'inline-flex items-center gap-2 px-3 py-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                         isActive
-                          ? 'border-primary text-foreground font-semibold'
+                          ? 'border-ring text-foreground font-semibold'
                           : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
                       )}
                     >

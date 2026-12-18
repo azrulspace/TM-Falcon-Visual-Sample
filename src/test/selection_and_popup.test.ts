@@ -108,20 +108,21 @@ test('Entity Resolution: resolves pole AST-002 and span SEG_02', () => {
   assert.ok(span.relatedSpanId);
 });
 
-test('Feature Data: exact 60 staging features breakdown (8 RT + 50 FDC + 2 devices)', async () => {
+test('Feature Data: exact 61 staging features breakdown (8 RT + 50 FDC + 3 devices)', async () => {
   const { allFeatures, featureCounts } = await import('../data/features.ts');
-  assert.equal(allFeatures.length, 60);
-  assert.equal(featureCounts.total, 60);
+  assert.equal(allFeatures.length, 61);
+  assert.equal(featureCounts.total, 61);
   assert.equal(featureCounts.rt, 8);
   assert.equal(featureCounts.fdc, 50);
-  assert.equal(featureCounts.devices, 2);
-  assert.equal(featureCounts.onlineDevices, 2);
+  assert.equal(featureCounts.devices, 3);
+  assert.equal(featureCounts.onlineDevices, 1);
 
-  // All 58 assets + 2 devices have coordinates in Teluk Panglima Garang
+  // All 58 assets + 3 devices have coordinates in Teluk Panglima Garang
   const locatedFeatures = allFeatures.filter((f) => f.hasLocation);
-  assert.equal(locatedFeatures.length, 60);
+  assert.equal(locatedFeatures.length, 61);
   assert.equal(locatedFeatures[0].id, 'TPG_F001');
   assert.ok(locatedFeatures.some((f) => f.id === 'DEV-001'));
+  assert.ok(locatedFeatures.some((f) => f.id === 'GS6306385'));
   assert.ok(locatedFeatures.some((f) => f.id === 'GS6306423'));
 });
 

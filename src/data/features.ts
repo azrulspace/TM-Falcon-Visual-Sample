@@ -15,7 +15,6 @@ export interface FeatureItem {
   detail?: string;
   category?: string;
   featureState?: string;
-  sampleFiller?: boolean;
 }
 
 // 1. RT Features (8 records: TPG_F001..TPG_F007, TPG_F999-0033)
@@ -32,7 +31,6 @@ const rtFeatures: FeatureItem[] = stagingAssets
     detail: a.category,
     category: a.category,
     featureState: a.featureState,
-    sampleFiller: a.sampleFiller,
   }));
 
 // 2. FDC Features (50 records: TPG_C001..TPG_C050)
@@ -49,10 +47,9 @@ const fdcFeatures: FeatureItem[] = stagingAssets
     detail: a.category,
     category: a.category,
     featureState: a.featureState,
-    sampleFiller: a.sampleFiller,
   }));
 
-// 3. Devices (2 records in active Teluk Panglima Garang site: DEV-001, GS6306423)
+// 3. Devices of the site: DEV-001, GS6306385 and GS6306423
 const deviceFeatures: FeatureItem[] = stagingDevices.map((d) => ({
   id: formatId(d.id),
   rawId: d.rawId,
@@ -65,10 +62,9 @@ const deviceFeatures: FeatureItem[] = stagingDevices.map((d) => ({
   hasLocation: d.hasLocation,
   coordinates: { x: d.coordinates.x, y: d.coordinates.y, lat: d.coordinates.lat, lng: d.coordinates.lng },
   detail: d.type ? `${d.type} • ${d.connectivity}` : d.connectivity,
-  sampleFiller: false,
 }));
 
-// Total Features: 8 RT + 50 FDC + 2 Devices = 60 total features
+// 8 RT, 50 FDC and 3 devices. Distribution points and cables stay in data/overviewNetwork.ts.
 export const allFeatures: FeatureItem[] = [
   ...rtFeatures,
   ...fdcFeatures,
@@ -76,12 +72,12 @@ export const allFeatures: FeatureItem[] = [
 ];
 
 export const featureCounts = {
-  total: allFeatures.length, // 60
+  total: allFeatures.length,
   rt: rtFeatures.length, // 8
   fdc: fdcFeatures.length, // 50
-  devices: deviceFeatures.length, // 2
-  onlineDevices: deviceFeatures.filter((d) => d.status === 'online').length, // 2
+  devices: deviceFeatures.length,
+  onlineDevices: deviceFeatures.filter((d) => d.status === 'online').length,
   poles: 0,
   spans: 0,
-  attentionDevices: 0,
+  attentionDevices: deviceFeatures.filter((d) => d.status !== 'online').length,
 };

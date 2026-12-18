@@ -1,58 +1,55 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ClipboardCheck } from 'lucide-react';
+import { TablePagination } from '@/components/common/TableParts';
 import { useSiteLabel } from '@/features/assets/hooks';
+import { rollerPath } from '@/features/assets/paths';
 import { ActionButton } from '@/features/threats/ActionButton';
 import { calendarDate } from '@/features/threats/calendarDate';
 import { THREAT_MESSAGES } from '@/features/threats/config';
-import { canThreat, threatPath } from '@/features/threats/rules';
-import { ROW_STATIC, TD, TH } from '@/features/threats/tabs/table';
+import { canThreat } from '@/features/threats/rules';
+import { ROW_STATIC, TD } from '@/features/threats/tabs/table';
+import { CODE_LINK, TableCard } from '@/features/threats/tabs/TableCard';
+import { usePage } from '@/features/threats/tabs/usePage';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
 import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
 import type { ThreatDefinition } from '@/features/threats/types';
 import { useUiMode } from '@/hooks/useUiMode';
 import type { UserRole } from '@/lib/permissions';
 import { cn, EMPTY_VALUE } from '@/lib/utils';
-import { ConditionBadge, RollerCode } from './badges';
+import { ConditionBadge, InspectionStatusBadge } from './badges';
 import { DETERRENT_CFG, DETERRENT_MESSAGES } from './config';
-import { InspectionDialog } from './dialogs';
-import { latestInspection } from './rules';
+import { RequestInspectionDialog } from './dialogs';
+import { inspectionsOf, latestInspection } from './rules';
 import { deterrentApi, useDeterrent, useRollers } from './store';
 
-const FILTERS = ['All', ...DETERRENT_CFG.conditions, 'Not inspected'] as const;
+const FILTERS = ['All', ...DETERRENT_CFG.conditions] as const;
 
-/**
- * Roller inventory with condition monitoring: every installed roller, when it was installed and its
- * latest inspection. A new roller has no inspection yet. Inspect sets the status with a remark, and
- * a roller that needs maintenance can go on to a new installation request.
- */
+/** Why a role cannot ask for an inspection or record an observation, if it cannot. */
+export const deterrentBlocked = (role: UserRole) => (!deterrentApi.available ? DETERRENT_MESSAGES.notAvailable : !canThreat(role, 'animal', 'deterrent.observe') ? DETERRENT_MESSAGES.forbidden : undefined);
+
+/** Roller inventory: every installed roller with its latest inspected condition. */
 export function RollerInventoryPage({ threat, role, description }: { threat: ThreatDefinition; role: UserRole; description: string }) {
-  const navigate = useNavigate();
   const { isTablet } = useUiMode();
   const [params, setParams] = useSearchParams();
   const rollers = useRollers();
   const { inspections } = useDeterrent();
   const site = useSiteLabel();
-  const [dialog, setDialog] = useState<{ rollerKey: string | null } | null>(null);
+  const [asking, setAsking] = useState(false);
   const filter = FILTERS.find((item) => item === params.get('condition')) ?? 'All';
-  const blocked = !deterrentApi.available ? DETERRENT_MESSAGES.notAvailable : !canThreat(role, threat.id, 'deterrent.observe') ? DETERRENT_MESSAGES.forbidden : undefined;
-  const canRequest = canThreat(role, threat.id, 'preventive.request');
-  const conditionOf = (key: string) => latestInspection(inspections, key)?.condition ?? null;
-  const rows = rollers.map((row) => {
-    const inspection = latestInspection(inspections, row.key);
-    return { ...row, inspection, condition: inspection?.condition ?? ('Not inspected' as const) };
-  });
-  const shown = rows.filter((row) => filter === 'All' || row.condition === filter);
-  const needWork = rows.filter((row) => row.condition === 'Needs maintenance').length;
+  const all = rollers.map((row) => ({ ...row, latest: latestInspection(inspections, row.key), current: inspectionsOf(inspections, row.key)[0] ?? null }));
+  const shown = all.filter((row) => filter === 'All' || row.latest?.condition === filter);
+  const { rows, footer } = usePage(shown);
+  const needWork = all.filter((row) => row.latest && row.latest.condition !== 'Good').length;
 
-  if (!rows.length) return <ThreatEmptyState title="No rollers" message={THREAT_MESSAGES.noRollers} />;
+  if (!all.length) return <ThreatEmptyState title="No rollers" message={THREAT_MESSAGES.noRollers} />;
 
   return (
     <div className="flex flex-col gap-4">
       <ThreatPageBar
         description={description}
-        meta={`${rows.length} roller ${rows.length === 1 ? 'record' : 'records'}, ${needWork} ${needWork === 1 ? 'needs' : 'need'} work.`}
-        actions={<ActionButton label="Record inspection" icon={ClipboardCheck} disabledReason={blocked} onClick={() => setDialog({ rollerKey: null })} />}
+        meta={`${all.length} roller ${all.length === 1 ? 'record' : 'records'}, ${needWork} ${needWork === 1 ? 'needs' : 'need'} work.`}
+        actions={<ActionButton label="Request inspection" icon={ClipboardCheck} disabledReason={deterrentBlocked(role)} onClick={() => setAsking(true)} />}
       />
 
       <div role="group" aria-label="Condition" className="flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted p-0.5 no-scrollbar">
@@ -66,15 +63,16 @@ export function RollerInventoryPage({ threat, role, description }: { threat: Thr
               if (item === 'All') next.delete('condition');
               else next.set('condition', item);
               setParams(next, { replace: true });
+              footer.onPage(1);
             }}
             className={cn(
               'flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
-              isTablet ? 'h-11 px-4 text-sm' : 'h-7 px-2.5 text-xs',
-              filter === item ? 'bg-card font-semibold text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+              isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs',
+              filter === item ? 'bg-segment-active font-semibold text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {item}
-            <span className="font-mono tabular-nums text-muted-foreground">{item === 'All' ? rows.length : rows.filter((row) => row.condition === item).length}</span>
+            <span className="rounded-md bg-background px-1.5 font-mono tabular-nums text-muted-foreground">{item === 'All' ? all.length : all.filter((row) => row.latest?.condition === item).length}</span>
           </button>
         ))}
       </div>
@@ -82,71 +80,46 @@ export function RollerInventoryPage({ threat, role, description }: { threat: Thr
       {!shown.length ? (
         <ThreatEmptyState title="No rollers" message={`No roller is marked ${filter.toLowerCase()}.`} />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] border-collapse text-xs">
-              <thead className="border-b border-border bg-muted">
-                <tr>
-                  <th className={TH}>Roller</th>
-                  <th className={TH}>Cable span</th>
-                  <th className={TH}>Installation date</th>
-                  <th className={`${TH} text-right`}>Length</th>
-                  <th className={TH}>Condition</th>
-                  <th className={TH}>Last inspected</th>
-                  <th className={TH}>
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {shown.map((row) => (
-                  <tr key={row.key} className={ROW_STATIC}>
-                    <td className={TD}>
-                      <RollerCode code={row.code} />
-                    </td>
-                    <td className={TD}>
-                      <span className="flex flex-col">
-                        <span className="font-mono text-foreground">{row.cableCode}</span>
-                        <span className="text-muted-foreground">{site(row.siteId)}</span>
-                      </span>
-                    </td>
-                    <td className={`${TD} text-foreground`}>{calendarDate(row.installedAt)}</td>
-                    <td className={`${TD} text-right tabular-nums text-foreground`}>{row.lengthM === null ? EMPTY_VALUE : `${row.lengthM} m`}</td>
-                    <td className={TD}>
-                      <ConditionBadge condition={row.inspection?.condition ?? null} />
-                    </td>
-                    <td className={TD}>
-                      {row.inspection ? (
-                        <span className="flex flex-col" title={row.inspection.note || undefined}>
-                          <span className="text-foreground">{calendarDate(row.inspection.inspectedAt)}</span>
-                          <span className="max-w-56 truncate text-muted-foreground">{row.inspection.note || row.inspection.by.replace(' (sample)', '')}</span>
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">{EMPTY_VALUE}</span>
-                      )}
-                    </td>
-                    <td className={TD}>
-                      <span className="flex items-center justify-end">
-                        <ActionButton variant="outline" label="Inspect" ariaLabel={`Record an inspection of ${row.code ?? row.cableCode}`} disabledReason={blocked} onClick={() => setDialog({ rollerKey: row.key })} />
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <TableCard
+          label={`Rollers of ${threat.name}`}
+          minWidth="min-w-[920px]"
+          heads={[{ label: 'Roller' }, { label: 'Cable span' }, { label: 'Length', align: 'right' }, { label: 'Condition' }, { label: 'Inspection status' }, { label: 'Last inspected' }]}
+          footer={<TablePagination {...footer} range noun={['roller', 'rollers']} />}
+        >
+          {rows.map((row) => (
+            <tr key={row.key} className={ROW_STATIC}>
+              <td className={TD}>
+                <Link to={rollerPath(row.key)} className={`${CODE_LINK} font-mono`}>
+                  {row.code}
+                </Link>
+              </td>
+              <td className={TD}>
+                <span className="flex flex-col">
+                  <span className="text-foreground">{row.span}</span>
+                  <span className="text-muted-foreground">{site(row.siteId)}</span>
+                </span>
+              </td>
+              <td className={`${TD} text-right tabular-nums text-foreground`}>{row.lengthM} m</td>
+              <td className={TD}>
+                <ConditionBadge condition={row.latest?.condition ?? null} />
+              </td>
+              <td className={TD}>{row.current ? <InspectionStatusBadge status={row.current.status} /> : <span className="text-muted-foreground">{EMPTY_VALUE}</span>}</td>
+              <td className={TD}>
+                {row.latest ? (
+                  <span className="flex flex-col">
+                    <span className="text-foreground">{calendarDate(row.latest.inspectedAt!)}</span>
+                    <span className="text-muted-foreground">{row.latest.inspectedBy}</span>
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">{EMPTY_VALUE}</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </TableCard>
       )}
 
-      <InspectionDialog
-        open={dialog !== null}
-        onOpenChange={(open) => !open && setDialog(null)}
-        rollers={rollers}
-        rollerKey={dialog?.rollerKey ?? null}
-        current={conditionOf}
-        canRequest={canRequest}
-        onRequestInstallation={(roller, remark) => navigate(`${threatPath(threat.id, 'preventive', 'requests')}?new=1&cable=${encodeURIComponent(roller.cableCode)}&reason=${encodeURIComponent(`Install again: ${remark}`)}`)}
-      />
+      <RequestInspectionDialog open={asking} onOpenChange={setAsking} rollers={rollers} rollerKey={null} />
     </div>
   );
 }

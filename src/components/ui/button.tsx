@@ -3,12 +3,12 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-[10px] border border-transparent bg-clip-padding font-semibold whitespace-nowrap transition-all outline-none select-none focus-visible:border-brand focus-visible:ring-3 focus-visible:ring-brand/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:bg-disabled disabled:text-disabled disabled:border-transparent aria-invalid:border-error-solid aria-invalid:ring-3 aria-invalid:ring-error-solid/20 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-[10px] border border-transparent bg-clip-padding font-semibold whitespace-nowrap transition-all outline-none select-none focus-visible:border-brand focus-visible:ring-3 focus-visible:ring-brand active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:bg-disabled disabled:text-disabled disabled:border-transparent aria-invalid:border-error-solid aria-invalid:ring-3 aria-invalid:ring-error-solid/20 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        secondary: "border border-border bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80 hover:border-border-strong hover:text-foreground",
+        default: "bg-primary text-primary-foreground hover:bg-brand-solid-hover",
+        secondary: "border border-border bg-secondary text-secondary-foreground shadow-xs hover:bg-accent hover:border-border-strong hover:text-foreground",
         outline: "border border-border bg-card dark:bg-popover text-secondary-foreground shadow-xs hover:bg-muted hover:border-border-strong hover:text-foreground",
         tertiary: "bg-transparent text-brand hover:bg-brand-primary",
         ghost: "bg-transparent text-tertiary hover:bg-tertiary hover:text-secondary",

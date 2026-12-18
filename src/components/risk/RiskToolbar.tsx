@@ -177,7 +177,7 @@ export const RiskToolbar: React.FC<RiskToolbarProps> = ({
             className={cn(
               'flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-all cursor-pointer',
               currentTab === 'map'
-                ? 'border-primary text-foreground font-semibold'
+                ? 'border-ring text-foreground font-semibold'
                 : 'border-transparent text-muted-foreground hover:text-foreground hover:border-muted'
             )}
           >
@@ -201,7 +201,7 @@ export const RiskToolbar: React.FC<RiskToolbarProps> = ({
             className={cn(
               'flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-all cursor-pointer',
               currentTab === 'list'
-                ? 'border-primary text-foreground font-semibold'
+                ? 'border-ring text-foreground font-semibold'
                 : 'border-transparent text-muted-foreground hover:text-foreground hover:border-muted'
             )}
           >
@@ -240,7 +240,7 @@ export const RiskToolbar: React.FC<RiskToolbarProps> = ({
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
               className={cn(
-                'w-full pl-9 pr-14 text-xs rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground transition-all focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary',
+                'w-full pl-9 pr-14 text-xs rounded-lg border border-input bg-card text-foreground placeholder:text-muted-foreground transition-all focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary',
                 isTablet ? 'h-11 text-sm' : 'h-9'
               )}
             />

@@ -31,7 +31,7 @@ export const PROTECTION_TYPE_CODES = ['ROL'] as const;
 export const NEPS_STATE_CODES: readonly string[] = ['ASB', 'UC', 'MOD', 'PAD', 'PPF'];
 
 export const ASSETS_STORAGE_KEY = 'falcon.assets.v1';
-export const ASSETS_SCHEMA_VERSION = 1;
+export const ASSETS_SCHEMA_VERSION = 2;
 
 export const ASSET_CATEGORY_CODES = ['RT', 'FDC', 'FDP'] as const;
 export const CABLE_CATEGORY_CODES = ['FCBL', 'FDCBL', 'JNT', 'TRUNK'] as const;

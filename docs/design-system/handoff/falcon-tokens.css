@@ -1,0 +1,282 @@
+/*
+ * TM Falcon design tokens. Generated from the TM Falcon design tokens. Do not edit by hand.
+ *
+ * 1. Primitives: the raw palette. Never use these in a component.
+ * 2. Semantic tokens: the only colours a component uses. They change with the theme.
+ *
+ * Theme: put class="dark" on <html> for dark, which is the Falcon default. Without it the page is light.
+ */
+:root {
+  --neutral-void: #08090A;
+  --neutral-carbon: #141517;
+  --neutral-obsidian: #1C1D20;
+  --neutral-onyx: #1C1E21;
+  --neutral-graphite: #232529;
+  --neutral-iron: #2A2D31;
+  --neutral-smoke: #383B3F;
+  --neutral-steel: #3E4147;
+  --neutral-ash: #62666D;
+  --neutral-fog: #959AA3;
+  --neutral-mist: #D0D6E0;
+  --neutral-bone: #E5E5E6;
+  --neutral-paper: #FFFFFF;
+  --cool-50: #F6F8FC;
+  --cool-100: #EEF2F8;
+  --cool-200: #DDE3EE;
+  --cool-400: #94A3B8;
+  --cool-500: #7C8AA3;
+  --cool-600: #5B6780;
+  --cool-950: #0F172A;
+  --brand-100: #E1DFFC;
+  --brand-700: #261C80;
+  --brand-800: #160F5C;
+  --brand-900: #06013A;
+  --falcon-400: #4C86F5;
+  --falcon-500: #2F6FED;
+  --falcon-700: #1D4ED8;
+  --red-400: #F87171;
+  --red-500: #EF4444;
+  --red-600: #D92D20;
+  --red-700: #B91C1C;
+  --orange-400: #FB923C;
+  --orange-500: #F97316;
+  --orange-ink: #A8380A;
+  --amber-signal: #F5B301;
+  --yellow-400: #FACC15;
+  --yellow-800: #854D0E;
+  --lime-500: #84CC16;
+  --lime-ink: #3F660C;
+  --green-500: #22C55E;
+  --green-ink: #166B37;
+  --teal-400: #2DD4BF;
+  --teal-ink: #0E665F;
+  --cyan-400: #22D3EE;
+  --cyan-ink: #0C627B;
+  --sky-400: #38BDF8;
+  --sky-700: #0369A1;
+  --blue-400: #60A5FA;
+  --purple-400: #C084FC;
+  --purple-700: #7E22CE;
+  --slate-400: #94A3B8;
+  --slate-600: #475569;
+  --slate-ink: #4F5D75;
+  --alpha-red-500-14: rgba(239, 68, 68, 0.14);
+  --alpha-red-500-35: rgba(239, 68, 68, 0.35);
+  --alpha-orange-500-14: rgba(249, 115, 22, 0.14);
+  --alpha-amber-signal-14: rgba(245, 179, 1, 0.14);
+  --alpha-amber-signal-35: rgba(245, 179, 1, 0.35);
+  --alpha-green-500-14: rgba(34, 197, 94, 0.14);
+  --alpha-green-500-35: rgba(34, 197, 94, 0.35);
+  --alpha-sky-400-14: rgba(56, 189, 248, 0.14);
+  --alpha-sky-400-35: rgba(56, 189, 248, 0.35);
+  --alpha-slate-400-14: rgba(148, 163, 184, 0.14);
+  --alpha-slate-400-35: rgba(148, 163, 184, 0.35);
+  --alpha-black-0: rgba(0, 0, 0, 0);
+  --alpha-black-12: rgba(0, 0, 0, 0.125);
+  --alpha-black-50: rgba(0, 0, 0, 0.5);
+  --alpha-black-55: rgba(0, 0, 0, 0.55);
+  --alpha-black-70: rgba(0, 0, 0, 0.7);
+  --alpha-cool-950-4: rgba(15, 23, 42, 0.04);
+  --alpha-cool-950-8: rgba(15, 23, 42, 0.08);
+  --alpha-cool-950-12: rgba(15, 23, 42, 0.12);
+  --alpha-shadow-5: rgba(16, 24, 40, 0.05);
+
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root,
+.theme_light,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Surface */
+  --background: var(--cool-50); /* Page canvas */
+  --card: var(--neutral-paper); /* Cards, panels, tables, top bar */
+  --popover: var(--neutral-paper); /* Menus, dialogs, sheets */
+  --muted: var(--cool-100); /* Table heads, hover, inset areas */
+  --secondary: var(--cool-100); /* Secondary button */
+  --accent: var(--cool-100); /* Highlighted menu item */
+  --segment-active: var(--neutral-paper); /* Selected tab in a segmented control */
+  --bg_overlay: var(--alpha-black-70); /* Scrim behind dialogs */
+
+  /* Text */
+  --foreground: var(--cool-950); /* Titles, values, primary text */
+  --card-foreground: var(--cool-950); /* Text on cards */
+  --popover-foreground: var(--cool-950); /* Text in menus and dialogs */
+  --secondary-foreground: var(--cool-950); /* Text on secondary buttons */
+  --accent-foreground: var(--cool-950); /* Text on highlighted items */
+  --muted-foreground: var(--cool-600); /* Labels, captions, helper text */
+  --placeholder: var(--cool-600); /* Input placeholder */
+  --disabled: var(--cool-400); /* Disabled text only */
+
+  /* Icon */
+  --icon-default: var(--cool-600); /* Icons beside text */
+  --icon-inactive: var(--cool-500); /* Inactive icons */
+
+  /* Border */
+  --border: var(--cool-200); /* Cards, rows, dividers */
+  --border-strong: var(--cool-400); /* Hover and active borders */
+  --input: var(--cool-500); /* Form field boundary */
+  --ring: var(--falcon-500); /* Focus ring */
+
+  /* Action */
+  --primary: var(--falcon-700); /* Main action, selection */
+  --link: var(--falcon-700); /* Text links */
+  --primary-foreground: var(--neutral-paper); /* Text on primary */
+  --destructive: var(--red-700); /* Destructive text and borders */
+  --destructive-foreground: var(--neutral-paper); /* Text on destructive */
+  --bg_error_solid: var(--red-600); /* Destructive button fill */
+
+  /* Sidebar */
+  --sidebar: var(--brand-900); /* Sidebar background */
+  --sidebar-foreground: var(--brand-100); /* Sidebar labels and icons */
+  --sidebar-primary: var(--falcon-700); /* Sidebar main action */
+  --sidebar-primary-foreground: var(--neutral-paper); /* Text on active marker */
+  --sidebar-accent: var(--brand-700); /* Hover and active item */
+  --sidebar-accent-foreground: var(--neutral-paper); /* Text on active item */
+  --sidebar-border: var(--brand-800); /* Sidebar dividers */
+  --sidebar-ring: var(--falcon-400); /* Active marker and focus ring */
+
+  /* Status */
+  --status-online: var(--green-ink); /* Online, healthy, done */
+  --status-online-tint: var(--alpha-green-500-14); /* Online, healthy, done (fill) */
+  --status-online-border: var(--alpha-green-500-35); /* Online, healthy, done (border) */
+  --status-offline: var(--red-700); /* Offline, failed */
+  --status-offline-tint: var(--alpha-red-500-14); /* Offline, failed (fill) */
+  --status-offline-border: var(--alpha-red-500-35); /* Offline, failed (border) */
+  --status-stale: var(--slate-ink); /* Stale, no recent data */
+  --status-stale-tint: var(--alpha-slate-400-14); /* Stale, no recent data (fill) */
+  --status-stale-border: var(--alpha-slate-400-35); /* Stale, no recent data (border) */
+  --status-warning: var(--yellow-800); /* Needs attention */
+  --status-warning-tint: var(--alpha-amber-signal-14); /* Needs attention (fill) */
+  --status-warning-border: var(--alpha-amber-signal-35); /* Needs attention (border) */
+  --status-info: var(--sky-700); /* Information, in progress */
+  --status-info-tint: var(--alpha-sky-400-14); /* Information, in progress (fill) */
+  --status-info-border: var(--alpha-sky-400-35); /* Information, in progress (border) */
+
+  /* Severity */
+  --severity-critical: var(--red-700); /* Critical risk */
+  --severity-critical-tint: var(--alpha-red-500-14); /* Critical risk (fill) */
+  --severity-high: var(--orange-ink); /* High risk */
+  --severity-high-tint: var(--alpha-orange-500-14); /* High risk (fill) */
+  --severity-medium: var(--yellow-800); /* Medium risk */
+  --severity-medium-tint: var(--alpha-amber-signal-14); /* Medium risk (fill) */
+  --severity-low: var(--sky-700); /* Low risk */
+  --severity-low-tint: var(--alpha-sky-400-14); /* Low risk (fill) */
+
+  /* Category */
+  --category-purple: var(--purple-700); /* Asset category purple */
+  --category-blue: var(--falcon-700); /* Asset category blue */
+  --category-teal: var(--teal-ink); /* Asset category teal */
+  --category-aqua: var(--cyan-ink); /* Asset category aqua */
+  --category-orange: var(--orange-ink); /* Asset category orange */
+  --category-amber: var(--yellow-800); /* Asset category amber */
+  --category-slate: var(--slate-600); /* Asset category slate */
+  --category-green: var(--lime-ink); /* Asset category green */
+  --category-red: var(--red-700); /* Asset category red */
+
+  /* Elevation */
+  --shadow_xs: 0 1px 2px 0 var(--alpha-shadow-5);
+  --overlay-shadow: 0 8px 32px 0 var(--alpha-cool-950-8), 0 2px 6px -1px var(--alpha-cool-950-4);
+  --pin-shadow: var(--alpha-cool-950-12);
+}
+
+.dark,
+.theme_dark,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Surface */
+  --background: var(--neutral-void); /* Page canvas */
+  --card: var(--neutral-carbon); /* Cards, panels, tables, top bar */
+  --popover: var(--neutral-onyx); /* Menus, dialogs, sheets */
+  --muted: var(--neutral-obsidian); /* Table heads, hover, inset areas */
+  --secondary: var(--neutral-obsidian); /* Secondary button */
+  --accent: var(--neutral-iron); /* Highlighted menu item */
+  --segment-active: var(--neutral-iron); /* Selected tab in a segmented control */
+  --bg_overlay: var(--alpha-black-70); /* Scrim behind dialogs */
+
+  /* Text */
+  --foreground: var(--neutral-paper); /* Titles, values, primary text */
+  --card-foreground: var(--neutral-mist); /* Text on cards */
+  --popover-foreground: var(--neutral-mist); /* Text in menus and dialogs */
+  --secondary-foreground: var(--neutral-mist); /* Text on secondary buttons */
+  --accent-foreground: var(--neutral-paper); /* Text on highlighted items */
+  --muted-foreground: var(--neutral-fog); /* Labels, captions, helper text */
+  --placeholder: var(--neutral-fog); /* Input placeholder */
+  --disabled: var(--neutral-ash); /* Disabled text only */
+
+  /* Icon */
+  --icon-default: var(--neutral-fog); /* Icons beside text */
+  --icon-inactive: var(--neutral-ash); /* Inactive icons */
+
+  /* Border */
+  --border: var(--neutral-graphite); /* Cards, rows, dividers */
+  --border-strong: var(--neutral-smoke); /* Hover and active borders */
+  --input: var(--neutral-steel); /* Form field boundary */
+  --ring: var(--falcon-400); /* Focus ring */
+
+  /* Action */
+  --primary: var(--falcon-500); /* Main action, selection */
+  --link: var(--falcon-400); /* Text links */
+  --primary-foreground: var(--neutral-paper); /* Text on primary */
+  --destructive: var(--red-500); /* Destructive text and borders */
+  --destructive-foreground: var(--neutral-paper); /* Text on destructive */
+  --bg_error_solid: var(--red-600); /* Destructive button fill */
+
+  /* Sidebar */
+  --sidebar: var(--neutral-carbon); /* Sidebar background */
+  --sidebar-foreground: var(--neutral-mist); /* Sidebar labels and icons */
+  --sidebar-primary: var(--falcon-500); /* Sidebar main action */
+  --sidebar-primary-foreground: var(--neutral-paper); /* Text on active marker */
+  --sidebar-accent: var(--neutral-iron); /* Hover and active item */
+  --sidebar-accent-foreground: var(--neutral-paper); /* Text on active item */
+  --sidebar-border: var(--neutral-graphite); /* Sidebar dividers */
+  --sidebar-ring: var(--falcon-400); /* Active marker and focus ring */
+
+  /* Status */
+  --status-online: var(--green-500); /* Online, healthy, done */
+  --status-online-tint: var(--alpha-green-500-14); /* Online, healthy, done (fill) */
+  --status-online-border: var(--alpha-green-500-35); /* Online, healthy, done (border) */
+  --status-offline: var(--red-500); /* Offline, failed */
+  --status-offline-tint: var(--alpha-red-500-14); /* Offline, failed (fill) */
+  --status-offline-border: var(--alpha-red-500-35); /* Offline, failed (border) */
+  --status-stale: var(--slate-400); /* Stale, no recent data */
+  --status-stale-tint: var(--alpha-slate-400-14); /* Stale, no recent data (fill) */
+  --status-stale-border: var(--alpha-slate-400-35); /* Stale, no recent data (border) */
+  --status-warning: var(--amber-signal); /* Needs attention */
+  --status-warning-tint: var(--alpha-amber-signal-14); /* Needs attention (fill) */
+  --status-warning-border: var(--alpha-amber-signal-35); /* Needs attention (border) */
+  --status-info: var(--sky-400); /* Information, in progress */
+  --status-info-tint: var(--alpha-sky-400-14); /* Information, in progress (fill) */
+  --status-info-border: var(--alpha-sky-400-35); /* Information, in progress (border) */
+
+  /* Severity */
+  --severity-critical: var(--red-500); /* Critical risk */
+  --severity-critical-tint: var(--alpha-red-500-14); /* Critical risk (fill) */
+  --severity-high: var(--orange-500); /* High risk */
+  --severity-high-tint: var(--alpha-orange-500-14); /* High risk (fill) */
+  --severity-medium: var(--amber-signal); /* Medium risk */
+  --severity-medium-tint: var(--alpha-amber-signal-14); /* Medium risk (fill) */
+  --severity-low: var(--sky-400); /* Low risk */
+  --severity-low-tint: var(--alpha-sky-400-14); /* Low risk (fill) */
+
+  /* Category */
+  --category-purple: var(--purple-400); /* Asset category purple */
+  --category-blue: var(--blue-400); /* Asset category blue */
+  --category-teal: var(--teal-400); /* Asset category teal */
+  --category-aqua: var(--cyan-400); /* Asset category aqua */
+  --category-orange: var(--orange-400); /* Asset category orange */
+  --category-amber: var(--yellow-400); /* Asset category amber */
+  --category-slate: var(--slate-400); /* Asset category slate */
+  --category-green: var(--lime-500); /* Asset category green */
+  --category-red: var(--red-400); /* Asset category red */
+
+  /* Elevation */
+  --shadow_xs: 0 1px 2px 0 var(--alpha-black-12);
+  --overlay-shadow: 0 8px 32px 0 var(--alpha-black-50), 0 2px 6px -1px var(--alpha-black-0);
+  --pin-shadow: var(--alpha-black-55);
+}

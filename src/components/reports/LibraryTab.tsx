@@ -187,7 +187,7 @@ export const LibraryTab: React.FC<LibraryTabProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search report by name, purpose, or audience..."
-            className="w-full h-8 pl-8 pr-4 bg-background border border-border rounded-lg text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary transition-colors"
+            className="w-full h-8 pl-8 pr-4 bg-background border border-input rounded-lg text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary transition-colors"
           />
         </div>
 
@@ -197,7 +197,7 @@ export const LibraryTab: React.FC<LibraryTabProps> = ({
           <select
             value={selectedAudience}
             onChange={(e) => setSelectedAudience(e.target.value)}
-            className="h-8 px-2.5 bg-background border border-border rounded-lg text-xs text-foreground outline-none focus:border-primary cursor-pointer"
+            className="h-8 px-2.5 bg-background border border-input rounded-lg text-xs text-foreground outline-none focus:border-primary cursor-pointer"
           >
             <option value="all">All audiences</option>
             {ALL_AUDIENCES.map((aud) => (
@@ -214,7 +214,7 @@ export const LibraryTab: React.FC<LibraryTabProps> = ({
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="h-8 px-2.5 bg-background border border-border rounded-lg text-xs text-foreground outline-none focus:border-primary cursor-pointer"
+            className="h-8 px-2.5 bg-background border border-input rounded-lg text-xs text-foreground outline-none focus:border-primary cursor-pointer"
           >
             <option value="all">All categories</option>
             {CATEGORY_ORDER.map((cat) => (

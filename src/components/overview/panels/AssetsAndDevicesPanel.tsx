@@ -1,489 +1,188 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
-import {
-  Search,
-  X,
-  ChevronUp,
-  ChevronDown,
-  ChevronRight,
-  Server,
-  HardDrive,
-  Cpu,
-  MapPinOff,
-  SearchX,
-} from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { ChevronDown, ChevronRight, Cpu, Search, SearchX, X } from 'lucide-react';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { useOverview } from '@/contexts/OverviewContext';
-import {
-  stagingDevices,
-  stagingAssets,
-} from '@/data/overviewStagingFixtures';
+import { ASSET_LAYERS, CABLE_LAYERS } from '@/components/overview/networkLayers';
+import { getOverviewNetwork } from '@/data/overviewNetwork';
+import { stagingDevices } from '@/data/overviewStagingFixtures';
+import { CategoryAvatar } from '@/features/assets/CategoryBadge';
+import type { EntityType } from '@/lib/selection';
+import { useUiMode } from '@/hooks/useUiMode';
+import { cn } from '@/lib/utils';
+import { PanelHeader } from './PanelHeader';
 
-export interface AssetsAndDevicesPanelProps {
-  onClose: () => void;
+interface PanelItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  badge?: React.ReactNode;
+  type: EntityType;
+  search: string;
 }
 
-export const AssetsAndDevicesPanel: React.FC<AssetsAndDevicesPanelProps> = ({ onClose }) => {
-  const { selectEntity, selectedEntity, selectedId, totalFeaturesCount } = useOverview();
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+interface PanelGroup {
+  key: string;
+  label: string;
+  /** Icon of the group row and of its items. */
+  icon: React.ReactNode;
+  items: PanelItem[];
+}
 
-  const [rawSearch, setRawSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+type ListRow = { kind: 'group'; group: PanelGroup; open: boolean } | { kind: 'item'; group: PanelGroup; item: PanelItem };
 
-  // Group expansion states: RT & FDC collapsed by default, Devices expanded by default
-  const [rtExpanded, setRtExpanded] = useState(false);
-  const [fdcExpanded, setFdcExpanded] = useState(false);
-  const [devicesExpanded, setDevicesExpanded] = useState(true);
+const deviceIcon = (
+  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-category-green text-primary-foreground" aria-hidden="true">
+    <Cpu className="size-4" />
+  </span>
+);
 
-  // Debounce search by 200ms
+/** The seven groups of the panel, in staging order: assets, cables, devices. */
+function buildGroups(): PanelGroup[] {
+  const { assets, cables } = getOverviewNetwork();
+  return [
+    ...ASSET_LAYERS.map((layer) => ({
+      key: layer.key,
+      label: layer.label,
+      icon: <CategoryAvatar code={layer.label} colour={layer.colour} icon={layer.icon} className="size-7" />,
+      items: assets.filter((asset) => asset.kind === layer.key).map((asset) => ({ id: asset.id, title: asset.code, type: 'asset' as const, search: `${asset.code} ${asset.name}`.toLowerCase() })),
+    })),
+    ...CABLE_LAYERS.filter((layer) => layer.count !== null).map((layer) => ({
+      key: layer.key,
+      label: layer.label,
+      icon: <span className={cn('h-0.5 w-5 shrink-0 rounded-full', layer.swatch)} aria-hidden="true" />,
+      items: cables.filter((cable) => cable.kind === layer.key).map((cable) => ({ id: cable.id, title: cable.code, type: 'span' as const, search: `${cable.code} ${cable.name}`.toLowerCase() })),
+    })),
+    {
+      key: 'devices',
+      label: 'Devices',
+      icon: deviceIcon,
+      items: stagingDevices.map((device) => ({
+        id: device.id,
+        title: device.id,
+        subtitle: device.status === 'online' ? undefined : device.alias,
+        badge: <StatusBadge status={device.status} label={device.connectivity} showIcon={false} />,
+        type: 'device' as const,
+        search: `${device.id} ${device.alias ?? ''} ${device.serial}`.toLowerCase(),
+      })),
+    },
+  ];
+}
+
+/** Assets & devices: every record of the site in groups, also the ones without coordinates. */
+export const AssetsAndDevicesPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const { selectEntity, selectedEntity, totalFeaturesCount, onlineDevices, offlineDevices } = useOverview();
+  const isTablet = useUiMode().resolvedMode === 'tablet';
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(() => new Set(['devices']));
+  const inputRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const groups = useMemo(buildGroups, []);
+
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(rawSearch.trim().toLowerCase());
-    }, 200);
+    const timer = setTimeout(() => setQuery(search.trim().toLowerCase()), 200);
     return () => clearTimeout(timer);
-  }, [rawSearch]);
+  }, [search]);
 
-  // 'F' keyboard shortcut to focus search input
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        (e.key === 'f' || e.key === 'F') &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        document.activeElement?.tagName !== 'INPUT' &&
-        document.activeElement?.tagName !== 'TEXTAREA'
-      ) {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  const rows = useMemo<ListRow[]>(
+    () =>
+      groups.flatMap((group): ListRow[] => {
+        const items = query ? group.items.filter((item) => item.search.includes(query)) : group.items;
+        if (!items.length) return [];
+        const open = Boolean(query) || openKeys.has(group.key);
+        return [{ kind: 'group', group: { ...group, items }, open }, ...(open ? items.map((item): ListRow => ({ kind: 'item', group, item })) : [])];
+      }),
+    [groups, query, openKeys],
+  );
 
-  // Filter items in each group (code, name, alias, serial)
-  const filteredRT = useMemo(() => {
-    const list = stagingAssets.filter((a) => a.type === 'rt');
-    if (!debouncedSearch) return list;
-    return list.filter(
-      (a) =>
-        a.code.toLowerCase().includes(debouncedSearch) ||
-        a.name.toLowerCase().includes(debouncedSearch) ||
-        a.id.toLowerCase().includes(debouncedSearch)
-    );
-  }, [debouncedSearch]);
+  const itemHeight = isTablet ? 48 : 44;
+  const virtualizer = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: () => itemHeight, overscan: 12 });
 
-  const filteredFDC = useMemo(() => {
-    const list = stagingAssets.filter((a) => a.type === 'fdc');
-    if (!debouncedSearch) return list;
-    return list.filter(
-      (a) =>
-        a.code.toLowerCase().includes(debouncedSearch) ||
-        a.name.toLowerCase().includes(debouncedSearch) ||
-        a.id.toLowerCase().includes(debouncedSearch)
-    );
-  }, [debouncedSearch]);
-
-  const filteredDevices = useMemo(() => {
-    if (!debouncedSearch) return stagingDevices;
-    return stagingDevices.filter(
-      (d) =>
-        d.id.toLowerCase().includes(debouncedSearch) ||
-        d.name.toLowerCase().includes(debouncedSearch) ||
-        (d.alias && d.alias.toLowerCase().includes(debouncedSearch)) ||
-        d.serial.toLowerCase().includes(debouncedSearch)
-    );
-  }, [debouncedSearch]);
-
-  // Auto-expand collapsed groups that have search matches (Section 4.4)
-  useEffect(() => {
-    if (!debouncedSearch) return;
-    if (filteredRT.length > 0) setRtExpanded(true);
-    if (filteredFDC.length > 0) setFdcExpanded(true);
-    if (filteredDevices.length > 0) setDevicesExpanded(true);
-  }, [debouncedSearch, filteredRT.length, filteredFDC.length, filteredDevices.length]);
-
-  // Auto-expand group and scroll selected row into view when selected from map or list (Section 4.5)
-  useEffect(() => {
-    const selId = selectedEntity?.id || selectedId;
-    if (!selId) return;
-
-    const isRt = stagingAssets.some((a) => a.type === 'rt' && a.code === selId);
-    const isFdc = stagingAssets.some((a) => a.type === 'fdc' && a.code === selId);
-    const isDev = stagingDevices.some((d) => d.id === selId || d.rawId === selId);
-
-    if (isRt) setRtExpanded(true);
-    if (isFdc) setFdcExpanded(true);
-    if (isDev) setDevicesExpanded(true);
-
-    requestAnimationFrame(() => {
-      const rowEl = rowRefs.current.get(selId);
-      if (rowEl) {
-        rowEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }
+  const toggle = (key: string) =>
+    setOpenKeys((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
     });
-  }, [selectedEntity?.id, selectedId]);
-
-  const onlineCount = stagingDevices.filter((d) => d.connectivity === 'Online').length; // 2
-  const totalCount = totalFeaturesCount; // 60
-  const hasAnyResults =
-    filteredRT.length > 0 || filteredFDC.length > 0 || filteredDevices.length > 0;
 
   return (
-    <div
-      id="assets-and-devices-panel"
-      className="flex flex-col w-[320px] h-full max-h-full min-h-0 text-foreground select-none overflow-hidden bg-popover"
-      data-testid="assets-and-devices-panel"
-    >
-      {/* 1. Fixed Header */}
-      <div className="flex items-center justify-between h-[42px] px-3.5 border-b border-border shrink-0 bg-card">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-foreground tracking-tight">
-            Assets &amp; devices
+    <div id="assets-and-devices-panel" className="flex max-h-full min-h-0 flex-col text-foreground" data-testid="assets-and-devices-panel">
+      <PanelHeader title="Assets & devices" badge={String(totalFeaturesCount)} badgeClass="bg-primary text-primary-foreground" onClose={onClose}>
+        <span className="flex items-center gap-2 font-mono text-xs tabular-nums text-muted-foreground">
+          <span className="inline-flex items-center gap-1" title={`${onlineDevices} online`}>
+            <span className="size-2 rounded-full bg-status-online" />
+            {onlineDevices}
           </span>
-          {/* Total Badge: 60 */}
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold font-mono bg-primary text-primary-foreground">
-            {totalCount}
+          <span className="inline-flex items-center gap-1" title={`${offlineDevices} offline`}>
+            <span className="size-2 rounded-full bg-status-offline" />
+            {offlineDevices}
           </span>
-          {/* Online green dot: • 2 */}
-          <div className="flex items-center gap-1 pl-1" title={`${onlineCount} devices online`}>
-            <span className="size-1.5 rounded-full bg-emerald-500" />
-            <span className="text-[10px] font-mono font-medium text-emerald-400">
-              {onlineCount}
-            </span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="p-1 rounded-md text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
-          aria-label="Collapse Assets and devices panel"
-          title="Collapse panel"
-        >
-          <ChevronUp className="size-4" />
-        </button>
-      </div>
-
-      {/* 2. Fixed Search Field & Helper Text */}
-      <div className="p-3 pb-2.5 border-b border-border shrink-0 space-y-1.5 bg-card">
-        <div className="relative flex items-center">
-          <Search className="absolute left-2.5 size-3.5 text-muted-foreground pointer-events-none" />
+        </span>
+      </PanelHeader>
+      <div className="shrink-0 space-y-2 border-y border-border p-3.5">
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
-            ref={searchInputRef}
-            type="text"
-            value={rawSearch}
-            onChange={(e) => setRawSearch(e.target.value)}
-            placeholder="Search features"
+            ref={inputRef}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
             aria-label="Search features"
-            className="w-full h-8 pl-8 pr-7 text-xs rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary transition-all font-sans"
+            placeholder="Search features"
+            className={cn('w-full rounded-lg border border-input bg-background pl-8 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary', isTablet ? 'h-11' : 'h-9')}
           />
-          {rawSearch && (
+          {search && (
             <button
               type="button"
-              onClick={() => setRawSearch('')}
-              className="absolute right-2 p-0.5 rounded text-muted-foreground hover:text-foreground cursor-pointer"
               aria-label="Clear search"
+              onClick={() => {
+                setSearch('');
+                inputRef.current?.focus();
+              }}
+              className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
             >
               <X className="size-3.5" />
             </button>
           )}
         </div>
-        <p className="text-[11px] text-muted-foreground leading-tight px-0.5">
-          Records without coordinates appear here only.
-        </p>
+        <p className="text-xs text-muted-foreground">Records without coordinates appear here only.</p>
       </div>
-
-      {/* 3. Single Scrollable List with Sticky Group Headers & Safe Bottom Padding */}
-      <div className="flex-1 min-h-0 overflow-y-auto pb-4 bg-popover">
-        {!hasAnyResults ? (
-          <div className="flex flex-col items-center justify-center py-10 px-4 text-center gap-2">
-            <SearchX className="size-6 text-muted-foreground/60" />
-            <p className="text-xs font-medium text-foreground">No matching features</p>
-            <p className="text-[11px] text-muted-foreground">
-              Try a different asset code, device ID, alias, or serial number.
-            </p>
-            {rawSearch && (
-              <button
-                type="button"
-                onClick={() => setRawSearch('')}
-                className="text-xs font-medium text-primary hover:underline cursor-pointer mt-1"
-              >
-                Clear search
-              </button>
-            )}
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto" style={{ height: Math.max(rows.length, 3) * itemHeight }}>
+        {rows.length === 0 ? (
+          <div className="flex flex-col items-center gap-1.5 p-6 text-center text-xs text-muted-foreground">
+            <SearchX className="size-5" />
+            No features match this search.
           </div>
         ) : (
-          <div className="divide-y divide-border">
-            {/* ================= GROUP 1: RT (8) ================= */}
-            {filteredRT.length > 0 && (
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setRtExpanded((v) => !v)}
-                  aria-expanded={rtExpanded}
-                  className="sticky top-0 z-10 w-full h-9 px-3 flex items-center justify-between text-xs font-semibold text-foreground bg-card hover:bg-muted border-b border-border transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-2">
-                    {rtExpanded ? (
-                      <ChevronDown className="size-3.5 text-muted-foreground shrink-0" />
-                    ) : (
-                      <ChevronRight className="size-3.5 text-muted-foreground shrink-0" />
-                    )}
-                    <span className="size-5 rounded-full bg-purple-600/90 text-white flex items-center justify-center shrink-0">
-                      <Server className="size-2.5" />
-                    </span>
-                    <span>RT</span>
-                  </div>
-                  <span className="text-xs font-mono text-muted-foreground tabular-nums">
-                    {filteredRT.length}
+          <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+            {virtualizer.getVirtualItems().map((virtualRow) => {
+              const row = rows[virtualRow.index];
+              const position = { height: virtualRow.size, transform: `translateY(${virtualRow.start}px)` };
+              const base = 'absolute left-0 top-0 flex w-full cursor-pointer items-center gap-3 border-b border-border px-3.5 text-left text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary';
+              if (row.kind === 'group') {
+                const Chevron = row.open ? ChevronDown : ChevronRight;
+                return (
+                  <button key={virtualRow.key} type="button" aria-expanded={row.open} onClick={() => toggle(row.group.key)} style={position} className={base}>
+                    <Chevron className="size-3.5 shrink-0 text-muted-foreground" />
+                    {row.group.icon}
+                    <span className="text-sm font-semibold text-foreground">{row.group.label}</span>
+                    <span className="ml-auto font-mono tabular-nums text-muted-foreground">{row.group.items.length}</span>
+                  </button>
+                );
+              }
+              const selected = selectedEntity?.id === row.item.id;
+              return (
+                <button key={virtualRow.key} type="button" aria-current={selected || undefined} onClick={() => selectEntity(row.item.type, row.item.id, { fly: true, source: 'panel' })} style={position} className={cn(base, 'bg-card', selected && 'bg-status-info-tint ring-1 ring-inset ring-primary')}>
+                  {row.group.icon}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-mono font-semibold text-foreground">{row.item.title}</span>
+                    {row.item.subtitle && <span className="block truncate text-muted-foreground">{row.item.subtitle}</span>}
                   </span>
+                  {row.item.badge}
+                  <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
                 </button>
-
-                {rtExpanded && (
-                  <div className="p-1.5 space-y-0.5">
-                    {filteredRT.map((item) => {
-                      const isSelected = Boolean(
-                        selectedEntity && selectedEntity.id === item.code
-                      );
-                      return (
-                        <div
-                          key={item.code}
-                          ref={(el) => {
-                            if (el) rowRefs.current.set(item.code, el);
-                            else rowRefs.current.delete(item.code);
-                          }}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() =>
-                            selectEntity('asset', item.code, {
-                              fly: item.hasLocation,
-                              source: 'panel',
-                            })
-                          }
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              selectEntity('asset', item.code, {
-                                fly: item.hasLocation,
-                                source: 'panel',
-                              });
-                            }
-                          }}
-                          className={`flex items-center justify-between px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'bg-muted ring-1 ring-primary text-foreground'
-                              : 'hover:bg-muted text-foreground'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="size-5 rounded-full bg-purple-600 text-white flex items-center justify-center shrink-0">
-                              <Server className="size-2.5" />
-                            </span>
-                            <span className="font-mono text-xs font-medium text-foreground truncate">
-                              {item.code}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                            {!item.hasLocation && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber-500/10 text-amber-500 border border-amber-500/30">
-                                <MapPinOff className="size-2.5" />
-                                <span>No map location</span>
-                              </span>
-                            )}
-                            <span className="text-[11px] font-medium text-muted-foreground">
-                              RT
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* ================= GROUP 2: FDC (50) ================= */}
-            {filteredFDC.length > 0 && (
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setFdcExpanded((v) => !v)}
-                  aria-expanded={fdcExpanded}
-                  className="sticky top-0 z-10 w-full h-9 px-3 flex items-center justify-between text-xs font-semibold text-foreground bg-card hover:bg-muted border-b border-border transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-2">
-                    {fdcExpanded ? (
-                      <ChevronDown className="size-3.5 text-muted-foreground shrink-0" />
-                    ) : (
-                      <ChevronRight className="size-3.5 text-muted-foreground shrink-0" />
-                    )}
-                    <span className="size-5 rounded-full bg-blue-600/90 text-white flex items-center justify-center shrink-0">
-                      <HardDrive className="size-2.5" />
-                    </span>
-                    <span>FDC</span>
-                  </div>
-                  <span className="text-xs font-mono text-muted-foreground tabular-nums">
-                    {filteredFDC.length}
-                  </span>
-                </button>
-
-                {fdcExpanded && (
-                  <div className="p-1.5 space-y-0.5">
-                    {filteredFDC.map((item) => {
-                      const isSelected = Boolean(
-                        selectedEntity && selectedEntity.id === item.code
-                      );
-                      return (
-                        <div
-                          key={item.code}
-                          ref={(el) => {
-                            if (el) rowRefs.current.set(item.code, el);
-                            else rowRefs.current.delete(item.code);
-                          }}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() =>
-                            selectEntity('asset', item.code, {
-                              fly: item.hasLocation,
-                              source: 'panel',
-                            })
-                          }
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              selectEntity('asset', item.code, {
-                                fly: item.hasLocation,
-                                source: 'panel',
-                              });
-                            }
-                          }}
-                          className={`flex items-center justify-between px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'bg-muted ring-1 ring-primary text-foreground'
-                              : 'hover:bg-muted text-foreground'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="size-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
-                              <HardDrive className="size-2.5" />
-                            </span>
-                            <span className="font-mono text-xs font-medium text-foreground truncate">
-                              {item.code}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                            {!item.hasLocation && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber-500/10 text-amber-500 border border-amber-500/30">
-                                <MapPinOff className="size-2.5" />
-                                <span>No map location</span>
-                              </span>
-                            )}
-                            <span className="text-[11px] font-medium text-muted-foreground">
-                              FDC
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* ================= GROUP 3: Devices (2) [Expanded by default] ================= */}
-            {filteredDevices.length > 0 && (
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setDevicesExpanded((v) => !v)}
-                  aria-expanded={devicesExpanded}
-                  className="sticky top-0 z-10 w-full h-9 px-3 flex items-center justify-between text-xs font-semibold text-foreground bg-card hover:bg-muted border-b border-border transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-2">
-                    {devicesExpanded ? (
-                      <ChevronDown className="size-3.5 text-muted-foreground shrink-0" />
-                    ) : (
-                      <ChevronRight className="size-3.5 text-muted-foreground shrink-0" />
-                    )}
-                    <span className="size-5 rounded-full bg-emerald-600/90 text-white flex items-center justify-center shrink-0">
-                      <Cpu className="size-2.5" />
-                    </span>
-                    <span>Devices</span>
-                  </div>
-                  <span className="text-xs font-mono text-muted-foreground tabular-nums">
-                    {filteredDevices.length}
-                  </span>
-                </button>
-
-                {devicesExpanded && (
-                  <div className="p-1.5 space-y-1">
-                    {filteredDevices.map((dev) => {
-                      const isSelected = Boolean(
-                        (selectedEntity &&
-                          (selectedEntity.id === dev.id || selectedEntity.rawId === dev.rawId)) ||
-                          (selectedId && (selectedId === dev.id || selectedId === dev.rawId))
-                      );
-
-                      return (
-                        <div
-                          key={dev.id}
-                          ref={(el) => {
-                            if (el) rowRefs.current.set(dev.id, el);
-                            else rowRefs.current.delete(dev.id);
-                          }}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() =>
-                            selectEntity('device', dev.id, {
-                              fly: dev.hasLocation,
-                              source: 'panel',
-                            })
-                          }
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              selectEntity('device', dev.id, {
-                                fly: dev.hasLocation,
-                                source: 'panel',
-                              });
-                            }
-                          }}
-                          className={`flex items-center justify-between px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'border-primary bg-muted shadow-xs'
-                              : 'border-transparent hover:bg-muted'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0 pr-1">
-                            <Cpu className="size-3.5 text-primary shrink-0" />
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="font-mono text-xs font-semibold text-foreground truncate">
-                                {dev.name}
-                              </span>
-                              {dev.alias && (
-                                <span className="font-mono text-[11px] text-muted-foreground truncate">
-                                  {dev.alias}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-medium font-sans bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                              {dev.connectivity}
-                            </span>
-                            <ChevronRight className="size-3.5 text-muted-foreground/60" />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
+              );
+            })}
           </div>
         )}
       </div>

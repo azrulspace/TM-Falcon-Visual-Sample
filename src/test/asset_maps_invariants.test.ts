@@ -78,7 +78,7 @@ test('Asset Maps: Default layers, filtering, and simulated event guard', async (
       withoutLocationOnly: false,
     });
     assert.strictEqual(enabledRes.visibleEvents.length, 1);
-    assert.strictEqual(enabledRes.visibleEvents[0].code, 'EVT-0394');
+    assert.strictEqual(enabledRes.visibleEvents[0].code, 'EVT-1147');
 
     const simulatedEvt = { ...enabledRes.visibleEvents[0], isSimulated: true };
     assert.strictEqual(

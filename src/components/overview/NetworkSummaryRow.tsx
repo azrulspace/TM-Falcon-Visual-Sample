@@ -1,341 +1,128 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useOverview } from '@/contexts/OverviewContext';
-import { useUiMode } from '@/hooks/useUiMode';
-import { OVERVIEW_Z_INDEX } from './overviewLayers';
-import * as Tooltip from '@radix-ui/react-tooltip';
+import React, { useEffect, useRef, useState } from 'react';
 import { Network } from 'lucide-react';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useOverview, type SummaryFilter } from '@/contexts/OverviewContext';
+import { useUiMode } from '@/hooks/useUiMode';
+import { cn } from '@/lib/utils';
+import { OVERVIEW_Z_INDEX } from './overviewLayers';
 
+/** One value and its label, the shape of every number in the stats bar. */
+function Stat({ value, label }: { value: React.ReactNode; label: string }) {
+  return (
+    <>
+      <span className="text-sm font-bold tabular-nums text-foreground">{value}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
+    </>
+  );
+}
+
+/**
+ * Stats bar above the Overview map. The left side opens the Needs attention panel, the right side
+ * the Assets & devices panel. A narrow bar folds the right side into one chip.
+ */
 export const NetworkSummaryRow: React.FC = () => {
-  const {
-    summaryFilter,
-    toggleSummaryFilter,
-    eventsCount,
-    openCasesCount,
-    needingAttentionCount,
-    polesCount,
-    cableSpansCount,
-    devicesCount,
-    triggerAssetPulse,
-    setActivePanel,
-    setAssetTypeFilter,
-    isShimmering,
-  } = useOverview();
-
+  const { summaryFilter, toggleSummaryFilter, eventsCountLabel, needingAttentionCount, polesCount, cableSpansCount, devicesCount, totalFeaturesCount, setActivePanel, isShimmering } = useOverview();
   const { resolvedMode, orientation } = useUiMode();
   const isTabletPortrait = resolvedMode === 'tablet' && orientation === 'portrait';
-
   const containerRef = useRef<HTMLDivElement>(null);
-  const [containerWidth, setContainerWidth] = useState<number>(1200);
-  const [networkSheetOpen, setNetworkSheetOpen] = useState(false);
-  const [networkPopoverOpen, setNetworkPopoverOpen] = useState(false);
+  const [width, setWidth] = useState(1200);
+  const [networkOpen, setNetworkOpen] = useState(false);
 
   useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setContainerWidth(entry.contentRect.width);
-      }
-    });
-    ro.observe(el);
-    setContainerWidth(el.clientWidth);
-    return () => ro.disconnect();
+    const element = containerRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(element);
+    return () => observer.disconnect();
   }, []);
 
-  // Collapse asset metrics into a single "Network" chip when container width is constrained (< 900px) or on tablet portrait
-  const collapseMetrics = isTabletPortrait || containerWidth < 900;
-  const totalAssetsCount = polesCount + cableSpansCount + devicesCount; // 238
+  const filters: { key: SummaryFilter; value: React.ReactNode; label: string; dot: string; hint: string }[] = [
+    { key: 'events', value: eventsCountLabel, label: 'Events', dot: 'bg-status-info', hint: 'Events waiting for a review (click to open the list)' },
+    { key: 'attention', value: needingAttentionCount, label: 'Devices needing attention', dot: 'bg-status-warning', hint: 'Offline or stale devices (click to open the list)' },
+  ];
+  const totals = [
+    { label: 'Assets', value: polesCount },
+    { label: 'Cables', value: cableSpansCount },
+    { label: 'Devices', value: devicesCount },
+  ];
+  const openAssets = () => {
+    setNetworkOpen(false);
+    setActivePanel('assets');
+  };
+
+  const networkTrigger = (
+    <button type="button" className="flex min-h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-border bg-popover px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+      <Network className="size-4 shrink-0" />
+      Assets
+      <span className="rounded-full bg-primary px-1.5 font-mono font-bold tabular-nums text-primary-foreground">{totalFeaturesCount}</span>
+    </button>
+  );
+  const networkCells = (
+    <div className="grid grid-cols-3 gap-2">
+      {totals.map((item) => (
+        <button key={item.label} type="button" onClick={openAssets} className="flex min-h-14 cursor-pointer flex-col items-start justify-center gap-0.5 rounded-lg border border-border bg-card px-3 hover:border-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+          <Stat value={item.value} label={item.label} />
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <div
       ref={containerRef}
       style={{ zIndex: OVERVIEW_Z_INDEX.headerAndBars }}
-      className={`w-full h-11 shrink-0 bg-card border-b border-border px-6 flex items-center justify-between relative select-none overflow-x-auto no-scrollbar transition-colors ${
-        isShimmering ? 'opacity-80 animate-pulse' : ''
-      }`}
-      data-node-id="138:13178"
-      data-name="Network summary row"
+      className={cn('no-scrollbar relative flex h-11 w-full shrink-0 select-none items-center justify-between gap-4 overflow-x-auto border-b border-border bg-card px-4', isShimmering && 'animate-pulse')}
+      data-testid="network-summary-row"
     >
-      {/* Left Group: Events, Open Cases, Devices Needing Attention */}
-      <div className="flex items-center gap-6 shrink-0" role="toolbar" aria-label="Summary filter controls">
-        {/* 1 Events */}
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <button
-              type="button"
-              onClick={() => toggleSummaryFilter('events')}
-              aria-pressed={summaryFilter === 'events'}
-              className={`flex items-center gap-2 py-1 px-2.5 rounded-md transition-all cursor-pointer ${
-                summaryFilter === 'events'
-                  ? 'bg-sky-500/15 ring-1 ring-sky-500/50 shadow-sm'
-                  : 'hover:bg-muted'
-              }`}
-            >
-              <span className="size-2 rounded-full bg-[#3b82f6] shadow-[0_0_8px_rgba(59,130,246,0.7)] shrink-0" />
-              <span className="text-[14px] font-bold text-foreground font-sans tabular-nums">
-                {eventsCount}
-              </span>
-              <span className="text-[13px] text-muted-foreground font-normal">
-                Events
-              </span>
-            </button>
-          </Tooltip.Trigger>
-          <Tooltip.Content side="bottom" className="text-xs bg-popover text-popover-foreground border border-border p-1.5 rounded shadow-md z-50">
-            Latest events per device (click to filter)
-          </Tooltip.Content>
-        </Tooltip.Root>
-
-        {/* 0 Open cases */}
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <button
-              type="button"
-              onClick={() => toggleSummaryFilter('cases')}
-              aria-pressed={summaryFilter === 'cases'}
-              className={`flex items-center gap-2 py-1 px-2.5 rounded-md transition-all cursor-pointer ${
-                summaryFilter === 'cases'
-                  ? 'bg-sky-500/15 ring-1 ring-sky-500/50 shadow-sm'
-                  : 'hover:bg-muted'
-              }`}
-            >
-              <span className="size-2 rounded-full bg-[#3b82f6] shadow-[0_0_8px_rgba(59,130,246,0.7)] shrink-0" />
-              <span className="text-[14px] font-bold text-foreground font-sans tabular-nums">
-                {openCasesCount}
-              </span>
-              <span className="text-[13px] text-muted-foreground font-normal">
-                Open cases
-              </span>
-            </button>
-          </Tooltip.Trigger>
-          <Tooltip.Content side="bottom" className="text-xs bg-popover text-popover-foreground border border-border p-1.5 rounded shadow-md z-50">
-            Active cases not yet closed (click to filter)
-          </Tooltip.Content>
-        </Tooltip.Root>
-
-        {/* 3 Devices needing attention */}
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <button
-              type="button"
-              onClick={() => toggleSummaryFilter('attention')}
-              aria-pressed={summaryFilter === 'attention'}
-              className={`flex items-center gap-2 py-1 px-2.5 rounded-md transition-all cursor-pointer ${
-                summaryFilter === 'attention'
-                  ? 'bg-amber-500/15 ring-1 ring-amber-500/50 shadow-sm'
-                  : 'hover:bg-muted'
-              }`}
-            >
-              <span className="size-2 rounded-full bg-[#f59e0b] shadow-[0_0_8px_rgba(245,158,11,0.7)] shrink-0" />
-              <span
-                className={`text-[14px] font-bold font-sans tabular-nums ${
-                  summaryFilter === 'attention'
-                    ? 'text-amber-500 dark:text-amber-400'
-                    : 'text-foreground'
-                }`}
-              >
-                {needingAttentionCount}
-              </span>
-              <span
-                className={`text-[13px] font-normal ${
-                  summaryFilter === 'attention'
-                    ? 'text-amber-500/90 dark:text-amber-400/90'
-                    : 'text-muted-foreground'
-                }`}
-              >
-                Devices needing attention
-              </span>
-            </button>
-          </Tooltip.Trigger>
-          <Tooltip.Content side="bottom" className="text-xs bg-popover text-popover-foreground border border-border p-1.5 rounded shadow-md z-50">
-            Offline or stale devices needing operational attention (click to filter)
-          </Tooltip.Content>
-        </Tooltip.Root>
+      <div className="flex shrink-0 items-center gap-2" role="toolbar" aria-label="Summary filter controls">
+        {filters.map((item) => (
+          <Tooltip key={item.key}>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={() => toggleSummaryFilter(item.key)}
+                  aria-pressed={summaryFilter === item.key}
+                  className={cn('flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', summaryFilter === item.key && 'bg-muted ring-1 ring-inset ring-border-strong')}
+                >
+                  <span className={cn('size-2 shrink-0 rounded-full', item.dot)} />
+                  <Stat value={item.value} label={item.label} />
+                </button>
+              }
+            />
+            <TooltipContent side="bottom" className="text-xs">
+              {item.hint}
+            </TooltipContent>
+          </Tooltip>
+        ))}
       </div>
 
-      {/* Right Group: Network Assets (Poles, Cable spans, Devices) */}
-      {collapseMetrics ? (
-        <div className="shrink-0 flex items-center">
-          {isTabletPortrait ? (
-            <Sheet open={networkSheetOpen} onOpenChange={setNetworkSheetOpen}>
-              <SheetTrigger render={
-                <button
-                  type="button"
-                  className="flex items-center gap-2 px-3 py-1 rounded-lg border border-border bg-popover hover:bg-muted text-xs font-medium cursor-pointer shrink-0 min-h-[36px]"
-                  title="View network assets"
-                >
-                  <Network className="size-4 text-primary shrink-0" />
-                  <span className="font-semibold text-foreground">Assets</span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-mono font-bold">
-                    {totalAssetsCount}
-                  </span>
-                </button>
-              } />
-              <SheetContent side="bottom" className="p-5 max-w-lg mx-auto rounded-t-2xl">
-                <SheetHeader className="mb-4">
-                  <SheetTitle className="text-base font-bold flex items-center gap-2">
-                    <Network className="size-5 text-primary" />
-                    <span>Network Infrastructure</span>
-                  </SheetTitle>
-                </SheetHeader>
-                <div className="grid grid-cols-3 gap-3">
-                  <button
-                    onClick={() => { setAssetTypeFilter('poles' as any); triggerAssetPulse('poles'); setNetworkSheetOpen(false); setActivePanel('assets'); }}
-                    className="p-3 rounded-xl border border-border bg-popover flex flex-col gap-1 text-left hover:border-primary transition-colors cursor-pointer min-h-[56px]"
-                  >
-                    <span className="text-lg font-bold font-sans text-foreground">{polesCount}</span>
-                    <span className="text-xs text-muted-foreground">Poles</span>
-                  </button>
-                  <button
-                    onClick={() => { setAssetTypeFilter('span'); triggerAssetPulse('cables'); setNetworkSheetOpen(false); setActivePanel('assets'); }}
-                    className="p-3 rounded-xl border border-border bg-popover flex flex-col gap-1 text-left hover:border-primary transition-colors cursor-pointer min-h-[56px]"
-                  >
-                    <span className="text-lg font-bold font-sans text-foreground">{cableSpansCount}</span>
-                    <span className="text-xs text-muted-foreground">Cable spans</span>
-                  </button>
-                  <button
-                    onClick={() => { setAssetTypeFilter('device'); setActivePanel('assets'); setNetworkSheetOpen(false); }}
-                    className="p-3 rounded-xl border border-border bg-popover flex flex-col gap-1 text-left hover:border-primary transition-colors cursor-pointer min-h-[56px]"
-                  >
-                    <span className="text-lg font-bold font-sans text-foreground">{devicesCount}</span>
-                    <span className="text-xs text-muted-foreground">Devices</span>
-                  </button>
-                </div>
-              </SheetContent>
-            </Sheet>
-          ) : (
-            <Popover open={networkPopoverOpen} onOpenChange={setNetworkPopoverOpen}>
-              <PopoverTrigger render={
-                <button
-                  type="button"
-                  className="flex items-center gap-2 px-3 py-1 rounded-lg border border-border bg-popover hover:bg-muted text-xs font-medium cursor-pointer shrink-0 min-h-[36px]"
-                  title="View network assets"
-                >
-                  <Network className="size-4 text-primary shrink-0" />
-                  <span className="font-semibold text-foreground">Assets</span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-mono font-bold">
-                    {totalAssetsCount}
-                  </span>
-                </button>
-              } />
-              <PopoverContent align="end" className="w-80 p-3 bg-popover border border-border shadow-xl">
-                <div className="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
-                  <Network className="size-4 text-primary" />
-                  <span>Network Infrastructure</span>
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <button
-                    onClick={() => { setAssetTypeFilter('pole'); triggerAssetPulse('poles'); setNetworkPopoverOpen(false); setActivePanel('assets'); }}
-                    className="p-2.5 rounded-lg border border-border bg-popover flex flex-col gap-0.5 text-left hover:border-primary transition-colors cursor-pointer"
-                  >
-                    <span className="text-sm font-bold font-sans text-foreground">{polesCount}</span>
-                    <span className="text-[11px] text-muted-foreground">Poles</span>
-                  </button>
-                  <button
-                    onClick={() => { setAssetTypeFilter('span'); triggerAssetPulse('cables'); setNetworkPopoverOpen(false); setActivePanel('assets'); }}
-                    className="p-2.5 rounded-lg border border-border bg-popover flex flex-col gap-0.5 text-left hover:border-primary transition-colors cursor-pointer"
-                  >
-                    <span className="text-sm font-bold font-sans text-foreground">{cableSpansCount}</span>
-                    <span className="text-[11px] text-muted-foreground">Cable spans</span>
-                  </button>
-                  <button
-                    onClick={() => { setAssetTypeFilter('device'); setActivePanel('assets'); setNetworkPopoverOpen(false); }}
-                    className="p-2.5 rounded-lg border border-border bg-popover flex flex-col gap-0.5 text-left hover:border-primary transition-colors cursor-pointer"
-                  >
-                    <span className="text-sm font-bold font-sans text-foreground">{devicesCount}</span>
-                    <span className="text-[11px] text-muted-foreground">Devices</span>
-                  </button>
-                </div>
-              </PopoverContent>
-            </Popover>
-          )}
-        </div>
+      {isTabletPortrait ? (
+        <Sheet open={networkOpen} onOpenChange={setNetworkOpen}>
+          <SheetTrigger render={networkTrigger} />
+          <SheetContent side="bottom" className="p-5">
+            <SheetHeader className="mb-4 p-0">
+              <SheetTitle className="text-sm font-semibold">Assets & devices</SheetTitle>
+            </SheetHeader>
+            {networkCells}
+          </SheetContent>
+        </Sheet>
+      ) : width < 760 ? (
+        <Popover open={networkOpen} onOpenChange={setNetworkOpen}>
+          <PopoverTrigger render={networkTrigger} />
+          <PopoverContent align="end" className="w-80 border border-border p-3">
+            {networkCells}
+          </PopoverContent>
+        </Popover>
       ) : (
-        <div className="flex items-center gap-7 shrink-0 text-xs">
-          {/* 58 Assets */}
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type="button"
-                onClick={() => {
-                  setAssetTypeFilter('pole');
-                  triggerAssetPulse('poles');
-                  setActivePanel('assets');
-                }}
-                className="flex items-baseline gap-1.5 cursor-pointer transition-transform hover:scale-105 active:scale-95 leading-tight"
-              >
-                <span className="text-[14px] font-bold text-foreground font-sans tabular-nums">
-                  {polesCount}
-                </span>
-                <span className="text-[13px] text-muted-foreground font-normal">
-                  Assets
-                </span>
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side="bottom" className="text-xs bg-popover text-popover-foreground border border-border p-1.5 rounded shadow-md z-50">
-              Distribution assets across network (click to inspect)
-            </Tooltip.Content>
-          </Tooltip.Root>
-
-          {/* 0 Cables */}
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type="button"
-                onClick={() => {
-                  setAssetTypeFilter('span');
-                  triggerAssetPulse('cables');
-                  setActivePanel('assets');
-                }}
-                className="flex items-baseline gap-1.5 cursor-pointer transition-transform hover:scale-105 active:scale-95 leading-tight"
-              >
-                <span className="text-[14px] font-bold text-foreground font-sans tabular-nums">
-                  {cableSpansCount}
-                </span>
-                <span className="text-[13px] text-muted-foreground font-normal">
-                  Cables
-                </span>
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side="bottom" className="text-xs bg-popover text-popover-foreground border border-border p-1.5 rounded shadow-md z-50">
-              Distribution and trunk cable spans (click to inspect)
-            </Tooltip.Content>
-          </Tooltip.Root>
-
-          {/* 2 Devices */}
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type="button"
-                onClick={() => {
-                  setAssetTypeFilter('device');
-                  setActivePanel('assets');
-                }}
-                className="flex items-baseline gap-1.5 cursor-pointer transition-transform hover:scale-105 active:scale-95 leading-tight"
-              >
-                <span className="text-[14px] font-bold text-foreground font-sans tabular-nums">
-                  {devicesCount}
-                </span>
-                <span className="text-[13px] text-muted-foreground font-normal">
-                  Devices
-                </span>
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side="bottom" className="text-xs bg-popover text-popover-foreground border border-border p-1.5 rounded shadow-md z-50">
-              Active telecom devices in region (click to inspect)
-            </Tooltip.Content>
-          </Tooltip.Root>
+        <div className="flex shrink-0 items-center gap-4">
+          {totals.map((item) => (
+            <button key={item.label} type="button" onClick={openAssets} className="flex cursor-pointer items-baseline gap-1.5 rounded-md px-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+              <Stat value={item.value} label={item.label} />
+            </button>
+          ))}
         </div>
       )}
     </div>

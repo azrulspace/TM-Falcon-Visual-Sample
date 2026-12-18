@@ -80,7 +80,7 @@ function ColourPanel({ value, onPreview, onDone }: { value: string; onPreview: (
               const hex = normalizeHex(event.target.value);
               if (hex) choose(hex, hex);
             }}
-            className={cn('shrink-0 cursor-pointer rounded-md border border-border bg-background p-1 outline-none focus-visible:ring-2 focus-visible:ring-primary/40', isTablet ? 'h-11 w-14' : 'h-9 w-12')}
+            className={cn('shrink-0 cursor-pointer rounded-md border border-input bg-background p-1 outline-none focus-visible:ring-2 focus-visible:ring-primary/40', isTablet ? 'h-11 w-14' : 'h-9 w-12')}
           />
           <input
             aria-label="Hex colour"
@@ -92,7 +92,7 @@ function ColourPanel({ value, onPreview, onDone }: { value: string; onPreview: (
               const hex = normalizeHex(text);
               if (hex) setText(hex);
             }}
-            className={cn('w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary/40', isTablet ? 'h-11' : 'h-9', invalid ? 'border-destructive' : 'border-border')}
+            className={cn('w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary/40', isTablet ? 'h-11' : 'h-9', invalid ? 'border-destructive' : 'border-input')}
           />
         </div>
         {invalid && (

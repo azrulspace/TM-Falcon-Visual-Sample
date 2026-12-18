@@ -217,7 +217,7 @@ html[data-ui-mode="tablet"] [role="button"]:active {
 
 /* Enhanced focus ring for touch/keyboard */
 html[data-ui-mode="tablet"] *:focus-visible {
-  outline: 2px solid var(--border_brand, #5547C9) !important;
+  outline: 2px solid var(--ring) !important;
   outline-offset: 2px !important;
 }
 

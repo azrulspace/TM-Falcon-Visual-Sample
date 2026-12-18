@@ -13,7 +13,7 @@ export function SiteFilterSelect({ value, onChange, className }: { value?: strin
       aria-label="Site"
       value={value ?? ''}
       onChange={(event) => onChange(event.target.value || undefined)}
-      className={cn('h-8 w-full rounded-lg border border-border bg-card px-2.5 text-xs text-foreground shadow-xs focus:outline-none focus:ring-1 focus:ring-primary', className)}
+      className={cn('h-8 w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground shadow-xs focus:outline-none focus:ring-1 focus:ring-primary', className)}
     >
       <option value="">All sites</option>
       {sites.map((site) => (

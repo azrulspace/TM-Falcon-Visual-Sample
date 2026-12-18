@@ -21,6 +21,7 @@ import {
   Radio,
   MapPin,
   ListChecks,
+  Tag,
 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
@@ -469,7 +470,23 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
 
                   {showTagsColumn && (
                     <td className="py-2 px-4 w-[200px] min-w-[200px] max-w-[200px]">
-                      <EventTagCell eventId={event.id} className="w-full" />
+                      <div className="flex items-center gap-1.5">
+                        <EventTagCell eventId={event.id} className={showThreat ? 'w-full' : 'w-auto min-w-0'} />
+                        {!showThreat && canTag && (
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            aria-label={`Edit tags of ${event.id}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setTagEventId(event.id);
+                            }}
+                            className={cn('shrink-0', isTablet ? 'size-11' : 'size-7')}
+                          >
+                            <Tag className="size-3.5" />
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   )}
 
@@ -477,7 +494,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                   {columns.device && (
                     <td className="py-2 px-4 whitespace-nowrap">
                       <div className="flex flex-col gap-1">
-                        <DeviceChip deviceId={event.device} status={event.deviceStatus} />
+                        <DeviceChip deviceId={event.device} status={event.deviceStatus} showDot={showThreat} showConflict={showThreat} className="self-start" />
                         {columns.asset && (
                           <div className={isTablet ? 'block' : assetColumnFrom.merged}>
                             <AssetChip assetId={event.asset} type={event.assetType} />
@@ -921,8 +938,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
       ) : (
         <div className="p-3 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 bg-card shrink-0">
           <div className="text-xs text-muted-foreground">
-            Showing <span className="font-semibold text-foreground tabular-nums">{(currentPage - 1) * rowsPerPage + 1}</span> to{' '}
-            <span className="font-semibold text-foreground tabular-nums">{Math.min(currentPage * rowsPerPage, totalEvents)}</span> of{' '}
+            Showing <span className="font-semibold text-foreground tabular-nums">{(currentPage - 1) * rowsPerPage + 1}–{Math.min(currentPage * rowsPerPage, totalEvents)}</span> of{' '}
             <span className="font-semibold text-foreground tabular-nums">{totalEvents}</span> events
           </div>
 
@@ -960,7 +976,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                 <ChevronLeft className="size-3.5" />
               </Button>
               <span className="text-xs font-semibold px-2 tabular-nums">
-                {currentPage} / {totalPages}
+                Page {currentPage} of {totalPages}
               </span>
               <Button
                 variant="outline"

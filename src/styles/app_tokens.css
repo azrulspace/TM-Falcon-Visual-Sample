@@ -32,22 +32,22 @@
 [data-theme="dark"],
 html.theme_light .media_surface,
 html.theme_light [data-slot='tooltip-content']:not(.bg-popover) > :not([data-side]) {
-  --bg_sidebar: var(--neutral-carbon, #0f1011);
-  --bg_sidebar_hover: var(--neutral-obsidian, #161718);
-  --bg_sidebar_active: var(--neutral-obsidian, #161718);
+  --bg_sidebar: var(--neutral-carbon, #141517);
+  --bg_sidebar_hover: var(--neutral-iron, #2a2d31);
+  --bg_sidebar_active: var(--neutral-iron, #2a2d31);
   --text_sidebar: var(--neutral-mist, #d0d6e0);
   --text_sidebar_muted: var(--neutral-ash, #62666d);
   --text_sidebar_active: var(--neutral-paper, #ffffff);
-  --border_sidebar: var(--neutral-graphite, #23252a);
-  --bg_auth_panel: var(--neutral-carbon, #0f1011);
-  --bg_auth_glow: var(--neutral-obsidian, #161718);
+  --border_sidebar: var(--neutral-graphite, #232529);
+  --bg_auth_panel: var(--neutral-carbon, #141517);
+  --bg_auth_glow: var(--neutral-obsidian, #1c1d20);
 
   --border_warning_solid: var(--color_warning_400);
   --bg_neutral_solid: var(--neutral-smoke, #383b3f);
 
-  --bg_map: var(--neutral-carbon, #0f1011);
+  --bg_map: var(--neutral-carbon, #141517);
   --map_block: var(--neutral-void, #08090a);
-  --map_road: var(--neutral-obsidian, #161718);
+  --map_road: var(--neutral-obsidian, #1c1d20);
   --map_label: var(--neutral-ash, #62666d);
   --map_route: var(--color_brand_300);
 }

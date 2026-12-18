@@ -9,11 +9,14 @@
     "build:demo": "tsc -b && vite build --mode demo && node scripts/check_tags_preview_exclusion.mjs --included",
     "lint": "oxlint",
     "test": "node --test src/test/*.test.ts",
+    "style:check": "node scripts/style_guard.mjs",
+    "design:handoff": "node scripts/build_design_handoff.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
-    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/geist-mono": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
     "@radix-ui/react-accordion": "^1.2.21",
     "@radix-ui/react-avatar": "^1.3.1",
     "@radix-ui/react-checkbox": "^1.4.1",

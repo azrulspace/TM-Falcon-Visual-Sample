@@ -79,7 +79,7 @@ export const DismissSegmentDialog: React.FC<DismissSegmentDialogProps> = ({
             <select
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="w-full h-9 px-2.5 text-xs rounded-lg border border-border bg-card text-foreground cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary"
+              className="w-full h-9 px-2.5 text-xs rounded-lg border border-input bg-card text-foreground cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary"
               required
             >
               {DISMISS_REASONS.map((r) => (
@@ -101,7 +101,7 @@ export const DismissSegmentDialog: React.FC<DismissSegmentDialogProps> = ({
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Work order WO-4402 was verified on-site by field team..."
               rows={3}
-              className="w-full p-2.5 text-xs rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:ring-1 focus:ring-primary"
+              className="w-full p-2.5 text-xs rounded-lg border border-input bg-card text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
 

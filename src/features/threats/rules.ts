@@ -2,7 +2,7 @@
  * Pure threat rules (TFV 357): which threat a device, event or case belongs to, and what a role
  * may do per threat. No React, testable. The frontend uses `canThreat`; a backend repeats it on save.
  */
-import { DEVICE_THREATS, SEED_DEVICES_BY_THREAT, THREAT_TAG_IDS, THREAT_ROLE_GRANTS, THREAT_STRUCTURE, THREATS, THREAT_IDS } from './config.ts';
+import { DEVICE_THREATS, EARLIER_DEVICE_THREATS, SEED_DEVICES_BY_THREAT, THREAT_TAG_IDS, THREAT_ROLE_GRANTS, THREAT_STRUCTURE, THREATS, THREAT_IDS } from './config.ts';
 import type { ThreatDefinition, ThreatFunction, ThreatId, ThreatPageDefinition, ThreatSection, ThreatSectionDefinition } from './types.ts';
 import type { UserRole } from '../../lib/permissions.ts';
 
@@ -22,6 +22,11 @@ export function fallbackThreatOf(deviceId: string): ThreatId {
 export function threatOfDevice(deviceId: string | null | undefined): ThreatId {
   if (!deviceId) return 'theft';
   return DEVICE_THREATS[deviceId] ?? fallbackThreatOf(deviceId);
+}
+
+/** The threat a camera watched when the older events were captured. */
+export function earlierThreatOfDevice(deviceId: string): ThreatId {
+  return EARLIER_DEVICE_THREATS[deviceId] ?? threatOfDevice(deviceId);
 }
 
 /**
@@ -93,7 +98,11 @@ export function firstPage(role: UserRole, threatId: ThreatId, section: ThreatSec
 /** Route of a page. */
 export const threatPath = (threatId: ThreatId, section: ThreatSection, page?: string) => `/threats/${threatId}/${section}${page ? `/${page}` : ''}`;
 
-/** Whether a threat has preventive work (an Event to workflow). */
+/** The page where preventive work of a threat starts from an event, or null when it has none. */
+export const preventiveStart = (threatId: ThreatId): 'requests' | 'workflow' | null =>
+  threatPage(threatId, 'preventive', 'requests') ? 'requests' : threatPage(threatId, 'preventive', 'workflow') ? 'workflow' : null;
+
+/** Whether a threat tracks its preventive work on a board (Event to workflow). */
 export const hasWorkflow = (threatId: ThreatId) => Boolean(threatPage(threatId, 'preventive', 'workflow'));
 
 /** Event to workflow: the threat's workflow items must name the event they come from. */

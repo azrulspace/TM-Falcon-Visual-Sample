@@ -185,7 +185,7 @@ export const EvidenceStudioCard: React.FC<EvidenceStudioCardProps> = ({
                 isTablet ? 'h-[44px] px-3.5 text-sm gap-2' : 'px-2.5 py-1 text-xs gap-1.5'
               } ${
                 activeStudioTab === 'studio'
-                  ? 'bg-card text-foreground shadow-xs'
+                  ? 'bg-segment-active text-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -199,7 +199,7 @@ export const EvidenceStudioCard: React.FC<EvidenceStudioCardProps> = ({
                 isTablet ? 'h-[44px] px-3.5 text-sm gap-2' : 'px-2.5 py-1 text-xs gap-1.5'
               } ${
                 activeStudioTab === 'clip'
-                  ? 'bg-card text-foreground shadow-xs'
+                  ? 'bg-segment-active text-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >

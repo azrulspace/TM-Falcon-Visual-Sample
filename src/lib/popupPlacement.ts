@@ -29,6 +29,9 @@ const DEFAULT_INSETS: ViewportInsets = {
   left: 16,
 };
 
+/** The largest share of the map height a popup takes. The map flies to a record with this in mind. */
+export const POPUP_HEIGHT_SHARE = 0.65;
+
 const TAIL_HEIGHT = 10;
 const MARKER_RADIUS = 16;
 

@@ -727,7 +727,7 @@ export default function CreateDevice() {
                       className={cn(
                         'px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer select-none',
                         isSelected
-                          ? 'bg-card text-foreground shadow-xs border border-border font-semibold ring-1 ring-primary/40'
+                          ? 'bg-segment-active text-foreground shadow-xs border border-border font-semibold ring-1 ring-primary/40'
                           : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
                       )}
                     >
@@ -959,7 +959,7 @@ export default function CreateDevice() {
               value={componentsText}
               onChange={(e) => setComponentsText(e.target.value)}
               placeholder={'Camera\nSolar MPPT\nBattery 12V'}
-              className="w-full rounded-lg border border-border bg-background p-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
+              className="w-full rounded-lg border border-input bg-background p-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
             />
 
             {/* Quick add component chips */}

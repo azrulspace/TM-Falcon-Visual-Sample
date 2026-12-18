@@ -1,13 +1,14 @@
 /**
- * Preventive work of a threat (developer meeting, Dec 2026): roller installation requests for
- * Animal and rodent, and preventive workflow items started from events. No database exists yet,
- * so the prototype keeps them in this browser.
+ * Preventive work of a threat: protection requests of Animal and rodent (staging, Dec 2026) and
+ * the preventive workflow items started from events of Theft and vandalism. No database exists
+ * yet, so the prototype keeps them in this browser.
  */
 import type { ThreatId } from '../threats/types.ts';
 
-/** The agreed installation flow: request, approve, schedule, record, complete. */
-export type RequestStage = 'Requested' | 'Approved' | 'Scheduled' | 'Recorded' | 'Completed' | 'Rejected';
-export type RequestAction = 'approve' | 'reject' | 'schedule' | 'record' | 'complete';
+/** The three steps of a protection request, as staging runs them. */
+export type RequestStage = 'Requested' | 'Approved' | 'Completed' | 'Rejected';
+/** Approving sets the installation date; saving the installation record completes the request. */
+export type RequestAction = 'approve' | 'reject' | 'record';
 
 export interface HistoryEntry {
   at: string;
@@ -18,44 +19,44 @@ export interface HistoryEntry {
 
 export interface InstallationRecord {
   rollerCode: string;
-  /** The roller saved in the asset register, when the register accepted it. */
-  protectionId: string | null;
-  lengthM: number;
-  installedAt: string;
-  note: string;
+  /** The protection saved in the asset register. */
+  protectionId: string;
   recordedBy: string;
   recordedAt: string;
+}
+
+/** What the event said when the request was sent, so the request reads the same later. */
+export interface RequestEvent {
+  id: string;
+  type: string;
+  capturedAt: string;
+  device: string | null;
+  level: 'High' | 'Medium' | 'Low' | null;
 }
 
 export interface InstallationRequest {
   id: string;
   threatId: ThreatId;
   siteId: string;
-  /** The cable span where rollers are needed (stable code, for example TPG_C001A_FD2). */
-  cableCode: string;
-  lat: number | null;
-  lng: number | null;
+  /** The place of the event. */
+  lat: number;
+  lng: number;
   reason: string;
-  /** The event that shows the need, when there is one. */
-  sourceEventId: string | null;
+  event: RequestEvent;
   stage: RequestStage;
   requestedBy: string;
   requestedAt: string;
   approvedBy?: string;
   approvedAt?: string;
+  /** The planned installation date, year month day. Set when the request is approved. */
+  plannedFor?: string;
+  rejectedBy?: string;
+  rejectedAt?: string;
   rejectReason?: string;
-  scheduledFor?: string;
-  scheduledBy?: string;
   record?: InstallationRecord;
-  completedBy?: string;
-  completedAt?: string;
-  history: HistoryEntry[];
 }
 
 export type WorkflowStage = 'To do' | 'In progress' | 'Done';
-
-/** What kind of preventive work an item is (Animal and rodent). */
-export type WorkKind = 'inspection' | 'maintenance' | 'replacement' | 'other';
 
 export interface WorkflowItem {
   id: string;
@@ -67,10 +68,6 @@ export interface WorkflowItem {
   assignee: string;
   dueDate: string;
   note: string;
-  /** Absent on items of threats that do not sort their work by kind. */
-  kind?: WorkKind;
-  /** The roller the work is for, when there is one. */
-  rollerKey?: string | null;
   createdBy: string;
   createdAt: string;
   history: HistoryEntry[];
@@ -86,11 +83,9 @@ export interface PreventiveDocument {
 export interface NewRequestInput {
   threatId: ThreatId;
   siteId: string;
-  cableCode: string;
-  lat: number | null;
-  lng: number | null;
+  /** Null until an event is chosen. */
+  event: (RequestEvent & { lat: number; lng: number }) | null;
   reason: string;
-  sourceEventId: string | null;
 }
 
 export interface NewWorkflowInput {
@@ -100,6 +95,4 @@ export interface NewWorkflowInput {
   assignee: string;
   dueDate: string;
   note: string;
-  kind?: WorkKind;
-  rollerKey?: string | null;
 }

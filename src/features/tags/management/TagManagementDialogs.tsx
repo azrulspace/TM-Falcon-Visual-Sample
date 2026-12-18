@@ -130,7 +130,7 @@ function NameForm({
           }}
           aria-invalid={touched && Boolean(validation)}
           aria-describedby={`${fieldId}-count ${fieldId}-error`}
-          className={cn(inputClass, touched && validation ? 'border-destructive' : 'border-border')}
+          className={cn(inputClass, touched && validation ? 'border-destructive' : 'border-input')}
         />
         <p id={`${fieldId}-error`} role={touched && validation ? 'alert' : undefined} className="min-h-4 text-destructive">
           {touched && validation}
@@ -203,7 +203,7 @@ function MergeForm({ initialIds, onClose, onViewHistory }: { initialIds: string[
           <select
             value=""
             onChange={(event) => event.target.value && setIds((current) => [...current, event.target.value])}
-            className={cn(inputClass, 'border-border')}
+            className={cn(inputClass, 'border-input')}
           >
             <option value="">Choose a tag</option>
             {others.map((tag) => (

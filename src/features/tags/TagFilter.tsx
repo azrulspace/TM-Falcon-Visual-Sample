@@ -45,7 +45,7 @@ export function TagFilterPanel({ selected, onChange, counts }: TagFilterProps) {
         onChange={(event) => setSearch(event.target.value)}
         aria-label="Search tags to filter by"
         placeholder="Search tags"
-        className="h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+        className="h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
       />
       <ul aria-label="Tags" className="max-h-60 overflow-auto">
         {options.map((tag) => (

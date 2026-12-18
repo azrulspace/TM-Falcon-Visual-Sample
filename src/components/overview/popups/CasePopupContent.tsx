@@ -10,7 +10,9 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useOverview } from '@/contexts/OverviewContext';
 import type { ResolvedEntity } from '@/lib/selection';
-import { stagingCases } from '@/data/overviewStagingFixtures';
+import { events } from '@/data/events';
+import { formatOverviewRelativeMYT } from '@/lib/dateTime';
+import { EMPTY_VALUE, formatId } from '@/lib/utils';
 
 export interface CasePopupContentProps {
   entity: ResolvedEntity;
@@ -20,13 +22,12 @@ export interface CasePopupContentProps {
 export const CasePopupContent: React.FC<CasePopupContentProps> = ({ entity }) => {
   const { selectEntity } = useOverview();
 
-  // Find staging case record
-  const c = stagingCases.find((item) => item.id === entity.id) || null;
-
-  const sourceEventId = c?.sourceEventId || 'EVT-0248';
-  const sourceEventTitle = c?.sourceEventTitle || 'Kite drifting in view, not on the line';
+  const c = entity.caseItem;
+  const source = events.find((item) => formatId(item.id) === formatId(c?.sourceEventId));
+  const sourceEventId = formatId(c?.sourceEventId) || EMPTY_VALUE;
+  const sourceEventTitle = source?.type ?? 'Source event';
   const assigneeName = c?.assignee || 'Unassigned';
-  const createdAt = c?.createdAt ? c.dateDisplay : '23 Nov';
+  const createdAt = formatOverviewRelativeMYT(c?.createdAt);
 
   return (
     <div className="space-y-3.5" data-testid="case-popup-content">

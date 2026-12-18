@@ -25,6 +25,7 @@ import { useAppContext } from '@/contexts/AppContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useEventEvidence } from '@/hooks/useEventEvidence';
 import { getRelativeTimeCalculation } from '@/lib/dateTime';
+import { cn } from '@/lib/utils';
 import {
   getFailureDetails,
   formatClipDuration,
@@ -53,6 +54,8 @@ export interface EvidenceViewerProps {
   onOpenLightbox?: (frameIndex: number) => void;
   onOpenDetail?: () => void;
   onWatchLive?: () => void;
+  /** Compact only: pick snapshot or clip with a small switch, or with two thumbnails. */
+  tabStyle?: 'switch' | 'thumbnails';
 }
 
 export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
@@ -77,6 +80,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
   onOpenLightbox,
   onOpenDetail,
   onWatchLive,
+  tabStyle = 'switch',
 }) => {
   const { previewClipStatus } = useAppContext();
   const { addToast } = useToast();
@@ -501,7 +505,28 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
           )}
         </div>
 
+        {tabStyle === 'thumbnails' && (
+          <div role="tablist" aria-label="Evidence" className="flex gap-2">
+            {(['snapshot', 'clip'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab}
+                onClick={() => setActiveTab(tab)}
+                className={cn('w-24 cursor-pointer space-y-1 rounded-lg p-1 text-left text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', activeTab === tab ? 'ring-2 ring-inset ring-primary' : 'hover:bg-muted')}
+              >
+                <span className="flex aspect-video items-center justify-center overflow-hidden rounded-md bg-background">
+                  {tab === 'clip' ? <Play className="size-4 text-foreground" /> : snapshotUrl ? <img src={snapshotUrl} alt="" className="size-full object-cover" /> : <ImageOff className="size-4 text-muted-foreground" />}
+                </span>
+                <span className="block px-0.5">{tab === 'clip' ? 'Clip' : 'Snapshot'}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Two-Segment Control: Snapshot vs Clip */}
+        {tabStyle === 'switch' && (
         <div className="flex items-center justify-between pt-0.5">
           <div className="flex items-center gap-1 p-0.5 rounded-md bg-muted/60 border border-border text-xs">
             <button
@@ -509,7 +534,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
               onClick={() => setActiveTab('snapshot')}
               className={`flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer ${
                 activeTab === 'snapshot'
-                  ? 'bg-card text-foreground shadow-xs font-semibold'
+                  ? 'bg-segment-active text-foreground shadow-xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -521,7 +546,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
               onClick={() => setActiveTab('clip')}
               className={`flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer ${
                 activeTab === 'clip'
-                  ? 'bg-card text-foreground shadow-xs font-semibold'
+                  ? 'bg-segment-active text-foreground shadow-xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -561,6 +586,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
             </Tooltip>
           )}
         </div>
+        )}
       </div>
     );
   }

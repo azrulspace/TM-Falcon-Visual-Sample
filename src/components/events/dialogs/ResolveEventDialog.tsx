@@ -67,7 +67,7 @@ export const ResolveEventDialog: React.FC<ResolveEventDialogProps> = ({
               onChange={(e) => setNote(e.target.value)}
               placeholder="Explain how the incident was resolved (e.g. Field inspection confirmed cable secure; no physical damage found)..."
               rows={3}
-              className="w-full p-2.5 rounded-lg border border-border bg-muted/40 text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary resize-none placeholder:text-muted-foreground"
+              className="w-full p-2.5 rounded-lg border border-input bg-muted/40 text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary resize-none placeholder:text-muted-foreground"
             />
           </label>
         </div>

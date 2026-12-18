@@ -57,44 +57,42 @@ export const UNASSIGNED_DETECTION_GROUPS = ['Foreign object', 'Vegetation'] as c
 const PAGE: Record<string, ThreatPageDefinition> = {
   live: { id: 'live', label: 'Live camera', description: 'Cameras that watch for this threat, with their latest event.', requires: 'events.view' },
   events: { id: 'events', label: 'Camera and manual events', description: 'Every event of this threat, from cameras and from operators.', requires: 'events.view' },
-  history: { id: 'history', label: 'History and patterns', description: 'Past incidents, peak hours and predictions once a model is connected.', requires: 'analytics.view' },
-  behaviour: { id: 'behaviour', label: 'Behaviour', description: 'What the animals were doing, how many were seen and whether they touched the cable.', requires: 'analytics.view' },
+  history: { id: 'history', label: 'History and patterns', description: 'Past incidents and peak hours.', requires: 'analytics.view' },
   hotspots: { id: 'hotspots', label: 'Hotspots', description: 'Places where animal events repeat.', requires: 'analytics.view' },
+  predictive: { id: 'predictive', label: 'Predictive', description: 'How many fault tickets to expect, and where to look first.', requires: 'analytics.view' },
   inventory: { id: 'inventory', label: 'Roller inventory', description: 'Every installed roller and its latest inspected condition.', requires: 'deterrent.view' },
   installations: { id: 'installations', label: 'Installation records', description: 'Rollers installed on the cables, with their installation details.', requires: 'deterrent.view' },
   cables: { id: 'cables', label: 'Protected cables', description: 'Cable spans that carry rollers, and what is still planned on them.', requires: 'deterrent.view' },
-  effectiveness: { id: 'effectiveness', label: 'Effectiveness', description: 'Crossing attempts observed at rollers.', requires: 'deterrent.view' },
-  design: { id: 'design', label: 'Design references', description: 'Roller design documents and 3D design files.', requires: 'deterrent.view' },
+  effectiveness: { id: 'effectiveness', label: 'Effectiveness', description: 'Whether animals still cross at the rollers.', requires: 'deterrent.view' },
+  design: { id: 'design', label: 'Design references', description: 'The protection designs used against animals and rodents, with their 3D models and specs.', requires: 'deterrent.view' },
   methods: { id: 'methods', label: 'Deterrent methods', description: 'The deterrents in place for this threat.', requires: 'deterrent.view' },
   requests: { id: 'requests', label: 'Installation requests', description: 'Roller installation requests, from the field team request to the completed installation.', requires: 'preventive.view' },
-  schedule: { id: 'schedule', label: 'Schedule', description: 'Installation dates, and approved requests that still need one.', requires: 'preventive.view' },
+  schedule: { id: 'schedule', label: 'Schedule', description: 'Installation dates of the approved requests.', requires: 'preventive.view' },
   workflow: { id: 'workflow', label: 'Workflow', description: 'Preventive work started from events, tracked from to do to done.', requires: 'preventive.view' },
-  actions: { id: 'actions', label: 'Action history', description: 'Every preventive step taken, newest first.', requires: 'preventive.view' },
 };
 
 /**
- * The structure of each threat page (developer meeting, Dec 2026). Animal and rodent has the full
- * structure with 14 pages; Theft and vandalism has events, deterrent methods and an event to
- * workflow; the Construction structure is not defined yet, so it shows its events only. Design
- * references list the 3D files only; there is no 3D viewer.
+ * The structure of each threat page. Animal and rodent follows staging (17 Dec 2026), with Predictive added;
+ * Theft and vandalism has events, deterrent methods and an event to workflow; the Construction
+ * structure is not defined yet, so it shows its events and prediction.
  */
 export const THREAT_STRUCTURE: Readonly<Record<ThreatId, readonly ThreatSectionDefinition[]>> = {
   animal: [
-    { id: 'analysis', label: 'Analysis', description: 'Understand monkey activity and behaviour.', pages: [PAGE.live, { ...PAGE.events, label: 'Events' }, PAGE.history, PAGE.behaviour, PAGE.hotspots] },
-    { id: 'deterrent', label: 'Deterrent', description: 'Manage physical protection and evaluate its effectiveness.', pages: [PAGE.inventory, PAGE.installations, PAGE.cables, PAGE.effectiveness, PAGE.design] },
+    { id: 'analysis', label: 'Analysis', description: 'Understand monkey activity and behaviour.', pages: [PAGE.history, PAGE.hotspots, PAGE.predictive, { ...PAGE.events, label: 'Events' }, PAGE.live] },
+    { id: 'deterrent', label: 'Deterrent', description: 'Manage physical protection and evaluate its effectiveness.', pages: [PAGE.cables, PAGE.installations, PAGE.inventory, PAGE.effectiveness, PAGE.design] },
     {
       id: 'preventive',
       label: 'Preventive',
       description: 'Coordinate actions to prevent animal related fibre damage.',
-      pages: [PAGE.requests, PAGE.schedule, { ...PAGE.workflow, label: 'Inspections and maintenance', description: 'Site inspections, roller maintenance and replacement, tracked from to do to done.' }, PAGE.actions],
+      pages: [PAGE.requests, PAGE.schedule],
     },
   ],
   theft: [
-    { id: 'analysis', label: 'Analysis', pages: [{ ...PAGE.events, label: 'Events' }] },
+    { id: 'analysis', label: 'Analysis', pages: [{ ...PAGE.events, label: 'Events' }, PAGE.predictive] },
     { id: 'deterrent', label: 'Deterrent', pages: [PAGE.methods] },
     { id: 'preventive', label: 'Preventive', pages: [{ ...PAGE.workflow, label: 'Event to workflow', description: 'Preventive work started from an event, tracked from to do to done.', eventRequired: true }] },
   ],
-  construction: [{ id: 'analysis', label: 'Analysis', pages: [{ ...PAGE.events, label: 'Events' }] }],
+  construction: [{ id: 'analysis', label: 'Analysis', pages: [{ ...PAGE.events, label: 'Events' }, PAGE.predictive] }],
 };
 
 const VIEW: ThreatFunction[] = ['events.view', 'analytics.view', 'deterrent.view', 'preventive.view', 'cases.view'];
@@ -103,8 +101,8 @@ const ALL: ThreatFunction[] = [...OPERATE, 'deterrent.manage', 'preventive.reque
 
 /**
  * Grants per role, by threat (`*` means every threat). The installation request steps follow the
- * agreed flow: the field team requests, the operator approves and schedules, the admin records the
- * installation. Field also shows the review example: manage Animal and rodent work, only view
+ * staging flow: the field team requests, the operator approves and sets the date, the admin records
+ * the installation. Field also shows the review example: manage Animal and rodent work, only view
  * Theft and vandalism events.
  */
 export const THREAT_ROLE_GRANTS: Record<UserRole, Partial<Record<ThreatId | '*', readonly ThreatFunction[]>>> = {
@@ -123,17 +121,19 @@ export const THREAT_ROLE_GRANTS: Record<UserRole, Partial<Record<ThreatId | '*',
  * `fallbackThreatOf` in rules.ts. New devices pick their threat at registration.
  */
 export const DEVICE_THREATS: Readonly<Record<string, ThreatId>> = {
-  'DEV-001': 'theft',
+  'DEV-001': 'animal',
+  GS6306385: 'theft',
+  GS6306423: 'theft',
   'DEV-007': 'theft',
   'DEV-008': 'theft',
   'DEV-011': 'theft',
   'DEV-015': 'theft',
   GS6306382: 'theft',
-  'DEV-002': 'animal',
-  'DEV-004': 'animal',
-  'DEV-006': 'animal',
-  'DEV-009': 'animal',
-  GV0032063: 'animal',
+  'DEV-002': 'theft',
+  'DEV-004': 'theft',
+  'DEV-006': 'theft',
+  'DEV-009': 'theft',
+  GV0032063: 'theft',
   'DEV-003': 'construction',
   'DEV-005': 'construction',
   'DEV-010': 'construction',
@@ -142,10 +142,18 @@ export const DEVICE_THREATS: Readonly<Record<string, ThreatId>> = {
   'DEV-014': 'construction',
 };
 
+/**
+ * Cameras that watched another threat before. An event keeps the threat it was captured under, so
+ * the older events of these cameras stay under the earlier threat.
+ */
+export const EARLIER_DEVICE_THREATS: Readonly<Record<string, ThreatId>> = {
+  'DEV-001': 'theft',
+};
+
 /** Seed devices used per threat when the event seed places an activity on a camera. */
 export const SEED_DEVICES_BY_THREAT: Readonly<Record<ThreatId, readonly string[]>> = {
   theft: ['DEV-001'],
-  animal: ['DEV-002', 'DEV-006', 'DEV-004'],
+  animal: ['DEV-001'],
   construction: ['DEV-003', 'DEV-005'],
 };
 
@@ -161,8 +169,8 @@ export const THREAT_MESSAGES = {
   noRequests: 'No installation requests yet.',
   noWorkflow: 'No preventive work yet. Start it from an event.',
   noRollers: 'No rollers are installed yet. They appear here once an installation is recorded.',
-  noObservations: 'No crossing observations yet.',
+  noObservations: 'No crossing observations recorded yet.',
   noHotspots: 'No event has a location yet.',
   observedOnly: 'Observed data only.',
-  predictionNotAvailable: 'Not available yet: no prediction model is connected. Predictions will show here once the data analysis defines them.',
+  predictionNotAvailable: 'Not available yet: the prediction data of this threat is not loaded. It will show here with the same figures as the other threats.',
 } as const;

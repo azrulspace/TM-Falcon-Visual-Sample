@@ -194,7 +194,7 @@ export const DeviceOverviewTab: React.FC<DeviceOverviewTabProps> = ({
                 className={cn(
                   'px-2.5 h-6 rounded text-[11px] font-medium cursor-pointer transition-colors',
                   availWindow === 24
-                    ? 'bg-card text-foreground shadow-xs font-semibold'
+                    ? 'bg-segment-active text-foreground shadow-xs font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -206,7 +206,7 @@ export const DeviceOverviewTab: React.FC<DeviceOverviewTabProps> = ({
                 className={cn(
                   'px-2.5 h-6 rounded text-[11px] font-medium cursor-pointer transition-colors',
                   availWindow === 168
-                    ? 'bg-card text-foreground shadow-xs font-semibold'
+                    ? 'bg-segment-active text-foreground shadow-xs font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >

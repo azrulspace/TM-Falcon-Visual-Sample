@@ -1,52 +1,68 @@
 /**
- * Roller deterrent records (Animal and rodent, Deterrent section): condition inspections and
- * crossing observations. The rollers themselves come from the asset register and the
- * installation requests. No database exists yet, so the prototype keeps these in this browser.
+ * Roller deterrent records (Animal and rodent, Deterrent section): inspections and crossing
+ * observations. The rollers themselves come from the asset register. No database exists yet, so
+ * the prototype keeps these in this browser.
  */
 
-/** Set at inspection. A roller that needs maintenance is fixed by installing it again (a new installation request). */
-export type RollerCondition = 'Good' | 'Needs maintenance';
+/** Set when an inspection is completed. */
+export type RollerCondition = 'Good' | 'Broken' | 'Under repair';
 
-/** An installed roller, from the asset register or from a request the register does not hold. */
+/** An installed roller of the asset register, with the request that led to it. */
 export interface RollerRow {
-  /** Register id, or the request id when the register has no roller for it. */
+  /** Register id. */
   key: string;
-  code: string | null;
-  protectionId: string | null;
+  code: string;
   requestId: string | null;
   cableCode: string;
   cableId: string | null;
-  span: string | null;
-  lengthM: number | null;
+  span: string;
+  lengthM: number;
   siteId: string;
   /** Calendar date, year month day. */
   installedAt: string;
+  addedAt: string;
+  lat: number;
+  lng: number;
 }
+
+/**
+ * An inspection is requested with a reason. A reviewer confirms that it needs maintenance, returns
+ * it to the person who asked, or rejects it. A confirmed one is completed with its result.
+ */
+export type InspectionStatus = 'Requested' | 'Confirmed' | 'Returned' | 'Rejected' | 'Completed';
+export type InspectionDecision = 'Confirmed' | 'Returned' | 'Rejected';
 
 export interface RollerInspection {
   id: string;
   rollerKey: string;
-  condition: RollerCondition;
-  /** Calendar date, year month day. */
-  inspectedAt: string;
-  /** Why the roller got this status (required). */
-  note: string;
-  by: string;
-  at: string;
+  status: InspectionStatus;
+  reason: string;
+  requestedBy: string;
+  requestedAt: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  reviewNote?: string;
+  /** Calendar date, year month day. Null until the inspection is completed. */
+  inspectedAt: string | null;
+  inspectedBy: string | null;
+  condition: RollerCondition | null;
+  findings: string;
 }
 
-/** An animal tried to cross a roller. Successful means it got across; unsuccessful means it did not. */
-export type CrossingResult = 'successful' | 'unsuccessful';
+/** The person who records an observation decides whether the protection works. */
+export type ObservationStatus = 'under_observation' | 'successful' | 'unsuccessful';
 
 export interface CrossingObservation {
   id: string;
   rollerKey: string;
-  result: CrossingResult;
-  /** Calendar date, year month day. */
+  status: ObservationStatus;
+  /** Date and time, ISO. */
   observedAt: string;
   animals: number;
-  sourceEventId: string | null;
+  sourceEventId: string;
   note: string;
+  imageName: string | null;
+  videoName: string | null;
   by: string;
   at: string;
 }
@@ -56,7 +72,30 @@ export interface DeterrentDocument {
   revision: number;
   inspections: RollerInspection[];
   observations: CrossingObservation[];
+  /** The observation status kept on a roller that has no observation records of its own. */
+  rollerStatus: Record<string, ObservationStatus>;
 }
 
-export type NewInspectionInput = Pick<RollerInspection, 'rollerKey' | 'condition' | 'inspectedAt' | 'note'>;
-export type NewObservationInput = Pick<CrossingObservation, 'rollerKey' | 'result' | 'observedAt' | 'sourceEventId' | 'note'> & { animals: number | null };
+export interface NewInspectionInput {
+  rollerKey: string;
+  reason: string;
+}
+
+export interface InspectionResultInput {
+  condition: RollerCondition | null;
+  inspectedAt: string;
+  findings: string;
+}
+
+export interface NewObservationInput {
+  rollerKey: string;
+  status: ObservationStatus | null;
+  /** Local date and time of the form, year month day T hour minute, in MYT. */
+  observedAt: string;
+  animals: number | null;
+  /** Empty until an event is chosen. */
+  sourceEventId: string;
+  note: string;
+  imageName: string | null;
+  videoName: string | null;
+}

@@ -288,7 +288,7 @@ export const DevicesToolbar: React.FC<DevicesToolbarProps> = ({
               onChange={(e) => setFilters((p) => ({ ...p, search: e.target.value }))}
               placeholder="Search ID, name, model, serial... (/)"
               className={cn(
-                'w-full rounded-lg border border-border bg-card pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary',
+                'w-full rounded-lg border border-input bg-card pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary',
                 isTablet ? 'h-10 text-sm' : 'h-8'
               )}
               aria-label="Search devices"
@@ -327,7 +327,7 @@ export const DevicesToolbar: React.FC<DevicesToolbarProps> = ({
                     'flex items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer',
                     isTablet ? 'h-9 text-sm px-3' : 'h-7',
                     active
-                      ? 'bg-card text-foreground shadow-xs font-semibold border border-border/60'
+                      ? 'bg-segment-active text-foreground shadow-xs font-semibold border border-border/60'
                       : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
@@ -409,7 +409,7 @@ export const DevicesToolbar: React.FC<DevicesToolbarProps> = ({
                 'flex items-center gap-1 rounded-md px-2.5 text-xs font-medium cursor-pointer transition-all',
                 isTablet ? 'h-9 px-3 text-sm' : 'h-7',
                 filters.viewMode === 'table'
-                  ? 'bg-card text-foreground shadow-xs font-semibold'
+                  ? 'bg-segment-active text-foreground shadow-xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -424,7 +424,7 @@ export const DevicesToolbar: React.FC<DevicesToolbarProps> = ({
                 'flex items-center gap-1 rounded-md px-2.5 text-xs font-medium cursor-pointer transition-all',
                 isTablet ? 'h-9 px-3 text-sm' : 'h-7',
                 filters.viewMode === 'map'
-                  ? 'bg-card text-foreground shadow-xs font-semibold'
+                  ? 'bg-segment-active text-foreground shadow-xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
@@ -788,7 +788,7 @@ export const DevicesToolbar: React.FC<DevicesToolbarProps> = ({
                         type="text"
                         value={editViewName}
                         onChange={(e) => setEditViewName(e.target.value)}
-                        className="flex-1 h-7 rounded border border-border bg-background px-2 text-xs"
+                        className="flex-1 h-7 rounded border border-input bg-background px-2 text-xs"
                       />
                       <Button
                         size="sm"
@@ -865,7 +865,7 @@ export const DevicesToolbar: React.FC<DevicesToolbarProps> = ({
                   value={newViewName}
                   onChange={(e) => setNewViewName(e.target.value)}
                   placeholder="e.g. Offline cameras"
-                  className="flex-1 h-8 rounded-md border border-border bg-background px-2.5 text-xs"
+                  className="flex-1 h-8 rounded-md border border-input bg-background px-2.5 text-xs"
                 />
                 <Button
                   size="sm"

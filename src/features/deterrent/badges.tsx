@@ -1,33 +1,31 @@
-import { CheckCircle2, CircleDashed, Wrench } from 'lucide-react';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import type { RollerCondition } from './types';
+import { OBSERVATION_LABELS } from './config';
+import type { InspectionStatus, ObservationStatus, RollerCondition } from './types';
 
-const PILL = 'inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-[6px] border px-2 text-xs font-medium';
+const PILL = 'inline-flex h-6 items-center whitespace-nowrap rounded-[6px] border px-2 text-xs font-medium';
 
-const STYLE: Record<RollerCondition, { className: string; icon: typeof Wrench }> = {
-  Good: { className: 'border-status-online-border bg-status-online-tint text-status-online', icon: CheckCircle2 },
-  'Needs maintenance': { className: 'border-status-warning-border bg-status-warning-tint text-status-warning', icon: Wrench },
-};
+const GOOD = 'border-status-online-border bg-status-online-tint text-status-online';
+const WARNING = 'border-status-warning-border bg-status-warning-tint text-status-warning';
+const BAD = 'border-status-offline-border bg-status-offline-tint text-status-offline';
+const INFO = 'border-status-info-border bg-status-info-tint text-status-info';
+
+const CONDITION: Record<RollerCondition, string> = { Good: GOOD, 'Under repair': WARNING, Broken: BAD };
+const INSPECTION: Record<InspectionStatus, string> = { Requested: INFO, Confirmed: INFO, Returned: WARNING, Rejected: BAD, Completed: GOOD };
+const OBSERVATION: Record<ObservationStatus, string> = { under_observation: INFO, successful: GOOD, unsuccessful: BAD };
 
 /** Latest inspected condition of a roller; null means nobody has inspected it yet. */
 export function ConditionBadge({ condition }: { condition: RollerCondition | null }) {
-  const style = condition ? STYLE[condition] : { className: 'border-border bg-muted text-muted-foreground', icon: CircleDashed };
-  return (
-    <span className={cn(PILL, style.className)}>
-      <style.icon className="size-3 shrink-0" strokeWidth={1.5} />
-      {condition ?? 'Not inspected'}
-    </span>
-  );
+  if (!condition) return <span className="text-muted-foreground">Not inspected</span>;
+  return <span className={cn(PILL, CONDITION[condition])}>{condition}</span>;
 }
 
-/** The roller code, or a note that the asset register holds no roller for this installation yet. */
-export function RollerCode({ code }: { code: string | null }) {
-  if (code) return <span className="font-mono font-semibold text-foreground">{code}</span>;
-  return (
-    <Tooltip>
-      <TooltipTrigger render={<span className={cn(PILL, 'border-status-warning-border bg-status-warning-tint text-status-warning')}>Not in register</span>} />
-      <TooltipContent className="max-w-64 text-xs">Recorded on the request. The asset register has no roller for it yet, so it has no code or map point.</TooltipContent>
-    </Tooltip>
-  );
+/** Where an inspection is, from requested to completed. */
+export function InspectionStatusBadge({ status }: { status: InspectionStatus }) {
+  return <span className={cn(PILL, INSPECTION[status])}>{status}</span>;
+}
+
+/** Whether the protection works, as the last observer recorded it. */
+export function ObservationBadge({ status }: { status: ObservationStatus | null }) {
+  if (!status) return <span className="text-muted-foreground">Not observed</span>;
+  return <span className={cn(PILL, OBSERVATION[status])}>{OBSERVATION_LABELS[status]}</span>;
 }

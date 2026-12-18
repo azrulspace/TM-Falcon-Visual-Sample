@@ -1,7 +1,9 @@
 import { generateSnapshotSvg } from './mockEventsGenerator.ts';
 import type { EventAiRecord, RiskLevel } from './eventAiRules.ts';
 import { generateEventSeed, type SeedAcknowledgement, type SeedEvent, type SeedVendor } from './eventSeed.ts';
-import { readSeedProfile } from './eventsConfig.ts';
+import { EVENTS_CFG, readSeedProfile } from './eventsConfig.ts';
+import { buildAnimalSnapshot, buildSelangorCameraEvents } from './stagingAnimalEvents.ts';
+import { buildManualEvent } from '../features/manualEvents/rules.ts';
 import type { ThreatId } from '../features/threats/types.ts';
 import type { EvidenceFile } from '../features/manualEvents/types.ts';
 import { getServerNow } from '../lib/dateTime.ts';
@@ -108,7 +110,7 @@ export function toFalconEvent(e: SeedEvent, ack?: SeedAcknowledgement): FalconEv
   if (ack && ack.level !== ack.aiLevel) timeline.push({ id: `t3r-${e.code}`, icon: 'acknowledged', text: historyLine(ack), actor: ack.by, time: ack.at });
   if (ack) timeline.push({ id: `t3-${e.code}`, icon: 'acknowledged', text: 'Acknowledged by operator', actor: ack.by, time: ack.at });
   if (e.ackState === 'dismissed') timeline.push({ id: `t5-${e.code}`, icon: 'dismissed', text: 'Dismissed: no action needed', actor: 'Aisha Rahman', time: new Date(new Date(e.receivedAt).getTime() + 45 * 60_000).toISOString() });
-  timeline.push({ id: `t2-${e.code}`, icon: 'classified', text: `Rule ${e.detectionName} matched on channel KT-001`, actor: ACTOR_SYSTEM, time: e.receivedAt });
+  timeline.push({ id: `t2-${e.code}`, icon: 'classified', text: `Rule ${e.detectionName} matched on channel ${e.vendor.channel.split(' · ')[0]}`, actor: ACTOR_SYSTEM, time: e.receivedAt });
   timeline.push({ id: `t1-${e.code}`, icon: 'received', text: `Event received from ${e.deviceId}`, actor: ACTOR_SYSTEM, time: e.receivedAt });
   return {
     id: e.code,
@@ -178,11 +180,34 @@ export function buildEvents(profile = readSeedProfile(), now: Date = getServerNo
   return { profile, events: seed.events.map((event) => toFalconEvent(event, acks.get(event.code))), acknowledgements: seed.acknowledgements };
 }
 
-/** Base events, generated once per load. Only user changes live in the overlay stores. */
-const loaded = buildEvents();
+/** The staging snapshot: the Animal and rodent events, then the events of camera GS6306385. */
+export function buildStagingEvents(now: Date = getServerNow()): FalconEvent[] {
+  const snapshot = buildAnimalSnapshot(now);
+  const acknowledged = new Set(snapshot.acknowledged);
+  const manual = snapshot.manual.map((record) => buildManualEvent(record));
+  const camera = [...snapshot.camera, ...buildSelangorCameraEvents(now)].map((event) => toFalconEvent(event));
+  return [...camera, ...manual]
+    .map((event): FalconEvent => {
+      if (!acknowledged.has(event.id)) return event;
+      const entry: EventTimelineEntry = { id: `t3-${event.id}`, icon: 'acknowledged', text: 'Acknowledged by operator', actor: 'Operator (sample)', time: event.ingestedAt ?? event.captured };
+      return { ...event, state: 'Acknowledged', status: 'Acknowledged', timeline: [entry, ...event.timeline] };
+    })
+    .sort((a, b) => (b.seq ?? 0) - (a.seq ?? 0));
+}
+
+/**
+ * Base events, generated once per load. Only user changes live in the overlay stores. The staging
+ * snapshot comes first; the older seed ends before the first day of the snapshot.
+ */
+const loadedAt = getServerNow();
+const loaded = buildEvents(readSeedProfile(), new Date(loadedAt.getTime() - EVENTS_CFG.olderSeedDays * 86_400_000));
+/** Every Animal and rodent event and the events of GS6306385, newest first. */
+export const STAGING_EVENTS: FalconEvent[] = buildStagingEvents(loadedAt);
+/** The older seed events (EVT-0554 and below), newest first. */
+export const SEED_EVENTS_LIST: FalconEvent[] = loaded.events;
 export const EVENT_SEED_PROFILE = loaded.profile;
 export const EVENT_SEED_ACKNOWLEDGEMENTS: SeedAcknowledgement[] = loaded.acknowledgements;
-export const events: FalconEvent[] = loaded.events;
+export const events: FalconEvent[] = [...STAGING_EVENTS, ...SEED_EVENTS_LIST];
 
 /** An event with no AI level that can still be acknowledged with a level (TFV 342 AC 8). */
 export const UNRATED_EVENT_ID = events.find((event) => !event.riskLevel && event.state === 'New')?.id ?? 'EVT-0543';

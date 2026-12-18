@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { formatAbsoluteMYT } from '@/lib/dateTime';
+import { cn } from '@/lib/utils';
 import { DEFAULT_SITE_ID } from './config';
 import { buildSiteEvents } from './eventData';
 import { useCanManageSites, useSites } from './hooks';
@@ -10,9 +11,10 @@ const SHOWN = 5;
 
 /**
  * Related events and event groups of one event, using its site settings (section 5.4):
- * the grouping distance and the related events time window.
+ * the grouping distance and the related events time window. `summary` leaves out the group counts and
+ * the settings line, for a map popup.
  */
-export function RelatedEvents({ eventId, onOpen }: { eventId: string; onOpen?: () => void }) {
+export function RelatedEvents({ eventId, onOpen, summary = false }: { eventId: string; onOpen?: () => void; summary?: boolean }) {
   const all = useMemo(() => buildSiteEvents(), []);
   const { sites } = useSites();
   const canManage = useCanManageSites();
@@ -30,7 +32,7 @@ export function RelatedEvents({ eventId, onOpen }: { eventId: string; onOpen?: (
   if (!site || !result) return null;
 
   return (
-    <section aria-label="Related events" className="space-y-1.5 rounded-lg border border-border bg-muted p-2.5 text-xs">
+    <section aria-label="Related events" className={cn('space-y-1.5 text-xs', summary ? 'border-t border-border pt-3' : 'rounded-lg border border-border bg-muted p-2.5')}>
       <h4 className="font-semibold text-foreground">Related events ({result.related.length})</h4>
       {result.related.length === 0 ? (
         <p className="text-muted-foreground">
@@ -49,6 +51,8 @@ export function RelatedEvents({ eventId, onOpen }: { eventId: string; onOpen?: (
           {result.related.length > SHOWN && <li className="text-muted-foreground">and {result.related.length - SHOWN} more</li>}
         </ul>
       )}
+      {!summary && (
+        <>
       <p className="text-muted-foreground">
         Event groups on this site: {result.groupCount}. This event is in a group of {result.groupSize}.
       </p>
@@ -60,6 +64,8 @@ export function RelatedEvents({ eventId, onOpen }: { eventId: string; onOpen?: (
           </Link>
         )}
       </p>
+        </>
+      )}
     </section>
   );
 }

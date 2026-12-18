@@ -330,7 +330,7 @@ export const AssetsCoverageReport: React.FC<AssetsCoverageReportProps> = ({
                           ? 'bg-emerald-500'
                           : item.status === 'Maintenance'
                           ? 'bg-amber-500'
-                          : 'bg-muted-foreground'
+                          : 'bg-status-stale'
                       }`}
                     />
                   </div>

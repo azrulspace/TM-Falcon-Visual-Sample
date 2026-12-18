@@ -123,7 +123,7 @@ export const CameraSwitcherCombobox: React.FC<CameraSwitcherComboboxProps> = ({
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Search identifier, model, or pole..."
-                className="w-full pl-9 pr-3 h-9 text-xs rounded-lg bg-background border border-border text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                className="w-full pl-9 pr-3 h-9 text-xs rounded-lg bg-background border border-input text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
                 autoFocus
               />
             </div>
@@ -138,7 +138,7 @@ export const CameraSwitcherCombobox: React.FC<CameraSwitcherComboboxProps> = ({
               <select
                 value={selectedVendor}
                 onChange={(e) => setSelectedVendor(e.target.value)}
-                className="h-8 px-2 text-xs rounded-lg bg-background border border-border text-foreground hover:bg-muted/50 cursor-pointer flex-1"
+                className="h-8 px-2 text-xs rounded-lg bg-background border border-input text-foreground hover:bg-muted/50 cursor-pointer flex-1"
               >
                 <option value="all">All vendors ({cameras.length})</option>
                 {vendors.map((v) => (
@@ -152,7 +152,7 @@ export const CameraSwitcherCombobox: React.FC<CameraSwitcherComboboxProps> = ({
               <select
                 value={selectedSite}
                 onChange={(e) => setSelectedSite(e.target.value)}
-                className="h-8 px-2 text-xs rounded-lg bg-background border border-border text-foreground hover:bg-muted/50 cursor-pointer flex-1"
+                className="h-8 px-2 text-xs rounded-lg bg-background border border-input text-foreground hover:bg-muted/50 cursor-pointer flex-1"
               >
                 <option value="all">All sites</option>
                 {sites.map((s) => (

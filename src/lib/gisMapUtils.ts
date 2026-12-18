@@ -1,8 +1,5 @@
-import type {
-  StagingAsset,
-  StagingDevice,
-  StagingRiskZone,
-} from '@/data/overviewStagingFixtures';
+import { ASSET_KIND_LABELS, CABLE_KIND_LABELS, type NetworkAsset, type NetworkAssetKind, type NetworkCable } from '@/data/overviewNetwork';
+import type { StagingDevice } from '@/data/overviewStagingFixtures';
 
 export interface GeoJsonFeatureCollection {
   type: 'FeatureCollection';
@@ -13,6 +10,9 @@ export interface GeoJsonFeatureCollection {
     properties: Record<string, any>;
   }>;
 }
+
+/** Radius of the signal circle around an online camera. */
+export const SIGNAL_RADIUS_METERS = 100;
 
 /**
  * Generates a geodesic circle polygon in [lng, lat] coordinates for a given radius in meters.
@@ -38,57 +38,28 @@ export function createGeodesicCircleRing(
   return coords;
 }
 
-/**
- * Builds GeoJSON FeatureCollection for the 58 staging assets (8 RT + 50 FDC).
- * Numeric feature IDs allow Mapbox/MapLibre `setFeatureState` for hover & selection.
- */
-export function buildAssetsGeoJson(assets: StagingAsset[]): GeoJsonFeatureCollection {
+/** The distribution assets as points. Numeric feature ids allow `setFeatureState` for hover and selection. */
+export function buildNetworkAssetsGeoJson(assets: NetworkAsset[]): GeoJsonFeatureCollection {
   return {
     type: 'FeatureCollection',
-    features: assets
-      .filter((a) => a.hasLocation && a.coordinates)
-      .map((asset, index) => ({
-        type: 'Feature' as const,
-        id: index + 1,
-        geometry: {
-          type: 'Point',
-          coordinates: [asset.coordinates.lng, asset.coordinates.lat],
-        },
-        properties: {
-          featureId: index + 1,
-          id: asset.code,
-          code: asset.code,
-          name: asset.name,
-          assetType: asset.type, // 'rt' | 'fdc'
-          group: asset.group, // 'RT' | 'FDC'
-          category: asset.category,
-          featureState: asset.featureState,
-          site: asset.site,
-          icon: asset.type === 'rt' ? 'falcon-rt-icon' : 'falcon-fdc-icon',
-        },
-      })),
+    features: assets.map((asset, index) => ({
+      type: 'Feature' as const,
+      id: index + 1,
+      geometry: { type: 'Point', coordinates: [asset.lng, asset.lat] },
+      properties: { id: asset.id, title: asset.code, kind: asset.kind, category: ASSET_KIND_LABELS[asset.kind].category, icon: `falcon-${asset.kind}-icon` },
+    })),
   };
 }
 
-/**
- * Builds GeoJSON FeatureCollection for Risk Zones (4 geodesic circles around site).
- */
-export function buildRiskZonesGeoJson(zones: StagingRiskZone[]): GeoJsonFeatureCollection {
+/** The cables as lines, with the same numeric feature ids. */
+export function buildNetworkCablesGeoJson(cables: NetworkCable[]): GeoJsonFeatureCollection {
   return {
     type: 'FeatureCollection',
-    features: zones.map((zone, idx) => ({
+    features: cables.map((cable, index) => ({
       type: 'Feature' as const,
-      id: idx + 1,
-      geometry: {
-        type: 'Polygon',
-        coordinates: [createGeodesicCircleRing(zone.lng, zone.lat, zone.radiusMeters)],
-      },
-      properties: {
-        id: zone.id,
-        level: zone.level,
-        label: zone.label,
-        sampleFiller: zone.sampleFiller,
-      },
+      id: index + 1,
+      geometry: { type: 'LineString', coordinates: cable.path },
+      properties: { id: cable.id, title: cable.code, kind: cable.kind, category: CABLE_KIND_LABELS[cable.kind].category },
     })),
   };
 }
@@ -111,7 +82,7 @@ export function buildCameraActivityGeoJson(devices: StagingDevice[]): GeoJsonFea
         properties: {
           id: d.id,
           eventCount: d.eventCount,
-          weight: Math.min(1, d.eventCount / 150),
+          weight: Math.min(1, d.eventCount / 100),
         },
       })),
   };
@@ -130,7 +101,7 @@ export function buildSignalRangeGeoJson(devices: StagingDevice[]): GeoJsonFeatur
         id: idx + 1,
         geometry: {
           type: 'Polygon',
-          coordinates: [createGeodesicCircleRing(d.coordinates.lng, d.coordinates.lat, 95)],
+          coordinates: [createGeodesicCircleRing(d.coordinates.lng, d.coordinates.lat, SIGNAL_RADIUS_METERS)],
         },
         properties: {
           id: d.id,
@@ -235,69 +206,34 @@ export function createMapLibreFallbackStyle(mode: 'satellite' | 'street'): any {
   };
 }
 
-/**
- * Generates crisp 2x retina icon sprite ImageData for GeoJSON RT (purple) and FDC (blue) markers.
- */
-export function createAssetSpriteImageData(kind: 'rt' | 'fdc'): {
-  width: number;
-  height: number;
-  data: Uint8Array;
-} | null {
+/** The Lucide outlines of the asset icons (server, archive, circle dot), on their 24 px grid. */
+const ASSET_GLYPHS: Readonly<Record<NetworkAssetKind, string>> = {
+  rt: 'M4 2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z M4 14h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Z M6 6h.01 M6 18h.01',
+  fdc: 'M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8 M10 12h4',
+  fdp: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0Z M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0Z',
+};
+
+const SPRITE_SIZE = 48;
+
+/** A round 2x icon for one asset kind. The colours are resolved token values. */
+export function createAssetSprite(kind: NetworkAssetKind, colour: string, ink: string): { width: number; height: number; data: Uint8Array } | null {
   if (typeof document === 'undefined') return null;
-  const size = 48;
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = canvas.height = SPRITE_SIZE;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
-
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = 18;
-
-  // Circle fill
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = kind === 'rt' ? '#7c3aed' : '#2563eb';
+  ctx.arc(SPRITE_SIZE / 2, SPRITE_SIZE / 2, 20, 0, Math.PI * 2);
+  ctx.fillStyle = colour;
   ctx.fill();
-
-  // Crisp white border
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = ink;
   ctx.stroke();
-
-  // Inner minimalist vector symbol (cylinder/server for RT, cabinet for FDC)
-  ctx.strokeStyle = '#ffffff';
-  ctx.fillStyle = '#ffffff';
-  ctx.lineWidth = 2;
+  ctx.translate(14, 14);
+  ctx.scale(20 / 24, 20 / 24);
+  ctx.lineWidth = 2.6;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-
-  if (kind === 'rt') {
-    // Stacked server / RT glyph
-    ctx.beginPath();
-    ctx.rect(cx - 6, cy - 6, 12, 5);
-    ctx.rect(cx - 6, cy + 1, 12, 5);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx - 3, cy - 3.5, 1, 0, Math.PI * 2);
-    ctx.arc(cx - 3, cy + 3.5, 1, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    // Cabinet / FDC glyph
-    ctx.beginPath();
-    ctx.rect(cx - 6, cy - 7, 12, 14);
-    ctx.moveTo(cx - 6, cy - 2);
-    ctx.lineTo(cx + 6, cy - 2);
-    ctx.moveTo(cx, cy - 2);
-    ctx.lineTo(cx, cy + 7);
-    ctx.stroke();
-  }
-
-  const imgData = ctx.getImageData(0, 0, size, size);
-  return {
-    width: size,
-    height: size,
-    data: new Uint8Array(imgData.data.buffer),
-  };
+  ctx.stroke(new Path2D(ASSET_GLYPHS[kind]));
+  return { width: SPRITE_SIZE, height: SPRITE_SIZE, data: new Uint8Array(ctx.getImageData(0, 0, SPRITE_SIZE, SPRITE_SIZE).data.buffer) };
 }

@@ -3,17 +3,17 @@ import {
   ShieldAlert,
   MapPinned,
   Map as MapIcon,
-  BarChart3,
+  TrendingUp,
   Settings,
   Activity,
   Layers,
   FileText,
   AlertTriangle,
-  Video,
+  Cctv,
   Tags,
   Boxes,
   PawPrint,
-  HardHat,
+  Construction,
   type LucideIcon,
 } from 'lucide-react';
 import type { ThreatId } from '@/features/threats/types';
@@ -31,6 +31,8 @@ export interface NavItem {
   activePrefixes?: string[];
   /** Set on threat items: the sidebar shows the count of events not acknowledged yet. */
   threatId?: ThreatId;
+  /** Not in the sidebar. Search still finds the page. */
+  searchOnly?: boolean;
 }
 
 export interface NavSection {
@@ -64,7 +66,7 @@ export const navigationConfig: NavSection[] = [
     label: 'THREATS',
     items: [
       { id: 'threat-animal', label: 'Animal and rodent', icon: PawPrint, route: '/threats/animal', permission: 'threat:animal', threatId: 'animal', activePrefixes: ['/threats/animal'] },
-      { id: 'threat-construction', label: 'Construction', icon: HardHat, route: '/threats/construction', permission: 'threat:construction', threatId: 'construction', activePrefixes: ['/threats/construction'] },
+      { id: 'threat-construction', label: 'Construction', icon: Construction, route: '/threats/construction', permission: 'threat:construction', threatId: 'construction', activePrefixes: ['/threats/construction'] },
       { id: 'threat-theft', label: 'Theft and vandalism', icon: ShieldAlert, route: '/threats/theft', permission: 'threat:theft', threatId: 'theft', activePrefixes: ['/threats/theft'] },
     ],
   },
@@ -75,7 +77,7 @@ export const navigationConfig: NavSection[] = [
       {
         id: 'assets-devices',
         label: 'Assets and cables',
-        icon: Boxes,
+        icon: MapPinned,
         route: '/assets',
         description: 'Shared inventory of assets, cables and maps',
         activePrefixes: ['/assets', '/cables'],
@@ -90,7 +92,7 @@ export const navigationConfig: NavSection[] = [
       {
         id: 'live-view',
         label: 'Live view',
-        icon: Video,
+        icon: Cctv,
         route: '/live',
         description: 'Live video from installed cameras',
         activePrefixes: ['/live'],
@@ -102,6 +104,21 @@ export const navigationConfig: NavSection[] = [
         route: '/risk',
         description: 'Risk segments and preventive work',
         activePrefixes: ['/risk'],
+        searchOnly: true,
+      },
+    ],
+  },
+  {
+    id: 'predictive',
+    label: '',
+    items: [
+      {
+        id: 'predictive-tickets',
+        label: 'Predictive',
+        icon: TrendingUp,
+        route: '/predictive',
+        description: 'How many fault tickets to expect per threat, and where.',
+        activePrefixes: ['/predictive'],
       },
     ],
   },
@@ -109,14 +126,6 @@ export const navigationConfig: NavSection[] = [
     id: 'system',
     label: 'SYSTEM',
     items: [
-      {
-        id: 'reports',
-        label: 'Reports',
-        icon: BarChart3,
-        route: '/reports',
-        description: 'Ready made reports for operations, management and review.',
-        activePrefixes: ['/reports'],
-      },
       {
         id: 'settings',
         label: 'Administration',

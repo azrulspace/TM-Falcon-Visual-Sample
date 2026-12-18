@@ -54,11 +54,11 @@ async function dialogLayoutChecks(page, S) {
   const many = [...three, 'EVT-0258', ...Array.from({ length: 21 }, (_, index) => `EVT-0${180 - index}`)];
   for (const [total, eventIds] of [[1, ['EVT-0215']], [3, three], [25, many]]) {
     await page.evaluate((ids) => {
-      const doc = JSON.parse(localStorage.getItem('falcon.tags.v1'));
+      const doc = JSON.parse(localStorage.getItem('falcon.tags.v2'));
       doc.eventLinks = doc.eventLinks.filter((link) => link.tagId !== 'tag_monkey');
       doc.eventLinks.push(...ids.map((eventId) => ({ eventId, tagId: 'tag_monkey', addedAt: new Date().toISOString(), addedBy: 'Admin (sample)' })));
       doc.revision += 1;
-      localStorage.setItem('falcon.tags.v1', JSON.stringify(doc));
+      localStorage.setItem('falcon.tags.v2', JSON.stringify(doc));
     }, eventIds);
     await open(page, '/settings/tags?q=monkey');
     const trigger = page.getByRole('button', { name: new RegExp(`^View ${total} events? tagged monkey$`) });
@@ -136,14 +136,14 @@ async function eventsDialogChecks(page, S) {
   await page.keyboard.press('Escape');
   // Give monkey 23 events so the long list can be checked. The first write stores the seed.
   await page.locator('[data-tag-row=tag_bird_nest]').waitFor();
-  await page.evaluate(() => localStorage.removeItem('falcon.tags.v1'));
+  await page.evaluate(() => localStorage.removeItem('falcon.tags.v2'));
   await page.getByRole('button', { name: 'Create tag' }).first().click();
   await dialog(page).getByLabel('Tag name').fill('walk seed');
   await dialog(page).getByRole('button', { name: 'Create tag' }).click();
   await page.waitForTimeout(800);
-  const original = await page.evaluate(() => localStorage.getItem('falcon.tags.v1'));
+  const original = await page.evaluate(() => localStorage.getItem('falcon.tags.v2'));
   await page.evaluate(() => {
-    const doc = JSON.parse(localStorage.getItem('falcon.tags.v1'));
+    const doc = JSON.parse(localStorage.getItem('falcon.tags.v2'));
     const used = new Set(doc.eventLinks.filter((link) => link.tagId === 'tag_monkey').map((link) => link.eventId));
     for (let number = 180; used.size < 23; number -= 1) {
       const eventId = `EVT-0${number}`;
@@ -152,7 +152,7 @@ async function eventsDialogChecks(page, S) {
       doc.eventLinks.push({ eventId, tagId: 'tag_monkey', addedAt: new Date().toISOString(), addedBy: 'Admin (sample)' });
     }
     doc.revision += 1;
-    localStorage.setItem('falcon.tags.v1', JSON.stringify(doc));
+    localStorage.setItem('falcon.tags.v2', JSON.stringify(doc));
   });
   await page.reload();
   await page.waitForTimeout(1800);
@@ -276,10 +276,10 @@ async function eventsDialogChecks(page, S) {
   await dialogLayoutChecks(page, S);
   await page.evaluate((json) => {
     const doc = JSON.parse(json);
-    doc.revision = JSON.parse(localStorage.getItem('falcon.tags.v1')).revision + 1;
+    doc.revision = JSON.parse(localStorage.getItem('falcon.tags.v2')).revision + 1;
     doc.tags = doc.tags.filter((tag) => tag.name !== 'walk seed');
     doc.audit = doc.audit.filter((entry) => entry.tagName !== 'walk seed');
-    localStorage.setItem('falcon.tags.v1', JSON.stringify(doc));
+    localStorage.setItem('falcon.tags.v2', JSON.stringify(doc));
   }, original);
 }
 
@@ -439,24 +439,24 @@ async function tfv333() {
   await page.getByRole('option', { name: /^monkey\b/ }).first().click();
   await page.waitForTimeout(600);
   record(S, 'AC 2', (await chipCount(page, 'monkey')) === 1, 'monkey shows on the event.');
-  const before = (await stored(page, 'falcon.tags.v1')).tags.length;
+  const before = (await stored(page, 'falcon.tags.v2')).tags.length;
   await picker(page).fill('ladder');
   await page.waitForTimeout(300);
   const createLabel = (await page.getByRole('option', { name: 'Create "ladder"' }).count()) === 1;
   await picker(page).press('Enter');
   await page.waitForTimeout(600);
-  const created = (await stored(page, 'falcon.tags.v1')).tags.find((tag) => tag.name === 'ladder');
+  const created = (await stored(page, 'falcon.tags.v2')).tags.find((tag) => tag.name === 'ladder');
   const other = await session('Admin (sample)');
   await other.context.addInitScript(() => sessionStorage.setItem('walk', '1'));
   await open(other.page, '/events/EVT-0233', 2500);
-  await other.page.evaluate((doc) => localStorage.setItem('falcon.tags.v1', doc), JSON.stringify(await stored(page, 'falcon.tags.v1')));
+  await other.page.evaluate((doc) => localStorage.setItem('falcon.tags.v2', doc), JSON.stringify(await stored(page, 'falcon.tags.v2')));
   await other.page.reload();
   await other.page.waitForTimeout(2500);
   await picker(other.page).fill('ladd');
   await other.page.waitForTimeout(300);
   const nextUser = (await other.page.getByRole('option', { name: /^ladder/ }).count()) === 1;
   await other.context.close();
-  record(S, 'AC 3', createLabel && created?.source === 'User created' && (await chipCount(page, 'ladder')) === 1 && nextUser && (await stored(page, 'falcon.tags.v1')).tags.length === before + 1, `option ${createLabel}, next user ${nextUser}`);
+  record(S, 'AC 3', createLabel && created?.source === 'User created' && (await chipCount(page, 'ladder')) === 1 && nextUser && (await stored(page, 'falcon.tags.v2')).tags.length === before + 1, `option ${createLabel}, next user ${nextUser}`);
   await page.screenshot({ path: `${out}/tfv333_event_tags.png` });
   await picker(page).fill('MONKEY');
   await picker(page).press('Enter');
@@ -464,14 +464,14 @@ async function tfv333() {
   const notice = await card(page).innerText();
   record(S, 'AC 5', notice.includes('monkey is already on this event.') && (await chipCount(page, 'monkey')) === 1, 'Each tag shows once.');
   await open(page, '/events/EVT-0233', 2500);
-  const tagsBefore = (await stored(page, 'falcon.tags.v1')).tags.length;
+  const tagsBefore = (await stored(page, 'falcon.tags.v2')).tags.length;
   await picker(page).fill('MONKEY');
   await picker(page).press('Enter');
   await page.waitForTimeout(600);
-  record(S, 'AC 4', (await chipCount(page, 'monkey')) === 1 && (await stored(page, 'falcon.tags.v1')).tags.length === tagsBefore, 'Existing monkey added, no new tag.');
+  record(S, 'AC 4', (await chipCount(page, 'monkey')) === 1 && (await stored(page, 'falcon.tags.v2')).tags.length === tagsBefore, 'Existing monkey added, no new tag.');
   await card(page).getByRole('button', { name: 'Remove tag monkey' }).click();
   await page.waitForTimeout(600);
-  record(S, 'AC 6', (await chipCount(page, 'monkey')) === 0 && (await stored(page, 'falcon.tags.v1')).tags.some((tag) => tag.name === 'monkey' && tag.status === 'Active'), 'Gone from the event, kept in the tag list.');
+  record(S, 'AC 6', (await chipCount(page, 'monkey')) === 0 && (await stored(page, 'falcon.tags.v2')).tags.some((tag) => tag.name === 'monkey' && tag.status === 'Active'), 'Gone from the event, kept in the tag list.');
   await open(page, '/events/EVT-0254', 2500);
   for (const name of ['theft', 'drone']) {
     await picker(page).fill(name);
@@ -498,7 +498,7 @@ async function tfv333() {
   await page.waitForTimeout(400);
   record(S, 'AC 10', (await card(page).innerText()).includes('This tag is deactivated') && (await chipCount(page, 'CCTV present')) === 0, 'Deactivated name adds nothing.');
   // Inbox
-  const doc = await stored(page, 'falcon.tags.v1');
+  const doc = await stored(page, 'falcon.tags.v2');
   const usage = (ids) => new Set(doc.eventLinks.filter((link) => ids.includes(link.tagId)).map((link) => link.eventId)).size;
   await open(page, '/events?tags=tag_monkey', 2500);
   record(S, 'AC 12', (await inboxCount(page)) === usage(['tag_monkey']), `${await inboxCount(page)} rows, ${usage(['tag_monkey'])} expected.`);

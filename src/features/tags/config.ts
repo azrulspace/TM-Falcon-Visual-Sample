@@ -24,7 +24,7 @@ export const TAG_CFG = {
 } as const;
 
 /** Storage key and schema version of the single JSON document. */
-export const TAGS_STORAGE_KEY = 'falcon.tags.v1';
+export const TAGS_STORAGE_KEY = 'falcon.tags.v2';
 export const TAGS_SCHEMA_VERSION = 3;
 
 /** Exact user facing messages from the stories. Components import them from here. */

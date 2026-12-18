@@ -260,7 +260,7 @@ export const ResolveConflictSheet: React.FC<ResolveConflictSheetProps> = ({
                   type="text"
                   value={newIdentifier}
                   onChange={(e) => setNewIdentifier(e.target.value)}
-                  className="w-full h-8 rounded-md border border-border bg-background px-2.5 text-xs font-mono"
+                  className="w-full h-8 rounded-md border border-input bg-background px-2.5 text-xs font-mono"
                 />
                 {newIdInvalid && (
                   <p className="text-[10px] text-red-500">
@@ -276,7 +276,7 @@ export const ResolveConflictSheet: React.FC<ResolveConflictSheetProps> = ({
                   type="text"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  className="w-full h-8 rounded-md border border-border bg-background px-2.5 text-xs"
+                  className="w-full h-8 rounded-md border border-input bg-background px-2.5 text-xs"
                 />
               </div>
             </div>
@@ -293,7 +293,7 @@ export const ResolveConflictSheet: React.FC<ResolveConflictSheetProps> = ({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Explain why this mapping is being updated (minimum 5 characters)..."
-              className="w-full rounded-lg border border-border bg-background p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className="w-full rounded-lg border border-input bg-background p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
             />
           </div>
 

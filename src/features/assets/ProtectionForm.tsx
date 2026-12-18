@@ -13,7 +13,7 @@ import { ASSET_CFG, ASSET_MESSAGES, PROTECTION_CABLE_CODE, PROTECTION_TYPE_CODES
 import { cableLine, lineLengthM, lineMidpoint } from './geometry';
 import { useAssetsSnapshot, useCategories } from './hooks';
 import { LineMap } from './LineMap';
-import { readCategoryColour } from './palette';
+import { readCategoryColour, readImageryCategoryColour } from './palette';
 import { categoriesOf, formatLength, spanName, todayMYT, toAssetSaveError, validateProtection } from './rules';
 import type { Cable, PassiveProtection, ProtectionInput } from './types';
 
@@ -21,7 +21,7 @@ import type { Cable, PassiveProtection, ProtectionInput } from './types';
 const DRAWN = ['FCBL', PROTECTION_CABLE_CODE];
 
 /** Add and edit form of a passive protection record, with the span picker map. */
-export function ProtectionForm({ record, submitLabel, onSubmit, onCancel }: { record?: PassiveProtection; submitLabel: string; onSubmit: (input: ProtectionInput) => Promise<void>; onCancel: () => void }) {
+export function ProtectionForm({ record, start, submitLabel, onSubmit, onCancel }: { record?: PassiveProtection; /** Values a new record begins with, for example the place of a request. */ start?: Partial<Pick<PassiveProtection, 'siteId' | 'cableId' | 'lat' | 'lng' | 'installedAt'>>; submitLabel: string; onSubmit: (input: ProtectionInput) => Promise<void>; onCancel: () => void }) {
   const snapshot = useAssetsSnapshot();
   const { sites, getSite } = useSites();
   const { categories, getCategory } = useCategories();
@@ -29,12 +29,12 @@ export function ProtectionForm({ record, submitLabel, onSubmit, onCancel }: { re
   const firstSite = sites.find((site) => !site.isSystem)?.id ?? sites[0].id;
   const [initial] = useState(() => ({
     typeCode: record?.typeCode ?? PROTECTION_TYPE_CODES[0],
-    siteId: record?.siteId ?? firstSite,
-    cableId: record?.cableId ?? '',
-    lat: record?.lat ?? 0,
-    lng: record?.lng ?? 0,
+    siteId: record?.siteId ?? start?.siteId ?? firstSite,
+    cableId: record?.cableId ?? start?.cableId ?? '',
+    lat: record?.lat ?? start?.lat ?? 0,
+    lng: record?.lng ?? start?.lng ?? 0,
     length: record ? String(record.lengthM) : '',
-    installedAt: record?.installedAt ?? '',
+    installedAt: record?.installedAt ?? start?.installedAt ?? '',
     note: record?.note ?? '',
   }));
   const [values, setValues] = useState(initial);
@@ -64,7 +64,7 @@ export function ProtectionForm({ record, submitLabel, onSubmit, onCancel }: { re
   const feederColour = getCategory('FCBL')?.colour;
   const distributionColour = getCategory(PROTECTION_CABLE_CODE)?.colour;
   const lines = useMemo(() => {
-    const colour: Record<string, string> = { FCBL: readCategoryColour(feederColour), [PROTECTION_CABLE_CODE]: readCategoryColour(distributionColour) };
+    const colour: Record<string, string> = { FCBL: readImageryCategoryColour(feederColour), [PROTECTION_CABLE_CODE]: readImageryCategoryColour(distributionColour) };
     return spans.map((item) => ({
       id: item.id,
       points: cableLine(item, getSite(item.homeSiteId) ?? getSite(item.siteId)!),
@@ -78,7 +78,8 @@ export function ProtectionForm({ record, submitLabel, onSubmit, onCancel }: { re
     [values.cableId, values.lat, values.lng, protectionColour],
   );
   const site = getSite(values.siteId);
-  const focus = record && values.siteId === record.siteId ? { lat: record.lat, lng: record.lng, zoom: 15.5 } : site ? { lat: site.lat, lng: site.lng, zoom: 14 } : null;
+  const opened = record ?? (start?.lat !== undefined && start.lng !== undefined ? { siteId: start.siteId, lat: start.lat, lng: start.lng } : null);
+  const focus = opened && values.siteId === opened.siteId ? { lat: opened.lat, lng: opened.lng, zoom: 15.5 } : site ? { lat: site.lat, lng: site.lng, zoom: 14 } : null;
 
   const pick = (ids: string[], point: { lat: number; lng: number }) => {
     const target = ids.map((id) => snapshot.cableById.get(id)).find((item) => item?.categoryCode === PROTECTION_CABLE_CODE);

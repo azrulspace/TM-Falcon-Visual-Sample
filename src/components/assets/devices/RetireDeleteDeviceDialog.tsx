@@ -139,7 +139,7 @@ export const RetireDeleteDeviceDialog: React.FC<RetireDeleteDeviceDialogProps> =
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Explain why this device is being retired or removed..."
-              className="w-full rounded-lg border border-border bg-background p-2.5 text-xs"
+              className="w-full rounded-lg border border-input bg-background p-2.5 text-xs"
             />
           </div>
 

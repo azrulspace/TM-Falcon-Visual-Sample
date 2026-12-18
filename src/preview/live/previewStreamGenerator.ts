@@ -153,7 +153,7 @@ export function createPreviewCanvasStream(camera: PreviewCameraInfo): PreviewStr
 
     // 3. Burned-In On-Screen Display (OSD) Text
     ctx.fillStyle = 'rgba(252, 211, 77, 0.94)';
-    ctx.font = '600 15px "JetBrains Mono", "Courier New", monospace';
+    ctx.font = '600 15px "Geist Mono", "Courier New", monospace';
     ctx.textBaseline = 'top';
 
     // Top-Left: Live Real Clock in MYT (Ticks every second)
@@ -175,7 +175,7 @@ export function createPreviewCanvasStream(camera: PreviewCameraInfo): PreviewStr
     const bottomLine2 = `Pole: ${camera.installedPoleId || 'TGP_P010'} · Site: ${camera.siteName || 'Teluk Panglima Garang'}`;
     ctx.fillText(bottomLine1, 24, 720 - 44);
     ctx.fillStyle = 'rgba(252, 211, 77, 0.75)';
-    ctx.font = '500 13px "JetBrains Mono", "Courier New", monospace';
+    ctx.font = '500 13px "Geist Mono", "Courier New", monospace';
     ctx.fillText(bottomLine2, 24, 720 - 24);
 
     // Bottom-Right: Camera Preset / OSD Node Tag

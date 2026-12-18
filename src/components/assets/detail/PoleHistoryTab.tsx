@@ -233,7 +233,7 @@ export const PoleHistoryTab: React.FC<PoleHistoryTabProps> = ({ pole }) => {
             className={cn(
               'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer',
               subView === 'timeline'
-                ? 'bg-card text-foreground shadow-xs font-semibold'
+                ? 'bg-segment-active text-foreground shadow-xs font-semibold'
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
@@ -246,7 +246,7 @@ export const PoleHistoryTab: React.FC<PoleHistoryTabProps> = ({ pole }) => {
             className={cn(
               'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer',
               subView === 'periods'
-                ? 'bg-card text-foreground shadow-xs font-semibold'
+                ? 'bg-segment-active text-foreground shadow-xs font-semibold'
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
@@ -302,7 +302,7 @@ export const PoleHistoryTab: React.FC<PoleHistoryTabProps> = ({ pole }) => {
                 aria-label="Filter timeline by actor"
                 value={actorFilter}
                 onChange={(e) => setActorFilter(e.target.value)}
-                className="h-7 rounded-md border border-border bg-card px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="h-7 rounded-md border border-input bg-card px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
               >
                 <option value="all">All actors</option>
                 {actors.map((a) => (

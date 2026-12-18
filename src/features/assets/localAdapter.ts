@@ -439,6 +439,8 @@ export function createLocalAssetsAdapter(options: LocalAssetsOptions): AssetsApi
           id: seededId('protection', nextNumber()),
           code: protectionCode(input.typeCode, Math.max(0, ...numbers) + 1),
           ...protectionFields(view, input),
+          addedAt: now().toISOString(),
+          addedBy: actor.replace(' (sample)', ''),
           updatedAt: now().toISOString(),
           deleted: false,
         };

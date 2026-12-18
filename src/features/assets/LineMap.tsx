@@ -29,6 +29,35 @@ export interface MapPoint {
   name?: string;
 }
 
+/** A round dot with its code beside it, such as a roller that stands here. */
+export interface MapChip {
+  id: string;
+  lat: number;
+  lng: number;
+  text: string;
+  /** A resolved colour value. */
+  colour: string;
+}
+
+/** A dashed circle of a real distance round a place. */
+export interface MapRange {
+  lat: number;
+  lng: number;
+  metres: number;
+  /** A resolved colour value. */
+  colour: string;
+}
+
+const M_LAT = 110_574;
+
+function rangeLine({ lat, lng, metres }: MapRange): LinePoint[] {
+  const mLng = M_LAT * Math.cos((lat * Math.PI) / 180);
+  return Array.from({ length: 65 }, (_, index) => {
+    const angle = (index / 64) * 2 * Math.PI;
+    return [lng + (metres * Math.cos(angle)) / mLng, lat + (metres * Math.sin(angle)) / M_LAT];
+  });
+}
+
 /** Where a selected circle sits on the map, so a popup can point at it. */
 export interface PointAnchor {
   x: number;
@@ -56,6 +85,8 @@ export function LineMap({
   selectedPointId,
   onSelectPoint,
   renderPointPopup,
+  chips,
+  range,
 }: {
   lines: MapLine[];
   /** The view fits the lines again when this changes. */
@@ -79,6 +110,10 @@ export function LineMap({
   onSelectPoint?: (id: string | null) => void;
   /** The popup of the selected circle, placed against the circle on every move. */
   renderPointPopup?: (anchor: PointAnchor) => ReactNode;
+  /** Small labelled dots next to the marker, for example protection that is already there. */
+  chips?: MapChip[];
+  /** A dashed circle round a place. */
+  range?: MapRange | null;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -132,6 +167,8 @@ export function LineMap({
           'line-width': ['interpolate', ['linear'], ['zoom'], 12, ['*', ['get', 'width'], 0.3], 16, ['get', 'width']],
         },
       });
+      map.addSource('range', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'range', type: 'line', source: 'range', paint: { 'line-color': ['get', 'colour'], 'line-width': 2, 'line-dasharray': [2, 2] } });
       setReady(true);
     });
     map.on('click', (event) => {
@@ -173,6 +210,30 @@ export function LineMap({
       })),
     });
   }, [ready, lines]);
+
+  useEffect(() => {
+    const source = mapRef.current?.getSource('range') as maplibregl.GeoJSONSource | undefined;
+    if (!ready || !source) return;
+    source.setData({
+      type: 'FeatureCollection',
+      features: range ? [{ type: 'Feature', properties: { colour: range.colour }, geometry: { type: 'LineString', coordinates: rangeLine(range) } }] : [],
+    });
+  }, [ready, range]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !chips) return;
+    const markers = chips.map((chip) => {
+      const element = document.createElement('div');
+      element.className = 'flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-popover px-2 py-0.5 font-mono text-xs text-popover-foreground';
+      const dot = document.createElement('span');
+      dot.className = 'size-2 shrink-0 rounded-full';
+      dot.style.backgroundColor = chip.colour;
+      element.append(dot, chip.text);
+      return new maplibregl.Marker({ element, anchor: 'top', offset: [0, 6] }).setLngLat([chip.lng, chip.lat]).addTo(map);
+    });
+    return () => markers.forEach((marker) => marker.remove());
+  }, [ready, chips]);
 
   const circlesRef = useRef<maplibregl.Marker[]>([]);
   useEffect(() => {

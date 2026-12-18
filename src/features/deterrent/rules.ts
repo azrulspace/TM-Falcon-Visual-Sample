@@ -1,116 +1,134 @@
-/** Pure rules of the roller records: the roller list, latest condition, crossing counts and validation. */
+/** Pure rules of the roller records: the roller list, latest inspection, crossing counts and validation. */
 import type { Cable, PassiveProtection } from '../assets/types.ts';
+import { haversineDistanceMeters } from '../../lib/geo.ts';
 import type { InstallationRequest } from '../preventive/types.ts';
 import { DETERRENT_CFG, DETERRENT_MESSAGES } from './config.ts';
-import type { CrossingObservation, NewInspectionInput, NewObservationInput, RollerInspection, RollerRow } from './types.ts';
+import type { CrossingObservation, DeterrentDocument, InspectionDecision, InspectionResultInput, NewInspectionInput, NewObservationInput, ObservationStatus, RollerInspection, RollerRow } from './types.ts';
 
-/**
- * Every installed roller, newest first: the register rollers joined with the request each one came
- * from, then the installations recorded on a request that the register does not hold.
- */
-export function rollerRows(protections: PassiveProtection[], cables: Cable[], requests: InstallationRequest[]): RollerRow[] {
+/** Every installed roller of the register in code order, with the request each one came from. */
+export function rollerRows(protections: PassiveProtection[], cables: Cable[], requests: Pick<InstallationRequest, 'id' | 'record'>[]): RollerRow[] {
   const byId = new Map(cables.map((cable) => [cable.id, cable]));
-  const byProtection = new Map(requests.filter((item) => item.record?.protectionId).map((item) => [item.record!.protectionId!, item.id]));
-  const fromRegister: RollerRow[] = protections
+  const requestOf = new Map(requests.flatMap((item) => (item.record ? [[item.record.protectionId, item.id] as const] : [])));
+  return protections
     .filter((item) => !item.deleted)
-    .map((item) => {
-      const cable = byId.get(item.cableId);
-      return {
-        key: item.id,
-        code: item.code,
-        protectionId: item.id,
-        requestId: byProtection.get(item.id) ?? null,
-        cableCode: cable?.code ?? 'Deleted cable',
-        cableId: cable?.id ?? null,
-        span: item.spanLabel,
-        lengthM: item.lengthM,
-        siteId: item.siteId,
-        installedAt: item.installedAt,
-      };
-    });
-  const fromRequests: RollerRow[] = requests
-    .filter((item) => item.record && !item.record.protectionId)
-    .map((item) => {
-      const cable = cables.find((entry) => entry.code === item.cableCode);
-      return {
-        key: item.id,
-        code: null,
-        protectionId: null,
-        requestId: item.id,
-        cableCode: item.cableCode,
-        cableId: cable?.id ?? null,
-        span: cable?.spanLabel ?? null,
-        lengthM: item.record!.lengthM,
-        siteId: item.siteId,
-        installedAt: item.record!.installedAt,
-      };
-    });
-  return [...fromRegister, ...fromRequests].sort((a, b) => b.installedAt.localeCompare(a.installedAt));
+    .map((item) => ({
+      key: item.id,
+      code: item.code,
+      requestId: requestOf.get(item.id) ?? null,
+      cableCode: byId.get(item.cableId)?.code ?? 'Deleted cable',
+      cableId: byId.get(item.cableId)?.id ?? null,
+      span: item.spanLabel,
+      lengthM: item.lengthM,
+      siteId: item.siteId,
+      installedAt: item.installedAt,
+      addedAt: item.addedAt ?? item.updatedAt,
+      lat: item.lat,
+      lng: item.lng,
+    }))
+    .sort((a, b) => a.code.localeCompare(b.code));
 }
 
 /** A name for a roller in lists and forms. */
-export const rollerName = (row: Pick<RollerRow, 'code' | 'cableCode'>) => (row.code ? `${row.code} on ${row.cableCode}` : `Rollers on ${row.cableCode}`);
+export const rollerName = (row: Pick<RollerRow, 'code' | 'span'>) => `${row.code} · FDCBL · ${row.span}`;
 
+/** The completed inspection that gives a roller its condition. */
 export function latestInspection(inspections: RollerInspection[], rollerKey: string): RollerInspection | null {
   return (
     inspections
-      .filter((item) => item.rollerKey === rollerKey)
-      .sort((a, b) => b.inspectedAt.localeCompare(a.inspectedAt) || b.at.localeCompare(a.at))[0] ?? null
+      .filter((item) => item.rollerKey === rollerKey && item.status === 'Completed')
+      .sort((a, b) => (b.inspectedAt ?? '').localeCompare(a.inspectedAt ?? '') || b.id.localeCompare(a.id))[0] ?? null
   );
 }
 
-export function crossingSummary(observations: Pick<CrossingObservation, 'result'>[]) {
-  const successful = observations.filter((item) => item.result === 'successful').length;
-  const unsuccessful = observations.length - successful;
-  return { total: observations.length, successful, unsuccessful, stoppedShare: observations.length ? Math.round((unsuccessful / observations.length) * 100) : null };
+const isOpen = (item: RollerInspection) => item.status === 'Requested' || item.status === 'Confirmed' || item.status === 'Returned';
+
+/** The inspection a roller waits for, if there is one. */
+export const openInspection = (inspections: RollerInspection[], rollerKey: string) => inspections.find((item) => item.rollerKey === rollerKey && isOpen(item)) ?? null;
+
+/** The inspections of one roller, newest first. */
+export const inspectionsOf = (inspections: RollerInspection[], rollerKey: string) => inspections.filter((item) => item.rollerKey === rollerKey).sort((a, b) => b.id.localeCompare(a.id));
+
+/** The newest observation status of a roller, or null when nothing was observed. */
+export function observationStatus(doc: Pick<DeterrentDocument, 'observations' | 'rollerStatus'>, rollerKey: string): ObservationStatus | null {
+  const latest = doc.observations.filter((item) => item.rollerKey === rollerKey).sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0];
+  return latest?.status ?? doc.rollerStatus[rollerKey] ?? null;
 }
 
-/** One line per cable that carries rollers. */
-export function protectedCables(rows: RollerRow[], inspections: RollerInspection[]) {
-  const codes = [...new Set(rows.map((row) => row.cableCode))];
-  return codes.map((cableCode) => {
-    const own = rows.filter((row) => row.cableCode === cableCode);
-    const conditions = own.map((row) => latestInspection(inspections, row.key)?.condition ?? null);
-    const worst = [...DETERRENT_CFG.conditions].reverse().find((condition) => conditions.includes(condition)) ?? null;
-    return {
-      cableCode,
+/** Counts of recorded observations. The rate leaves out the ones still under observation. */
+export function crossingSummary(observations: Pick<CrossingObservation, 'status'>[]) {
+  const count = (status: ObservationStatus) => observations.filter((item) => item.status === status).length;
+  const [successful, unsuccessful] = [count('successful'), count('unsuccessful')];
+  const decided = successful + unsuccessful;
+  return { total: observations.length, successful, unsuccessful, successRate: decided ? Math.round((successful / decided) * 100) : null };
+}
+
+/** One line per cable that carries rollers, the most recently installed first. */
+export function protectedCables(rows: RollerRow[]) {
+  const groups = new Map<string, RollerRow[]>();
+  for (const row of rows) groups.set(row.cableId ?? row.cableCode, [...(groups.get(row.cableId ?? row.cableCode) ?? []), row]);
+  return [...groups.values()]
+    .map((own) => ({
+      cableCode: own[0].cableCode,
       cableId: own[0].cableId,
-      span: own[0].span,
       siteId: own[0].siteId,
       rollers: own.length,
-      lengthM: own.reduce((sum, row) => sum + (row.lengthM ?? 0), 0),
+      lengthM: own.reduce((sum, row) => sum + row.lengthM, 0),
       lastInstalled: own.map((row) => row.installedAt).sort().at(-1)!,
-      /** Register rollers on this span, for the Asset Maps link. */
-      protectionIds: own.flatMap((row) => (row.protectionId ? [row.protectionId] : [])),
-      /** The worst latest condition of its rollers. */
-      condition: worst,
-    };
+    }))
+    .sort((a, b) => b.lastInstalled.localeCompare(a.lastInstalled));
+}
+
+/** Rollers within the given distance of a place, the nearest first. */
+export function nearbyRollers(rows: RollerRow[], place: { lat: number; lng: number }, exceptKey?: string): Array<RollerRow & { metres: number }> {
+  return rows
+    .filter((row) => row.key !== exceptKey)
+    .map((row) => ({ ...row, metres: haversineDistanceMeters(place, row) }))
+    .filter((row) => row.metres <= DETERRENT_CFG.nearbyMetres)
+    .sort((a, b) => a.metres - b.metres || a.code.localeCompare(b.code))
+    .map((row) => ({ ...row, metres: Math.round(row.metres) }));
+}
+
+type Errors<K extends string> = Partial<Record<K, string>>;
+
+const checkText = (value: string, required: string) => (!value.trim() ? required : value.length > DETERRENT_CFG.textMaxLength ? DETERRENT_MESSAGES.textTooLong : undefined);
+
+function checkDate(value: string, latest: string): string | undefined {
+  if (!value) return DETERRENT_MESSAGES.dateRequired;
+  return value > latest ? DETERRENT_MESSAGES.dateInFuture : undefined;
+}
+
+/** Keeps only the fields that have a message. */
+const withMessages = <K extends string>(errors: Record<K, string | undefined>) => Object.fromEntries(Object.entries(errors).filter(([, message]) => message)) as Errors<K>;
+
+export function validateInspection(input: NewInspectionInput, inspections: RollerInspection[] = []): Errors<'rollerKey' | 'reason'> {
+  return withMessages({
+    rollerKey: !input.rollerKey ? DETERRENT_MESSAGES.rollerRequired : openInspection(inspections, input.rollerKey) ? DETERRENT_MESSAGES.openInspection : undefined,
+    reason: checkText(input.reason, DETERRENT_MESSAGES.reasonRequired),
   });
 }
 
-type DateErrors<K extends string> = Partial<Record<K, string>>;
+/** Returning or rejecting an inspection needs a reason; confirming does not. */
+export const validateDecision = (decision: InspectionDecision, note: string): string | undefined =>
+  decision !== 'Confirmed' && !note.trim() ? DETERRENT_MESSAGES.noteRequired : note.length > DETERRENT_CFG.textMaxLength ? DETERRENT_MESSAGES.textTooLong : undefined;
 
-function checkDate(value: string, today: string): string | undefined {
-  if (!value) return DETERRENT_MESSAGES.dateRequired;
-  return value > today ? DETERRENT_MESSAGES.dateInFuture : undefined;
+export function validateResult(input: InspectionResultInput, today: string): Errors<'condition' | 'inspectedAt' | 'findings'> {
+  return withMessages({
+    condition: input.condition ? undefined : DETERRENT_MESSAGES.conditionRequired,
+    inspectedAt: checkDate(input.inspectedAt, today),
+    findings: checkText(input.findings, DETERRENT_MESSAGES.findingsRequired),
+  });
 }
 
-export function validateInspection(input: NewInspectionInput, today: string): DateErrors<'rollerKey' | 'inspectedAt' | 'note'> {
-  const errors: DateErrors<'rollerKey' | 'inspectedAt' | 'note'> = {};
-  if (!input.rollerKey) errors.rollerKey = DETERRENT_MESSAGES.rollerRequired;
-  const date = checkDate(input.inspectedAt, today);
-  if (date) errors.inspectedAt = date;
-  if (!input.note.trim()) errors.note = DETERRENT_MESSAGES.remarkRequired;
-  else if (input.note.length > DETERRENT_CFG.noteMaxLength) errors.note = DETERRENT_MESSAGES.noteTooLong;
-  return errors;
+export function validateObservation(input: NewObservationInput, now: string): Errors<'rollerKey' | 'sourceEventId' | 'observedAt' | 'animals' | 'status' | 'note'> {
+  return withMessages({
+    rollerKey: input.rollerKey ? undefined : DETERRENT_MESSAGES.rollerRequired,
+    sourceEventId: input.sourceEventId ? undefined : DETERRENT_MESSAGES.eventRequired,
+    observedAt: checkDate(input.observedAt, now),
+    animals: input.animals === null || !Number.isInteger(input.animals) || input.animals < 0 ? DETERRENT_MESSAGES.animalsRequired : undefined,
+    status: input.status ? undefined : DETERRENT_MESSAGES.statusRequired,
+    note: checkText(input.note, DETERRENT_MESSAGES.observedRequired),
+  });
 }
 
-export function validateObservation(input: NewObservationInput, today: string): DateErrors<'rollerKey' | 'observedAt' | 'animals' | 'note'> {
-  const errors: DateErrors<'rollerKey' | 'observedAt' | 'animals' | 'note'> = {};
-  if (!input.rollerKey) errors.rollerKey = DETERRENT_MESSAGES.rollerRequired;
-  const date = checkDate(input.observedAt, today);
-  if (date) errors.observedAt = date;
-  if (input.animals === null || !Number.isInteger(input.animals) || input.animals < 1) errors.animals = DETERRENT_MESSAGES.animalsRequired;
-  if (input.note.length > DETERRENT_CFG.noteMaxLength) errors.note = DETERRENT_MESSAGES.noteTooLong;
-  return errors;
-}
+/** Now in MYT as the value of a date and time field. */
+export const localMinute = (now: Date) => new Date(now.getTime() + 8 * 3_600_000).toISOString().slice(0, 16);

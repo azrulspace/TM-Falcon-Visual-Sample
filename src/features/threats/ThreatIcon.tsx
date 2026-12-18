@@ -1,10 +1,10 @@
-import { HardHat, PawPrint, ShieldAlert, type LucideIcon } from 'lucide-react';
+import { Construction, PawPrint, ShieldAlert, type LucideIcon } from 'lucide-react';
 import type { ThreatId } from './types';
 
 /** The icon of each threat, shared by the sidebar, page headers and chips. */
 export const THREAT_ICONS: Record<ThreatId, LucideIcon> = {
   animal: PawPrint,
-  construction: HardHat,
+  construction: Construction,
   theft: ShieldAlert,
 };
 

@@ -80,7 +80,7 @@ export function rollerFeatures(snapshot: AssetsSnapshot, siteName: SiteName): Po
       coordinates: { lat: item.lat, lng: item.lng },
       parentCableCode: snapshot.cableById.get(item.cableId)?.code ?? item.spanLabel,
       parentCableType: 'FDCBL',
-      detailRoute: `${rollerPath(item.id)}/edit`,
+      detailRoute: rollerPath(item.id),
     }));
 }
 

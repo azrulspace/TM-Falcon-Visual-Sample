@@ -6,7 +6,7 @@ import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 
 /** The selected segment looks like the other toolbar tabs of the app. */
-export const segmentClass = 'px-3 text-xs aria-selected:bg-card aria-selected:font-semibold aria-selected:text-foreground aria-selected:shadow-xs';
+export const segmentClass = 'px-3 text-xs aria-selected:bg-segment-active aria-selected:font-semibold aria-selected:text-foreground aria-selected:shadow-xs';
 
 /** The Active and Deleted segmented control of the register lists. */
 export function ActiveDeletedSwitch({ value, onChange }: { value: 'active' | 'deleted'; onChange: (value: 'active' | 'deleted') => void }) {

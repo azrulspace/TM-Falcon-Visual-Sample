@@ -15,8 +15,8 @@ test('a complete form has no errors, and a long description is refused', () => {
   assert.ok(validateManualEvent({ ...sampleManualInput(NOW), description: 'x'.repeat(501) }, NOW).description);
 });
 
-test('the activity text is the first sentence, capped at 100 characters', () => {
-  assert.equal(manualActivityText('Cable cut near the pole. Two people left.'), 'Cable cut near the pole.');
+test('the activity text is the first 100 characters of the description', () => {
+  assert.equal(manualActivityText('Cable cut near the pole. Two people left.'), 'Cable cut near the pole. Two people left.');
   assert.equal(manualActivityText('   '), 'Manual report');
   assert.equal(manualActivityText('x'.repeat(150)).length, 100);
 });

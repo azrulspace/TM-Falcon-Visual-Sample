@@ -6,7 +6,7 @@
  */
 import { navigationConfig } from '../config/navigation.ts';
 import { aiRecordOf, riskLevelOf } from './eventAiRules.ts';
-import { buildEvents, type FalconEvent } from './events.ts';
+import { buildEvents, events as loadedEvents, type FalconEvent } from './events.ts';
 import { DEMO_SEQS, codeOf } from './eventSeed.ts';
 import {
   RISK_OPTIONS,
@@ -147,8 +147,8 @@ export function runEventChecks(now: Date = CHECK_NOW): EventCheck[] {
       const inMedium = f(demo, { risk: 'medium' }).some((e) => e.id === noAi.id);
       return a === 'Low (AI: High)' && b === 'Medium (AI: not rated)' && inMedium ? true : `${a} / ${b} / ${inMedium}`;
     }),
-    check('E11', 'Tag seed links only existing events and the sample rows are the first twelve rows', () => {
-      const ids = new Set(staging.map((e) => e.id));
+    check('E11', 'Tag seed links only existing events and the sample rows are the twelve newest older events', () => {
+      const ids = new Set(loadedEvents.map((e) => e.id));
       const rows = sortEvents(buildEvents(undefined, now).events, 'captured', 'desc').slice(0, 12).map((e) => e.id).join(',');
       const missing = buildTagSeed(now).eventLinks.filter((link) => !ids.has(link.eventId));
       if (missing.length) return `${missing.length} links to missing events`;

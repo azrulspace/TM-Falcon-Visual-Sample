@@ -1,43 +1,44 @@
-/** Seed roller records, relative to the load time, for the register rollers and one recorded request. */
+/**
+ * Seed roller records, with the dates staging shows (17 Dec 2026). The inspections of ROL 0004 and
+ * ROL 0005 are the ones on their staging pages; those of the other three rollers give the condition
+ * and date of the staging inventory, with sample reasons. Staging has no observation records yet.
+ */
 import { seededId } from '../assets/mockData.ts';
-import { DETERRENT_CFG } from './config.ts';
-import type { CrossingObservation, CrossingResult, DeterrentDocument } from './types.ts';
+import { DETERRENT_CFG, INSTALLED_REASON } from './config.ts';
+import type { DeterrentDocument, RollerCondition, RollerInspection } from './types.ts';
 
-const FIELD = 'Field (sample)';
-const OPERATOR = 'Operator (sample)';
+const rollerKey = (number: number) => seededId('protection', number);
 
-export function buildDeterrentSeed(now: Date): DeterrentDocument {
-  const at = (daysAgo: number) => new Date(now.getTime() - daysAgo * 86_400_000).toISOString();
-  const day = (daysAgo: number) => new Date(now.getTime() + 8 * 3_600_000 - daysAgo * 86_400_000).toISOString().slice(0, 10);
-  const first = seededId('protection', 2);
-  const second = seededId('protection', 3);
-  const recorded = 'REQ-0004';
-  const seen = (id: number, rollerKey: string, result: CrossingResult, daysAgo: number, animals: number, note = ''): CrossingObservation => ({
-    id: `OBS-${String(id).padStart(4, '0')}`,
-    rollerKey,
-    result,
-    observedAt: day(daysAgo),
-    animals,
-    sourceEventId: null,
-    note,
-    by: FIELD,
-    at: at(daysAgo),
-  });
+function inspection(number: number, roller: number, reason: string, requestedAt: string, inspectedAt: string, condition: RollerCondition, findings: string): RollerInspection {
+  return {
+    id: `INS-${String(number).padStart(4, '0')}`,
+    rollerKey: rollerKey(roller),
+    status: 'Completed',
+    reason,
+    requestedBy: 'Admin',
+    requestedAt: `2026-12-${requestedAt}:00+08:00`,
+    inspectedAt,
+    inspectedBy: 'Admin',
+    condition,
+    findings,
+  };
+}
+
+export function buildDeterrentSeed(): DeterrentDocument {
   return {
     schemaVersion: DETERRENT_CFG.schemaVersion,
     revision: 1,
     inspections: [
-      { id: 'INS-0002', rollerKey: recorded, condition: 'Needs maintenance', inspectedAt: day(1), note: 'Two rollers move on the cable.', by: FIELD, at: at(1) },
-      { id: 'INS-0001', rollerKey: first, condition: 'Good', inspectedAt: day(9), note: 'Rollers turn freely, no damage.', by: OPERATOR, at: at(9) },
+      inspection(11, 8, 'test', '15T16:05', '2026-12-15', 'Under repair', 'Loose on the cable.'),
+      inspection(10, 8, INSTALLED_REASON, '15T15:20', '2026-12-15', 'Good', 'Installed.'),
+      inspection(9, 7, INSTALLED_REASON, '15T10:12', '2026-12-15', 'Good', 'Installed.'),
+      inspection(8, 5, 'test', '14T15:40', '2026-12-14', 'Under repair', 'aaa'),
+      inspection(7, 6, INSTALLED_REASON, '14T15:38', '2026-12-14', 'Good', 'Installed.'),
+      inspection(6, 5, 'need to checkj the battry health', '08T14:26', '2026-12-08', 'Good', 'nothiong broken'),
+      inspection(5, 5, INSTALLED_REASON, '08T14:26', '2026-12-08', 'Good', 'Installed.'),
+      inspection(4, 4, INSTALLED_REASON, '01T09:23', '2026-11-30', 'Good', 'Installed.'),
     ],
-    observations: [
-      seen(7, recorded, 'successful', 1, 1, 'One monkey passed over the loose roller.'),
-      seen(6, recorded, 'unsuccessful', 2, 3),
-      seen(5, recorded, 'unsuccessful', 4, 2),
-      seen(4, recorded, 'unsuccessful', 6, 4, 'The group turned back to the tree.'),
-      seen(3, first, 'unsuccessful', 3, 1),
-      seen(2, first, 'unsuccessful', 8, 2),
-      seen(1, second, 'successful', 5, 1),
-    ],
+    observations: [],
+    rollerStatus: { [rollerKey(5)]: 'successful' },
   };
 }

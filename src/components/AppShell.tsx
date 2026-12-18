@@ -12,17 +12,16 @@ import {
   Sparkles,
   MapPin,
   Search,
-  Bell,
-  Clock,
+  Check,
+  Pause,
+  Play,
 } from 'lucide-react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 
 import { useAppContext } from '../contexts/AppContext';
 import { useUiMode } from '@/hooks/useUiMode';
 import { useOverview } from '@/contexts/OverviewContext';
-import { formatStagingLiveClock } from '@/lib/dateTime';
 import { formatId } from '@/lib/utils';
-import { getReportBySlug } from '@/data/reportsCatalog';
 import { Logo } from './Logo';
 import { Button } from '@/components/ui/button';
 import {
@@ -39,6 +38,7 @@ import { GlobalSearchCommand } from './GlobalSearchCommand';
 import { navigationConfig, type NavItem } from '@/config/navigation';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { canSeeNavItem } from '@/config/navAccess';
+import { pageTitle } from '@/config/pageTitle';
 import { useEvents } from '@/contexts/EventsContext';
 import { useCases } from '@/contexts/CasesContext';
 import { findEventByRouteId } from '@/data/events';
@@ -47,12 +47,14 @@ import type { ThreatId } from '@/features/threats/types';
 import { useSites } from '@/features/sites/hooks';
 import { useAssets } from '@/contexts/AssetsContext';
 import { isRegisterPath } from '@/features/assets/paths';
-import { assetsPreview } from '@/features/assets/store';
+import { assetsPreview, useAssetsSnapshot } from '@/features/assets/store';
 import { sitesPreview } from '@/features/sites/store';
 import { tagsPreview } from '@/features/tags/store';
 import { PrototypeToolsSheet } from '@/features/tags/PrototypeToolsSheet';
 import { TagEventsDialog } from '@/features/tags/TagEventsDialog';
 import { OVERVIEW_Z_INDEX } from './overview/overviewLayers';
+
+const RAIL_TOOLTIP = 'z-50 rounded-md border border-border bg-popover px-2.5 py-1 text-xs font-medium text-popover-foreground';
 
 export const AppShell = ({ children }: { children: React.ReactNode }) => {
   const {
@@ -85,7 +87,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
         .map((section) => ({
           ...section,
           items: section.items
-            .filter((item) => canSeeNavItem(item.permission, role))
+            .filter((item) => !item.searchOnly && canSeeNavItem(item.permission, role))
             .map((item) => ({
               ...item,
               badge: item.threatId ? threatBadges[item.threatId] || undefined : item.badge,
@@ -105,6 +107,23 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
   const isNavItemActive = (item: NavItem) =>
     (item.activePrefixes ?? [item.route]).some((prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`)) ||
     (Boolean(item.threatId) && item.threatId === recordThreat);
+
+  // The header names the page: the sidebar item on lists, the record code on record pages.
+  const register = useAssetsSnapshot();
+  const section = navigationConfig.flatMap((group) => group.items).find(isNavItemActive)?.label ?? 'Falcon';
+  const header = pageTitle(location.pathname, {
+    section,
+    name: (kind, id) =>
+      kind === 'event'
+        ? findEventByRouteId(navEvents, id)?.id
+        : kind === 'asset'
+          ? register.assetById.get(id)?.code
+          : kind === 'cable'
+            ? register.cableById.get(id)?.code
+            : kind === 'roller'
+              ? register.protections.find((item) => item.id === id)?.code
+              : sites.find((item) => item.id === id)?.name,
+  });
 
   // The header picker lists the same sites as the asset screens, so renames show at once.
   const { sites: assetSites } = useAssets();
@@ -150,32 +169,6 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [prototypeToolsOpen, setPrototypeToolsOpen] = useState(false);
   const overview = useOverview();
-
-  const handleHeaderBellClick = useCallback(() => {
-    if (location.pathname !== '/overview') {
-      overview.setSummaryFilter(null);
-      overview.setActivePanel('attention');
-      navigate('/overview');
-      return;
-    }
-    if (overview.activePanel === 'attention') {
-      overview.setActivePanel(null);
-      overview.setSummaryFilter(null);
-    } else {
-      overview.closePopup();
-      overview.setSummaryFilter(null);
-      overview.setActivePanel('attention');
-    }
-  }, [location.pathname, navigate, overview]);
-
-  const [currentTime, setCurrentTime] = useState(() => formatStagingLiveClock(new Date()));
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(formatStagingLiveClock(new Date()));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   const toggleTheme = useCallback(() => {
     const r = document.documentElement;
@@ -260,14 +253,10 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
     if (path.startsWith('/planned/work-queue')) return ['Risk', 'Work queue'];
     if (path.startsWith('/planned/devices')) return ['Assets', 'Device health'];
     if (path.startsWith('/planned/fleet')) return ['Assets', 'Infrastructure health'];
-    if (path === '/reports/schedules') return ['System', 'Reports', 'Schedules'];
-    if (path === '/reports/saved') return ['System', 'Reports', 'Saved runs'];
-    if (path.startsWith('/reports/')) {
-      const slug = path.split('/')[2];
-      const report = getReportBySlug(slug);
-      return ['System', 'Reports', report?.name || 'Report'];
+    if (path.startsWith('/predictive')) {
+      const threatId = path.split('/')[2];
+      return isThreatId(threatId) ? ['Threats', threatById(threatId).name, 'Predictive'] : ['Predictive'];
     }
-    if (path.startsWith('/reports') || path.startsWith('/planned/reports')) return ['System', 'Reports'];
     if (path === '/live' || path.startsWith('/live/')) {
       const parts = path.split('/');
       if (parts[2] === 'single') {
@@ -303,7 +292,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
     const rect = event.currentTarget.getBoundingClientRect();
     setActiveFlyoutItem({
       item,
-      top: Math.max(8, Math.min(rect.top - 64, window.innerHeight - 340)),
+      top: Math.max(8, Math.min(rect.top, window.innerHeight - 320)),
     });
   };
 
@@ -354,441 +343,31 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <Tooltip.Provider delayDuration={150}>
-      <div className="flex flex-col h-[100dvh] w-full min-h-[100dvh] max-h-[100dvh] overflow-hidden bg-background text-foreground">
-        {/* Header adhering strictly to Section 5.1 (Single toggle, brand, search, notifications, live data, MYT clock, location, avatar) */}
-        <header
-          style={{ zIndex: OVERVIEW_Z_INDEX.headerAndBars }}
-          className="h-[60px] border-b border-border bg-card flex items-center justify-between px-4 sm:px-6 shrink-0 select-none gap-4 transition-colors"
-        >
-          {/* Left: TM Logo & Single Sidebar Toggle */}
-          <div className="flex items-center gap-3 shrink-0">
-            <Link to="/overview" className="flex items-center gap-2.5" aria-label="Falcon Overview">
-              <Logo className="h-6 w-auto" markOnly={true} />
-              <span className="text-base font-bold text-foreground tracking-tight hidden sm:inline">
-                FALCON
-              </span>
-            </Link>
-
-            {/* Single Sidebar Toggle Icon (Section 5.1) */}
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isTabletPortrait || viewportWidth < 1024) {
-                      setMobileNavOpen(true);
-                    } else {
-                      handleToggleSidebar();
-                    }
-                  }}
-                  className="flex items-center justify-center size-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-                  aria-label="Toggle sidebar navigation"
-                  title="Toggle sidebar"
-                >
-                  <PanelLeft className="size-4.5" />
-                </button>
-              </Tooltip.Trigger>
-              <Tooltip.Portal>
-                <Tooltip.Content side="bottom" sideOffset={6} className="bg-popover text-popover-foreground border border-border shadow-md px-2 py-1 rounded text-xs z-50">
-                  Toggle sidebar
-                </Tooltip.Content>
-              </Tooltip.Portal>
-            </Tooltip.Root>
-          </div>
-
-          {/* Center: Global Search Input with shortcut badge '/' */}
-          {!isTabletPortrait && (
-            <div className="flex-1 flex justify-center max-w-sm mx-auto">
-              <button
-                type="button"
-                onClick={() => setSearchOpen(true)}
-                className="w-[280px] sm:w-[320px] h-[36px] px-3 rounded-lg border border-border bg-popover hover:bg-muted/80 flex items-center justify-between text-xs text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary shadow-xs cursor-pointer"
-              >
-                <div className="flex items-center gap-2 truncate">
-                  <Search className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="text-xs text-muted-foreground font-normal truncate">
-                    Search poles, spans, devices, events, cases...
-                  </span>
-                </div>
-                <kbd className="h-5 min-w-[20px] px-1.5 border border-border rounded flex items-center justify-center text-[10px] font-mono text-muted-foreground bg-muted">
-                  /
-                </kbd>
-              </button>
-            </div>
-          )}
-
-          {/* Right: Notifications, Live data, MYT clock, Location selector, Avatar */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-            {/* Search icon trigger for portrait/mobile */}
-            {isTabletPortrait && (
-              <button
-                type="button"
-                onClick={() => setSearchOpen(true)}
-                className="size-8 rounded-lg flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
-                aria-label="Search"
-              >
-                <Search className="size-4" />
-              </button>
-            )}
-
-            {/* Needs Attention Bell (Synced with Floating Bell & OverviewContext) */}
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <button
-                  type="button"
-                  onClick={handleHeaderBellClick}
-                  aria-expanded={isOverview && overview.activePanel === 'attention'}
-                  aria-controls="needs-attention-panel"
-                  aria-label={`Needs attention (${overview.bellBadgeCount})`}
-                  className={`relative size-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-                    isOverview && overview.activePanel === 'attention'
-                      ? 'bg-primary/15 text-primary ring-1 ring-primary/40'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                  }`}
-                >
-                  <Bell className="size-4" />
-                  {overview.bellBadgeCount > 0 && (
-                    <span className="absolute top-1 right-1 size-2 rounded-full bg-destructive ring-2 ring-card" />
-                  )}
-                </button>
-              </Tooltip.Trigger>
-              <Tooltip.Portal>
-                <Tooltip.Content
-                  side="bottom"
-                  sideOffset={6}
-                  className="bg-popover text-popover-foreground border border-border shadow-md px-2 py-1 rounded text-xs z-50"
-                >
-                  Needs attention ({overview.bellBadgeCount})
-                </Tooltip.Content>
-              </Tooltip.Portal>
-            </Tooltip.Root>
-
-            {/* Live Data status dropdown */}
-            <DropdownMenu>
-              <DropdownMenuTrigger render={
-                <button
-                  type="button"
-                  className="flex items-center gap-1.5 h-8 px-2 rounded-lg hover:bg-muted text-xs font-medium text-foreground transition-colors cursor-pointer"
-                  aria-label="Live data stream status"
-                >
-                  <span className="relative flex size-2">
-                    {overview.liveState === 'live' ? (
-                      <>
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                        <span className="relative inline-flex rounded-full size-2 bg-emerald-500" />
-                      </>
-                    ) : (
-                      <span className="relative inline-flex rounded-full size-2 bg-amber-500" />
-                    )}
-                  </span>
-                  <span className="text-[11px] hidden md:inline">
-                    {overview.liveState === 'live' ? 'Live data' : 'Updates paused'}
-                  </span>
-                  <ChevronDown className="size-3 text-muted-foreground" />
-                </button>
-              } />
-              <DropdownMenuContent align="end" className="w-56 bg-popover border border-border text-xs z-50">
-                <DropdownMenuLabel className="text-xs font-semibold flex items-center justify-between">
-                  <span>Telemetry Feed</span>
-                  <span className="text-[10px] font-normal text-muted-foreground">{overview.lastUpdatedTime}</span>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => overview.setLiveState('live')}
-                  className={`cursor-pointer font-medium ${overview.liveState === 'live' ? 'text-emerald-500 font-bold' : ''}`}
-                >
-                  <span className="size-2 rounded-full bg-emerald-500 mr-2 inline-block" />
-                  <span>Live stream active</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => overview.setLiveState('paused')}
-                  className={`cursor-pointer ${overview.liveState === 'paused' ? 'text-amber-500 font-bold' : ''}`}
-                >
-                  <span className="size-2 rounded-full bg-amber-500 mr-2 inline-block" />
-                  <span>Pause telemetry stream</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={overview.refreshNow} className="cursor-pointer">
-                  <span>Refresh now</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* MYT Real-time Clock */}
-            <div className="hidden lg:flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-mono text-muted-foreground bg-muted/60 border border-border">
-              <Clock className="size-3 text-muted-foreground" />
-              <span>{currentTime}</span>
-            </div>
-            {/* Location Selector Dropdown */}
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                className="flex items-center gap-2 h-9 px-3 rounded-lg border border-border bg-card hover:bg-muted text-xs font-medium text-foreground transition-colors cursor-pointer select-none"
-                aria-label="Select location"
-              >
-                <MapPin className="size-3.5 text-muted-foreground shrink-0" />
-                <span className="truncate max-w-[150px] sm:max-w-none">{selectedSite}</span>
-                <ChevronDown className="size-3 text-muted-foreground shrink-0" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56 bg-popover border border-border text-xs z-50">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Monitoring Region
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {locations.map((loc) => (
-                    <DropdownMenuItem
-                      key={loc}
-                      onClick={() => setSelectedSite(loc)}
-                      className="cursor-pointer flex items-center justify-between text-xs"
-                    >
-                      <span>{loc}</span>
-                      {selectedSite === loc && <span className="text-primary text-[10px] font-bold">✓</span>}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* User Profile Avatar with dropdown (appearance, admin, tablet mode, logout) */}
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                className="flex items-center gap-1.5 p-1 rounded-md hover:bg-muted transition-colors focus-visible:outline-none cursor-pointer select-none"
-                aria-label="User account menu"
-              >
-                <div className="size-8 rounded-full bg-[#581c87] dark:bg-[#6b21a8] text-white flex items-center justify-center text-xs font-semibold shadow-xs">
-                  A
-                </div>
-                <ChevronDown className="size-3 text-muted-foreground" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56 bg-popover border border-border text-popover-foreground z-50">
-                <div className="px-2 py-1.5 border-b border-border">
-                  <div className="text-xs font-semibold">{accountLabel || 'Ahmad Syukri'}</div>
-                  <div className="text-[11px] text-muted-foreground">TM Operations • Network Command</div>
-                </div>
-
-                <DropdownMenuGroup>
-                  <DropdownMenuItem onClick={() => navigate('/planned/admin')} className="cursor-pointer text-xs">
-                    <span>Administration Settings</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/reports')} className="cursor-pointer text-xs">
-                    <span>Reports & Audits</span>
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-
-                <DropdownMenuSeparator />
-
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="text-[10px] text-muted-foreground uppercase tracking-wider">Appearance</DropdownMenuLabel>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      if (theme !== 'light') toggleTheme();
-                    }}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Sun className="size-3.5" />
-                      <span>Light Theme</span>
-                    </div>
-                    {theme === 'light' && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      if (theme !== 'dark') toggleTheme();
-                    }}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Moon className="size-3.5" />
-                      <span>Dark Theme</span>
-                    </div>
-                    {theme === 'dark' && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => toggleTheme()}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Laptop className="size-3.5" />
-                      <span>Toggle (Shift+T)</span>
-                    </div>
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-
-                <DropdownMenuSeparator />
-
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="text-[10px] text-muted-foreground uppercase tracking-wider">UI Mode</DropdownMenuLabel>
-                  <DropdownMenuItem
-                    onClick={() => setModeSetting('auto')}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Sparkles className="size-3.5" />
-                      <span>Auto ({resolvedMode})</span>
-                    </div>
-                    {modeSetting === 'auto' && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setModeSetting('tablet')}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Tablet className="size-3.5" />
-                      <span>Tablet Mode</span>
-                    </div>
-                    {modeSetting === 'tablet' && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setModeSetting('desktop')}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Laptop className="size-3.5" />
-                      <span>Desktop Mode</span>
-                    </div>
-                    {modeSetting === 'desktop' && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-
-                <DropdownMenuSeparator />
-
-                {/* Preview Data Mode (Jalan Bandar Lama & Simulated Endpoints) */}
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center justify-between">
-                    <span>Preview Data Mode</span>
-                    {previewDataMode && <span className="text-[9px] font-mono text-amber-500 font-bold">PREVIEW</span>}
-                  </DropdownMenuLabel>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      const next = !previewDataMode;
-                      setPreviewDataMode(next);
-                      if (next) setSelectedSite('Jalan Bandar Lama');
-                      else if (selectedSite === 'Jalan Bandar Lama') setSelectedSite('Teluk Panglima Garang');
-                    }}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <span>Jalan Bandar Lama demo</span>
-                    {previewDataMode && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                  {(tagsPreview || sitesPreview || assetsPreview) && (
-                    <DropdownMenuItem onClick={() => setPrototypeToolsOpen(true)} className="cursor-pointer text-xs">
-                      <span>Prototype tools</span>
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuGroup>
-
-                <DropdownMenuSeparator />
-
-                {/* Developer Flag: Preview Clip States (Section 4.3) */}
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="text-[10px] text-muted-foreground uppercase tracking-wider flex items-center justify-between">
-                    <span>Preview Clip States</span>
-                    {previewClipStatus && <span className="text-[9px] font-mono text-amber-500 font-bold">PREVIEW</span>}
-                  </DropdownMenuLabel>
-                  <DropdownMenuItem
-                    onClick={() => setPreviewClipStatus(null)}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <span>Real data (no forced state)</span>
-                    {previewClipStatus === null && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setPreviewClipStatus('not_requested')}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <span>Not requested</span>
-                    {previewClipStatus === 'not_requested' && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setPreviewClipStatus('requested')}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <span>Requested (waiting)</span>
-                    {previewClipStatus === 'requested' && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setPreviewClipStatus('uploading')}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <span>Uploading (progress)</span>
-                    {previewClipStatus === 'uploading' && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setPreviewClipStatus('ready')}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <span>Ready (video player)</span>
-                    {previewClipStatus === 'ready' && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setPreviewClipStatus('failed')}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <span>Failed (camera error)</span>
-                    {previewClipStatus === 'failed' && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setPreviewClipStatus('expired')}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <span>Expired</span>
-                    {previewClipStatus === 'expired' && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setPreviewClipStatus('device_offline')}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <span>Device offline</span>
-                    {previewClipStatus === 'device_offline' && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setPreviewClipStatus('no_permission')}
-                    className="cursor-pointer text-xs flex items-center justify-between"
-                  >
-                    <span>No permission</span>
-                    {previewClipStatus === 'no_permission' && <span className="text-[10px] text-primary">✓</span>}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-
-                <DropdownMenuSeparator />
-
-                <DropdownMenuGroup>
-                  <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-xs text-destructive focus:text-destructive">
-                    <LogOut className="mr-2 size-3.5" />
-                    <span>Log out</span>
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </header>
-
-        {/* Global Search Dialog */}
-        <GlobalSearchCommand open={searchOpen} onOpenChange={setSearchOpen} />
-        {(tagsPreview || sitesPreview || assetsPreview) && <PrototypeToolsSheet open={prototypeToolsOpen} onOpenChange={setPrototypeToolsOpen} />}
-        {tagsPreview && <TagEventsDialog />}
-
-        {/* Main Body with Sidebar + Viewport */}
-        <div className="flex flex-1 min-h-0 overflow-hidden relative">
-          {/* Left Sidebar: 80px fixed labeled rail in tablet landscape, hidden in portrait, 72/264px desktop */}
+      <div className="flex h-[100dvh] max-h-[100dvh] min-h-[100dvh] w-full overflow-hidden bg-background text-foreground print:block print:h-auto print:max-h-none print:overflow-visible">
+          {/* Left Sidebar: 80px fixed labeled rail in tablet landscape, hidden in portrait, 60/264px desktop. The TM mark tops it. */}
           {!isTabletPortrait && (
             <aside
-              style={{ width: isTabletLandscape ? '80px' : (sidebarMinimized ? '72px' : '264px') }}
-              className="bg-sidebar border-r border-sidebar-border hidden lg:flex flex-col shrink-0 h-full max-h-full transition-all duration-200 z-30 select-none relative"
+              style={{ width: isTabletLandscape ? '80px' : (sidebarMinimized ? '60px' : '264px') }}
+              className="print-hidden bg-sidebar border-r border-sidebar hidden lg:flex flex-col shrink-0 h-full max-h-full transition-all duration-200 z-30 select-none relative"
               onMouseLeave={handleRailMouseLeave}
             >
-
+              <Link
+                to="/overview"
+                aria-label="Falcon overview"
+                className={`flex h-[60px] shrink-0 items-center border-b border-sidebar text-sidebar focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary ${sidebarMinimized || isTabletLandscape ? 'justify-center' : 'px-5'}`}
+              >
+                <Logo className="h-5 w-auto" markOnly mono />
+              </Link>
 
               {/* Scrollable Nav Sections */}
-              <div className="flex flex-col gap-2 p-2 flex-1 overflow-y-auto overflow-x-hidden">
+              <div className="flex flex-col gap-2 px-2.5 py-4 flex-1 overflow-y-auto overflow-x-hidden">
                 {visibleNavigation.map((sec) => (
                   <div key={sec.id} className="flex flex-col gap-1">
                     {!sidebarMinimized && !isTabletLandscape && sec.label && (
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-sidebar opacity-60 px-3 mt-3 mb-1">
+                      <div className="text-xs font-semibold uppercase tracking-wider text-sidebar-label px-3 mt-3 mb-1">
                         {sec.label}
                       </div>
                     )}
-                    {(sidebarMinimized || isTabletLandscape) && sec.label && <div className="mx-3 my-1.5 border-t border-sidebar-border" aria-hidden="true" />}
-
                     {sec.items.map((item) => {
                       const isParentActive = isNavItemActive(item);
                       const isLeafActive = isParentActive;
@@ -812,7 +391,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                                   const rect = e.currentTarget.getBoundingClientRect();
                                   setActiveFlyoutItem({
                                     item,
-                                    top: Math.max(8, Math.min(rect.top - 64, window.innerHeight - 380)),
+                                    top: Math.max(8, Math.min(rect.top, window.innerHeight - 320)),
                                   });
                                 }
                               } else {
@@ -822,10 +401,10 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                             }}
                           >
                             {isLeafActive && (
-                              <div className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-primary rounded-r-[6px]" />
+                              <div className="absolute left-0 top-1 bottom-1 w-0.5 bg-sidebar-ring rounded-full" />
                             )}
                             <item.icon className="size-5 shrink-0" />
-                            <span className="text-[11px] leading-tight text-center truncate max-w-[72px] mt-0.5">
+                            <span className="text-xs leading-tight text-center truncate max-w-[72px] mt-0.5">
                               {item.label}
                             </span>
                             {item.badge !== undefined && (
@@ -840,7 +419,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                           <Tooltip.Root>
                             <Tooltip.Trigger asChild>
                               <div
-                                className={`flex items-center gap-2.5 h-[40px] px-[12px] rounded-[6px] cursor-pointer text-xs font-medium transition-all relative ${
+                                className={`flex items-center gap-2.5 h-10 px-2.5 rounded-lg cursor-pointer text-xs font-medium transition-all relative ${
                                   sidebarMinimized ? 'justify-center' : 'justify-between'
                                 } ${
                                   isLeafActive
@@ -871,7 +450,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                               >
                                 {/* Active blue accent bar on left edge */}
                                 {isLeafActive && (
-                                  <div className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-primary rounded-r-[6px]" />
+                                  <div className="absolute left-0 top-1 bottom-1 w-0.5 bg-sidebar-ring rounded-full" />
                                 )}
                                 <item.icon className="size-5 shrink-0" strokeWidth={1.5} />
                                 {!sidebarMinimized && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
@@ -880,7 +459,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                                   <div className="flex items-center gap-1.5 shrink-0">
                                     {item.badge !== undefined && (
                                       <span
-                                        className="min-w-5 rounded-full bg-primary px-1.5 text-center font-mono text-[10px] font-bold tabular-nums text-primary-foreground"
+                                        className="min-w-5 rounded-full bg-primary px-1.5 text-center font-mono text-xs font-semibold tabular-nums text-primary-foreground"
                                         aria-label={`${item.badge} not acknowledged`}
                                       >
                                         {item.badge}
@@ -898,17 +477,17 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                               </div>
                             </Tooltip.Trigger>
 
-                            {/* Rail Tooltip on collapsed state */}
-                            {sidebarMinimized && (
+                            {/* Rail tooltip on collapsed state. The flyout already shows the name. */}
+                            {sidebarMinimized && activeFlyoutItem?.item.id !== item.id && (
                               <Tooltip.Portal>
                                 <Tooltip.Content
                                   side="right"
                                   sideOffset={14}
-                                  className="bg-popover text-popover-foreground border border-border shadow-xl px-2.5 py-1 rounded text-xs z-50 font-medium"
+                                  className={RAIL_TOOLTIP}
                                 >
                                   <span>{item.label}</span>
                                   {item.badge !== undefined && (
-                                    <span className="ml-1.5 px-1 rounded bg-destructive text-white text-[10px]">
+                                    <span className="ml-1.5 px-1 rounded bg-accent font-mono text-xs text-foreground">
                                       {item.badge}
                                     </span>
                                   )}
@@ -945,7 +524,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
 
                                     {/* 3rd Level Indentation */}
                                     {hasGrandChildren && (
-                                      <div className="ml-3 pl-2 border-l border-border/60 flex flex-col gap-0.5 my-0.5">
+                                      <div className="ml-3 pl-2 border-l border-border flex flex-col gap-0.5 my-0.5">
                                         {child.children?.map((grandChild) => {
                                           const isGrandActive = location.pathname === grandChild.route;
                                           return (
@@ -984,7 +563,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               {/* Collapsed Rail Flyout Panel anchored to rail dock */}
               {(sidebarMinimized || isTabletLandscape) && activeFlyoutItem && (
                 <div
-                  style={{ top: `${activeFlyoutItem.top}px`, left: isTabletLandscape ? '80px' : '72px' }}
+                  style={{ top: `${activeFlyoutItem.top}px`, left: isTabletLandscape ? '80px' : '60px' }}
                   className="absolute w-64 bg-popover rounded-xl p-3 z-50 animate-in fade-in-50 slide-in-from-left-2 duration-150 shadow-2xl border border-border"
                   onMouseEnter={handleFlyoutMouseEnter}
                   onMouseLeave={handleFlyoutMouseLeave}
@@ -996,7 +575,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                         {activeFlyoutItem.item.label}
                       </span>
                       {activeFlyoutItem.item.description && (
-                        <span className="text-[10px] text-muted-foreground truncate">
+                        <span className="text-xs text-muted-foreground truncate">
                           {activeFlyoutItem.item.description}
                         </span>
                       )}
@@ -1013,8 +592,8 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                           }}
                           className={`flex items-center justify-between min-h-[48px] h-12 px-3 rounded-lg text-xs cursor-pointer transition-colors ${
                             location.pathname === sub.route
-                              ? 'bg-primary/10 text-primary font-semibold'
-                              : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                              ? 'bg-muted text-foreground font-semibold'
+                              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
                           }`}
                         >
                           <span className="truncate font-medium">{sub.label}</span>
@@ -1027,7 +606,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
 
                         {/* 3rd level inside flyout */}
                         {sub.children && (
-                          <div className="ml-3 pl-2 border-l border-border/60 flex flex-col gap-1 my-1">
+                          <div className="ml-3 pl-2 border-l border-border flex flex-col gap-1 my-1">
                             {sub.children.map((leaf) => (
                               <div
                                 key={leaf.id}
@@ -1058,7 +637,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               )}
 
               {/* Bottom Log out button */}
-              <div className="p-3 border-t border-sidebar-border mt-auto shrink-0">
+              <div className="px-2.5 py-3 border-t border-sidebar mt-auto shrink-0">
                 {isTabletLandscape ? (
                   <div
                     className="flex flex-col items-center justify-center h-[56px] w-full rounded-lg cursor-pointer text-xs font-medium transition-all text-sidebar hover:text-sidebar-active hover:bg-sidebar-hover"
@@ -1066,14 +645,14 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                     role="button"
                     tabIndex={0}
                   >
-                    <LogOut className="size-5 shrink-0" />
-                    <span className="text-[11px] leading-tight text-center mt-0.5">Log out</span>
+                    <LogOut className="size-5 shrink-0" strokeWidth={1.5} />
+                    <span className="text-xs leading-tight text-center mt-0.5">Log out</span>
                   </div>
                 ) : (
                   <Tooltip.Root>
                     <Tooltip.Trigger asChild>
                       <div
-                        className={`flex items-center gap-3 px-3 h-10 rounded-md cursor-pointer text-xs font-medium transition-all text-sidebar hover:text-sidebar-active hover:bg-sidebar-hover ${
+                        className={`flex items-center gap-2.5 px-2.5 h-10 rounded-lg cursor-pointer text-xs font-medium transition-all text-sidebar hover:text-sidebar-active hover:bg-sidebar-hover ${
                           sidebarMinimized ? 'justify-center' : ''
                         }`}
                         onClick={handleLogout}
@@ -1083,7 +662,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                           if (e.key === 'Enter') handleLogout();
                         }}
                       >
-                        <LogOut className="size-5 shrink-0" />
+                        <LogOut className="size-5 shrink-0" strokeWidth={1.5} />
                         {!sidebarMinimized && <span className="truncate">Log out</span>}
                       </div>
                     </Tooltip.Trigger>
@@ -1092,7 +671,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                         <Tooltip.Content
                           side="right"
                           sideOffset={14}
-                          className="bg-popover text-popover-foreground border border-border shadow-xl px-2.5 py-1 rounded text-xs z-50 font-medium"
+                          className={RAIL_TOOLTIP}
                         >
                           <span>Log out</span>
                         </Tooltip.Content>
@@ -1103,13 +682,305 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               </div>
             </aside>
           )}
+        <div className="relative flex min-w-0 flex-1 flex-col print:block">
+        {/* Header, as on staging: sidebar toggle and page name on the left, site and account on the right. */}
+        <header
+          style={{ zIndex: OVERVIEW_Z_INDEX.headerAndBars }}
+          className="print-hidden flex h-[60px] shrink-0 select-none items-center justify-between gap-4 border-b border-border bg-card px-4 sm:px-6"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <Tooltip.Root>
+              <Tooltip.Trigger asChild>
+                <button
+                  type="button"
+                  onClick={() => (isTabletPortrait || viewportWidth < 1024 ? setMobileNavOpen(true) : handleToggleSidebar())}
+                  className={`flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${isTablet ? 'size-11' : 'size-8'}`}
+                  aria-label="Toggle sidebar"
+                >
+                  <PanelLeft className="size-4" strokeWidth={1.5} />
+                </button>
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Content side="bottom" sideOffset={6} className={RAIL_TOOLTIP}>
+                  Toggle sidebar
+                </Tooltip.Content>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+            <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
+            <p className="truncate text-sm font-semibold text-foreground">{header.title}</p>
+          </div>
+
+          <div className="flex min-w-0 shrink-0 items-center gap-3">
+            {!header.record && (
+              <>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className="flex h-9 min-w-0 cursor-pointer select-none items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                aria-label={`Select site, ${selectedSite}`}
+              >
+                <MapPin className="size-3.5 text-muted-foreground shrink-0" />
+                <span className="hidden truncate sm:inline">{selectedSite}</span>
+                <ChevronDown className="size-3 text-muted-foreground shrink-0" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56 text-xs">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">
+                    Monitoring region
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {locations.map((loc) => (
+                    <DropdownMenuItem
+                      key={loc}
+                      onClick={() => setSelectedSite(loc)}
+                      className="cursor-pointer flex items-center justify-between text-xs"
+                    >
+                      <span>{loc}</span>
+                      {selectedSite === loc && <Check className="size-3.5" strokeWidth={1.5} />}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+                <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
+              </>
+            )}
+
+            {/* Account menu: search, live data, appearance, display mode, prototype tools and log out. */}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className="flex items-center gap-1.5 p-1 rounded-md hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary cursor-pointer select-none"
+                aria-label="User account menu"
+              >
+                <div className="size-8 rounded-full bg-accent text-foreground flex items-center justify-center text-xs font-semibold">
+                  A
+                </div>
+                <ChevronDown className="size-3 text-muted-foreground" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56 bg-popover border border-border text-popover-foreground z-50">
+                <div className="px-2 py-1.5 border-b border-border">
+                  <div className="text-xs font-semibold">{accountLabel || 'Ahmad Syukri'}</div>
+                  <div className="text-xs text-muted-foreground">TM Operations • Network Command</div>
+                </div>
+
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={() => setSearchOpen(true)} className="cursor-pointer justify-between text-xs">
+                    <span className="flex items-center gap-2"><Search className="size-3.5" />Search</span>
+                    <kbd className="rounded border border-border bg-muted px-1.5 font-mono text-xs text-muted-foreground">/</kbd>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => overview.setLiveState(overview.liveState === 'live' ? 'paused' : 'live')} className="cursor-pointer gap-2 text-xs">
+                    {overview.liveState === 'live' ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+                    <span>{overview.liveState === 'live' ? 'Pause live data' : 'Resume live data'}</span>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={() => navigate('/planned/admin')} className="cursor-pointer text-xs">
+                    <span>Administration settings</span>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">Appearance</DropdownMenuLabel>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      if (theme !== 'light') toggleTheme();
+                    }}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Sun className="size-3.5" />
+                      <span>Light theme</span>
+                    </div>
+                    {theme === 'light' && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      if (theme !== 'dark') toggleTheme();
+                    }}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Moon className="size-3.5" />
+                      <span>Dark theme</span>
+                    </div>
+                    {theme === 'dark' && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => toggleTheme()}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Laptop className="size-3.5" />
+                      <span>Toggle (Shift+T)</span>
+                    </div>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">Display mode</DropdownMenuLabel>
+                  <DropdownMenuItem
+                    onClick={() => setModeSetting('auto')}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="size-3.5" />
+                      <span>Auto ({resolvedMode})</span>
+                    </div>
+                    {modeSetting === 'auto' && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setModeSetting('tablet')}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Tablet className="size-3.5" />
+                      <span>Tablet mode</span>
+                    </div>
+                    {modeSetting === 'tablet' && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setModeSetting('desktop')}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Laptop className="size-3.5" />
+                      <span>Desktop mode</span>
+                    </div>
+                    {modeSetting === 'desktop' && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+
+                <DropdownMenuSeparator />
+
+                {/* Preview Data Mode (Jalan Bandar Lama & Simulated Endpoints) */}
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="text-xs text-muted-foreground flex items-center justify-between">
+                    <span>Preview data mode</span>
+                    {previewDataMode && <span className="text-xs font-mono text-status-warning font-bold">PREVIEW</span>}
+                  </DropdownMenuLabel>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      const next = !previewDataMode;
+                      setPreviewDataMode(next);
+                      if (next) setSelectedSite('Jalan Bandar Lama');
+                      else if (selectedSite === 'Jalan Bandar Lama') setSelectedSite('Teluk Panglima Garang');
+                    }}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <span>Jalan Bandar Lama demo</span>
+                    {previewDataMode && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                  {(tagsPreview || sitesPreview || assetsPreview) && (
+                    <DropdownMenuItem onClick={() => setPrototypeToolsOpen(true)} className="cursor-pointer text-xs">
+                      <span>Prototype tools</span>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuGroup>
+
+                <DropdownMenuSeparator />
+
+                {/* Developer Flag: Preview Clip States (Section 4.3) */}
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="text-xs text-muted-foreground flex items-center justify-between">
+                    <span>Preview clip states</span>
+                    {previewClipStatus && <span className="text-xs font-mono text-status-warning font-bold">PREVIEW</span>}
+                  </DropdownMenuLabel>
+                  <DropdownMenuItem
+                    onClick={() => setPreviewClipStatus(null)}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <span>Real data (no forced state)</span>
+                    {previewClipStatus === null && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setPreviewClipStatus('not_requested')}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <span>Not requested</span>
+                    {previewClipStatus === 'not_requested' && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setPreviewClipStatus('requested')}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <span>Requested (waiting)</span>
+                    {previewClipStatus === 'requested' && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setPreviewClipStatus('uploading')}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <span>Uploading (progress)</span>
+                    {previewClipStatus === 'uploading' && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setPreviewClipStatus('ready')}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <span>Ready (video player)</span>
+                    {previewClipStatus === 'ready' && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setPreviewClipStatus('failed')}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <span>Failed (camera error)</span>
+                    {previewClipStatus === 'failed' && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setPreviewClipStatus('expired')}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <span>Expired</span>
+                    {previewClipStatus === 'expired' && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setPreviewClipStatus('device_offline')}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <span>Device offline</span>
+                    {previewClipStatus === 'device_offline' && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setPreviewClipStatus('no_permission')}
+                    className="cursor-pointer text-xs flex items-center justify-between"
+                  >
+                    <span>No permission</span>
+                    {previewClipStatus === 'no_permission' && <span className="text-xs text-primary">✓</span>}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-xs text-destructive focus:text-destructive">
+                    <LogOut className="mr-2 size-3.5" />
+                    <span>Log out</span>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
+
+        {/* Global Search Dialog */}
+        <GlobalSearchCommand open={searchOpen} onOpenChange={setSearchOpen} />
+        {(tagsPreview || sitesPreview || assetsPreview) && <PrototypeToolsSheet open={prototypeToolsOpen} onOpenChange={setPrototypeToolsOpen} />}
+        {tagsPreview && <TagEventsDialog />}
 
           {/* Mobile Sheet Navigation (< 1024px or Portrait Tablet) */}
           <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-            <SheetContent side="left" className="p-0 w-80 max-w-[85vw] bg-card dark:bg-sidebar border-r border-border dark:border-sidebar-border flex flex-col">
-              <SheetHeader className="p-4 border-b border-border dark:border-sidebar-border flex flex-row items-center justify-between">
+            <SheetContent side="left" className="p-0 w-80 max-w-[85vw] bg-card border-r border-border flex flex-col">
+              <SheetHeader className="p-4 border-b border-border flex flex-row items-center justify-between">
                 <SheetTitle className="text-sm font-bold text-foreground">
-                  <Logo className="h-6" />
+                  <Logo className="h-5 w-auto" markOnly mono />
+                  <span className="sr-only">Falcon navigation</span>
                 </SheetTitle>
               </SheetHeader>
 
@@ -1117,7 +988,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                 {visibleNavigation.map((sec) => (
                   <div key={sec.id} className="space-y-1">
                     {sec.label && (
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-2">
+                      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-2">
                         {sec.label}
                       </div>
                     )}
@@ -1132,23 +1003,23 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                             }}
                             className={`flex items-center justify-between min-h-[48px] h-12 px-3.5 rounded-lg text-sm font-medium cursor-pointer transition-colors ${
                               isItemActive
-                                ? 'bg-primary/10 text-primary font-semibold'
-                                : 'text-foreground/80 hover:bg-muted/50'
+                                ? 'bg-muted text-foreground font-semibold'
+                                : 'text-foreground hover:bg-muted'
                             }`}
                           >
                             <div className="flex items-center gap-3">
-                              <item.icon className="size-5 text-primary" />
+                              <item.icon className="size-5" strokeWidth={1.5} />
                               <span>{item.label}</span>
                             </div>
                             {item.badge !== undefined && (
-                              <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-destructive text-white font-bold">
+                              <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-accent text-foreground font-semibold">
                                 {item.badge}
                               </span>
                             )}
                           </div>
 
                           {item.children && (
-                            <div className="ml-6 pl-3 border-l border-border/60 space-y-1">
+                            <div className="ml-6 pl-3 border-l border-border space-y-1">
                               {item.children.map((child) => (
                                 <div
                                   key={child.id}
@@ -1158,13 +1029,13 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                                   }}
                                   className={`flex items-center justify-between min-h-[44px] h-11 px-3 text-xs font-medium rounded-md cursor-pointer transition-colors ${
                                     location.pathname === child.route
-                                      ? 'text-primary font-semibold bg-primary/5'
-                                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/30'
+                                      ? 'text-foreground font-semibold bg-muted'
+                                      : 'text-muted-foreground hover:text-foreground hover:bg-muted'
                                   }`}
                                 >
                                   <span>{child.label}</span>
                                   {child.badge !== undefined && (
-                                    <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-muted text-muted-foreground">
+                                    <span className="px-1.5 py-0.2 rounded text-xs font-mono bg-muted text-muted-foreground">
                                       {child.badge}
                                     </span>
                                   )}
@@ -1179,7 +1050,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                 ))}
               </div>
 
-              <div className="p-3 border-t border-border dark:border-sidebar-border">
+              <div className="p-3 border-t border-border">
                 <Button
                   variant="ghost"
                   className="w-full justify-start gap-2 min-h-[48px] h-12 text-xs text-muted-foreground hover:text-foreground"
@@ -1193,10 +1064,11 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
           </Sheet>
 
           {/* Main Workspace: Full Bleed for Map-First Pages (Overview & Asset Maps) */}
-          <main className={`flex-1 flex flex-col min-w-0 min-h-0 h-full max-h-full ${isFullBleedMap ? 'overflow-hidden p-0 relative' : 'overflow-y-auto p-4 lg:p-6'}`}>
+          <main className={`flex-1 flex flex-col min-w-0 min-h-0 h-full max-h-full print:block print:h-auto print:max-h-none print:overflow-visible print:p-0 ${isFullBleedMap ? 'overflow-hidden p-0 relative' : 'overflow-y-auto p-4 lg:p-6'}`}>
             {!isFullBleedMap &&
               !location.pathname.startsWith('/events') &&
               !location.pathname.startsWith('/threats') &&
+              !location.pathname.startsWith('/predictive') &&
               !location.pathname.startsWith('/assets/poles') &&
               !location.pathname.startsWith('/assets/cable-spans') &&
               !location.pathname.startsWith('/assets/inventory') &&
@@ -1208,7 +1080,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                 </span>
                 {breadcrumbs.map((crumb, idx) => (
                   <React.Fragment key={crumb + idx}>
-                    <ChevronRight className="size-3 text-muted-foreground/60" />
+                    <ChevronRight className="size-3 text-muted-foreground" />
                     {crumb === 'Sites' && idx < breadcrumbs.length - 1 ? (
                       <Link to="/settings/sites" className="rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary transition-colors">
                         {crumb}

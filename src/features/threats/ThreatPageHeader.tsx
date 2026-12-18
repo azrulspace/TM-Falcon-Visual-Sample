@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ThreatDefinition } from './types';
-import { ThreatIcon } from './ThreatIcon';
 
 export interface ThreatSummaryCell {
   key: string;
@@ -14,40 +13,21 @@ export interface ThreatSummaryCell {
 }
 
 /**
- * Header of a threat page: breadcrumb, icon, title, one line purpose and a summary strip that
- * stays visible in every section. Each cell opens the matching page, already filtered.
+ * Header of a threat page: breadcrumb, title, one line purpose and a summary strip that stays
+ * the same in every section. Each cell opens the matching page, already filtered.
  */
-export function ThreatPageHeader({ threat, cells, sectionLabel, description }: { threat: ThreatDefinition; cells: ThreatSummaryCell[]; sectionLabel?: string; /** The purpose of the open section, when it has one. */ description?: string }) {
+export function ThreatPageHeader({ threat, cells }: { threat: ThreatDefinition; cells: ThreatSummaryCell[] }) {
   return (
     <header className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Link to="/overview" className="transition-colors hover:text-foreground">
-            Falcon
-          </Link>
-          <ChevronRight className="size-3" />
           <span>Threats</span>
           <ChevronRight className="size-3" />
-          {sectionLabel ? (
-            <>
-              <Link to={`/threats/${threat.id}`} className="transition-colors hover:text-foreground">
-                {threat.name}
-              </Link>
-              <ChevronRight className="size-3" />
-              <span className="font-semibold text-foreground">{sectionLabel}</span>
-            </>
-          ) : (
-            <span className="font-semibold text-foreground">{threat.name}</span>
-          )}
+          <span className="font-semibold text-foreground">{threat.name}</span>
         </nav>
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
-            <ThreatIcon threatId={threat.id} className="size-5" />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{threat.name}</h1>
-            <p className="mt-0.5 text-xs text-muted-foreground">{description ?? threat.description}</p>
-          </div>
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{threat.name}</h1>
+          <p className="mt-0.5 text-xs text-muted-foreground">{threat.description}</p>
         </div>
       </div>
 

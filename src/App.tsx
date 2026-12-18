@@ -11,6 +11,9 @@ import CategoryRegister from './pages/CategoryRegister';
 import FeatureStateRegister from './pages/FeatureStateRegister';
 import ImportRecordPage from './pages/ImportRecordPage';
 import ImportRegister from './pages/ImportRegister';
+import RollerRecordPage from './pages/RollerRecordPage';
+import RequestRecordPage from './pages/RequestRecordPage';
+import RecordInstallationPage from './pages/RecordInstallationPage';
 import Sites from './pages/Sites';
 import SiteNew from './pages/SiteNew';
 import SiteEdit from './pages/SiteEdit';
@@ -48,10 +51,7 @@ import DeviceDetail from './pages/DeviceDetail';
 import PlannedPage from './pages/PlannedPage';
 import Cases from './pages/Cases';
 import CaseDetail from './pages/CaseDetail';
-import Reports from './pages/Reports';
-import SchedulesPage from './pages/SchedulesPage';
-import SavedRunsPage from './pages/SavedRunsPage';
-import { ReportViewerPage } from './pages/ReportViewerPage';
+import Predictive from './pages/Predictive';
 import { LiveViewPage, LiveViewRedirect } from './pages/LiveViewPage';
 import { LiveStreamProvider } from './contexts/LiveStreamContext';
 
@@ -95,6 +95,9 @@ export default function App() {
                       <Route path="/threats" element={<Navigate to="/overview" replace />} />
                       <Route path="/threats/:threatId" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
                       <Route path="/threats/:threatId/:section" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
+                      <Route path="/threats/animal/preventive/requests/:requestId" element={<ProtectedRoute><RequestRecordPage /></ProtectedRoute>} />
+                      <Route path="/threats/animal/preventive/requests/:requestId/record" element={<ProtectedRoute><RecordInstallationPage /></ProtectedRoute>} />
+                      <Route path="/threats/:threatId/:section/:page/:reference" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
                       <Route path="/threats/:threatId/:section/:page" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
                       <Route path="/events" element={<ProtectedRoute><Events /></ProtectedRoute>} />
                       <Route path="/events/new" element={<ProtectedRoute><CreateEvent /></ProtectedRoute>} />
@@ -118,6 +121,7 @@ export default function App() {
                       <Route path="/cables/:id" element={<ProtectedRoute><CableRecordPage /></ProtectedRoute>} />
                       <Route path="/assets/rollers" element={<ProtectedRoute><ProtectionRegister /></ProtectedRoute>} />
                       <Route path="/assets/rollers/new" element={<ProtectedRoute><ProtectionFormPage /></ProtectedRoute>} />
+                      <Route path="/assets/rollers/:id" element={<ProtectedRoute><RollerRecordPage /></ProtectedRoute>} />
                       <Route path="/assets/rollers/:id/edit" element={<ProtectedRoute><ProtectionFormPage /></ProtectedRoute>} />
                       <Route path="/assets/categories" element={<ProtectedRoute><CategoryRegister /></ProtectedRoute>} />
                       <Route path="/assets/feature_states" element={<ProtectedRoute><FeatureStateRegister /></ProtectedRoute>} />
@@ -143,12 +147,10 @@ export default function App() {
                       <Route path="/planned/live" element={<Navigate to="/live" replace />} />
                       <Route path="/planned/live/*" element={<Navigate to="/live" replace />} />
 
-                      <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
-                      <Route path="/reports/schedules" element={<ProtectedRoute><SchedulesPage /></ProtectedRoute>} />
-                      <Route path="/reports/saved" element={<ProtectedRoute><SavedRunsPage /></ProtectedRoute>} />
-                      <Route path="/reports/:slug" element={<ProtectedRoute><ReportViewerPage /></ProtectedRoute>} />
-                      <Route path="/planned/reports" element={<Navigate to="/reports" replace />} />
-                      <Route path="/planned/reports/*" element={<Navigate to="/reports" replace />} />
+                      <Route path="/predictive" element={<ProtectedRoute><Predictive /></ProtectedRoute>} />
+                      <Route path="/predictive/:threatId" element={<ProtectedRoute><Predictive /></ProtectedRoute>} />
+                      <Route path="/reports/*" element={<Navigate to="/predictive" replace />} />
+                      <Route path="/planned/reports/*" element={<Navigate to="/predictive" replace />} />
                       <Route path="*" element={<ProtectedRoute><PlannedPage /></ProtectedRoute>} />
                     </Routes>
                     <PreviewFrameModal />

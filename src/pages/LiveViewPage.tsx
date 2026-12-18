@@ -416,7 +416,7 @@ export const LiveViewPage: React.FC<LiveViewPageProps> = ({ mode: explicitMode }
               onClick={() => handleSwitchMode('single')}
               className={`h-7 flex items-center gap-1.5 px-3 rounded-md text-xs font-semibold transition-all cursor-pointer ${
                 effectiveMode === 'single'
-                  ? 'bg-card text-foreground shadow-xs border border-border'
+                  ? 'bg-segment-active text-foreground shadow-xs border border-border'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -428,7 +428,7 @@ export const LiveViewPage: React.FC<LiveViewPageProps> = ({ mode: explicitMode }
               onClick={() => handleSwitchMode('monitor')}
               className={`h-7 flex items-center gap-1.5 px-3 rounded-md text-xs font-semibold transition-all cursor-pointer ${
                 effectiveMode === 'monitor'
-                  ? 'bg-card text-foreground shadow-xs border border-border'
+                  ? 'bg-segment-active text-foreground shadow-xs border border-border'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >

@@ -99,7 +99,7 @@ export const DefinitionsDrawer: React.FC<DefinitionsDrawerProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search definitions by metric name, formula, or source..."
-              className="w-full h-8 pl-8 pr-3 bg-background border border-border rounded-lg text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
+              className="w-full h-8 pl-8 pr-3 bg-background border border-input rounded-lg text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
             />
           </div>
         </SheetHeader>

@@ -154,7 +154,7 @@ export default function CaseDetail() {
                     'border-b-2 transition-colors whitespace-nowrap cursor-pointer flex items-center gap-2 select-none',
                     isTablet ? 'px-4 py-3 text-sm min-h-[44px]' : 'px-3 py-2 text-xs font-medium',
                     isActive
-                      ? 'border-primary text-primary font-semibold'
+                      ? 'border-ring text-primary font-semibold'
                       : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
                   )}
                 >

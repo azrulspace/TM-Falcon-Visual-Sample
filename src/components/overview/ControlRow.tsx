@@ -40,13 +40,13 @@ export const ControlRow: React.FC<ControlRowProps> = ({
           <TabsList className="h-8 p-0.5 bg-muted/80 border border-border rounded-md">
             <TabsTrigger
               value="Active now"
-              className="h-7 px-3 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-sm transition-all"
+              className="h-7 px-3 text-xs font-semibold data-[state=active]:bg-segment-active data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-sm transition-all"
             >
               Active now
             </TabsTrigger>
             <TabsTrigger
               value="History"
-              className="h-7 px-3 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-sm transition-all"
+              className="h-7 px-3 text-xs font-semibold data-[state=active]:bg-segment-active data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-sm transition-all"
             >
               History
             </TabsTrigger>

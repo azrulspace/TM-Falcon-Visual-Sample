@@ -256,7 +256,7 @@ export const RelocatePoleDialog: React.FC<RelocatePoleDialogProps> = ({
                 placeholder="2.922926"
                 className={cn(
                   'w-full h-9 rounded-md border bg-background px-3 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40',
-                  latError ? 'border-destructive' : 'border-border'
+                  latError ? 'border-destructive' : 'border-input'
                 )}
               />
               {latError && <p className="mt-1 text-[11px] text-destructive">{latError}</p>}
@@ -281,7 +281,7 @@ export const RelocatePoleDialog: React.FC<RelocatePoleDialogProps> = ({
                 placeholder="101.457646"
                 className={cn(
                   'w-full h-9 rounded-md border bg-background px-3 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40',
-                  lngError ? 'border-destructive' : 'border-border'
+                  lngError ? 'border-destructive' : 'border-input'
                 )}
               />
               {lngError && <p className="mt-1 text-[11px] text-destructive">{lngError}</p>}
@@ -322,7 +322,7 @@ export const RelocatePoleDialog: React.FC<RelocatePoleDialogProps> = ({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g. GPS resurvey with RTK handset"
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
             />
             {!capabilities.relocateReasonPersisted && (
               <p className="mt-1 text-[11px] text-muted-foreground">

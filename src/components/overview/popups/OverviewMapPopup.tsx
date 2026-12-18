@@ -1,14 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { computePopupPlacement, type PlacementResult } from '@/lib/popupPlacement';
+import { computePopupPlacement, POPUP_HEIGHT_SHARE, type PlacementResult } from '@/lib/popupPlacement';
 import { MapPopupShell } from './MapPopupShell';
-import { EventPopupContent, EventPopupFooter } from './EventPopupContent';
+import { EventPopupContent } from './EventPopupContent';
 import { DevicePopupContent, DevicePopupFooter } from './DevicePopupContent';
 import { CasePopupContent, CasePopupFooter } from './CasePopupContent';
-import { AssetPopupContent } from './AssetPopupContent';
+import { NetworkPopupContent } from './NetworkPopupContent';
 import { PolePopupContent } from './PolePopupContent';
 import { CableSpanPopupContent } from './CableSpanPopupContent';
 import type { EntityType, ResolvedEntityData } from '@/lib/selection';
-import { stagingAssets } from '@/data/overviewStagingFixtures';
+import { CaseStatusBadge } from '@/components/common/CaseStatusBadge';
+import { PriorityBadge } from '@/components/common/PriorityBadge';
+import { cn } from '@/lib/utils';
 
 export interface OverviewMapPopupProps {
   activePopup: {
@@ -46,18 +48,16 @@ export const OverviewMapPopup: React.FC<OverviewMapPopupProps> = ({
   // - top: 12px margin below stats bar
   // - bottom: 68px clearance above 42px bottom-left toolbar + margins
   // - left: 12px margin
-  // - right: 384px when right panel is open (320px panel + zoom controls + margins), else 64px
+  // - right: 416px when right panel is open (352px panel + zoom controls + margins), else 64px
   const safeInsets = {
     top: 12,
     bottom: 68,
     left: 12,
-    right: activePanel ? 384 : 64,
+    right: activePanel ? 416 : 64,
   };
 
-  const maxPopupHeight = Math.max(
-    220,
-    Math.min(540, containerSize.height - safeInsets.top - safeInsets.bottom - 12)
-  );
+  // At most 65% of the map, so the marker it points at stays in view below it.
+  const maxPopupHeight = Math.max(220, Math.min(600, containerSize.height * POPUP_HEIGHT_SHARE));
 
   // Measure actual rendered popup height/width so flip & shift collision handling is exact
   useEffect(() => {
@@ -101,85 +101,45 @@ export const OverviewMapPopup: React.FC<OverviewMapPopupProps> = ({
           insets: safeInsets,
         });
 
-  // Determine type chip, color, status badge (proper casing), body, and fixed footer
-  const isStagingAsset =
-    activePopup.type === 'asset' ||
-    stagingAssets.some((a) => a.code === activePopup.id || a.id === activePopup.id);
-
-  let typeChip = 'DEVICE';
+  const { type, id, data } = activePopup;
+  let typeChip = 'Device';
   let typeColor: 'blue' | 'purple' | 'amber' | 'emerald' = 'blue';
   let badge: React.ReactNode = null;
+  let subtitle: string | undefined;
   let body: React.ReactNode = null;
-  let footer: React.ReactNode = undefined;
+  let footer: React.ReactNode;
 
-  if (activePopup.type === 'event') {
-    typeChip = 'EVENT';
+  if (type === 'event') {
+    const priority = String(data.event?.priority || 'Low');
+    const level = priority.charAt(0).toUpperCase() + priority.slice(1).toLowerCase();
+    typeChip = 'Event';
     typeColor = 'purple';
-    const rawPriority = String(activePopup.data.event?.priority || 'Low');
-    const normalizedPriority = rawPriority.charAt(0).toUpperCase() + rawPriority.slice(1).toLowerCase();
-    // Exact casing matching Needs attention list: "Low priority" (not "low priority")
-    badge = (
-      <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold font-sans bg-sky-500/15 text-sky-400 border border-sky-500/30 shrink-0">
-        {normalizedPriority} priority
-      </span>
-    );
-    body = <EventPopupContent entity={activePopup.data} onClose={onClose} />;
-    footer = <EventPopupFooter entity={activePopup.data} onClose={onClose} />;
-  } else if (activePopup.type === 'case') {
-    typeChip = 'CASE';
+    badge = <PriorityBadge priority={level} label={`${level} priority`} showIcon={false} />;
+    subtitle = data.title;
+    body = <EventPopupContent entity={data} onClose={onClose} />;
+  } else if (type === 'device') {
+    const status = data.deviceStatus || 'offline';
+    badge = <span className={cn('size-2 shrink-0 rounded-full', status === 'online' ? 'bg-status-online' : status === 'offline' ? 'bg-status-offline' : 'bg-status-stale')} title={status.charAt(0).toUpperCase() + status.slice(1)} />;
+    body = <DevicePopupContent entity={data} onClose={onClose} />;
+    footer = <DevicePopupFooter entity={data} onClose={onClose} />;
+  } else if (type === 'case') {
+    typeChip = 'Case';
     typeColor = 'purple';
-    const caseStatus = activePopup.data.caseItem?.status || 'In progress';
-    const isOpenStatus = caseStatus === 'Open';
-    badge = (
-      <span
-        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold font-sans border shrink-0 ${
-          isOpenStatus
-            ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-            : 'bg-sky-500/15 text-sky-400 border-sky-500/30'
-        }`}
-      >
-        {caseStatus}
-      </span>
-    );
-    body = <CasePopupContent entity={activePopup.data} onClose={onClose} />;
-    footer = <CasePopupFooter entity={activePopup.data} onClose={onClose} />;
-  } else if (activePopup.type === 'device') {
-    typeChip = 'DEVICE';
-    typeColor = 'emerald';
-    const devStatus = activePopup.data.deviceStatus || 'online';
-    const label = devStatus.charAt(0).toUpperCase() + devStatus.slice(1);
-    // Single connection status badge in header (no duplicate Online tag)
-    badge = (
-      <span
-        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold font-sans border shrink-0 ${
-          devStatus === 'online'
-            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-            : devStatus === 'offline'
-            ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
-            : 'bg-muted text-muted-foreground border-border'
-        }`}
-      >
-        {label}
-      </span>
-    );
-    body = <DevicePopupContent entity={activePopup.data} onClose={onClose} />;
-    footer = <DevicePopupFooter entity={activePopup.data} onClose={onClose} />;
-  } else if (isStagingAsset) {
-    const assetMatch = stagingAssets.find((a) => a.code === activePopup.id || a.id === activePopup.id);
-    const isRt = assetMatch ? assetMatch.type === 'rt' : activePopup.id.startsWith('TPG_F');
-    typeChip = isRt ? 'RT' : 'FDC';
-    typeColor = isRt ? 'purple' : 'blue';
-    badge = null;
-    body = <AssetPopupContent entity={activePopup.data} />;
-    footer = undefined; // No footer button per Section 2.7 & Section 8.5
-  } else if (activePopup.type === 'pole') {
-    typeChip = 'POLE';
-    typeColor = 'blue';
-    body = <PolePopupContent entity={activePopup.data} onClose={onClose} />;
-  } else if (activePopup.type === 'span') {
-    typeChip = 'CABLE';
+    badge = data.caseItem ? <CaseStatusBadge status={data.caseItem.status} /> : null;
+    body = <CasePopupContent entity={data} onClose={onClose} />;
+    footer = <CasePopupFooter entity={data} onClose={onClose} />;
+  } else if (data.data?.category) {
+    // A record of the network: the chip is its class, the title its code.
+    typeChip = String(data.data.group);
+    typeColor = type === 'span' ? 'amber' : 'blue';
+    body = <NetworkPopupContent entity={data} />;
+  } else if (type === 'span') {
+    typeChip = 'Cable';
     typeColor = 'amber';
-    body = <CableSpanPopupContent entity={activePopup.data} onClose={onClose} />;
+    body = <CableSpanPopupContent entity={data} onClose={onClose} />;
+  } else {
+    typeChip = 'Pole';
+    body = <PolePopupContent entity={data} onClose={onClose} />;
   }
 
   return (
@@ -189,7 +149,8 @@ export const OverviewMapPopup: React.FC<OverviewMapPopupProps> = ({
       tailOffset={placement.tailOffset}
       typeChip={typeChip}
       typeColor={typeColor}
-      id={activePopup.id}
+      id={String(data.data?.code ?? id)}
+      subtitle={subtitle}
       badge={badge}
       unlocated={activePopup.unlocated}
       maxHeight={maxPopupHeight}

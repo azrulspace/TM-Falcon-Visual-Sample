@@ -234,7 +234,7 @@ export const DeletePoleDialog: React.FC<DeletePoleDialogProps> = ({
                 setErrorMsg(undefined);
               }}
               placeholder="e.g. Duplicate test record or physical pole decommissioned"
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-destructive/40 disabled:opacity-50 resize-none"
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-destructive/40 disabled:opacity-50 resize-none"
             />
             <p className="mt-1 text-[11px] text-muted-foreground">
               {capabilities.restore

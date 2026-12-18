@@ -7,7 +7,7 @@ import {
   FileDown,
   ArrowLeft,
   Code2,
-  Video,
+  Cctv,
   Check,
   AlertCircle,
   Clock,
@@ -38,7 +38,7 @@ import type { EventDetailViewModel } from '@/types/eventDetail';
 import { effectivePriority } from '@/data/eventSelectors';
 import { RiskBadgeWithAi } from '@/components/common/RiskBadgeWithAi';
 import { ThreatChip } from '@/features/threats/ThreatChip';
-import { threatById } from '@/features/threats/rules';
+import { Breadcrumbs } from '@/features/assets/RegisterShell';
 
 export interface EventDetailHeaderProps {
   event: FalconEvent | EventDetailViewModel;
@@ -181,30 +181,20 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
 
   return (
     <div className="flex flex-col gap-3 pb-3 border-b border-border select-none">
-      {/* 1. Breadcrumb with Back Arrow */}
-      <div className="flex items-center text-xs text-muted-foreground font-sans">
+      {/* 1. Breadcrumb on the left, the way back on the right */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
+        <Breadcrumbs root={false} items={[{ label: 'Event inbox', to: '/events' }, { label: formatId(event.id) }]} />
         <button
           type="button"
           onClick={handleBack}
           className={cn(
-            'hover:text-primary transition-colors flex items-center gap-1.5 font-medium cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-            isTablet ? 'min-h-[44px]' : 'min-h-[32px]'
+            'flex cursor-pointer items-center gap-1.5 rounded-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+            isTablet ? 'min-h-11' : 'min-h-8'
           )}
-          title={isFromOverview ? 'Return to Overview map' : 'Return to Event inbox'}
         >
-          <ArrowLeft className={isTablet ? 'size-4 stroke-[1.5]' : 'size-3.5 stroke-[1.5]'} />
-          <span>{isFromOverview ? 'Overview' : riskEvent?.threatId ? threatById(riskEvent.threatId).name : 'Event inbox'}</span>
+          <ArrowLeft className={isTablet ? 'size-4' : 'size-3.5'} strokeWidth={1.5} />
+          <span>{isFromOverview ? 'Back to Overview' : 'Back to Event inbox'}</span>
         </button>
-        {!isFromOverview && riskEvent?.threatId && (
-          <>
-            <span className="mx-2 text-border">/</span>
-            <span>Events</span>
-          </>
-        )}
-        <span className="mx-2 text-border">/</span>
-        <span className="font-mono text-foreground font-semibold">
-          {formatId(event.id)}
-        </span>
       </div>
 
       {/* 2. Main Title Row & Staging Actions */}
@@ -308,7 +298,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
                     )}
                     aria-description={!isDeviceOnline ? offlineReason : undefined}
                   >
-                    <Video className="size-4 stroke-[1.5]" />
+                    <Cctv className="size-4 stroke-[1.5]" />
                     <span>Watch live</span>
                   </Button>
                 </span>

@@ -228,7 +228,7 @@ export const EditPoleDialog: React.FC<EditPoleDialogProps> = ({
                 setConfirmDiscard(false);
               }}
               placeholder={pole.identifier}
-              className="w-full h-9 rounded-md border border-border bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+              className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
             />
           </div>
 
@@ -243,7 +243,7 @@ export const EditPoleDialog: React.FC<EditPoleDialogProps> = ({
                 setLifecycle(e.target.value as Exclude<PoleLifecycle, 'Deleted'>);
                 setConfirmDiscard(false);
               }}
-              className="w-full h-9 rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+              className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
             >
               {EDIT_LIFECYCLE_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
@@ -267,7 +267,7 @@ export const EditPoleDialog: React.FC<EditPoleDialogProps> = ({
               setConfirmDiscard(false);
             }}
             placeholder="None recorded"
-            className="w-full h-9 rounded-md border border-border bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+            className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
           />
         </div>
 
@@ -284,7 +284,7 @@ export const EditPoleDialog: React.FC<EditPoleDialogProps> = ({
               setConfirmDiscard(false);
             }}
             placeholder="Optional inspection or maintenance note"
-            className="w-full rounded-md border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
           />
         </div>
 

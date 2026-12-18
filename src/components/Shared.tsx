@@ -52,7 +52,7 @@ export const StatCard = ({ overline, number, helper, accent, onShowMap, icon: Ic
   const color = accentMap[accent] || 'transparent';
   return (
     <div 
-      className="app_card relative flex flex-col gap-1 !p-4 !pl-6 h-[112px] border-primary shadow-none cursor-pointer hover:bg-row-hover transition-colors" 
+      className="app_card relative flex flex-col gap-1 !p-4 !pl-6 h-[112px] border-primary shadow-none cursor-pointer hover:bg-muted transition-colors" 
       onClick={onShowMap} 
       role="button" 
       tabIndex={0}

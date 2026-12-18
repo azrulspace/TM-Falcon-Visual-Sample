@@ -393,7 +393,7 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
             onChange={(e) => setRawInput(e.target.value)}
             placeholder="Search features"
             aria-label="Search features"
-            className="w-full h-8 pl-8 pr-7 text-xs rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-sans"
+            className="w-full h-8 pl-8 pr-7 text-xs rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-sans"
           />
           {rawInput && (
             <button

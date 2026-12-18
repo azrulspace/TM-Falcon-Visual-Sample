@@ -1,28 +1,45 @@
-/** Rule values and messages of the roller records. Each value is a prototype assumption to confirm. */
+import type { ObservationStatus } from './types.ts';
+
+/** Rule values and messages of the roller records, as staging words them. */
 export const DETERRENT_CFG = {
   storageKey: 'falcon.deterrent.v1',
-  schemaVersion: 2,
-  noteMaxLength: 300,
+  schemaVersion: 3,
+  textMaxLength: 1000,
+  imageMaxBytes: 10 * 1024 * 1024,
+  videoMaxBytes: 100 * 1024 * 1024,
   simulatedLatencyMs: 250,
-  conditions: ['Good', 'Needs maintenance'] as const,
+  /** Other protection inside this distance shows on the place card. */
+  nearbyMetres: 50,
+  conditions: ['Good', 'Broken', 'Under repair'] as const,
 } as const;
 
-export const CROSSING_LABELS = { successful: 'Successful crossing', unsuccessful: 'Unsuccessful crossing' } as const;
+/** Reason of the inspection that is written when an installation is recorded. */
+export const INSTALLED_REASON = 'Installed in good condition';
+
+export const OBSERVATION_LABELS: Record<ObservationStatus, string> = {
+  under_observation: 'Under observation',
+  successful: 'Successful',
+  unsuccessful: 'Unsuccessful',
+};
 
 export const DETERRENT_MESSAGES = {
-  forbidden: 'You do not have permission to record roller observations.',
+  forbidden: 'You do not have permission for roller inspections and observations.',
   notAvailable: 'Not available yet: roller records need their service.',
   rollerRequired: 'Choose the roller.',
+  reasonRequired: 'Write why it needs an inspection.',
+  textTooLong: `Use up to ${DETERRENT_CFG.textMaxLength} characters.`,
+  openInspection: 'This roller already has an open inspection request.',
+  wrongStatus: 'This inspection is not at that step any more.',
+  noteRequired: 'Write the reason for this decision.',
+  conditionRequired: 'Choose the condition.',
+  findingsRequired: 'Write what the inspection found.',
   dateRequired: 'Choose the date.',
   dateInFuture: 'The date cannot be in the future.',
-  animalsRequired: 'Enter how many animals tried to cross.',
-  remarkRequired: 'Write the remark: why the roller is good or needs maintenance.',
-  noteTooLong: `A note can have up to ${DETERRENT_CFG.noteMaxLength} characters.`,
+  animalsRequired: 'Enter how many animals you saw, 0 or more.',
+  eventRequired: 'Choose the event you saw.',
+  statusRequired: 'Choose whether the protection works.',
+  observedRequired: 'Write what you saw.',
+  imageInvalid: 'Choose a JPEG or PNG image, up to 10 MB.',
+  videoInvalid: 'Choose an MP4 or MOV video, up to 100 MB.',
+  rollerNotFound: 'This roller is not in the asset register.',
 } as const;
-
-/** Design documents the team expects. None is uploaded yet, so each one says so. */
-export const DESIGN_REFERENCES = [
-  { id: 'drawing', title: 'Roller design drawing', description: 'Dimensions, material and the cable sizes the roller fits.' },
-  { id: 'model', title: '3D design model', description: 'The 3D design file of the roller.' },
-  { id: 'guide', title: 'Installation guide', description: 'How the field team fits the roller on a span.' },
-] as const;

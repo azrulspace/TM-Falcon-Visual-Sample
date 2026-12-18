@@ -6,7 +6,7 @@ import { ASSET_MESSAGES } from '@/features/assets/config';
 import { cableLine } from '@/features/assets/geometry';
 import { assetsApi, useAssetPermissions, useCable, useCategories, useFeatureStates, useSiteLabel } from '@/features/assets/hooks';
 import { LineMap } from '@/features/assets/LineMap';
-import { readCategoryColour } from '@/features/assets/palette';
+import { readImageryCategoryColour } from '@/features/assets/palette';
 import { DetailCard, NotSet, RecordPage } from '@/features/assets/RecordPage';
 import type { Cable } from '@/features/assets/types';
 import { useSites } from '@/features/sites/hooks';
@@ -19,7 +19,7 @@ function CableDetails({ cable }: { cable: Cable }) {
   const { getSite } = useSites();
   const home = getSite(cable.homeSiteId) ?? getSite(cable.siteId);
   const lines = useMemo(
-    () => (home ? [{ id: cable.id, points: cableLine(cable, home), colour: readCategoryColour(category?.colour), width: 4 }] : []),
+    () => (home ? [{ id: cable.id, points: cableLine(cable, home), colour: readImageryCategoryColour(category?.colour), width: 4 }] : []),
     [cable, home, category?.colour],
   );
   return (
@@ -33,6 +33,7 @@ function CableDetails({ cable }: { cable: Cable }) {
           { label: 'Class', value: cable.className ?? <NotSet /> },
           { label: 'Site', value: site(cable.siteId) },
           { label: 'Feature state', value: cable.featureStateCode ? label(cable.featureStateCode) : <NotSet /> },
+          { label: 'Threat', value: <NotSet /> },
           { label: 'Source id', value: <span className="font-mono">{cable.sourceId}</span> },
           { label: 'Note', value: cable.note || <NotSet /> },
           { label: 'Updated', value: formatEventDate(cable.updatedAt) },

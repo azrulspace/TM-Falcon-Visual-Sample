@@ -9,8 +9,8 @@ test('threat checks T1 to T15', async () => {
 });
 
 test('threat of a device, an activity and a fixed tag', () => {
-  assert.equal(threatOfDevice('DEV-001'), 'theft');
-  assert.equal(threatOfDevice('DEV-002'), 'animal');
+  assert.equal(threatOfDevice('DEV-001'), 'animal');
+  assert.equal(threatOfDevice('DEV-002'), 'theft');
   assert.equal(threatOfActivity('Monkey on the power cable'), 'animal');
   assert.equal(threatOfActivity('Excavator digging near the cable route'), 'construction');
   assert.equal(threatOfTag('tag_monkey'), 'animal');

@@ -86,7 +86,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
   const [filters, setFilters] = useState<InboxFilters>(() => readFilters(searchParams));
 
   // View mode: table or gallery (?view=gallery)
-  const [viewMode, setViewMode] = useState<'table' | 'gallery'>(() => (searchParams.get('view') === 'gallery' ? 'gallery' : 'table'));
+  const [viewMode, setViewMode] = useState<'table' | 'gallery'>(() => (!threatId && searchParams.get('view') === 'gallery' ? 'gallery' : 'table'));
 
   // 2. Sorting: captured time, newest first, by default.
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' }>(() => {
@@ -107,9 +107,10 @@ export function EventInbox({ threatId }: EventInboxProps) {
     const p = parseInt(searchParams.get('page') || '1', 10);
     return isNaN(p) || p < 1 ? 1 : p;
   });
+  const defaultRows = threatId ? 25 : 50;
   const [rowsPerPage, setRowsPerPage] = useState<number>(() => {
-    const l = parseInt(searchParams.get('limit') || '50', 10);
-    return isNaN(l) || l < 1 ? 50 : l;
+    const l = parseInt(searchParams.get('limit') ?? '', 10);
+    return isNaN(l) || l < 1 ? defaultRows : l;
   });
 
   useEffect(() => {
@@ -137,10 +138,10 @@ export function EventInbox({ threatId }: EventInboxProps) {
       put('view', viewMode === 'gallery' ? 'gallery' : undefined);
       put('sort', sortConfig.key !== 'captured' || sortConfig.direction !== 'desc' ? `${sortConfig.key}:${sortConfig.direction}` : undefined);
       put('page', currentPage > 1 ? String(currentPage) : undefined);
-      put('limit', rowsPerPage !== 50 ? String(rowsPerPage) : undefined);
+      put('limit', rowsPerPage !== defaultRows ? String(rowsPerPage) : undefined);
       return next;
     }, { replace: true });
-  }, [filters, viewMode, sortConfig, currentPage, rowsPerPage, setSearchParams]);
+  }, [filters, viewMode, sortConfig, currentPage, rowsPerPage, defaultRows, setSearchParams]);
 
   // Back and forward, or links from other pages, update the filters.
   useEffect(() => {
@@ -440,7 +441,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
           filteredCount={filteredEvents.length}
           tagFilterIds={urlTags.valid}
           siteId={siteParam.site?.id}
-          hideCase={Boolean(threatId)}
+          scoped={Boolean(threatId)}
         />
         </div>
 
@@ -490,7 +491,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
               </Button>
             </div>
           ) : viewMode === 'table' ? (
-            <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+            <div>
               <EventTableView
                 showThreat={!threatId}
                 columns={threatId ? THREAT_COLUMNS : undefined}

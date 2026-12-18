@@ -96,7 +96,7 @@ function AcknowledgeForm({ event, onClose }: { event: Pick<FalconEvent, 'id' | '
           maxLength={EVENT_RISK_CFG.reasonMaxLength + 50}
           aria-invalid={submitted && Boolean(validation)}
           aria-describedby={`${fieldId}-error`}
-          className={cn('w-full rounded-md border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40', submitted && validation ? 'border-destructive' : 'border-border')}
+          className={cn('w-full rounded-md border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40', submitted && validation ? 'border-destructive' : 'border-input')}
         />
         <p id={`${fieldId}-error`} role={submitted && validation ? 'alert' : undefined} className="min-h-4 text-destructive">
           {submitted && validation}

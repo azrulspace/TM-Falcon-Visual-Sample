@@ -40,7 +40,7 @@ export const DetectionSpecificationCard: React.FC<DetectionSpecificationCardProp
         <div className="flex items-center gap-2">
           <ShieldAlert className="size-4 text-primary shrink-0 stroke-[1.5]" />
           <h2 id="detection-card-heading" className="text-sm font-semibold text-foreground">
-            Detection
+            Detection specification
           </h2>
         </div>
       </div>

@@ -54,7 +54,7 @@ test('Contract Fixture: CAS-0007 and EVT-0547 agreement (Section 9)', () => {
   assert.ok(evt0257, 'EVT-0547 must exist in event registry');
   assert.equal(evt0257.state, 'In case', 'Event state must be "In case" agreeing with CAS-0007');
   assert.equal(evt0257.caseId, 'CAS-0007', 'Event caseId must point to CAS-0007');
-  assert.equal(evt0257.threatId, 'animal', 'The monkey event sits on an Animal and rodent camera');
+  assert.equal(evt0257.threatId, 'theft', 'A person on the cable sits on a Theft and vandalism camera');
   assert.equal(case0007.threatId, evt0257.threatId, 'The case inherits the threat of its source event');
 
   // Verify camera RTC 1-hour drift finding is documented

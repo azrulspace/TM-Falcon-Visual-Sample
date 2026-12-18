@@ -111,7 +111,7 @@ const ROWS: Array<{ id: string; title: string; run: (w: World) => Promise<string
       const cables = features.filter((item) => item.kind === 'cable');
       expect(assets.length === snapshot.assets.length && cables.length === snapshot.cables.length, 'record numbers differ');
       expect([...assets, ...cables].every((item) => 'detailRoute' in item && item.detailRoute), 'a feature has no detail link');
-      expect(features.filter((item) => item.kind === 'asset' && item.assetType === 'ROL').length === 2, 'rollers differ');
+      expect(features.filter((item) => item.kind === 'asset' && item.assetType === 'ROL').length === 5, 'rollers differ');
       return 'Every record is on the map with its detail link.';
     },
   },

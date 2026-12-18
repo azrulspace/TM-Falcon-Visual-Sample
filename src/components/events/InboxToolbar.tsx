@@ -59,8 +59,8 @@ export interface InboxToolbarProps {
   tagFilterIds?: string[];
   /** The site id from the URL when that site still exists. */
   siteId?: string;
-  /** Threat pages have no cases, so they hide the Case filter. */
-  hideCase?: boolean;
+  /** Inside a threat page: Risk, Acknowledgement, Time and Source only, always as a table. */
+  scoped?: boolean;
 }
 
 interface ChipProps<T extends string> {
@@ -118,7 +118,7 @@ function FilterChip<T extends string>({ label, anyLabel, value, options, onChang
 }
 
 /** Event inbox toolbar (staging): search with the "/" shortcut, then Risk, Case, Acknowledgement and Time. */
-export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters, filteredCount, viewMode, setViewMode, tagFilterIds = [], siteId, hideCase = false }) => {
+export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters, filteredCount, viewMode, setViewMode, tagFilterIds = [], siteId, scoped = false }) => {
   const location = useLocation();
   const openRequest = (location.state as { openTagFilter?: boolean } | null)?.openTagFilter ? location.key : null;
   // Kept in state: the page rewrites the URL after mounting, which clears the navigation state.
@@ -178,7 +178,7 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
   const searchHeight = isTablet ? 'h-11' : 'h-9';
 
   return (
-    <div className="flex flex-col">
+    <div className={cn('flex flex-col', scoped && !hasInboxFilters(filters) && 'mb-3')}>
       {/* Row 1: filters on the left, search and view toggle on the right */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -187,12 +187,12 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
             <span>Filter:</span>
           </span>
           <FilterChip label="Risk" anyLabel="Any" value={filters.risk} options={RISK_OPTIONS} onChange={(v) => set('risk', v)} />
-          {!hideCase && <FilterChip label="Case" anyLabel="Any" value={filters.caseFilter} options={CASE_OPTIONS} onChange={(v) => set('caseFilter', v)} />}
-          <FilterChip label="Acknowledgement" anyLabel="Any" value={filters.ack} options={ACK_OPTIONS} onChange={(v) => set('ack', v)} />
+          {!scoped && <FilterChip label="Case" anyLabel="Any" value={filters.caseFilter} options={CASE_OPTIONS} onChange={(v) => set('caseFilter', v)} />}
+          <FilterChip label="Acknowledgement" anyLabel="Any acknowledgement" value={filters.ack} options={ACK_OPTIONS} onChange={(v) => set('ack', v)} />
           <FilterChip label="Time" anyLabel="Any time" value={filters.timeRange} options={TIME_OPTIONS} onChange={(v) => set('timeRange', v)} />
           <FilterChip label="Source" anyLabel="Any" value={filters.origin} options={ORIGIN_OPTIONS} onChange={(v) => set('origin', v)} />
-          <SiteFilterPill value={siteId} onChange={(id) => set('siteId', id)} />
-          {tagsPreview && (
+          {!scoped && <SiteFilterPill value={siteId} onChange={(id) => set('siteId', id)} />}
+          {tagsPreview && !scoped && (
             <TagFilter
               key={tagFilterKey ?? 'tag-filter'}
               defaultOpen={tagFilterKey !== null}
@@ -217,7 +217,7 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
               onChange={(e) => setLocalSearch(e.target.value)}
               placeholder="Search by ID, type or device"
               className={cn(
-                'w-full pl-8 pr-8 text-xs bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-xs',
+                'w-full pl-8 pr-8 text-xs bg-card border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-xs',
                 searchHeight,
                 isTablet && 'text-sm',
               )}
@@ -239,7 +239,7 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
               <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border bg-muted px-1.5 font-mono text-xs text-muted-foreground pointer-events-none">/</kbd>
             )}
           </div>
-          <div role="group" aria-label="View" className={cn('flex shrink-0 items-center gap-0.5 rounded-lg border border-border bg-muted p-0.5', searchHeight === 'h-11' ? 'h-12' : 'h-9')}>
+          {!scoped && <div role="group" aria-label="View" className={cn('flex shrink-0 items-center gap-0.5 rounded-lg border border-border bg-muted p-0.5', searchHeight === 'h-11' ? 'h-12' : 'h-9')}>
             {([
               { mode: 'table' as const, label: 'Table view', Icon: TableIcon },
               { mode: 'gallery' as const, label: 'Gallery view', Icon: LayoutGrid },
@@ -253,18 +253,18 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
                 className={cn(
                   'flex items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
                   isTablet ? 'size-11' : 'size-7',
-                  viewMode === mode ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+                  viewMode === mode ? 'bg-segment-active text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 <Icon className="size-4" />
               </button>
             ))}
-          </div>
+          </div>}
         </div>
       </div>
 
       {/* Row 2: count and Clear filters */}
-      <div className="mb-2 mt-3 flex h-6 items-center gap-3 text-xs text-muted-foreground">
+      <div className={cn('mb-2 mt-3 flex h-6 items-center gap-3 text-xs text-muted-foreground', scoped && !hasInboxFilters(filters) && 'sr-only')}>
         <span className="tabular-nums" aria-live="polite">
           {filteredCount} {filteredCount === 1 ? 'event' : 'events'}
         </span>
