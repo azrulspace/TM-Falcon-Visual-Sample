@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CalendarClock, ChevronRight, Clock3, Flame, Gauge, Lightbulb, ListOrdered, MapPinned, Repeat2, Sparkles, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react';
-import { BentoCard, BentoHeading, Details, InfoTip, SourceNote, StatTile } from '@/components/common/Bento';
+import { BENTO_HEAD, BENTO_PANEL, BENTO_SHELL, BentoCard, BentoHeading, Details, InfoTip, SourceNote, StatTile } from '@/components/common/Bento';
 import { TablePagination } from '@/components/common/TableParts';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useUiMode } from '@/hooks/useUiMode';
@@ -146,7 +146,7 @@ function Places({ summary, onFilter }: { summary: TicketSummary; onFilter: (filt
         )
       }
     >
-      <nav aria-label="Place trail" className="flex flex-wrap items-center gap-1.5 border-b border-border px-5 py-2.5 text-xs">
+      <nav aria-label="Place trail" className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2.5 text-xs">
         {trail.map((step, index) => (
           <span key={step.label} className="flex items-center gap-1.5">
             {index > 0 && <ChevronRight aria-hidden="true" className="size-3 text-muted-foreground" />}
@@ -468,15 +468,15 @@ export function HistoryPage() {
         })}
       </div>
 
-      <section aria-label="Read with care" className="flex flex-col gap-1 rounded-xl border border-status-warning-border bg-status-warning-tint p-1">
-        <div className="flex items-center gap-2 px-3 pb-2 pt-2.5">
+      <section aria-label="Read with care" className={cn(BENTO_SHELL, 'border-status-warning-border bg-status-warning-tint')}>
+        <div className={cn(BENTO_HEAD, 'items-center justify-start gap-2')}>
           <TriangleAlert aria-hidden="true" className="size-4 shrink-0 text-status-warning" strokeWidth={1.75} />
           <h2 className="text-sm font-semibold text-foreground">Read with care</h2>
           <InfoTip label="read with care">
             <p>What the ticket data can and cannot say. Keep these in mind before you act on any figure above.</p>
           </InfoTip>
         </div>
-        <dl className="divide-y divide-border rounded-lg bg-card text-xs">
+        <dl className={cn(BENTO_PANEL, 'divide-y divide-border text-xs')}>
           {READ_WITH_CARE.map((line, index) => (
             <div key={line} className="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
               <dt className="font-semibold text-foreground">{CARE_LABELS[index] ?? 'Note'}</dt>

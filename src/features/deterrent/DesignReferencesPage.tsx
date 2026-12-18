@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { ChevronRight, FileText } from 'lucide-react';
+import { BENTO_HEAD, BENTO_PANEL, BENTO_SHELL } from '@/components/common/Bento';
+import { cn } from '@/lib/utils';
 import { threatPath } from '@/features/threats/rules';
 import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
 import { InstallationGuide } from './design/InstallationGuide';
@@ -61,15 +63,15 @@ function DesignIndex({ description }: { description: string }) {
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {DESIGNS.map((item) => (
           <li key={item.id}>
-            <Link to={`${HOME}/${item.id}`} className="group flex h-full flex-col rounded-xl border border-border bg-background p-1 shadow-xs transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
-              <span className="flex items-start justify-between gap-3 px-3 pb-3 pt-2.5">
+            <Link to={`${HOME}/${item.id}`} className={cn(BENTO_SHELL, 'group h-full transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary')}>
+              <span className={BENTO_HEAD}>
                 <span className="flex min-w-0 flex-col">
                   <span className="text-sm font-semibold text-foreground">{item.title}</span>
                   <span className="text-xs text-muted-foreground">{item.text}</span>
                 </span>
                 <ChevronRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
               </span>
-              <span className="flex min-h-48 flex-1 items-center justify-center overflow-hidden rounded-lg border border-border bg-card shadow-xs">{picture[item.id]}</span>
+              <span className={cn(BENTO_PANEL, 'min-h-48 items-center justify-center overflow-hidden')}>{picture[item.id]}</span>
             </Link>
           </li>
         ))}

@@ -60,22 +60,25 @@ export function SourceNote({ children, className }: { children: string; classNam
   );
 }
 
-/** Solid icon tiles of the card headers, one per meaning. */
+/**
+ * Icon tiles of the card headers. Quiet on purpose: blue stays for data marks and the one primary action,
+ * so a header tile is a card tile with a border, and a status tone uses the status pill formula.
+ */
 const TILE_TONES = {
-  brand: 'bg-primary text-primary-foreground',
-  info: 'bg-status-info text-primary-foreground',
-  online: 'bg-status-online text-primary-foreground',
-  critical: 'bg-destructive text-primary-foreground',
-  warning: 'bg-status-warning-tint text-status-warning',
-  neutral: 'bg-muted text-muted-foreground',
+  brand: 'border-border bg-card text-foreground',
+  neutral: 'border-border bg-card text-muted-foreground',
+  info: 'border-status-info-border bg-status-info-tint text-status-info',
+  online: 'border-status-online-border bg-status-online-tint text-status-online',
+  critical: 'border-status-offline-border bg-status-offline-tint text-destructive',
+  warning: 'border-status-warning-border bg-status-warning-tint text-status-warning',
 } as const;
 export type TileTone = keyof typeof TILE_TONES;
 
-/** The header icon: a solid rounded tile, so each card is easy to find while scanning. */
+/** The header icon: a small bordered tile, so each card is easy to find while scanning. */
 export function IconTile({ icon: Icon, tone = 'brand', className }: { icon: LucideIcon; tone?: TileTone; className?: string }) {
   return (
-    <span aria-hidden="true" className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', TILE_TONES[tone], className)}>
-      <Icon className="size-4" strokeWidth={2} />
+    <span aria-hidden="true" className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg border', TILE_TONES[tone], className)}>
+      <Icon className="size-4" strokeWidth={1.75} />
     </span>
   );
 }
@@ -103,6 +106,18 @@ export interface BentoCardProps {
 }
 
 /**
+ * The bento frame, shared by every tray on the threat and Predictive pages so they cannot drift apart.
+ * Layers: page `bg-background`, tray `bg-muted` (never the page colour, or the tray turns into a stray outline),
+ * panel `bg-card`, tiles inside the panel `bg-muted`.
+ * The 6 px tray inset with a 6 px panel radius keeps the corners concentric with the 12 px tray (6 + 6 = 12).
+ * Header and footer use `px-4`, so their text lines up with the panel content (inset + border + `p-4`).
+ */
+export const BENTO_SHELL = 'flex min-w-0 flex-col rounded-xl border border-border bg-muted p-1.5 shadow-xs';
+export const BENTO_HEAD = 'flex items-start justify-between gap-3 px-4 pb-3 pt-2';
+export const BENTO_PANEL = 'flex min-h-0 min-w-0 flex-1 flex-col rounded-md border border-border bg-card shadow-xs';
+export const BENTO_FOOT = 'flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 pb-1 pt-2.5';
+
+/**
  * The bento card: a shell that holds the header (icon tile, title, info, action) and the source
  * line, around a raised panel with the content. Shell radius 12 = panel radius 8 + the 4 px inset.
  */
@@ -110,8 +125,8 @@ export function BentoCard({ title, label, icon, tone = 'brand', description, inf
   const Heading = headingLevel;
   const name = label ?? (typeof title === 'string' ? title : 'this card');
   return (
-    <section aria-label={name} className={cn('flex min-w-0 flex-col rounded-xl border border-border bg-background p-1 shadow-xs', className)}>
-      <div className="flex items-start justify-between gap-3 px-3 pb-3 pt-2.5">
+    <section aria-label={name} className={cn(BENTO_SHELL, className)}>
+      <div className={BENTO_HEAD}>
         <div className="flex min-w-0 items-center gap-3">
           {icon && <IconTile icon={icon} tone={tone} />}
           <div className="flex min-w-0 flex-col">
@@ -124,9 +139,9 @@ export function BentoCard({ title, label, icon, tone = 'brand', description, inf
         </div>
         {action && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{action}</div>}
       </div>
-      <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col rounded-lg border border-border bg-card shadow-xs', flush ? 'overflow-hidden' : 'gap-4 p-4', bodyClassName)}>{children}</div>
+      <div className={cn(BENTO_PANEL, flush ? 'overflow-hidden' : 'gap-4 p-4', bodyClassName)}>{children}</div>
       {(source || footer) && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 pb-1.5 pt-2">
+        <div className={BENTO_FOOT}>
           {source && <SourceNote>{source}</SourceNote>}
           {footer}
         </div>

@@ -34,7 +34,7 @@ const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 function ShortLine({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
     <li className="flex items-start gap-3 rounded-lg bg-muted p-3">
-      <IconTile icon={Icon} tone="neutral" className="bg-card" />
+      <IconTile icon={Icon} tone="neutral" />
       <p className="pt-1">{children}</p>
     </li>
   );

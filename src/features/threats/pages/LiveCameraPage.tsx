@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Camera, ChevronRight, Video } from "lucide-react";
-import { IconTile } from "@/components/common/Bento";
+import { BENTO_HEAD, BENTO_PANEL, BENTO_SHELL, IconTile } from "@/components/common/Bento";
 import { RelativeTime } from "@/components/common/RelativeTime";
 import { DeviceConnectivityBadge } from "@/components/assets/devices/DeviceStateBadge";
 import { buttonVariants } from "@/components/ui/button";
@@ -95,9 +95,9 @@ export function LiveCameraPage({
           return (
             <li
               key={camera.identifier}
-              className="flex min-w-0 flex-col rounded-xl border border-border bg-background p-1 shadow-xs"
+              className={BENTO_SHELL}
             >
-              <div className="flex items-start justify-between gap-3 px-3 pb-3 pt-2.5">
+              <div className={BENTO_HEAD}>
                 <div className="flex min-w-0 items-center gap-3">
                   <IconTile
                     icon={Camera}
@@ -117,7 +117,7 @@ export function LiveCameraPage({
                   size="sm"
                 />
               </div>
-              <div className="flex flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-xs">
+              <div className={cn(BENTO_PANEL, "overflow-hidden")}>
                 <div className="relative aspect-video overflow-hidden bg-muted">
                   {event?.snapshots[0] ? (
                     <img
