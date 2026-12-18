@@ -1,11 +1,13 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ArrowRight, Check, History, ListOrdered, MapPinned, Receipt, X } from 'lucide-react';
+import { BentoCard, BentoHeading, Details, InfoTip, MetricStrip, SourceNote } from '@/components/common/Bento';
+import { Button, buttonVariants } from '@/components/ui/button';
 import type { FalconEvent } from '@/data/events';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
-import { SourceLine } from '../history/charts';
+import { threatPath } from '../rules';
+import { ThreatPageBar } from '../ThreatPageBar';
 import { FAULT_SUMMARY, TICKET_CABINETS, TICKET_FEEDERS, type FaultRow } from './faultTickets';
 import { boundsOf, hotspotShapes, zoneKey, type Bounds } from './geometry';
 import { HotspotsMap } from './HotspotsMap';
@@ -32,7 +34,7 @@ function ZoneItem({ rank, tone, label, mono, total, lines, active, onSelect }: {
       type="button"
       aria-pressed={active}
       onClick={onSelect}
-      className={cn('relative flex w-full gap-3 px-4 py-2.5 text-left text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', active && 'bg-muted')}
+      className={cn('relative flex w-full gap-3 px-4 py-3 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', active && 'bg-muted')}
     >
       {active && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-primary" />}
       <span className="w-4 shrink-0 tabular-nums text-muted-foreground">{rank}</span>
@@ -97,70 +99,113 @@ export function HotspotsPage({ events }: { events: readonly FalconEvent[] }) {
   const chosenTicket: FaultRow | null = (selected && ticketRows(selected.level)?.find((row) => row.id === selected.id)) ?? null;
   const cabinet = chosen?.cabinet ?? (selected?.level === 'ticketCabinets' ? selected.id : null);
 
+  const button = cn('gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs');
+  const countOf = (level: HotspotLevel) => (eventRows(level) ?? ticketRows(level) ?? []).length;
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 text-xs text-muted-foreground">
+      <ThreatPageBar
+        description="Places where animal events and fault tickets repeat. Turn levels on to draw them on the map; choose a zone to zoom to it."
+        meta={`${events.length} events, ${TICKET_CABINETS.rows.length} ticket cabinets.`}
+        actions={
+          <>
+            <Link to={threatPath('animal', 'analysis', 'history')} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), button)}>
+              <History className="size-3.5" />
+              National history
+            </Link>
+            <Link to={threatPath('animal', 'analysis', 'events')} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), button)}>
+              <ListOrdered className="size-3.5" />
+              Open events
+            </Link>
+          </>
+        }
+      />
+
+      <MetricStrip
+        title="What the map can place"
+        description="How many events and tickets have a zone to count under."
+        icon={MapPinned}
+        items={[
+          { key: 'areas', label: 'Events placed in an area', value: `${tables.areas.assigned} of ${tables.areas.assigned + tables.areas.unassigned.events}`, caption: count(tables.areas.rows.length, 'cabinet area'), info: <p>Each event counts under the cabinet of its nearest NEPS distribution point. Events past 150 m from any point, corrected to no cabinet, or under a cabinet with no area yet are left unassigned.</p> },
+          { key: 'streets', label: 'Street zones', value: '1,904', caption: `${count(tables.streets.unassigned.events, 'event')} near no named street`, info: <p>Each event counts under the nearest named street within 40 m. Main roads and streets over 4 km come in 500 m stretches. Streets © OpenStreetMap contributors.</p> },
+          { key: 'cables', label: 'Events on distribution cables', value: String(events.length), caption: '0 on drop fibres, 0 on a feeder', info: <p>Drop fibre means no NEPS cable within 15 m of the event.</p> },
+          { key: 'tickets', label: 'Fault tickets at the site', value: '28', caption: '15.1 a year, matched to NEPS cabinets', tone: 'warning', info: <p>Tickets from NTT FIBER 2025 and 2026, matched to cabinets and feeders by the FALCON PoC analysis (run 12 Dec 2026).</p> },
+        ]}
+      />
+
+      <Details title="How the zones are built">
         <p>
-          Each event counts under the cabinet of its nearest NEPS distribution point. A cabinet area is the ground nearest to the points of that cabinet. Street boxes show the same events by the distribution point each one joined. Street zones count
-          each event under the nearest named street within 40 m, from one end of the street to the other.{' '}
-          <span className="text-foreground">
-            {tables.areas.assigned} events in {tables.areas.rows.length} areas; {tables.areas.unassigned.events} in none: past 150 m from any distribution point, corrected to no cabinet, or under a cabinet with no area yet.
-          </span>
+          A cabinet area is the ground nearest to the points of that cabinet. Street boxes show the same events by the distribution point each one joined. Street zones count each event under the nearest named street within 40 m, from one end of the
+          street to the other.
         </p>
         <p>Cabinet areas built Dec 14, 2026, 11:25 AM, from the NEPS points then; each NEPS import rebuilds them. NEPS points that TM&apos;s file puts in two places place no events until TM corrects them.</p>
-        <p>
-          1904 street zones built Dec 14, 2026, 11:27 AM; {tables.streets.unassigned.events} of the events are near no named street. Main roads and streets over 4 km come in 500 m stretches. Streets © OpenStreetMap contributors.
-        </p>
-        <p>By fibre: {events.length} on distribution cables, 0 likely on drop fibres (no NEPS cable within 15 m), 0 on a feeder.</p>
-      </div>
+        <p>1904 street zones built Dec 14, 2026, 11:27 AM. Main roads and streets over 4 km come in 500 m stretches.</p>
+      </Details>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {LEVELS.map((level) => (
-          <Button
-            key={level.id}
-            variant={levels.has(level.id) ? 'secondary' : 'ghost'}
-            size="sm"
-            aria-pressed={levels.has(level.id)}
-            onClick={() => toggle(level.id)}
-            className={isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs'}
-          >
-            {level.label}
-          </Button>
-        ))}
-        <p className="ml-1 text-xs text-muted-foreground">Never add levels together: each totals its events or tickets at the site on its own.</p>
-      </div>
+      <section aria-label="Map levels" className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-1.5 shadow-xs">
+        <span className="flex items-center gap-1 pl-2 pr-1 text-xs font-medium text-muted-foreground">
+          Levels on the map
+          <InfoTip label="levels">
+            <p>Never add levels together: each one totals its events or tickets at the site on its own.</p>
+          </InfoTip>
+        </span>
+        {LEVELS.map((level) => {
+          const on = levels.has(level.id);
+          return (
+            <button
+              key={level.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => toggle(level.id)}
+              className={cn(
+                'flex items-center gap-1.5 rounded-lg border font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs',
+                on ? 'border-border-strong bg-segment-active text-foreground' : 'border-transparent text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
+              {on ? <Check aria-hidden="true" className="size-3.5" /> : <span aria-hidden="true" className="size-3.5 rounded-sm border border-border-strong" />}
+              {level.label}
+              <span className="rounded-md bg-muted px-1.5 font-mono tabular-nums text-muted-foreground">{countOf(level.id)}</span>
+            </button>
+          );
+        })}
+      </section>
 
       {(chosen || chosenTicket) && (
-        <p className="text-xs text-muted-foreground" role="status">
-          <span className={cn('font-semibold text-foreground', selected?.level !== 'streets' && 'font-mono')}>{chosen?.label ?? chosenTicket?.id}</span> selected.{' '}
-          {chosen && (
-            <>
-              Severity: <span className="text-foreground">{severity(chosen)}</span>. Frequency: <span className="text-foreground">{frequency(chosen)}</span>.
-            </>
-          )}
-          {chosenTicket && (
-            <>
-              Severity: <span className="text-foreground">{`median restore ${chosenTicket.median.toFixed(1)} h · ${count(chosenTicket.services, 'service')} cut`}</span>. Frequency:{' '}
-              <span className="text-foreground">{`${chosenTicket.perYear.toFixed(1)} a year · ${count(chosenTicket.repeats, 'repeat')} in 90 d`}</span>.
-            </>
-          )}
-          {cabinet && (
-            <Link to={cabinetPath(cabinet)} className="ml-2 inline-flex items-center gap-1 rounded text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
-              Open its cabinet&apos;s page
-              <ArrowRight className="size-3" />
-            </Link>
-          )}
-        </p>
+        <div role="status" className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-border bg-card p-1 shadow-xs">
+          <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-2 rounded-lg bg-muted px-4 py-2.5 text-xs">
+            <span className="flex flex-col">
+              <span className="text-muted-foreground">Selected</span>
+              <span className={cn('font-semibold text-foreground', selected?.level !== 'streets' && 'font-mono')}>{chosen?.label ?? chosenTicket?.id}</span>
+            </span>
+            <span className="flex flex-col">
+              <span className="text-muted-foreground">Severity</span>
+              <span className="text-foreground">{chosen ? severity(chosen) : `median restore ${chosenTicket!.median.toFixed(1)} h · ${count(chosenTicket!.services, 'service')} cut`}</span>
+            </span>
+            <span className="flex flex-col">
+              <span className="text-muted-foreground">Frequency</span>
+              <span className="text-foreground">{chosen ? frequency(chosen) : `${chosenTicket!.perYear.toFixed(1)} a year · ${count(chosenTicket!.repeats, 'repeat')} in 90 d`}</span>
+            </span>
+            <span className="ml-auto flex items-center gap-2">
+              {cabinet && (
+                <Link to={cabinetPath(cabinet)} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), button)}>
+                  Open cabinet page
+                  <ArrowRight className="size-3.5" />
+                </Link>
+              )}
+              <Button variant="ghost" size="sm" className={button} onClick={() => setSelected(null)}>
+                <X className="size-3.5" />
+                Clear
+              </Button>
+            </span>
+          </div>
+        </div>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <HotspotsMap events={events} shapes={shapes} fitTo={fitTo} onPickCode={pickCode} />
-        <section aria-label="Hotspots" className="flex max-h-[520px] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-          <div className="flex flex-col gap-1 border-b border-border px-4 py-3">
-            <h3 className="text-sm font-semibold text-foreground">Hotspots</h3>
-            <p className="text-xs text-muted-foreground">Ranked by distinct event days, then count. Under each: how bad (severity) and how often (frequency).</p>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+        <BentoCard flush title="Hotspots" icon={ListOrdered} description="Ranked by distinct event days, then count." info={<p>Under each place: how bad it was (severity) and how often it came back (frequency). The dot colour matches the map.</p>} className="max-h-[520px]">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {levels.size === 0 && <p className="px-4 py-3 text-xs text-muted-foreground">Turn on a level to list its hotspots.</p>}
             {LEVELS.filter((level) => levels.has(level.id)).map((level) => {
               const own = eventRows(level.id);
@@ -168,7 +213,7 @@ export function HotspotsPage({ events }: { events: readonly FalconEvent[] }) {
               const most = (own ?? tickets)![0]?.days ?? 0;
               return (
                 <Fragment key={level.id}>
-                  <h4 className="border-b border-border bg-background px-4 py-2 text-xs font-semibold text-foreground">{level.label}</h4>
+                  <h4 className="sticky top-0 z-10 border-y border-border bg-muted px-4 py-2 text-xs font-semibold text-foreground first:border-t-0">{level.label}</h4>
                   {own?.map((row, index) => (
                     <ZoneItem
                       key={row.id}
@@ -207,38 +252,38 @@ export function HotspotsPage({ events }: { events: readonly FalconEvent[] }) {
               );
             })}
           </div>
-        </section>
+        </BentoCard>
       </div>
 
+      <BentoHeading title="Events by zone" description="Choose a zone name to see it on the map. The last row holds the events no zone could take." />
       <EventZoneTable title="Street zones" table={tables.streets} reason="No named street within 40 m" selected={idOf('streets')} onSelect={(id) => select('streets', id)} />
       <EventZoneTable title="Event areas" table={tables.areas} reason="No distribution point within 150 m" selected={idOf('areas')} mono cabinetLink="Open" onSelect={(id) => select('areas', id)} />
       <EventZoneTable title="Street boxes" table={tables.boxes} reason="No distribution point within 150 m, or corrected to no cabinet" selected={idOf('boxes')} mono cabinetLink="Cabinet page" onSelect={(id) => select('boxes', id)} />
-      <div className="flex flex-col gap-1">
-        <p className="text-xs text-muted-foreground">
+      <Details title="How the event tables are counted">
+        <p>
           High, medium and low count each zone&apos;s events by their priority, as the markers colour them. A repeat is an event day within 90 days of the zone&apos;s previous one, and the typical gap is the middle number of days between event days.
           Events carry no restore time, so there is no restore figure here.
         </p>
-        <SourceLine>FALCON events from cameras and reports: priority and capture time</SourceLine>
-      </div>
+        <SourceNote>FALCON events from cameras and reports: priority and capture time</SourceNote>
+      </Details>
 
-      <h2 className="mt-2 text-sm font-semibold text-foreground">Fault tickets, FALCON PoC, TM_NEPS_Deterrent_Platform_Analysis.py, run 12 Dec 2026</h2>
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border shadow-xs lg:grid-cols-5">
-        {FAULT_SUMMARY.map((cell) => (
-          <div key={cell.label} className="flex flex-col justify-center gap-1 bg-card px-4 py-3 last:col-span-2 lg:last:col-span-1">
-            <dt className="text-xs text-muted-foreground">{cell.label}</dt>
-            <dd className="whitespace-nowrap text-2xl font-bold tabular-nums text-foreground">{cell.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <MetricStrip
+        title="Fault tickets at the site"
+        description="FALCON PoC analysis of TM's tickets, run 12 Dec 2026."
+        icon={Receipt}
+        tone="warning"
+        info={<p>From TM_NEPS_Deterrent_Platform_Analysis.py over NTT FIBER 2025 and 2026. Per year counts tickets from Jan 1, 2025 to Nov 11, 2026.</p>}
+        items={FAULT_SUMMARY.map((cell) => ({ key: cell.label, label: cell.label, value: cell.value }))}
+      />
       <FaultTicketTable title="Ticket cabinets" table={TICKET_CABINETS} selected={idOf('ticketCabinets')} mono onSelect={(id) => select('ticketCabinets', id)} />
       <FaultTicketTable title="Ticket feeders" table={TICKET_FEEDERS} selected={idOf('ticketFeeders')} mono onSelect={(id) => select('ticketFeeders', id)} />
-      <div className="flex flex-col gap-1">
-        <p className="text-xs text-muted-foreground">
+      <Details title="How the ticket tables are counted">
+        <p>
           Per year counts tickets from Jan 1, 2025 to Nov 11, 2026. A repeat is a fault day within 90 days of the last one in the same cabinet or feeder. Restore time runs from the alarm to restoration, and services cut adds up TM&apos;s #MASS for each
           ticket. Only fault tickets carry these; events from cameras and reports don&apos;t.
         </p>
-        <SourceLine>NTT FIBER 2025.xlsx and NTT FIBER 2026.xlsx (Duration 2 (Alarm Start), #MASS and alarm start time), matched to NEPS cabinets and feeders</SourceLine>
-      </div>
+        <SourceNote>NTT FIBER 2025.xlsx and NTT FIBER 2026.xlsx: Duration 2 (Alarm Start), #MASS and alarm start time, matched to NEPS cabinets and feeders</SourceNote>
+      </Details>
     </div>
   );
 }

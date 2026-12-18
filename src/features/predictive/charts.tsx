@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
+import { axisTicks } from '@/features/threats/history/charts';
 import { cn } from '@/lib/utils';
 import { PARTIAL_MONTH, type PredictionData } from './data';
 import { average, monthLabel, monthName, percent, yearOf, type SiteForecast, type TestedMonth } from './model';
@@ -31,14 +32,20 @@ export function MonthChart({ data, site }: { data: PredictionData; site: SiteFor
   }, [site.from]);
   // A past prediction shows only what was known on that day.
   const months = data.months.slice(0, site.from ?? undefined);
-  const max = Math.max(...months, site.high);
+  const ticks = axisTicks(Math.max(...months, site.high));
+  const max = ticks[ticks.length - 1];
   const height = (value: number) => `calc((100% - 18px) * ${value / max})`;
   const next = past ? monthName(site.from!) : 'Next';
   return (
     <div className="flex flex-1 flex-col gap-3">
       <div ref={scroller} className="flex flex-1 overflow-x-auto overscroll-x-contain">
         <div role="img" aria-label={`Tickets per month: ${months.map((tickets, month) => `${monthLabel(month)} ${tickets}`).join(', ')}. Prediction: ${average(site.mean)} on average, likely ${site.low} to ${site.high}.`} className="flex min-w-[520px] flex-1 flex-col pr-1">
-          <div className="flex min-h-44 flex-1 gap-1 border-b border-border">
+          <div className="relative flex min-h-44 flex-1 gap-1 border-b border-border-strong">
+            {ticks.slice(1).map((tick) => (
+              <span key={tick} aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: height(tick) }}>
+                <span className="type-10 absolute -top-2 left-0 bg-card pr-1 tabular-nums text-muted-foreground">{tick}</span>
+              </span>
+            ))}
             {months.map((tickets, month) => (
               <div key={month} title={`${monthLabel(month)}: ${tickets}${month === PARTIAL_MONTH ? ' so far' : ''}`} className="relative min-w-0 flex-1">
                 {tickets > 0 && (
@@ -46,7 +53,7 @@ export function MonthChart({ data, site }: { data: PredictionData; site: SiteFor
                     {tickets}
                   </span>
                 )}
-                <span className={cn('absolute inset-x-0 bottom-0 mx-auto block max-w-8 rounded-t-sm', tickets === 0 ? 'bg-border-strong' : month === PARTIAL_MONTH ? cn(UNFINISHED, 'border-b-0') : CAME)} style={{ height: tickets ? height(tickets) : 2 }} />
+                <span className={cn('absolute inset-x-0 bottom-0 mx-auto block max-w-8 rounded-t-[4px]', tickets === 0 ? 'bg-border-strong' : month === PARTIAL_MONTH ? cn(UNFINISHED, 'border-b-0') : CAME)} style={{ height: tickets ? height(tickets) : 2 }} />
               </div>
             ))}
             <div title={`Prediction: ${average(site.mean)} on average, likely ${site.low} to ${site.high}`} className="relative ml-1 min-w-0 flex-1">
@@ -55,7 +62,7 @@ export function MonthChart({ data, site }: { data: PredictionData; site: SiteFor
               </span>
               <span className="absolute inset-x-0 bottom-0 mx-auto w-3 border-t-2 border-ring" style={{ height: height(site.high) }} />
               <span className="absolute inset-x-0 bottom-0 mx-auto w-0.5 bg-primary" style={{ height: height(site.high) }} />
-              <span className="absolute inset-x-0 bottom-0 mx-auto block max-w-8 rounded-t-sm bg-primary" style={{ height: height(site.mean) }} />
+              <span className="absolute inset-x-0 bottom-0 mx-auto block max-w-8 rounded-t-[4px] bg-primary" style={{ height: height(site.mean) }} />
             </div>
           </div>
           <div aria-hidden="true" className="type-10 flex gap-1 pt-1.5 text-muted-foreground">
@@ -92,7 +99,7 @@ export function DistributionChart({ site }: { site: SiteForecast }) {
             <span className={cn('absolute inset-x-0 mb-1 text-center text-xs tabular-nums', bar.likely ? 'font-semibold text-foreground' : 'text-muted-foreground')} style={{ bottom: height(bar.chance) }}>
               {percent(bar.chance)}
             </span>
-            <span className={cn('absolute inset-x-0 bottom-0 mx-auto block max-w-16 rounded-t-md', bar.likely ? 'bg-primary' : 'border border-b-0 border-border-strong bg-muted')} style={{ height: height(bar.chance), minHeight: 2 }} />
+            <span className={cn('absolute inset-x-0 bottom-0 mx-auto block max-w-16 rounded-t-[4px]', bar.likely ? 'bg-primary' : 'border border-b-0 border-border-strong bg-muted')} style={{ height: height(bar.chance), minHeight: 2 }} />
           </div>
         ))}
       </div>
@@ -152,19 +159,5 @@ export function BacktestChart({ tests, selected, onPick }: { tests: readonly Tes
         ]}
       />
     </div>
-  );
-}
-
-/** The five figures of a prediction. */
-export function FigureStrip({ items }: { items: ReadonlyArray<{ key: string; label: ReactNode; value: string }> }) {
-  return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border shadow-xs lg:grid-cols-5">
-      {items.map((item) => (
-        <div key={item.key} className="flex flex-col justify-between gap-1 bg-card px-4 py-3 last:col-span-2 lg:last:col-span-1">
-          <dt className="text-xs text-muted-foreground">{item.label}</dt>
-          <dd className="text-2xl font-bold tabular-nums text-foreground">{item.value}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }

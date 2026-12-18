@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin } from 'lucide-react';
-import { PlainHeader } from '@/components/common/TableParts';
+import { ChevronRight, MapPin } from 'lucide-react';
+import { BentoCard } from '@/components/common/Bento';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 import { dateLabel } from '../history/summary';
+import { ROW, TD } from '../tabs/table';
+import { TableHeadRow } from '../tabs/TableCard';
 import { FAULT_TICKETS, type FaultTable } from './faultTickets';
 import { cabinetPath, gapText, type ZoneTable } from './zones';
 
@@ -13,6 +15,8 @@ interface Column<Row> {
   value: (row: Row) => ReactNode;
   strong?: boolean;
   alert?: (row: Row) => boolean;
+  /** What the column means, in a popover. */
+  info?: string;
 }
 
 /** One level as a ranked table, with the unassigned records in the last row. */
@@ -28,6 +32,7 @@ function LevelTable<Row extends { id: string; last: string | null }>({
   mono,
   onSelect,
   link,
+  info,
 }: {
   title: string;
   assigned: string;
@@ -41,69 +46,70 @@ function LevelTable<Row extends { id: string; last: string | null }>({
   onSelect: (id: string) => void;
   /** A link beside the zone name. */
   link?: (row: Row) => { label: string; to: string };
+  info?: ReactNode;
 }) {
   const { isTablet } = useUiMode();
   const labelOf = (row: Row) => ('label' in row ? String(row.label) : row.id);
   const cells = (row: Row) =>
     columns.map((column) => (
-      <td key={column.label} className={cn('px-2 text-right tabular-nums', column.alert?.(row) ? 'font-semibold text-destructive' : 'text-foreground', column.strong && 'font-semibold')}>
+      <td key={column.label} className={cn(TD, 'text-right tabular-nums', column.alert?.(row) ? 'font-semibold text-destructive' : 'text-foreground', column.strong && 'font-semibold')}>
         {column.value(row)}
       </td>
     ));
   return (
-    <section aria-label={title} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-        <div className="flex items-center gap-1.5">
-          <MapPin className="size-4 text-muted-foreground" />
-          <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-        </div>
-        <p className="text-xs text-muted-foreground">{assigned}</p>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] border-collapse text-xs">
-          <thead className="border-b border-border">
-            <tr>
-              <PlainHeader className="w-14 pl-4">Rank</PlainHeader>
-              <PlainHeader className="w-60">Zone</PlainHeader>
-              {columns.map((column) => (
-                <PlainHeader key={column.label} className="whitespace-nowrap text-right">
-                  {column.label}
-                </PlainHeader>
-              ))}
-              <PlainHeader className="w-[26%] pl-4">{lastLabel}</PlainHeader>
-            </tr>
-          </thead>
+    <BentoCard flush title={title} icon={MapPin} description={assigned} headingLevel="h3" info={info}>
+      <div className="overflow-x-auto overscroll-x-contain">
+        <table aria-label={title} className="w-full min-w-[960px] border-collapse text-xs">
+          <TableHeadRow heads={[{ label: 'Rank', className: 'w-14' }, { label: 'Zone', className: 'w-60' }, ...columns.map((column) => ({ label: column.label, align: 'right' as const, info: column.info })), { label: lastLabel, className: 'w-[22%]' }]} />
           <tbody className="divide-y divide-border">
             {rows.map((row, index) => {
               const extra = link?.(row);
+              const active = selected === row.id;
               return (
-                <tr key={row.id} aria-selected={selected === row.id} className={cn('hover:bg-muted', selected === row.id && 'bg-muted', isTablet ? 'h-11' : 'h-9')}>
-                  <td className="pl-4 pr-2 tabular-nums text-muted-foreground">{index + 1}</td>
-                  <td className="whitespace-nowrap px-2">
-                    <button type="button" onClick={() => onSelect(row.id)} className={cn('rounded text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', mono && 'font-mono')}>
+                <tr key={row.id} aria-selected={active} onClick={() => onSelect(row.id)} className={cn(ROW, 'relative', active && 'bg-muted', isTablet && 'h-14')}>
+                  <td className={cn(TD, 'relative tabular-nums text-muted-foreground')}>
+                    {active && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-primary" />}
+                    {index + 1}
+                  </td>
+                  <td className={TD}>
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onSelect(row.id);
+                      }}
+                      className={cn('rounded font-semibold text-foreground hover:text-link hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', mono && 'font-mono')}
+                    >
                       {labelOf(row)}
                     </button>
                     {extra && (
-                      <Link to={extra.to} aria-label={`${extra.label} ${labelOf(row)}`} className="ml-2 rounded text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+                      <Link
+                        to={extra.to}
+                        onClick={(event) => event.stopPropagation()}
+                        aria-label={`${extra.label} ${labelOf(row)}`}
+                        className="ml-2 inline-flex items-center gap-0.5 rounded text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                      >
                         {extra.label}
+                        <ChevronRight aria-hidden="true" className="size-3" />
                       </Link>
                     )}
                   </td>
                   {cells(row)}
-                  <td className="whitespace-nowrap pl-4 pr-2 text-foreground">{row.last && dateLabel(row.last)}</td>
+                  <td className={cn(TD, 'text-foreground')}>{row.last && dateLabel(row.last)}</td>
                 </tr>
               );
             })}
-            <tr className={isTablet ? 'h-11' : 'h-9'}>
-              <td />
-              <td className="px-2 text-muted-foreground">Unassigned</td>
+            <tr className={cn('h-12 bg-muted', isTablet && 'h-14')}>
+              <td className={TD} />
+              <td className={cn(TD, 'font-medium text-muted-foreground')}>Unassigned</td>
               {cells(unassigned)}
-              <td className="whitespace-nowrap pl-4 pr-2 text-muted-foreground">{reason}</td>
+              <td className={cn(TD, 'whitespace-normal text-muted-foreground')}>{reason}</td>
             </tr>
           </tbody>
         </table>
       </div>
-    </section>
+    </BentoCard>
   );
 }
 
@@ -128,11 +134,11 @@ export function EventZoneTable({ table, cabinetLink, ...rest }: ZoneTableProps &
       columns={[
         { label: 'Event days', value: (row) => row.days, strong: true },
         { label: 'Events', value: (row) => row.events },
-        { label: 'High', value: (row) => row.high, alert: (row) => row.high > 0 },
+        { label: 'High', value: (row) => row.high, alert: (row) => row.high > 0, info: 'Events of high priority, as the markers colour them.' },
         { label: 'Medium', value: (row) => row.medium },
         { label: 'Low', value: (row) => row.low },
-        { label: 'Repeats', value: (row) => row.repeats },
-        { label: 'Typical gap', value: (row) => gapText(row.gap) },
+        { label: 'Repeats', value: (row) => row.repeats, info: "An event day within 90 days of the zone's previous one." },
+        { label: 'Typical gap', value: (row) => gapText(row.gap), info: 'The middle number of days between event days.' },
       ]}
     />
   );
@@ -154,11 +160,11 @@ export function FaultTicketTable({ table, ...rest }: Omit<ZoneTableProps, 'reaso
         { label: 'Event days', value: (row) => row.days, strong: true },
         { label: 'Tickets', value: (row) => row.tickets },
         { label: 'Per year', value: (row) => row.perYear.toFixed(1) },
-        { label: 'Repeats', value: (row) => row.repeats },
+        { label: 'Repeats', value: (row) => row.repeats, info: 'A fault day within 90 days of the last one in the same cabinet or feeder.' },
         { label: 'Median restore', value: (row) => hours(row.median) },
         { label: 'Longest', value: (row) => hours(row.longest) },
         { label: 'Over a day', value: (row) => row.overDay, alert: (row) => row.overDay > 0 },
-        { label: 'Services cut', value: (row) => row.services.toLocaleString('en-US') },
+        { label: 'Services cut', value: (row) => row.services.toLocaleString('en-US'), info: "TM's #MASS, added up for each ticket." },
       ]}
     />
   );

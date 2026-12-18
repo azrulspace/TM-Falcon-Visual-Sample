@@ -474,6 +474,7 @@ directly, which is legacy; new code uses `@/components/ui/tooltip`.
 | `TabletModeToggle` | Auto/Tablet/Desktop UI mode switch. |
 | `DateRangeCalendar` | Two month calendar for a date range (logic in `lib/calendar.ts`). |
 | `PreviewFrameModal` | Tablet preview iframe (mounted once in App). |
+| `Bento` (`BentoCard`, `MetricStrip`, `StatTile`, `IconTile`, `Delta`, `Sparkbars`, `InfoTip`, `Details`, `SourceNote`, `BentoHeading`, `MeterRow`) | The bento card of the threat and Predictive pages: a shell (`bg-background`, radius 12, 4 px inset) holding the header (solid icon tile, title, info tip, action) and the source line, around a raised panel (`bg-card`, radius 8) with the content; `flush` for tables and lists. `MetricStrip` is KPI cells with caption, delta and sparkbars in one card, a cell with `to` is a link. `InfoTip` and `Details` hold long explanations (popover, accordion) so cards stay short. |
 | `RiskAssessmentCard`, `RiskBadgeWithAi` | Risk assessment card of an event (SCRUM 438): level badge, confidence, summary, probability bar, model details, error states and the acknowledge note, read only. Used on the event page and the case page. `RiskBadgeWithAi` is the title badge, for example "Low (AI: High)". |
 
 ### 7.3 Legacy helpers: `src/components/Shared.tsx`
@@ -552,15 +553,16 @@ Read records by the threat on the record (`eventsOfThreat`), never by a UI filte
 | Component | Use for |
 | --- | --- |
 | `ThreatChip`, `ThreatIcon` | The threat of a record, and the one icon per threat. |
-| `ThreatPageHeader` | Threat page header (breadcrumb, name, description) with the summary cells. |
-| `ThreatPageBar` | First row of every threat page: description and live meta on the left, page actions on the right. |
+| `ThreatPageHeader` | Threat page header: full breadcrumb (threat, section, page, each a link back), name, description and the "At a glance" metrics strip. |
+| `ThreatPageBar`, `ThreatPageTitle` | First row of every threat page: page title (from the `ThreatPageTitle` context), description and live meta on the left, page actions on the right. |
+| `ThreatPageSteps` | Previous and next page cards at the foot of a threat page, across sections. |
 | `ThreatEmptyState` | Empty or locked page. |
 | `HistoryPage`, `HotspotsPage`, `LiveCameraPage`, `DeterrentMethodsPage`, `InstallationRecordsTab` | Threat pages. |
-| `TableCard`, `CODE_LINK`, `usePage` (`tabs/`) | Table frame of the threat pages, the record code link, and paging. |
+| `TableCard`, `TableHeadRow`, `CODE_LINK`, `usePage` (`tabs/`) | Table frame of the threat pages (pass `title` and `icon` for the bento frame), the head row with column info tips, the record code link, and paging. |
 | `EventZoneCard`, `zoneOfPlace` (`eventZone.ts`) | Zone of an event on its detail page (cabinet area, street, fibres). |
 | `ActionButton`, `calendarDate` | A threat page action that explains why it is disabled; a calendar date label. |
-| `StatStrip` (`tabs/charts.tsx`), `Section` | Number strip and card of the threat pages. |
-| `history/charts.tsx`: `TicketCard`, `ValueColumns`, `ShareBars`, `CountBar`, `IntervalPlot`, `SourceLine` | Cards and charts of History and patterns, and the "Source:" line. |
+| `Section` (`tabs/`) | Bento card of the threat pages whose content runs to the panel edge. Use `MetricStrip` for figures. |
+| `history/charts.tsx`: `TicketCard`, `ValueColumns`, `ChartLegend`, `axisTicks`, `ShareBars`, `CountBar`, `IntervalPlot`, `SourceLine` | Cards and charts of History and patterns (bars on a value axis with dashed guides, hover tooltip and year groups), and the "Source" line. |
 | `history/summary.ts` (`ticketSummary`), `history/tickets.ts` | TM fault ticket figures per state, exchange and year (pure). |
 | `HotspotsMap`, `EventZoneTable`, `FaultTicketTable` (`hotspots/`) | Hotspots map (on `OverviewGisMap` with its `overlay`), and the ranked level tables. |
 | `hotspots/zones.ts` (`zoneTables`), `hotspots/geometry.ts` (`hotspotShapes`) | Events per street, cabinet area and street box, and their shapes on the map (pure). |
@@ -617,7 +619,7 @@ binomial, split by cable) and the URL state; `predictive_staging_parity.test.ts`
 | --- | --- |
 | `PredictiveDetail`, `ThreatPredictivePage` | The whole prediction, and the summary inside a threat. |
 | `PredictionFigures`, `PlaceItem`, `MonthCard`, `OutcomeNote`, `HorizonSwitch` (`parts.tsx`) | Blocks shared by both. |
-| `MonthChart`, `DistributionChart`, `BacktestChart`, `FigureStrip` (`charts.tsx`) | Prediction charts and the strip of five figures. |
+| `MonthChart`, `DistributionChart`, `BacktestChart` (`charts.tsx`) | Prediction charts. The five figures are a `MetricStrip` (`PredictionFigures`). |
 | `placeShapes` (`shapes.ts`) | Areas and streets on `HotspotsMap`, which takes its own `legend`, `initialView` and no `events`. |
 
 The old Reports pages (`pages/Reports.tsx`, `components/reports/`, `data/reports*`) are no longer routed: `/reports` opens
@@ -649,7 +651,7 @@ Read through `hooks.ts` (`useAssets`, `useAsset`, `useCables`, `useCategories`,
 | `LayerBadge` | Category badge for the layer in an import file name. |
 | `AssetReference` | A mention of an asset on another page, with deleted state and Restore. |
 | `RegisterShell`, `Breadcrumbs`, `RegisterList`, `RecordTable` | Tab pages and register tables with selection. |
-| `RecordPage`, `DetailCard`, `RecordTimeline` | Asset and cable detail frame, labelled values and history. |
+| `RecordPage`, `DetailCard`, `RecordTimeline` | Asset and cable detail frame, labelled values and history. `DetailCard bento icon` gives the bento frame used on roller and request records. |
 | `LineMap` | Satellite MapLibre map for cable lines, a picked point, sized `points` circles that can open a popup (`onSelectPoint`, `renderPointPopup`), `chips` (code labels) and `range` (dashed circle). |
 | `DeleteRecordDialog` | Soft delete confirmation. |
 

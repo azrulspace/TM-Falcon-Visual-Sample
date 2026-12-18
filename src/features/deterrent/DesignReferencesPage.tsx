@@ -23,10 +23,24 @@ export function DesignReferencesPage({ reference, description }: { reference?: s
   if (!open) return <DesignIndex description={description} />;
   return (
     <div className="flex flex-col gap-4">
-      <nav aria-label="Design references" className="print-hidden flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        <Link to={HOME} className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">Design references</Link>
-        <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
-        <span aria-current="page" className="font-semibold text-foreground">{open.title}</span>
+      <nav aria-label="Design references" className="print-hidden flex flex-wrap items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <Link to={HOME} className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+            Design references
+          </Link>
+          <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
+          <span aria-current="page" className="font-semibold text-foreground">
+            {open.title}
+          </span>
+        </span>
+        <span className="flex items-center gap-1">
+          {DESIGNS.filter((item) => item.id !== open.id).map((item) => (
+            <Link key={item.id} to={`${HOME}/${item.id}`} className="flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+              {item.title}
+              <ChevronRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          ))}
+        </span>
       </nav>
       {open.id === 'roller' ? <RollerDesign /> : open.id === 'stopper' ? <StopperDesign /> : <InstallationGuide />}
     </div>
@@ -47,12 +61,15 @@ function DesignIndex({ description }: { description: string }) {
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {DESIGNS.map((item) => (
           <li key={item.id}>
-            <Link to={`${HOME}/${item.id}`} className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
-              <span className="flex h-44 items-center justify-center border-b border-border bg-background">{picture[item.id]}</span>
-              <span className="flex flex-col gap-1 p-4">
-                <span className="text-sm font-semibold text-foreground">{item.title}</span>
-                <span className="text-xs text-muted-foreground">{item.text}</span>
+            <Link to={`${HOME}/${item.id}`} className="group flex h-full flex-col rounded-xl border border-border bg-background p-1 shadow-xs transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+              <span className="flex items-start justify-between gap-3 px-3 pb-3 pt-2.5">
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-sm font-semibold text-foreground">{item.title}</span>
+                  <span className="text-xs text-muted-foreground">{item.text}</span>
+                </span>
+                <ChevronRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
               </span>
+              <span className="flex min-h-48 flex-1 items-center justify-center overflow-hidden rounded-lg border border-border bg-card shadow-xs">{picture[item.id]}</span>
             </Link>
           </li>
         ))}

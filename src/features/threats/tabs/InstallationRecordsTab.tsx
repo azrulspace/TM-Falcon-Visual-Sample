@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { ClipboardList } from 'lucide-react';
+import { ClipboardList, Wrench } from 'lucide-react';
 import { TablePagination } from '@/components/common/TableParts';
 import { useSiteLabel } from '@/features/assets/hooks';
 import { cablePath, rollerPath } from '@/features/assets/paths';
@@ -32,6 +32,9 @@ export function InstallationRecordsTab({ threat, description }: { threat: Threat
         <ThreatEmptyState title="No installation records" message={THREAT_MESSAGES.noRollers} />
       ) : (
         <TableCard
+          title="Installed rollers"
+          icon={Wrench}
+          description="Each row opens the roller, its cable or the request it came from."
           label="Installation records"
           minWidth="min-w-[920px]"
           heads={[{ label: 'Roller' }, { label: 'Cable' }, { label: 'Span' }, { label: 'Length', align: 'right' }, { label: 'Site' }, { label: 'Installed' }, { label: 'Request' }]}

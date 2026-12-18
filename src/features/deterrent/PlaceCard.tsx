@@ -1,5 +1,7 @@
+import { MapPin } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { BentoCard } from '@/components/common/Bento';
 import { getOverviewNetwork } from '@/data/overviewNetwork';
 import { PROTECTION_CABLE_CODE } from '@/features/assets/config';
 import { useCategories } from '@/features/assets/hooks';
@@ -71,18 +73,13 @@ export function PlaceCard({
   const focus = useMemo(() => ({ ...centre, zoom: 17 }), [centre]);
 
   return (
-    <section aria-label={title} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-      <div className="border-b border-border px-4 py-3">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        {intro && <p className="mt-0.5 text-xs text-muted-foreground">{intro}</p>}
-      </div>
-      <div className="flex flex-col gap-3 p-4 text-xs">
+    <BentoCard title={title} icon={MapPin} description={intro} info={<p>{note}</p>} bodyClassName="gap-3 text-xs">
         {nearby.length ? (
           <>
             <p className="text-foreground">
               <strong>{nearby.length}</strong> passive {nearby.length === 1 ? 'protection is' : 'protections are'} already installed within {DETERRENT_CFG.nearbyMetres} m of {subject}.
             </p>
-            <ul className="divide-y divide-border rounded-lg border border-border">
+            <ul className="divide-y divide-border overflow-hidden rounded-lg bg-muted">
               {nearby.map((row) => (
                 <li key={row.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
                   <span className="flex flex-wrap items-center gap-2">
@@ -102,7 +99,7 @@ export function PlaceCard({
             </ul>
           </>
         ) : (
-          <p className="rounded-lg border border-dashed border-border px-3 py-3 text-muted-foreground">
+          <p className="rounded-lg bg-muted px-3 py-3 text-muted-foreground">
             No passive protection is installed within {DETERRENT_CFG.nearbyMetres} m of {subject}.
           </p>
         )}
@@ -121,8 +118,6 @@ export function PlaceCard({
             {DETERRENT_CFG.nearbyMetres} m round it
           </li>
         </ul>
-        <p className="text-muted-foreground">{note}</p>
-      </div>
-    </section>
+    </BentoCard>
   );
 }

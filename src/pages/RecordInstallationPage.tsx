@@ -81,7 +81,7 @@ export default function RecordInstallationPage() {
     <div className="flex w-full max-w-3xl flex-col gap-4 pb-16">
       <RecordHeader
         title={title}
-        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Schedule', to: SCHEDULE_PATH }, { label: request.id, to: requestPath(request.id) }, { label: 'Record installation' }]}
+        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Preventive', to: '/threats/animal/preventive' }, { label: 'Schedule', to: SCHEDULE_PATH }, { label: request.id, to: requestPath(request.id) }, { label: 'Record installation' }]}
       />
       <p className="text-xs text-muted-foreground">
         Add the protection that the field team installed for {request.event.id}. The form starts at the event's place, on the nearest distribution cable span; click the span where it was installed if it differs. Saving it completes {request.id}, and the protection shows on the map.

@@ -31,7 +31,8 @@ import { DeterrentMethodsPage } from '@/features/threats/pages/DeterrentMethodsP
 import { LiveCameraPage } from '@/features/threats/pages/LiveCameraPage';
 import { canOpenPage, canThreat, canViewThreat, firstPage, isThreatId, threatById, threatOfDevice, threatPage, threatPath, threatSection, threatSections } from '@/features/threats/rules';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
-import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
+import { ThreatPageBar, ThreatPageTitle } from '@/features/threats/ThreatPageBar';
+import { ThreatPageSteps, type ThreatStep } from '@/features/threats/ThreatPageSteps';
 import { ThreatPageHeader, type ThreatSummaryCell } from '@/features/threats/ThreatPageHeader';
 import { HistoryPage } from '@/features/threats/history/HistoryPage';
 import { HotspotsPage } from '@/features/threats/hotspots/HotspotsPage';
@@ -102,17 +103,17 @@ export default function ThreatPage() {
   const cameras = devices.filter((device) => device.type === 'Camera');
   const cells: ThreatSummaryCell[] = [];
   if (canThreat(role, id, 'events.view')) {
-    cells.push({ key: 'pending', label: 'Not acknowledged', value: String(threatEvents.filter((event) => event.state === 'New').length), to: `${threatPath(id, 'analysis', 'events')}?ack=pending`, icon: AlertCircle, iconClass: 'text-status-warning' });
-    cells.push({ key: 'high', label: 'High risk', value: String(threatEvents.filter((event) => effectiveRiskKey(event) === 'high').length), to: `${threatPath(id, 'analysis', 'events')}?risk=high`, icon: ShieldAlert, iconClass: 'text-severity-critical' });
-    cells.push({ key: 'cameras', label: 'Cameras online', value: `${cameras.filter((device) => device.connectivityState === 'online').length} of ${cameras.length}`, to: has('live') ? threatPath(id, 'analysis', 'live') : threatPath(id, 'analysis', 'events'), icon: Video, iconClass: 'text-status-online' });
+    cells.push({ key: 'pending', label: 'Not acknowledged', value: String(threatEvents.filter((event) => event.state === 'New').length), to: `${threatPath(id, 'analysis', 'events')}?ack=pending`, icon: AlertCircle, tone: 'warning', hint: 'Waiting for an operator' });
+    cells.push({ key: 'high', label: 'High risk', value: String(threatEvents.filter((event) => effectiveRiskKey(event) === 'high').length), to: `${threatPath(id, 'analysis', 'events')}?risk=high`, icon: ShieldAlert, tone: 'critical', hint: 'AI or acknowledged level' });
+    cells.push({ key: 'cameras', label: 'Cameras online', value: `${cameras.filter((device) => device.connectivityState === 'online').length} of ${cameras.length}`, to: has('live') ? threatPath(id, 'analysis', 'live') : threatPath(id, 'analysis', 'events'), icon: Video, tone: 'online', hint: 'Watching for this threat' });
   }
   if (canThreat(role, id, 'preventive.view') && has('requests'))
-    cells.push({ key: 'requests', label: 'Open installation requests', value: String(requests.filter(isOpenRequest).length), to: threatPath(id, 'preventive', 'requests'), icon: ClipboardList, iconClass: 'text-status-info' });
+    cells.push({ key: 'requests', label: 'Open installation requests', value: String(requests.filter(isOpenRequest).length), to: threatPath(id, 'preventive', 'requests'), icon: ClipboardList, tone: 'info', hint: 'Requested or approved' });
   else if (canThreat(role, id, 'preventive.view') && has('workflow'))
-    cells.push({ key: 'workflow', label: 'Open preventive work', value: String(workflow.filter((item) => item.stage !== 'Done').length), to: threatPath(id, 'preventive', 'workflow'), icon: ListChecks, iconClass: 'text-status-info' });
+    cells.push({ key: 'workflow', label: 'Open preventive work', value: String(workflow.filter((item) => item.stage !== 'Done').length), to: threatPath(id, 'preventive', 'workflow'), icon: ListChecks, tone: 'info', hint: 'To do or in progress' });
   else if (canThreat(role, id, 'events.view'))
     // No preventive section yet: the fourth cell keeps the strip at four, with a count that is computed, not invented.
-    cells.push({ key: 'week', label: 'Events, last 7 days', value: String(threatAnalytics(threatEvents, [], getServerNow()).last7d), to: `${threatPath(id, 'analysis', 'events')}?time=7d`, icon: CalendarDays, iconClass: 'text-status-info' });
+    cells.push({ key: 'week', label: 'Events, last 7 days', value: String(threatAnalytics(threatEvents, [], getServerNow()).last7d), to: `${threatPath(id, 'analysis', 'events')}?time=7d`, icon: CalendarDays, tone: 'info', hint: 'Camera and manual events' });
 
   // Open work per page, shown on the page tab so it matches the header cell it explains.
   const pageCount = (pageId: string) => {
@@ -121,9 +122,20 @@ export default function ThreatPage() {
   };
   const canCreate = canCreateManualEvent(role) && manualEventsStore.available;
 
+  // Every page the role can open, in reading order, for the trail and the previous and next links.
+  const steps: Array<ThreatStep & { key: string }> = sections.flatMap((item) =>
+    item.pages.filter((entry) => canOpenPage(role, id, entry)).map((entry) => ({ key: `${item.id}/${entry.id}`, label: entry.label, section: item.label, to: threatPath(id, item.id, entry.id) })),
+  );
+  const at = steps.findIndex((step) => step.key === `${current.id}/${currentPage.id}`);
+  const crumbs = [
+    { label: threat.name, to: threatPath(id, sections[0].id, firstPage(role, id, sections[0]).id) },
+    { label: current.label, to: threatPath(id, current.id, firstPage(role, id, current).id) },
+    { label: currentPage.label },
+  ];
+
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-6 pb-8 animate-in fade-in duration-200">
-      <ThreatPageHeader threat={threat} cells={cells} />
+      <ThreatPageHeader threat={threat} crumbs={crumbs} cells={cells} />
 
       <div className="flex flex-col">
         {/* Every threat shows the same three sections; one that is not defined yet stays visible but disabled. */}
@@ -149,6 +161,7 @@ export default function ThreatPage() {
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  title={item.description}
                   onClick={() => navigate(threatPath(id, current.id, item.id))}
                   className={cn(
                     'flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
@@ -167,6 +180,7 @@ export default function ThreatPage() {
           </div>
         )}
 
+        <ThreatPageTitle.Provider value={currentPage.label}>
         {!allowed ? (
           <ThreatEmptyState locked title="No access" message={THREAT_MESSAGES.pageLocked(currentPage.label, threat.name)} />
         ) : currentPage.id === 'live' ? (
@@ -212,7 +226,10 @@ export default function ThreatPage() {
         ) : (
           <WorkflowPage key={id} threat={threat} items={workflow} events={threatEvents} role={role} description={currentPage.description} />
         )}
+        </ThreatPageTitle.Provider>
       </div>
+
+      {at >= 0 && <ThreatPageSteps previous={steps[at - 1] ?? null} next={steps[at + 1] ?? null} />}
     </div>
   );
 }

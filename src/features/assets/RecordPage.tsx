@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Pencil, RotateCcw, SearchX, Trash2 } from 'lucide-react';
+import { Pencil, RotateCcw, SearchX, Trash2, type LucideIcon } from 'lucide-react';
+import { BentoCard } from '@/components/common/Bento';
 import { PrototypeNotice } from '@/components/common/PrototypeNotice';
 import { TableEmpty, TableError } from '@/components/common/TableParts';
 import { Button } from '@/components/ui/button';
@@ -154,27 +155,40 @@ export function DetailCard({
   items,
   columns = 3,
   lead,
+  icon,
+  bento = false,
 }: {
   title: string;
   items: Array<{ label: string; value: ReactNode; /** Takes the whole row. */ wide?: boolean }>;
   columns?: 2 | 3;
   /** Shown above the values, for example the event a record comes from. */
   lead?: ReactNode;
+  icon?: LucideIcon;
+  /** The bento frame of the threat pages: a shell with the title and a raised panel. Off by default. */
+  bento?: boolean;
 }) {
+  const values = items.length > 0 && (
+    <dl className={cn('grid grid-cols-1 gap-4 text-xs sm:grid-cols-2', columns === 3 && 'lg:grid-cols-3', !bento && 'p-4')}>
+      {items.map((item) => (
+        <div key={item.label} className={cn('min-w-0', item.wide && 'sm:col-span-full')}>
+          <dt className="mb-0.5 text-muted-foreground">{item.label}</dt>
+          <dd className="break-words text-foreground">{item.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+  if (bento)
+    return (
+      <BentoCard title={title} icon={icon}>
+        {lead && <div className="flex flex-col gap-3 text-xs text-muted-foreground">{lead}</div>}
+        {values}
+      </BentoCard>
+    );
   return (
     <section aria-label={title} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
       <h2 className="border-b border-border px-4 py-3 text-sm font-semibold text-foreground">{title}</h2>
       {lead && <div className={cn('flex flex-col gap-3 px-4 pt-4 text-xs text-muted-foreground', !items.length && 'pb-4')}>{lead}</div>}
-      {items.length > 0 && (
-      <dl className={cn('grid grid-cols-1 gap-4 p-4 text-xs sm:grid-cols-2', columns === 3 && 'lg:grid-cols-3')}>
-        {items.map((item) => (
-          <div key={item.label} className={cn('min-w-0', item.wide && 'sm:col-span-full')}>
-            <dt className="mb-0.5 text-muted-foreground">{item.label}</dt>
-            <dd className="break-words text-foreground">{item.value}</dd>
-          </div>
-        ))}
-      </dl>
-      )}
+      {values}
     </section>
   );
 }

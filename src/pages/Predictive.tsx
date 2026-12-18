@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { InfoTip } from '@/components/common/Bento';
 import { AccessDenied } from '@/components/common/AccessDenied';
 import { SegmentedRadio } from '@/components/common/SegmentedRadio';
+import { buttonVariants } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAppContext } from '@/contexts/AppContext';
 import { PREDICTIVE_SITE } from '@/features/predictive/data';
@@ -65,18 +67,18 @@ export default function Predictive() {
         </div>
       </header>
 
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <SegmentedRadio<ThreatId>
-            label="Threat"
-            className="no-scrollbar max-w-full overflow-x-auto"
-            options={allowed.map((id) => ({ value: id, label: threatById(id).name }))}
-            value={threat.id}
-            onChange={(id) => navigate(predictivePath(id, { horizon: state.horizon, from: state.from, level: state.level }))}
-          />
-          {data && (
-            <>
-              <HorizonSwitch value={state.horizon} onChange={(horizon) => change({ horizon })} />
+      <section aria-label="Prediction settings" className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-1.5 shadow-xs">
+        <SegmentedRadio<ThreatId>
+          label="Threat"
+          className="no-scrollbar max-w-full overflow-x-auto"
+          options={allowed.map((id) => ({ value: id, label: threatById(id).name }))}
+          value={threat.id}
+          onChange={(id) => navigate(predictivePath(id, { horizon: state.horizon, from: state.from, level: state.level }))}
+        />
+        {data && (
+          <>
+            <HorizonSwitch value={state.horizon} onChange={(horizon) => change({ horizon })} />
+            <span className="flex items-center gap-1">
               <Select value={state.from === null ? TODAY : String(state.from)} onValueChange={(value) => change({ from: value === TODAY ? null : Number(value) })}>
                 <SelectTrigger aria-label="Predict from" className={cn('w-56 bg-background', isTablet ? 'h-11 text-sm' : 'h-8 text-xs')}>
                   <SelectValue />
@@ -90,13 +92,17 @@ export default function Predictive() {
                   ))}
                 </SelectContent>
               </Select>
-            </>
-          )}
-        </div>
-        {data && state.from === null && (
-          <p className="text-xs text-muted-foreground">To set the prediction beside what really happened, choose a past month in &quot;Predict from&quot;. The whole page then shows the prediction as it was made on that day.</p>
+              <InfoTip label="predict from">
+                <p>To set the prediction beside what really happened, choose a past month. The whole page then shows the prediction as it was made on that day.</p>
+              </InfoTip>
+            </span>
+          </>
         )}
-      </div>
+        <Link to={threatPath(threat.id, 'analysis', 'predictive')} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'ml-auto gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
+          <ArrowLeft className="size-3.5" />
+          Back to {threat.name}
+        </Link>
+      </section>
 
       {data ? <PredictiveDetail key={threat.id} data={data} state={state} onChange={change} /> : <NoPrediction threat={threat} />}
     </div>

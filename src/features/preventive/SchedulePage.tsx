@@ -30,7 +30,7 @@ export function SchedulePage({ requests, role, description }: { requests: Instal
       {!scheduled.length ? (
         <ThreatEmptyState icon={CalendarDays} title="No installations scheduled" message="Approved requests show here with their installation date." />
       ) : (
-        <Section title="Scheduled installations" icon={CalendarDays}>
+        <Section title="Scheduled installations" icon={CalendarDays} description="The earliest first. Record the installation once the field team is done.">
           <TableCard
             label="Scheduled installations"
             framed={false}

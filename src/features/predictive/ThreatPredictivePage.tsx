@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, TrendingUp } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ChevronRight, ListOrdered, TrendingUp } from 'lucide-react';
+import { BentoCard } from '@/components/common/Bento';
 import { buttonVariants } from '@/components/ui/button';
 import { THREAT_MESSAGES } from '@/features/threats/config';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
@@ -54,35 +55,31 @@ function Summary({ threat, data, description }: { threat: ThreatDefinition; data
       />
       <PredictionFigures data={data} site={site} />
       <div className="grid gap-4 xl:grid-cols-12">
-        <section aria-label="Where to look first" className="overflow-hidden rounded-xl border border-border bg-card shadow-xs xl:col-span-5">
-          <div className="flex flex-col gap-1 border-b border-border px-5 py-4">
-            <h2 className="text-sm font-semibold text-foreground">Where to look first</h2>
-            <p className="text-xs text-muted-foreground">
-              The chance of at least one {data.noun} fault ticket {inPeriod(horizon, null)}, highest first. Choose an area to see it on the map.
-            </p>
-          </div>
-          <ol className="py-1">
+        <BentoCard flush title="Where to look first" icon={ListOrdered} description={`Chance of at least one ticket ${inPeriod(horizon, null)}.`} info={<p>The chance of at least one {data.noun} fault ticket {inPeriod(horizon, null)}, highest first. Choose an area to open it on the map of the full prediction.</p>} className="xl:col-span-5">
+          <ol className="divide-y divide-border">
             {areas.map((area, index) => (
               <li key={area.id}>
-                <Link to={predictivePath(threat.id, { horizon, place: area.id })} className="flex px-5 py-2.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary">
+                <Link to={predictivePath(threat.id, { horizon, place: area.id })} className="group flex items-center gap-2 px-4 py-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary">
                   <PlaceItem place={area} rank={index + 1} top={areas[0].chance} />
+                  <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                 </Link>
               </li>
             ))}
           </ol>
-        </section>
+        </BentoCard>
         <div className="flex min-w-0 flex-col gap-4 xl:col-span-7">
           <MonthCard data={data} from={null} className="flex-1" />
-          <p className="flex items-start gap-2 rounded-xl border border-border bg-card px-5 py-4 text-xs text-muted-foreground shadow-xs">
-            <CheckCircle2 aria-hidden="true" className="mt-px size-3.5 shrink-0 text-status-online" />
-            <span>
-              Tested on past months: the real count fell inside the predicted range in{' '}
-              <span className="font-semibold text-foreground">
-                {inside} of {tests.length}
-              </span>{' '}
-              months. Area figures are an estimate from cable exposure: no test proves them yet.
-            </span>
-          </p>
+          <BentoCard title="Tested on past months" icon={CheckCircle2} tone="online" description="Area figures are an estimate from cable exposure: no test proves them yet.">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">
+                The real count fell inside the predicted range in <span className="type-24 font-semibold tabular-nums text-foreground">{inside} of {tests.length}</span> months.
+              </p>
+              <Link to={predictivePath(threat.id, { horizon })} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'gap-1', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
+                See the test
+                <ChevronRight className="size-3.5" />
+              </Link>
+            </div>
+          </BentoCard>
         </div>
       </div>
     </div>

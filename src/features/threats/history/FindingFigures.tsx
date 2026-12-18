@@ -5,8 +5,8 @@ import { CONCENTRATION_SIZES, HOLIDAY_CHANGES, THEFT_HOURS, TOP_EXCHANGES, WEATH
 import { HOUR_COUNTS } from './tickets';
 import { IntervalPlot } from './charts';
 
-/** The dashed box every figure sits in. */
-const Figure = ({ children }: { children: ReactNode }) => <div className="flex flex-col gap-3 rounded-lg border border-dashed border-border-strong p-4 text-xs text-foreground">{children}</div>;
+/** The inset panel every figure sits in. */
+const Figure = ({ children }: { children: ReactNode }) => <div className="flex flex-col gap-3 rounded-lg bg-muted p-4 text-xs text-foreground">{children}</div>;
 const Step = ({ children }: { children: ReactNode }) => <p className="font-semibold text-foreground">{children}</p>;
 const Small = ({ children, className }: { children: ReactNode; className?: string }) => <p className={cn('text-muted-foreground', className)}>{children}</p>;
 
@@ -68,7 +68,7 @@ function CableDrawing({ ends, up }: { ends: (typeof CABLE_TYPES)[number]['ends']
       ) : ends === 'ground' ? (
         <>
           <path d="M2 8h108M12 8l-3-5M12 8l3-5M34 8l-3-5M34 8l3-5M56 8l-3-5M56 8l3-5M78 8l-3-5M78 8l3-5M100 8l-3-5M100 8l3-5" className="fill-none stroke-border-strong" strokeWidth="1.5" />
-          <rect x="2" y="8" width="108" height="22" className="fill-muted" />
+          <rect x="2" y="8" width="108" height="22" className="fill-card" />
           <path d="M6 20h100" className={line} strokeWidth="3" />
         </>
       ) : (
@@ -90,7 +90,7 @@ function RepeatFigure() {
       <Step>Chance of another animal fault within 90 days</Step>
       <div className="grid grid-cols-[4rem_minmax(5rem,1fr)_auto] items-center">
         <div className="flex flex-col items-center gap-1.5">
-          <span className="flex size-14 items-center justify-center rounded-md bg-muted">
+          <span className="flex size-14 items-center justify-center rounded-md bg-card">
             <Building2 className="size-8 text-muted-foreground" strokeWidth={1.5} />
           </span>
           <Small>Exchange</Small>
@@ -108,7 +108,7 @@ function RepeatFigure() {
         <ul className="flex h-36 flex-col">
           {BRANCHES.map((branch) => (
             <li key={branch.value} className="flex h-12 items-center gap-3">
-              <span className="flex h-8 w-6 items-center justify-center rounded-sm bg-muted">
+              <span className="flex h-8 w-6 items-center justify-center rounded-sm bg-card">
                 <Archive className="size-4 text-muted-foreground" strokeWidth={1.5} />
               </span>
               <span className={cn('w-14 text-2xl font-semibold tabular-nums', branch.ink)}>{branch.value}</span>
@@ -147,13 +147,13 @@ function RepeatFigure() {
 function ShareFlow({ from, to }: { from: number; to: number }) {
   return (
     <span aria-hidden="true" className="flex flex-col">
-      <span className="block h-3 overflow-hidden rounded-sm bg-muted">
+      <span className="block h-3 overflow-hidden rounded-sm bg-card">
         <span className="block h-full bg-primary" style={{ width: `${from}%` }} />
       </span>
       <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="h-5 w-full">
         <path d={`M0 0H${from}L${to} 10H0Z`} className="fill-primary opacity-30" />
       </svg>
-      <span className="block h-3 overflow-hidden rounded-sm bg-muted">
+      <span className="block h-3 overflow-hidden rounded-sm bg-card">
         <span className="block h-full bg-primary" style={{ width: `${to}%` }} />
       </span>
     </span>
@@ -216,7 +216,7 @@ function DaylightFigure() {
       <Step>1. Watch a day pass; brighter = more faults start in that hour</Step>
       <div className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
         <span />
-        <span aria-hidden="true" className="relative flex h-5 overflow-hidden rounded-sm bg-muted">
+        <span aria-hidden="true" className="relative flex h-5 overflow-hidden rounded-sm bg-card">
           <span className="absolute inset-y-0 left-1/4 right-1/4 flex items-center justify-center bg-status-warning-tint">
             <Sun className="size-3.5 text-status-warning" />
           </span>
@@ -285,7 +285,7 @@ function RestoreFigure() {
         ]}
       />
       <Step>3. But there are 10,103 of them: 30% of fibre tickets</Step>
-      <span aria-hidden="true" className="block h-3 overflow-hidden rounded-sm bg-muted">
+      <span aria-hidden="true" className="block h-3 overflow-hidden rounded-sm bg-card">
         <span className="block h-full w-[28%] bg-primary" />
       </span>
       <p>so they add up to 28% of all outage hours</p>
@@ -363,7 +363,7 @@ function HolidaysFigure() {
           {HOLIDAY_ROWS.map((row) => (
             <li key={row.label} className={cn('flex flex-wrap items-center gap-x-3 gap-y-1', row.strong && 'font-semibold')}>
               <span className="w-24">{row.label}</span>
-              <Squares total={20} on={row.on} columns={20} tone={row.tone} off="bg-muted" />
+              <Squares total={20} on={row.on} columns={20} tone={row.tone} off="bg-border" />
               <span className="whitespace-nowrap">{row.note}</span>
             </li>
           ))}

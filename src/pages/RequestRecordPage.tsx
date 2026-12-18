@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Check, SearchX, Wrench, X } from 'lucide-react';
+import { Check, SearchX, Wrench, X, CalendarCheck, FileText } from 'lucide-react';
 import { AccessDenied } from '@/components/common/AccessDenied';
 import { RecordHeader } from '@/components/common/RecordHeader';
 import { TableEmpty } from '@/components/common/TableParts';
@@ -86,7 +86,7 @@ export default function RequestRecordPage() {
     <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-5 pb-8 animate-in fade-in duration-200">
       <RecordHeader
         title={request.id}
-        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Installation requests', to: REQUESTS_PATH }, { label: request.id }]}
+        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Preventive', to: '/threats/animal/preventive' }, { label: 'Installation requests', to: REQUESTS_PATH }, { label: request.id }]}
         badges={<StageBadge stage={request.stage} />}
         actions={
           actions.length > 0 && (
@@ -101,6 +101,8 @@ export default function RequestRecordPage() {
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <DetailCard
+          bento
+          icon={FileText}
           title="Request"
           columns={2}
           items={[
@@ -119,7 +121,7 @@ export default function RequestRecordPage() {
             { label: 'Requested by', value: <PersonLine name={request.requestedBy} detail={formatEventDate(request.requestedAt)} />, wide: true },
           ]}
         />
-        <DetailCard title="Decision and installation" columns={2} items={items} lead={items.length ? undefined : <p>No decision yet. An Operator or an Admin approves the request and plans the installation.</p>} />
+        <DetailCard bento icon={CalendarCheck} title="Decision and installation" columns={2} items={items} lead={items.length ? undefined : <p>No decision yet. An Operator or an Admin approves the request and plans the installation.</p>} />
       </div>
 
       <PlaceCard

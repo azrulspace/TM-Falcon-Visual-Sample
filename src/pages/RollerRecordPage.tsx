@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ClipboardCheck, Eye, SearchX } from 'lucide-react';
+import { ClipboardCheck, Cylinder, Eye, HelpCircle, SearchX } from 'lucide-react';
 import { AccessDenied } from '@/components/common/AccessDenied';
 import { RecordHeader } from '@/components/common/RecordHeader';
 import { TableEmpty, TableError, TablePagination } from '@/components/common/TableParts';
@@ -44,6 +44,8 @@ function WhyCard({ record }: { record: PassiveProtection }) {
   if (!request?.record)
     return (
       <DetailCard
+        bento
+        icon={HelpCircle}
         title="Why it is here"
         items={[]}
         lead={<p className="text-foreground">{`${record.addedBy ?? 'Admin'} added it on ${formatEventDate(record.addedAt ?? record.updatedAt)}. It was added before protection requests, so no event led to it.`}</p>}
@@ -52,6 +54,8 @@ function WhyCard({ record }: { record: PassiveProtection }) {
   const { approvedBy, plannedFor } = request;
   return (
     <DetailCard
+      bento
+      icon={HelpCircle}
       title="Why it is here"
       columns={2}
       lead={
@@ -114,7 +118,7 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
     <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-5 pb-8 animate-in fade-in duration-200">
       <RecordHeader
         title={record.code}
-        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Roller inventory', to: INVENTORY_PATH }, { label: record.code }]}
+        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Deterrent', to: '/threats/animal/deterrent' }, { label: 'Roller inventory', to: INVENTORY_PATH }, { label: record.code }]}
         badges={
           <span className="flex flex-wrap items-center gap-2 text-sm">
             {condition}
@@ -130,7 +134,7 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
       />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <DetailCard title="Passive protection" columns={2} items={facts} />
+        <DetailCard bento icon={Cylinder} title="Passive protection" columns={2} items={facts} />
         <WhyCard record={record} />
       </div>
 

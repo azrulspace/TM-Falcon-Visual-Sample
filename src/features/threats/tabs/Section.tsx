@@ -1,18 +1,12 @@
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { BentoCard } from '@/components/common/Bento';
 
-/** Card section used by the threat tabs (AGENTS.md 8.2). */
-export function Section({ title, icon: Icon, meta, children, className }: { title: string; icon: LucideIcon; meta?: ReactNode; children: ReactNode; className?: string }) {
+/** Card section of the threat tabs: a bento card whose content runs to the panel edge. */
+export function Section({ title, icon, meta, description, children, className }: { title: string; icon: LucideIcon; meta?: ReactNode; description?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className={`overflow-hidden rounded-xl border border-border bg-card shadow-xs ${className ?? ''}`}>
-      <div className="flex min-h-12 items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-        <div className="flex items-center gap-1.5">
-          <Icon className="size-4 text-primary" strokeWidth={1.5} />
-          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        </div>
-        {meta}
-      </div>
+    <BentoCard flush title={title} icon={icon} description={description} action={meta} className={className}>
       {children}
-    </section>
+    </BentoCard>
   );
 }
