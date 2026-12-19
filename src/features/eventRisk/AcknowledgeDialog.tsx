@@ -119,4 +119,3 @@ function AcknowledgeForm({ event, onClose }: { event: Pick<FalconEvent, 'id' | '
     </form>
   );
 }
-

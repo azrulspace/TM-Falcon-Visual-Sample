@@ -14,7 +14,6 @@ import {
 import { buildOverviewMarkers } from '../data/overviewMarkers.ts';
 import { findNetworkRecord, getOverviewNetwork, isNetworkCable, NETWORK_TOTALS } from '../data/overviewNetwork.ts';
 import { buildStagingEvents } from '../data/events.ts';
-import { MOCK_EXTRAS_ENABLED } from '../data/mockExtras.ts';
 import { resolveEntityData } from '../lib/selection.ts';
 import { formatId } from '../lib/utils.ts';
 import { formatOverviewPopupMYT, formatOverviewRelativeMYT } from '../lib/dateTime.ts';
@@ -27,10 +26,6 @@ const NOW = new Date('2026-12-17T14:05:00+08:00');
 test('Overview: z-index order', () => {
   const order = ['map', 'markers', 'markerHoverTooltip', 'toolbarAndLegend', 'mapControlsPanel', 'markerPopup', 'rightPanelsAndFloatingIcons', 'headerAndBars'] as const;
   order.slice(1).forEach((key, i) => assert.ok(OVERVIEW_Z_INDEX[order[i]] < OVERVIEW_Z_INDEX[key], `${order[i]} under ${key}`));
-});
-
-test('Overview: the old Kuching mock extras stay off', () => {
-  assert.equal(MOCK_EXTRAS_ENABLED, false);
 });
 
 test('Overview: the summary row and badges match staging', () => {

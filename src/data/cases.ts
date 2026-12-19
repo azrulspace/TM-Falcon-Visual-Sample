@@ -332,7 +332,6 @@ const CASE_RECORDS: FalconCase[] = [
   },
 ];
 
-
 /** Cases inherit the threat of their source event (TFV 357), kept on the case record. */
 export const initialCases: FalconCase[] = CASE_RECORDS.map((item) => {
   const source = events.find((event) => event.id === item.sourceEventId);

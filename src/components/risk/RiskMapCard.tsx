@@ -5,9 +5,6 @@ import {
   Maximize2,
   Layers,
   HelpCircle,
-  AlertTriangle,
-  AlertCircle,
-  Info,
 } from 'lucide-react';
 import { cn, formatId } from '@/lib/utils';
 import { useUiMode } from '@/hooks/useUiMode';
@@ -19,8 +16,6 @@ export interface RiskMapCardProps {
   segments: RiskSegment[];
   selectedSegmentId: string | null;
   onSelectSegment: (id: string | null) => void;
-  onInvestigate?: (segment: RiskSegment) => void;
-  onDismiss?: (segment: RiskSegment) => void;
   className?: string;
   renderPopup?: (segment: RiskSegment, onClose: () => void) => React.ReactNode;
 }
@@ -32,12 +27,6 @@ export const RISK_PRIORITY_COLORS: Record<RiskPriority, string> = {
   High: '#f97316',
   Medium: '#f59e0b',
   Low: '#38bdf8',
-};
-
-export const RISK_PRIORITY_ICONS: Record<RiskPriority, React.ElementType> = {
-  High: AlertTriangle,
-  Medium: AlertCircle,
-  Low: Info,
 };
 
 export const RiskMapCard: React.FC<RiskMapCardProps> = ({

@@ -2,7 +2,7 @@ import type { RiskSegment } from '../types/risk.ts';
 
 /**
  * 25 Canonical Risk Segments for Falcon Infrastructure Monitoring.
- * 
+ *
  * Strict Invariants:
  * 1. IDs follow production hyphenated format: SEG-01 .. SEG-25.
  * 2. End assets AST-001 .. AST-025 and spans CBL-001 .. CBL-025 strictly align with Overview & Events.

@@ -7,11 +7,8 @@ import {
   resolveEntityData,
   parseSelectionFromUrl,
 } from '@/lib/selection';
-import type { LayerVisibility } from '@/components/overview/LayerRail';
 import { getOverviewEvents, getOverviewMapEvents, getOverviewMetrics, type StagingEvent } from '@/data/overviewStagingFixtures';
 import type { DateRange } from '@/lib/calendar';
-
-export type KpiFilter = 'all' | 'online' | 'offline' | 'stale' | 'attention';
 
 export interface StagingMapLayers {
   assets: boolean;
@@ -36,14 +33,7 @@ export type CableLayerKey = 'fcbl' | 'fdcbl' | 'jnt' | 'trunk';
 export type SummaryFilter = 'events' | 'attention';
 
 export interface OverviewContextType {
-  // Device & KPI filters
-  kpiFilter: KpiFilter;
-  setKpiFilter: (filter: KpiFilter) => void;
-  clearKpiFilters: () => void;
-
-  // Selection (Backward compatible + Rich Entity Controller)
-  selectedId: string | null;
-  setSelectedId: (id: string | null) => void;
+  // Selection
   selectedEntity: SelectedEntity | null;
   resolvedEntity: ResolvedEntityData | null;
   selectEntity: (
@@ -51,7 +41,6 @@ export interface OverviewContextType {
     id: string | null,
     options?: { fly?: boolean; source?: 'panel' | 'map' | 'url' | 'search'; openPanel?: boolean }
   ) => void;
-  clearSelection: () => void;
 
   // Popup state
   activePopup: {
@@ -60,20 +49,13 @@ export interface OverviewContextType {
     unlocated?: boolean;
     data: ResolvedEntityData;
   } | null;
-  setActivePopup: (popup: { type: EntityType; id: string; unlocated?: boolean; data: ResolvedEntityData } | null) => void;
   closePopup: () => void;
 
   // Panel state: 'attention' | 'assets' | null (One at a time, collapsed by default)
   activePanel: 'attention' | 'assets' | null;
   setActivePanel: React.Dispatch<React.SetStateAction<'attention' | 'assets' | null>>;
-  togglePanel: (panel: 'attention' | 'assets') => void;
 
-  // Map layers (Legacy + Staging GIS Map Layers)
-  activeLayers: LayerVisibility;
-  setActiveLayers: React.Dispatch<React.SetStateAction<LayerVisibility>>;
-  toggleLayer: (key: keyof LayerVisibility) => void;
-  resetLayers: () => void;
-
+  // Map layers
   stagingMapLayers: StagingMapLayers;
   toggleStagingLayer: (key: keyof StagingMapLayers) => void;
   setAssetSubLayer: (key: AssetLayerKey, checked: boolean) => void;
@@ -93,16 +75,10 @@ export interface OverviewContextType {
     timestamp: number;
   } | null;
 
-  // Asset class pulse (Poles, Cable routes, Cameras, Sites)
-  activeAssetPulse: string | null;
-  triggerAssetPulse: (assetClass: 'poles' | 'cables' | 'cameras' | 'sites') => void;
-
   // Summary row filter & staging metric counts
   summaryFilter: SummaryFilter | null;
   setSummaryFilter: React.Dispatch<React.SetStateAction<SummaryFilter | null>>;
   toggleSummaryFilter: (filter: SummaryFilter) => void;
-  assetTypeFilter: 'all' | 'pole' | 'span' | 'device';
-  setAssetTypeFilter: React.Dispatch<React.SetStateAction<'all' | 'pole' | 'span' | 'device'>>;
   /** Loaded events, with a plus when more are waiting ("30+"). */
   eventsCountLabel: string;
   /** The loaded events of the list: waiting now, or captured in the picked History dates. */
@@ -114,20 +90,13 @@ export interface OverviewContextType {
   devicesCount: number;
 
   // Calculated single source of truth counts
-  bellBadgeCount: number;
   /** Bell badge text, with a plus when more events are waiting ("32+"). */
   bellBadgeLabel: string;
-  totalDevices: number;
   onlineDevices: number;
   offlineDevices: number;
-  staleDevices: number;
-  attentionDevices: number;
 
   // Asset counts
   polesCount: number;
-  cablesLengthKm: number;
-  camerasCount: number;
-  sitesCount: number;
   /** Assets, cables and devices together. */
   totalFeaturesCount: number;
 
@@ -137,25 +106,19 @@ export interface OverviewContextType {
   /** The picked dates of History, or null until dates are picked. */
   historyRange: DateRange | null;
   setHistoryRange: (range: DateRange | null) => void;
-  scrubPercent: number;
-  setScrubPercent: (val: number) => void;
 
   // Live data feed
   liveState: 'live' | 'paused';
   setLiveState: (state: 'live' | 'paused') => void;
   refreshInterval: number; // in seconds
-  setRefreshInterval: (seconds: number) => void;
-  lastUpdatedTime: string;
-  lastFetchTimestamp: number;
-  refreshNow: () => void;
-  isShimmering: boolean;
 }
+
+/** Seconds between two refreshes of the live feed. */
+const REFRESH_INTERVAL_SECONDS = 15;
 
 const OverviewContext = createContext<OverviewContextType | undefined>(undefined);
 
 export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [kpiFilter, setKpiFilterState] = useState<KpiFilter>('all');
-  const [selectedId, setSelectedIdState] = useState<string | null>(null);
   const [selectedEntity, setSelectedEntity] = useState<SelectedEntity | null>(null);
   const [resolvedEntity, setResolvedEntity] = useState<ResolvedEntityData | null>(null);
   const [activePopup, setActivePopup] = useState<{
@@ -165,36 +128,11 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     data: ResolvedEntityData;
   } | null>(null);
 
-  // Floating Icon Stack Panel State: Default collapsed (null), remembered in localStorage
-  const [activePanel, setActivePanelState] = useState<'attention' | 'assets' | null>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('falcon_overview_active_panel');
-      if (saved === 'attention' || saved === 'assets') {
-        // Return null for initial load per prompt: "a first visit starts collapsed"
-        // But if explicitly saved and needed:
-        return null;
-      }
-    }
-    return null;
-  });
-
-  const setActivePanel: React.Dispatch<React.SetStateAction<'attention' | 'assets' | null>> = useCallback(
-    (action) => {
-      setActivePanelState((prev) => {
-        const next = typeof action === 'function' ? action(prev) : action;
-        if (typeof window !== 'undefined') {
-          if (next) localStorage.setItem('falcon_overview_active_panel', next);
-          else localStorage.removeItem('falcon_overview_active_panel');
-        }
-        return next;
-      });
-    },
-    []
-  );
+  // Overview panel, collapsed by default
+  const [activePanel, setActivePanel] = useState<'attention' | 'assets' | null>(null);
 
   const closePopup = useCallback(() => {
     setActivePopup(null);
-    setSelectedIdState(null);
     setSelectedEntity(null);
     setResolvedEntity(null);
     if (typeof window !== 'undefined') {
@@ -204,29 +142,6 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
     }
   }, []);
-
-  const togglePanel = useCallback(
-    (panel: 'attention' | 'assets') => {
-      setActivePanel((current) => {
-        const next = current === panel ? null : panel;
-        if (next && next !== current) {
-          closePopup();
-        }
-        return next;
-      });
-    },
-    [setActivePanel, closePopup]
-  );
-
-  // Active layers (legacy compat)
-  const [activeLayers, setActiveLayers] = useState<LayerVisibility>({
-    events: true,
-    devices: true,
-    poles: true,
-    cableRoutes: true,
-    cctv: true,
-    sites: true,
-  });
 
   // Every layer starts on, as in staging. Trunk cables start off: the site has none.
   const [stagingMapLayers, setStagingMapLayers] = useState<StagingMapLayers>({
@@ -286,21 +201,6 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setStagingMapLayers((prev) => ({ ...prev, [key]: checked }));
   }, []);
 
-  const toggleLayer = useCallback((key: keyof LayerVisibility) => {
-    setActiveLayers((prev) => ({ ...prev, [key]: !prev[key] }));
-  }, []);
-
-  const resetLayers = useCallback(() => {
-    setActiveLayers({
-      events: true,
-      devices: true,
-      poles: true,
-      cableRoutes: true,
-      cctv: true,
-      sites: true,
-    });
-  }, []);
-
   const [toastNotification, setToastNotification] = useState<string | null>(null);
   const [flyToSignal, setFlyToSignal] = useState<{
     id: string;
@@ -309,77 +209,32 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     timestamp: number;
   } | null>(null);
 
-  const [activeAssetPulse, setActiveAssetPulse] = useState<string | null>(null);
   const [timeMode, setTimeMode] = useState<'Active now' | 'History'>('Active now');
   const [historyRange, setHistoryRange] = useState<DateRange | null>(null);
-  const [scrubPercent, setScrubPercent] = useState<number>(100);
 
   const [liveState, setLiveState] = useState<'live' | 'paused'>('live');
-  const [refreshInterval, setRefreshInterval] = useState<number>(15);
-  const [lastUpdatedTime, setLastUpdatedTime] = useState<string>('5 min ago');
-  const [lastFetchTimestamp, setLastFetchTimestamp] = useState<number>(() => Date.now() - 5000);
-  const [isShimmering, setIsShimmering] = useState<boolean>(false);
+  const [summaryFilter, setSummaryFilter] = useState<SummaryFilter | null>(null);
 
-  const [summaryFilter, setSummaryFilterState] = useState<SummaryFilter | null>(null);
-  const [assetTypeFilter, setAssetTypeFilter] = useState<'all' | 'pole' | 'span' | 'device'>('all');
-
-  const setSummaryFilter: React.Dispatch<React.SetStateAction<SummaryFilter | null>> = useCallback(
-    (action) => {
-      setSummaryFilterState(action);
-    },
-    []
-  );
-
-  const toggleSummaryFilter = useCallback(
-    (filter: SummaryFilter) => {
-      setSummaryFilterState((prev) => {
-        if (prev === filter) {
-          // Deactivate
-          setActivePanelState(null);
-          setKpiFilterState('all');
-          return null;
-        }
-        // Activate
-        setActivePanelState('attention');
-        if (filter === 'attention') {
-          setKpiFilterState('attention');
-        } else {
-          setKpiFilterState('all');
-        }
-        return filter;
-      });
-    },
-    []
-  );
+  /** Turns a stats bar chip on, with the Needs attention panel, or off again. */
+  const toggleSummaryFilter = useCallback((filter: SummaryFilter) => {
+    const next = summaryFilter === filter ? null : filter;
+    setSummaryFilter(next);
+    setActivePanel(next ? 'attention' : null);
+  }, [summaryFilter]);
 
   const metrics = useMemo(() => getOverviewMetrics({ mode: timeMode, range: historyRange }), [timeMode, historyRange]);
   const overviewEvents = useMemo(() => getOverviewEvents({ mode: timeMode, range: historyRange }).list, [timeMode, historyRange]);
   const overviewMapEvents = useMemo(() => getOverviewMapEvents({ mode: timeMode, range: historyRange }), [timeMode, historyRange]);
 
-  const totalDevices = metrics.devicesCount;
   const onlineDevices = metrics.onlineDevicesCount;
   const offlineDevices = metrics.offlineDevicesCount;
-  const staleDevices = 0;
   const needingAttentionCount = metrics.attentionDevicesCount;
-  const bellBadgeCount = metrics.bellBadgeCount;
   const bellBadgeLabel = metrics.bellBadgeLabel;
-  const attentionDevices = metrics.attentionDevicesCount;
   const eventsCountLabel = metrics.eventsLabel;
   const polesCount = metrics.assetsCount;
   const cableSpansCount = metrics.cablesCount;
-  const cablesLengthKm = 0;
   const devicesCount = metrics.devicesCount;
-  const camerasCount = metrics.devicesCount;
-  const sitesCount = 1;
   const totalFeaturesCount = metrics.totalAssetsBadgeCount;
-
-  const setKpiFilter = useCallback((filter: KpiFilter) => {
-    setKpiFilterState((prev) => (prev === filter ? 'all' : filter));
-  }, []);
-
-  const clearKpiFilters = useCallback(() => {
-    setKpiFilterState('all');
-  }, []);
 
   // Shared selectEntity implementation
   const selectEntity = useCallback(
@@ -389,7 +244,6 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       options?: { fly?: boolean; source?: 'panel' | 'map' | 'url' | 'search'; openPanel?: boolean }
     ) => {
       if (!id) {
-        setSelectedIdState(null);
         setSelectedEntity(null);
         setResolvedEntity(null);
         setActivePopup(null);
@@ -406,7 +260,6 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const rawId = /^(TPG|TGP)_/i.test(id) ? id : id.replace(/-/g, '_');
       const resolved = resolveEntityData(type, id);
 
-      setSelectedIdState(rawId);
       setSelectedEntity({ type, id: formattedId, rawId });
       setResolvedEntity(resolved);
 
@@ -468,28 +321,6 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [stagingMapLayers]
   );
 
-  const setSelectedId = useCallback(
-    (id: string | null) => {
-      if (!id) {
-        selectEntity('device', null);
-        return;
-      }
-      let type: EntityType = 'device';
-      const upper = id.toUpperCase();
-      if (upper.startsWith('EVT')) type = 'event';
-      else if (upper.startsWith('TPG_')) type = 'asset';
-      else if (upper.startsWith('AST') || upper.startsWith('POL')) type = 'pole';
-      else if (/^(CBL|FCBL|FDCBL|JNT)/.test(upper)) type = 'span';
-      else if (upper.startsWith('CAS')) type = 'case';
-      selectEntity(type, id);
-    },
-    [selectEntity]
-  );
-
-  const clearSelection = useCallback(() => {
-    closePopup();
-  }, [closePopup]);
-
   // Deep Link handling on mount
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -499,53 +330,24 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, [selectEntity]);
 
-  const triggerAssetPulse = useCallback((assetClass: 'poles' | 'cables' | 'cameras' | 'sites') => {
-    setActiveAssetPulse(assetClass);
-    setTimeout(() => {
-      setActiveAssetPulse(null);
-    }, 1500);
-  }, []);
-
-  const refreshNow = useCallback(() => {
-    setIsShimmering(true);
-    setLastFetchTimestamp(Date.now());
-    setLastUpdatedTime('Just now');
-    setTimeout(() => setIsShimmering(false), 500);
-  }, []);
-
   const value: OverviewContextType = {
     summaryFilter,
     setSummaryFilter,
     toggleSummaryFilter,
-    assetTypeFilter,
-    setAssetTypeFilter,
     eventsCountLabel,
     overviewEvents,
     overviewMapEvents,
     needingAttentionCount,
     cableSpansCount,
     devicesCount,
-    bellBadgeCount,
     bellBadgeLabel,
-    kpiFilter,
-    setKpiFilter,
-    clearKpiFilters,
-    selectedId,
-    setSelectedId,
     selectedEntity,
     resolvedEntity,
     selectEntity,
-    clearSelection,
     activePopup,
-    setActivePopup,
     closePopup,
     activePanel,
     setActivePanel,
-    togglePanel,
-    activeLayers,
-    setActiveLayers,
-    toggleLayer,
-    resetLayers,
     stagingMapLayers,
     toggleStagingLayer,
     setAssetSubLayer,
@@ -555,32 +357,17 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     toastNotification,
     setToastNotification,
     flyToSignal,
-    activeAssetPulse,
-    triggerAssetPulse,
-    totalDevices,
     onlineDevices,
     offlineDevices,
-    staleDevices,
-    attentionDevices,
     polesCount,
-    cablesLengthKm,
-    camerasCount,
-    sitesCount,
     totalFeaturesCount,
     timeMode,
     setTimeMode,
     historyRange,
     setHistoryRange,
-    scrubPercent,
-    setScrubPercent,
     liveState,
     setLiveState,
-    refreshInterval,
-    setRefreshInterval,
-    lastUpdatedTime,
-    lastFetchTimestamp,
-    refreshNow,
-    isShimmering,
+    refreshInterval: REFRESH_INTERVAL_SECONDS,
   };
 
   return <OverviewContext.Provider value={value}>{children}</OverviewContext.Provider>;

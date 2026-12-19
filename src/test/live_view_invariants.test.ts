@@ -374,4 +374,3 @@ test('Live View Monitor Wall: Camera filter partitions group into All, Online, a
   assert.equal(offline.length, 3);
   assert.equal(online.length + offline.length, all.length);
 });
-

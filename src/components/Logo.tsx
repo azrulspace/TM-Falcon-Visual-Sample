@@ -35,4 +35,3 @@ export const Logo: React.FC<{ className?: string; markOnly?: boolean; mono?: boo
     </svg>
   );
 };
-

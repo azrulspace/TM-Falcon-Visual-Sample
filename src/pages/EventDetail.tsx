@@ -14,9 +14,6 @@ import { EventTagsCard } from '@/features/tags/event/EventTagsCard';
 import { tagsPreview } from '@/features/tags/store';
 import { LightboxModal } from '@/components/events/dialogs/LightboxModal';
 import { CreateCaseDialog } from '@/components/events/dialogs/CreateCaseDialog';
-import { DismissEventDialog } from '@/components/events/dialogs/DismissEventDialog';
-import { AssignEventDialog } from '@/components/events/dialogs/AssignEventDialog';
-import { ResolveEventDialog } from '@/components/events/dialogs/ResolveEventDialog';
 import { VendorDataDialog } from '@/components/events/dialogs/VendorDataDialog';
 import { KeyboardShortcutsDialog } from '@/components/events/dialogs/KeyboardShortcutsDialog';
 import { findEventByRouteId } from '@/data/events';
@@ -76,9 +73,6 @@ export default function EventDetail() {
 
   // Dialog states
   const [createCaseOpen, setCreateCaseOpen] = useState(false);
-  const [dismissOpen, setDismissOpen] = useState(false);
-  const [assignOpen, setAssignOpen] = useState(false);
-  const [resolveOpen, setResolveOpen] = useState(false);
   const [vendorDataOpen, setVendorDataOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -192,8 +186,6 @@ export default function EventDetail() {
 
       const isDialogOpen = Boolean(
         createCaseOpen ||
-          dismissOpen ||
-          assignOpen ||
           shortcutsOpen ||
           lightboxOpen ||
           document.querySelector('[role="dialog"]') ||
@@ -247,8 +239,6 @@ export default function EventDetail() {
     neighbors.hasNext,
     neighbors.hasPrev,
     createCaseOpen,
-    dismissOpen,
-    assignOpen,
     shortcutsOpen,
     lightboxOpen,
     handleNext,
@@ -344,8 +334,6 @@ export default function EventDetail() {
           riskEvent={rawEvent}
           onAcknowledge={canAck ? () => setAckOpen(true) : undefined}
           onOpenCreateCase={handleOpenCreateCase}
-          onOpenAssign={() => setAssignOpen(true)}
-          onOpenResolve={() => setResolveOpen(true)}
           onOpenVendorData={() => setVendorDataOpen(true)}
           onWatchLive={handleWatchLive}
           updatedNotice={updatedNotice}
@@ -430,8 +418,7 @@ export default function EventDetail() {
                 manual={manualFacts}
                 event={event}
                 onOpenCreateCase={() => setCreateCaseOpen(true)}
-                onOpenAssign={() => setAssignOpen(true)}
-              />
+                />
               <LocationCard event={event} defaultCollapsed={isPortrait} />
               <EventZoneCard key={`zone-${event.id}`} place={rawEvent?.location} />
             </div>
@@ -454,7 +441,6 @@ export default function EventDetail() {
               manual={manualFacts}
               event={event}
               onOpenCreateCase={() => setCreateCaseOpen(true)}
-              onOpenAssign={() => setAssignOpen(true)}
             />
             {/* Tags describe what the event shows, apart from the risk assessment. */}
             {hasRail && tagsCard}
@@ -501,24 +487,6 @@ export default function EventDetail() {
         open={createCaseOpen}
         onOpenChange={setCreateCaseOpen}
         event={event as unknown as Parameters<typeof CreateCaseDialog>[0]['event']}
-      />
-
-      <DismissEventDialog
-        open={dismissOpen}
-        onOpenChange={setDismissOpen}
-        event={event as unknown as Parameters<typeof DismissEventDialog>[0]['event']}
-      />
-
-      <AssignEventDialog
-        open={assignOpen}
-        onOpenChange={setAssignOpen}
-        event={event as unknown as Parameters<typeof AssignEventDialog>[0]['event']}
-      />
-
-      <ResolveEventDialog
-        open={resolveOpen}
-        onOpenChange={setResolveOpen}
-        event={event as unknown as Parameters<typeof ResolveEventDialog>[0]['event']}
       />
 
       <VendorDataDialog

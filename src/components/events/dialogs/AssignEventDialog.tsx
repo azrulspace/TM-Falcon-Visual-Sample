@@ -18,7 +18,6 @@ export interface AssignEventDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   event: FalconEvent | null;
-  bulkIds?: string[];
 }
 
 const ANALYSTS = [
@@ -33,22 +32,15 @@ export const AssignEventDialog: React.FC<AssignEventDialogProps> = ({
   open,
   onOpenChange,
   event,
-  bulkIds,
 }) => {
-  const { assignEvent, bulkAssign } = useEvents();
+  const { assignEvent } = useEvents();
   const { addToast } = useToast();
 
   const [selectedUser, setSelectedUser] = useState('Haris Danial');
 
-  const isBulk = bulkIds && bulkIds.length > 0;
-  const targetCount = isBulk ? bulkIds.length : event ? 1 : 0;
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isBulk && bulkIds) {
-      bulkAssign(bulkIds, selectedUser);
-      addToast('success', `Assigned ${bulkIds.length} events to ${selectedUser}`);
-    } else if (event) {
+    if (event) {
       assignEvent(event.id, selectedUser);
       addToast('success', `Event ${event.id} assigned to ${selectedUser}`);
     }
@@ -66,7 +58,7 @@ export const AssignEventDialog: React.FC<AssignEventDialogProps> = ({
                 <UserCheck className="size-4" />
               </div>
               <DialogTitle className="text-base font-semibold">
-                Assign {isBulk ? `${targetCount} Events` : `Event ${event?.id}`}
+                Assign Event {event?.id}
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs text-muted-foreground">

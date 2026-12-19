@@ -55,7 +55,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
   const role = getRoleFromAccountLabel(accountLabel);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { events: allEvents, activeEventId, bulkAcknowledge } = useEvents();
+  const { events: allEvents, bulkAcknowledge } = useEvents();
   // Only events of threats the role may see; one threat on a threat page.
   const events = useMemo(
     () => allEvents.filter((event) => (threatId ? event.threatId === threatId : !event.threatId || canThreat(role, event.threatId, 'events.view'))),
@@ -321,8 +321,6 @@ export function EventInbox({ threatId }: EventInboxProps) {
   const [createCaseEventId, setCreateCaseEventId] = useState<string | null>(null);
   const [dismissEventId, setDismissEventId] = useState<string | null>(null);
   const [assignEventId, setAssignEventId] = useState<string | null>(null);
-  const [bulkDismissOpen, setBulkDismissOpen] = useState(false);
-  const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [lightboxEvent, setLightboxEvent] = useState<FalconEvent | null>(null);
 
@@ -499,7 +497,6 @@ export function EventInbox({ threatId }: EventInboxProps) {
                 selectedIds={selectedIds}
                 onToggleSelect={handleToggleSelect}
                 onSelectAllPage={handleSelectAllPage}
-                activeEventId={activeEventId}
                 onRowClick={(evt) => navigate(`/events/${evt.uuid ?? evt.id}`)}
                 sortConfig={sortConfig}
                 onSort={handleSort}
@@ -507,8 +504,6 @@ export function EventInbox({ threatId }: EventInboxProps) {
                 setCurrentPage={setCurrentPage}
                 rowsPerPage={rowsPerPage}
                 setRowsPerPage={setRowsPerPage}
-                onOpenAssignDialog={(id) => setAssignEventId(id)}
-                onOpenDismissDialog={(id) => setDismissEventId(id)}
                 onOpenCreateCaseDialog={(id) => setCreateCaseEventId(id)}
                 hideCreateCase={Boolean(threatId)}
                 onStartWorkflow={startWorkflow}
@@ -520,7 +515,6 @@ export function EventInbox({ threatId }: EventInboxProps) {
               events={filteredEvents}
               selectedIds={selectedIds}
               onToggleSelect={handleToggleSelect}
-              activeEventId={activeEventId}
               onCardClick={(evt) => navigate(`/events/${evt.uuid ?? evt.id}`)}
               onOpenAssignDialog={(id) => setAssignEventId(id)}
               onOpenDismissDialog={(id) => setDismissEventId(id)}
@@ -539,7 +533,6 @@ export function EventInbox({ threatId }: EventInboxProps) {
         isAllResultsSelected={selectedIds.size === filteredEvents.length && filteredEvents.length > 0}
         onSelectAllResults={handleSelectAllResults}
         onAcknowledge={canAcknowledge(getRoleFromAccountLabel(accountLabel)) ? handleBulkAcknowledge : undefined}
-        onAssign={() => setBulkAssignOpen(true)}
         onCreateCase={
           threatId
             ? undefined
@@ -550,7 +543,6 @@ export function EventInbox({ threatId }: EventInboxProps) {
                 }
               }
         }
-        onDismiss={() => setBulkDismissOpen(true)}
         onExport={handleBulkExport}
         onClear={handleClearSelection}
       />
@@ -563,27 +555,15 @@ export function EventInbox({ threatId }: EventInboxProps) {
       />
 
       <DismissEventDialog
-        open={!!dismissEventId || bulkDismissOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            setDismissEventId(null);
-            setBulkDismissOpen(false);
-          }
-        }}
+        open={!!dismissEventId}
+        onOpenChange={(open) => !open && setDismissEventId(null)}
         event={targetDismissEvent}
-        bulkIds={bulkDismissOpen ? Array.from(selectedIds) : undefined}
       />
 
       <AssignEventDialog
-        open={!!assignEventId || bulkAssignOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            setAssignEventId(null);
-            setBulkAssignOpen(false);
-          }
-        }}
+        open={!!assignEventId}
+        onOpenChange={(open) => !open && setAssignEventId(null)}
         event={targetAssignEvent}
-        bulkIds={bulkAssignOpen ? Array.from(selectedIds) : undefined}
       />
 
       <KeyboardShortcutsDialog

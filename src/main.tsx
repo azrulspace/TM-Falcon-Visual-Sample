@@ -9,7 +9,6 @@ import './styles/app_tokens.css';
 import './styles/palette.css';
 import './styles/utilities.css';
 import './styles/components.css';
-import './styles/app_layout.css';
 import './index.css';
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(

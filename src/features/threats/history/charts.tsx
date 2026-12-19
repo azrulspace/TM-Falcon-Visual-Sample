@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { BentoCard, MeterRow, SourceNote } from '@/components/common/Bento';
+import { BentoCard, MeterRow } from '@/components/common/Bento';
 import { cn } from '@/lib/utils';
 import { changeLabel, type ChangeInterval } from './findings';
 
@@ -84,20 +84,6 @@ export function ValueColumns({ label, items, className, barClass, unit = '' }: {
         )}
       </div>
     </div>
-  );
-}
-
-/** Square swatches above a chart, each beside its meaning. */
-export function ChartLegend({ items }: { items: ReadonlyArray<{ label: string; swatch: string }> }) {
-  return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-      {items.map((item) => (
-        <li key={item.label} className="flex items-center gap-1.5">
-          <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-[3px]', item.swatch)} />
-          {item.label}
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -189,9 +175,4 @@ export function TicketCard({ title, description, info, icon, source, action, chi
       {children}
     </BentoCard>
   );
-}
-
-/** The source line under a figure, with the fields used in a popover. */
-export function SourceLine({ children }: { children: string }) {
-  return <SourceNote>{children}</SourceNote>;
 }

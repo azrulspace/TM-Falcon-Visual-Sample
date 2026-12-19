@@ -168,4 +168,3 @@ export const RetireDeleteDeviceDialog: React.FC<RetireDeleteDeviceDialogProps> =
     </Dialog>
   );
 };
-

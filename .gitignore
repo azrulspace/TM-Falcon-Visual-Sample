@@ -25,3 +25,8 @@ dist-ssr
 
 # Built by npm run design:handoff
 docs/design-system/falcon-design-tokens.zip
+
+# Local only: AI tool settings and the separate demo video project
+/.claude/
+/skills-lock.json
+/tm-falcon-demo/

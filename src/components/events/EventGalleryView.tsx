@@ -46,7 +46,6 @@ export interface EventGalleryViewProps {
   events: FalconEvent[];
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
-  activeEventId: string | null;
   onCardClick: (event: FalconEvent) => void;
   onOpenAssignDialog: (id: string) => void;
   onOpenDismissDialog: (id: string) => void;
@@ -61,7 +60,6 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
   events,
   selectedIds,
   onToggleSelect,
-  activeEventId,
   onCardClick,
   onOpenAssignDialog,
   onOpenDismissDialog,
@@ -103,7 +101,6 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
     >
       {events.map((evt) => {
         const isSelected = selectedIds.has(evt.id);
-        const isActive = activeEventId === evt.id;
         const thumbnail = evt.snapshots?.[0];
 
         return (
@@ -113,7 +110,6 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
             onDoubleClick={() => navigate(`/events/${evt.id}`)}
             className={cn(
               'group relative flex flex-col rounded-xl border border-border bg-card overflow-hidden transition-all cursor-pointer hover:border-primary/50 hover:shadow-md',
-              isActive && 'ring-2 ring-primary border-primary bg-primary/5',
               isSelected && 'border-primary/80 bg-primary/5'
             )}
           >

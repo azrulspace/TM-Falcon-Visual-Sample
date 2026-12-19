@@ -14,11 +14,10 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { useEvents } from '@/contexts/EventsContext';
 import { normalizeRelationKey } from '@/data/poles';
 import { MountDeviceDialog } from './MountDeviceDialog';
-import type { PoleWithRelations, BackendCapabilities } from '@/types/assets';
+import type { PoleWithRelations } from '@/types/assets';
 
 export interface PoleDevicesTabProps {
   pole: PoleWithRelations;
-  capabilities: BackendCapabilities;
 }
 
 function getDeviceTypeIcon(type: string) {

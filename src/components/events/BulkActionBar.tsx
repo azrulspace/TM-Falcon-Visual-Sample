@@ -17,10 +17,8 @@ export interface BulkActionBarProps {
   onSelectAllResults: () => void;
   /** Left out for roles without events.acknowledge. Bulk acknowledge keeps each AI level (TFV 342 FR 4). */
   onAcknowledge?: () => void;
-  onAssign?: () => void;
   /** Left out on threat pages, which have no cases. */
   onCreateCase?: () => void;
-  onDismiss?: () => void;
   onExport: () => void;
   onClear: () => void;
 }

@@ -288,4 +288,3 @@ export const ManageInstallationDialog: React.FC<ManageInstallationDialogProps> =
     </Dialog>
   );
 };
-

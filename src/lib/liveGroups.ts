@@ -91,14 +91,6 @@ export function getLiveGroups(allAvailableCameras?: DeviceWithRelations[]): Live
 }
 
 /**
- * Retrieves a single camera group by its ID.
- */
-export function getLiveGroupById(groupId: string, allAvailableCameras?: DeviceWithRelations[]): LiveCameraGroup | null {
-  const groups = getLiveGroups(allAvailableCameras);
-  return groups.find((g) => g.id.toLowerCase() === groupId.toLowerCase()) || null;
-}
-
-/**
  * Saves or updates a camera group.
  */
 export function saveLiveGroup(

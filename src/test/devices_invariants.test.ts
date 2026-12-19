@@ -168,5 +168,8 @@ describe('Phase 10 Devices KPI, Event Parity, URL Sync & Scale Invariants', () =
     assert.ok(sorted.length > 0);
     assert.ok(elapsedMs < 250, `Expected 500-device enrichment/filter/sort < 250ms, got ${elapsedMs.toFixed(1)}ms`);
   });
-});
 
+  it('keeps the registry free of LiDAR sensors', () => {
+    assert.equal(INITIAL_DEVICES_REGISTRY.filter((device) => device.type === 'LiDAR sensor').length, 0);
+  });
+});

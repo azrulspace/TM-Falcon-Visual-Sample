@@ -207,7 +207,7 @@ export default function PoleDetail() {
             <div className="p-5">
               {activeTab === 'history' && <PoleHistoryTab pole={pole} />}
               {activeTab === 'devices' && (
-                <PoleDevicesTab pole={pole} capabilities={capabilities} />
+                <PoleDevicesTab pole={pole} />
               )}
               {activeTab === 'events' && <PoleEventsTab pole={pole} />}
               {activeTab === 'spans' && <PoleSpansTab pole={pole} />}

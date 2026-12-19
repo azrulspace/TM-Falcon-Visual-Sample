@@ -14,7 +14,6 @@ const HORIZON_OPTIONS: ReadonlyArray<{ value: Horizon; label: string }> = [
 ];
 const TONE_DOT: Record<RiskTone, string> = { most: 'bg-destructive', several: 'bg-severity-high', one: 'bg-status-stale' };
 
-
 export function HorizonSwitch({ value, onChange }: { value: Horizon; onChange: (value: Horizon) => void }) {
   return <SegmentedRadio label="How far ahead" options={HORIZON_OPTIONS} value={value} onChange={onChange} />;
 }

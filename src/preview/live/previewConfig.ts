@@ -61,17 +61,6 @@ export function isLivePreviewEnabled(): boolean {
   return session.enabled;
 }
 
-/**
- * Toggle preview / demo mode on and off.
- * Dispatches event so all mounted components update immediately.
- */
-export function toggleLivePreviewMode(): boolean {
-  const current = getPreviewSessionState();
-  const nextEnabled = !current.enabled;
-  setPreviewSessionState({ enabled: nextEnabled });
-  return nextEnabled;
-}
-
 export function getPreviewSessionState(): PreviewSessionState {
   if (typeof window === 'undefined') {
     return { ...DEFAULT_PREVIEW_SESSION_STATE };

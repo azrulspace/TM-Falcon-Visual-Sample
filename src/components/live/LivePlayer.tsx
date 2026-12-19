@@ -2,7 +2,6 @@ import React, { useRef, useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { DeviceWithRelations } from '@/types/devices';
 import type { LiveCameraCapabilities } from '@/types/live';
-import type { PoleRecord } from '@/types/assets';
 import { useLiveStream } from '@/contexts/LiveStreamContext';
 import { useEvents } from '@/contexts/EventsContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -32,7 +31,6 @@ import { CameraOfflineState } from '@/components/live/CameraOfflineState';
 interface LivePlayerProps {
   camera: DeviceWithRelations;
   capabilities: LiveCameraCapabilities;
-  installedPole?: PoleRecord | null;
 }
 
 export const LivePlayer: React.FC<LivePlayerProps> = ({

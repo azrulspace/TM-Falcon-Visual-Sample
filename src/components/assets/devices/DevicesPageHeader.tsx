@@ -172,4 +172,3 @@ export const DevicesPageHeader: React.FC<DevicesPageHeaderProps> = ({
     </div>
   );
 };
-

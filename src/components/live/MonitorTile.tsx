@@ -557,6 +557,3 @@ export const MonitorTile: React.FC<MonitorTileProps> = ({
     </div>
   );
 };
-
-// Aliased export to preserve module contract
-export const MonitorCameraTile = MonitorTile;

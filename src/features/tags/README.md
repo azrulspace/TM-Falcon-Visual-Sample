@@ -35,7 +35,7 @@ Open the user menu, then **Prototype tools**, to switch role (Admin, Operator, V
 | `TagCell` (`EventTagCell`) | The Tags column of the Event inbox: fixed width, two chips and "+N", all tags in a popover |
 | `TagPicker`, `TagCombobox` | Event tag picking with suggestions and "Create" |
 | `TagFilter`, `TagFilterPanel`, `UnknownTagsNotice` | Event inbox Tags filter, any of match |
-| `PreviewNotice` (also `PrototypeChip`) | Honesty chip "Prototype: saved in this browser" |
+| `PreviewNotice` | Honesty chip "Prototype: saved in this browser" |
 | `TagDialogContent` | Dialog on desktop, bottom sheet on tablet |
 | `TagRelativeTime` | Relative time that ticks every minute |
 | `PrototypeToolsSheet` | Prototype tools panel, mounted once by `AppShell` |

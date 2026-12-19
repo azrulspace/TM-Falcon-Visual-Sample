@@ -15,10 +15,6 @@ export interface SiteRecordIndex {
   events: Array<{ id: string; siteId: string }>;
 }
 
-export function recordKey(kind: SiteRecordKind, id: string): string {
-  return `${kind}:${id}`;
-}
-
 export function buildRecordIndex(): SiteRecordIndex {
   const idByName = new Map(buildSitesSeed().sites.map((site) => [site.name, site.id]));
   return {

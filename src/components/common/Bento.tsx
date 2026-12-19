@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronDown, ChevronRight, Database, Info, type LucideIcon } from 'lucide-react';
+import { ChevronDown, ChevronRight, Database, Info, type LucideIcon } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useUiMode } from '@/hooks/useUiMode';
@@ -147,17 +147,6 @@ export function BentoCard({ title, label, icon, tone = 'brand', description, inf
         </div>
       )}
     </section>
-  );
-}
-
-/** A change beside a figure: arrow and value, in the tone the reader should take it in. */
-export function Delta({ value, direction, tone = 'neutral' }: { value: ReactNode; direction: 'up' | 'down' | 'flat'; tone?: 'good' | 'bad' | 'neutral' }) {
-  const Arrow = direction === 'up' ? ArrowUpRight : direction === 'down' ? ArrowDownRight : ArrowRight;
-  return (
-    <span className={cn('inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-semibold tabular-nums', tone === 'good' ? 'text-status-online' : tone === 'bad' ? 'text-destructive' : 'text-muted-foreground')}>
-      <Arrow aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
-      {value}
-    </span>
   );
 }
 

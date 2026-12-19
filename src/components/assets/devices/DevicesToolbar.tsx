@@ -892,4 +892,3 @@ export const DevicesToolbar: React.FC<DevicesToolbarProps> = ({
     </div>
   );
 };
-

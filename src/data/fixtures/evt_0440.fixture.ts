@@ -1,5 +1,4 @@
 import type { EventDetailDTO } from '../../types/eventDetail.ts';
-import type { FalconEvent } from '../events.ts';
 
 /**
  * Canonical staging fixture transcribed verbatim from falcon.krenovator.io
@@ -179,40 +178,4 @@ export const STAGING_DETAIL_FIXTURES: Record<string, EventDetailDTO> = {
   'evt-0441': EVT_0441_PENDING_AI_FIXTURE,
   'evt-0442': EVT_0442_FAILED_AI_FIXTURE,
   'evt-0443': EVT_0443_NO_AI_FIXTURE,
-};
-
-/**
- * Runtime inbox entry for EVT-0440 so operators can navigate directly from
- * the Event inbox to /events/EVT-0440 and see risk adjustments reflected.
- */
-export const STAGING_EVT_0440_FALCON_EVENT: FalconEvent = {
-  id: 'EVT-0440',
-  captured: '2026-11-26T14:58:00+08:00',
-  receivedAt: '2026-11-26T15:01:00+08:00',
-  type: 'People on the ground near power line',
-  device: 'DEV-001',
-  deviceStatus: 'online',
-  asset: '',
-  priority: 'Low',
-  state: 'New',
-  status: 'New',
-  caseId: null,
-  source: 'Edge service',
-  site: 'Teluk Panglima Garang',
-  ruleCode: 'KT-001-Motion Detection',
-  vendorCode: '10002',
-  observed: 'Not supplied',
-  detection: 'KT-001-Motion Detection',
-  assignee: null,
-  slaMinutes: 240,
-  unacknowledgedDuration: '2m',
-  overSla: false,
-  snapshots: ['/evt-0440-kt001.jpg'],
-  rawJson: { ...EVT_0440_STAGING_RAW_PAYLOAD },
-  timeline: EVT_0440_FIXTURE.timeline || [],
-  location: {
-    lat: 2.923637,
-    lng: 101.468205,
-    coordinatesText: '2.923637, 101.468205',
-  },
 };

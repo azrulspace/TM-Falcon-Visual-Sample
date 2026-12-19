@@ -80,7 +80,6 @@ export default function Poles() {
   const [editTargetPole, setEditTargetPole] = useState<PoleWithRelations | null>(null);
   const [deleteTargetPole, setDeleteTargetPole] = useState<PoleWithRelations | null>(null);
 
-
   const siteFilter = useSiteIdFilter(filters.site, (site) => {
     setFilters((prev) => ({ ...prev, site }));
     setCurrentPage(1);
@@ -425,8 +424,6 @@ export default function Poles() {
         onClearKpi={handleClearKpi}
         defaultSite={selectedSite}
       />
-
-
 
       <div className="mb-2 flex flex-col gap-2 empty:hidden">
         <UnknownSiteNotice show={siteFilter.missing} />

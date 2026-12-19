@@ -149,4 +149,3 @@ export const PolesPageHeader: React.FC<PolesPageHeaderProps> = ({
     </div>
   );
 };
-

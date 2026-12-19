@@ -29,11 +29,6 @@ export function useSites() {
   }, [doc, register]);
 }
 
-export function useSite(id: string | undefined) {
-  const { sites } = useSites();
-  return sites.find((site) => site.id === id);
-}
-
 export function useSiteUsage(id: string) {
   const doc = useSitesState();
   const tags = useTagState();

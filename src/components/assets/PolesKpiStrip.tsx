@@ -172,4 +172,3 @@ export const PolesKpiStrip: React.FC<PolesKpiStripProps> = ({
     </div>
   );
 };
-

@@ -14,8 +14,8 @@ export default function SignIn() {
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
   const [recoverEmail, setRecoverEmail] = useState('');
-  
-  const { setAccountLabel, reviewMode } = useAppContext();
+
+  const { setAccountLabel } = useAppContext();
   const navigate = useNavigate();
   const { addToast } = useToast();
 
@@ -40,15 +40,6 @@ export default function SignIn() {
 
   return (
     <div className="flex min-h-screen bg-card relative">
-      {/* Review Mode Banner for Auth */}
-      {reviewMode && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-brand-primary border border-brand rounded-[10px] text_xs flex gap-4">
-          <div><span className="font-semibold">Page:</span> FAL_AUTH_01</div>
-          <div><span className="font-semibold">Roles:</span> All</div>
-          <div><span className="font-semibold">Question:</span> identity provider to be confirmed.</div>
-        </div>
-      )}
-
       {/* Left Panel */}
       <div className="hidden lg:flex w-1/2 relative flex-col justify-end p-12 overflow-hidden bg-auth-panel">
         {/* Background Image */}
@@ -58,7 +49,7 @@ export default function SignIn() {
         <div className="absolute inset-0 bg-auth-panel opacity-30 mix-blend-multiply"></div>
         <div className="absolute inset-0 opacity-40 mix-blend-screen" style={{ backgroundImage: "radial-gradient(circle at center, var(--bg_auth_glow), transparent)" }}></div>
         <div className="absolute inset-0" style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,0.3) 1px, transparent 1px)', backgroundSize: '32px 32px', opacity: 0.6, mixBlendMode: 'overlay' }}></div>
-        
+
         <div className="relative z-10 flex flex-col gap-6 text-white w-full backdrop-blur-md p-8 rounded-3xl bg-black/20 border border-white/20 shadow-[0_8px_32px_rgba(0,0,0,0.3)]">
           <div className="flex justify-start">
             <Logo className="h-8 brightness-0 invert opacity-90" />
@@ -67,14 +58,14 @@ export default function SignIn() {
           <p className="text-lg text-white/80">Next-generation asset monitoring and preventive maintenance platform for modern grid infrastructure.</p>
         </div>
       </div>
-      
+
       {/* Right Panel */}
       <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12">
         <div className="w-full max-w-[400px]">
           <Logo className="h-8 mb-8" />
           <h2 className="text-2xl font-semibold text-foreground">Sign in</h2>
           <p className="text-base text-muted-foreground mt-2 mb-8">Enter your credentials to access your account.</p>
-          
+
           <form onSubmit={handleSignIn} className="flex flex-col gap-5">
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-medium text-foreground" htmlFor="email">Email <span className="text-destructive">*</span></label>
@@ -84,7 +75,7 @@ export default function SignIn() {
               </div>
               {error && !email && <p className="text-xs text-destructive">Enter your email address.</p>}
             </div>
-            
+
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-medium text-foreground" htmlFor="password">Password <span className="text-destructive">*</span></label>
               <div className="relative h-11 w-full flex items-center">
@@ -108,13 +99,13 @@ export default function SignIn() {
                 {loading ? <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2"></span> : null}
                 {loading ? 'Signing in...' : 'Sign in'}
               </button>
-              
+
               <div className="relative flex items-center py-2">
                 <div className="flex-grow border-t border-border"></div>
                 <span className="flex-shrink-0 mx-4 text-sm font-medium text-muted-foreground">or</span>
                 <div className="flex-grow border-t border-border"></div>
               </div>
-              
+
               <Dialog.Root>
                 <Dialog.Trigger asChild>
                   <button type="button" className="w-full h-11 rounded-[10px] bg-card hover:bg-muted text-foreground font-medium border border-border shadow-sm transition-all flex items-center justify-center">Revoke Access</button>

@@ -456,4 +456,3 @@ export function exportPolesToCsv(poles: PoleWithRelations[], filename = 'falcon_
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
-

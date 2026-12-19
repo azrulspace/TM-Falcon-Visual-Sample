@@ -15,7 +15,7 @@ import { cn, formatId } from '@/lib/utils';
 import type { RiskSegment, RiskSortKey } from '@/types/risk';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
 import { RiskConfidenceMeter } from './RiskConfidenceMeter';
-import { EmptyState } from '@/components/Shared';
+import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

@@ -10,7 +10,6 @@ import {
 } from '@/lib/uiMode';
 
 export type { UiModeSetting, ResolvedUiMode, ScreenOrientation };
-export { computeAutoUiMode };
 
 export interface PreviewFrameState {
   isOpen: boolean;
@@ -24,11 +23,8 @@ export interface UiModeContextValue {
   setModeSetting: (setting: UiModeSetting) => void;
   resolvedMode: ResolvedUiMode;
   isTablet: boolean;
-  isDesktop: boolean;
   orientation: ScreenOrientation;
-  isCoarse: boolean;
   viewportWidth: number;
-  viewportHeight: number;
   previewFrame: PreviewFrameState | null;
   openPreviewFrame: (orientation: ScreenOrientation) => void;
   closePreviewFrame: () => void;
@@ -151,7 +147,6 @@ export const UiModeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const isTablet = resolvedMode === 'tablet';
-  const isDesktop = resolvedMode === 'desktop';
 
   return (
     <UiModeContext.Provider
@@ -160,11 +155,8 @@ export const UiModeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setModeSetting,
         resolvedMode,
         isTablet,
-        isDesktop,
         orientation,
-        isCoarse,
         viewportWidth,
-        viewportHeight,
         previewFrame,
         openPreviewFrame,
         closePreviewFrame,

@@ -2,7 +2,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { useAppContext } from './AppContext';
-import { getRoleFromAccountLabel, getLivePermissions, type LivePermissions, type UserRole } from '@/lib/permissions';
+import { getRoleFromAccountLabel, getLivePermissions, type LivePermissions } from '@/lib/permissions';
 import { formatAbsoluteMYT } from '@/lib/dateTime';
 import {
   isLivePreviewEnabled,
@@ -41,10 +41,8 @@ interface LiveStreamContextValue {
   activePtzDirection: PtzDirection | null;
   talkPrecondition: TalkPreconditionState;
   isTalkActive: boolean;
-  isTalkToggleMode: boolean;
   isStillWatchingPromptOpen: boolean;
   inactivityRemainingSeconds: number;
-  userRole: UserRole;
   permissions: LivePermissions;
   startStream: (deviceId: string, cameraName?: string, isAutostart?: boolean) => Promise<void>;
   stopStream: (reason?: LiveSessionAuditRecord['stopReason']) => void;
@@ -57,8 +55,6 @@ interface LiveStreamContextValue {
   stopPtz: () => void;
   startTalk: () => void;
   stopTalk: () => void;
-  toggleTalk: () => void;
-  setTalkToggleMode: (val: boolean) => void;
   requestMicPermission: () => Promise<boolean>;
   confirmStillWatching: () => void;
   takeSnapshot: (deviceId: string, videoElement?: HTMLVideoElement | null) => void;
@@ -124,7 +120,6 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // Talk Intercom State
   const [talkPrecondition, setTalkPrecondition] = useState<TalkPreconditionState>('ready');
   const [isTalkActive, setIsTalkActive] = useState(false);
-  const [isTalkToggleMode, setIsTalkToggleMode] = useState(false);
 
   // Safety Timers: Inactivity prompt
   const [isStillWatchingPromptOpen, setIsStillWatchingPromptOpen] = useState(false);
@@ -715,14 +710,6 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setIsTalkActive(false);
   }, []);
 
-  const toggleTalk = useCallback(() => {
-    if (isTalkActive) {
-      stopTalk();
-    } else {
-      startTalk();
-    }
-  }, [isTalkActive, startTalk, stopTalk]);
-
   // Snapshot Capture Action
   const takeSnapshot = useCallback(
     (deviceId: string, videoElement?: HTMLVideoElement | null) => {
@@ -879,10 +866,8 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     activePtzDirection,
     talkPrecondition,
     isTalkActive,
-    isTalkToggleMode,
     isStillWatchingPromptOpen,
     inactivityRemainingSeconds,
-    userRole,
     permissions,
     startStream,
     stopStream,
@@ -895,8 +880,6 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     stopPtz,
     startTalk,
     stopTalk,
-    toggleTalk,
-    setTalkToggleMode: setIsTalkToggleMode,
     requestMicPermission,
     confirmStillWatching,
     takeSnapshot,

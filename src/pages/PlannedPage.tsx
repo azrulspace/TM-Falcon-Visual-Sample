@@ -1,25 +1,19 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { HelpCircle } from 'lucide-react';
-import { PageHeader } from '../components/Shared';
-import { useAppContext } from '../contexts/AppContext';
 import { Button } from '@/components/ui/button';
 
 export default function PlannedPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { reviewMode } = useAppContext();
-  
+
   const title = location.pathname.split('/').pop()?.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) || 'Planned Page';
 
   return (
     <div>
-      <PageHeader 
-        title={title} 
-        description="This page is planned for a future release."
-        openQuestion={reviewMode ? "Requirements gathering in progress." : undefined}
-        pageId="FAL_PLN_01"
-        roles="All"
-      />
+      <div className="mb-6">
+        <h1 className="h2 mt-2">{title}</h1>
+        <p className="text_sm text-tertiary max-w-[720px] mt-1">This page is planned for a future release.</p>
+      </div>
       <div className="app_card mt-6 flex flex-col items-center justify-center p-12 text-center">
         <div className="w-16 h-16 bg-secondary rounded-full flex items-center justify-center mb-4">
           <HelpCircle className="w-8 h-8 text-quaternary" />

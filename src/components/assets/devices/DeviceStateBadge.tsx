@@ -176,4 +176,3 @@ export const VendorMatchBadge: React.FC<{
     </span>
   );
 };
-

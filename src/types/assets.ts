@@ -162,4 +162,3 @@ export interface BackendCapabilities {
   deviceDelete?: boolean;
   deviceBulkActions?: boolean;
 }
-

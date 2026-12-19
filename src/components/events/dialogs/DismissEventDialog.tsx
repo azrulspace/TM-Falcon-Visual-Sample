@@ -17,32 +17,24 @@ export interface DismissEventDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   event: FalconEvent | null;
-  bulkIds?: string[];
 }
 
 export const DismissEventDialog: React.FC<DismissEventDialogProps> = ({
   open,
   onOpenChange,
   event,
-  bulkIds,
 }) => {
-  const { dismissEvent, bulkDismiss } = useEvents();
+  const { dismissEvent } = useEvents();
   const { addToast } = useToast();
 
   const [reason, setReason] = useState('Camera glare / lighting artifact');
   const [customNote, setCustomNote] = useState('');
 
-  const isBulk = bulkIds && bulkIds.length > 0;
-  const targetCount = isBulk ? bulkIds.length : event ? 1 : 0;
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const finalReason = reason === 'Other' ? (customNote || 'Unspecified false positive') : reason;
 
-    if (isBulk && bulkIds) {
-      bulkDismiss(bulkIds, finalReason);
-      addToast('info', `Dismissed ${bulkIds.length} events as false positive: ${finalReason}`);
-    } else if (event) {
+    if (event) {
       dismissEvent(event.id, finalReason);
       addToast('info', `Event ${event.id} marked as false positive: ${finalReason}`);
     }
@@ -60,11 +52,11 @@ export const DismissEventDialog: React.FC<DismissEventDialogProps> = ({
                 <XCircle className="size-4" />
               </div>
               <DialogTitle className="text-base font-semibold">
-                Dismiss {isBulk ? `${targetCount} Events` : `Event ${event?.id}`}
+                Dismiss Event {event?.id}
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs text-muted-foreground">
-              Provide justification for marking {isBulk ? 'these events' : 'this detection'} as a false positive or benign observation.
+              Provide justification for marking this detection as a false positive or benign observation.
             </DialogDescription>
           </DialogHeader>
 

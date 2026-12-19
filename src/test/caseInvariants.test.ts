@@ -236,4 +236,3 @@ test('Phase 8: Canonical case tab structures preserve schema integrity without i
     }
   }
 });
-

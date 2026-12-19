@@ -488,7 +488,6 @@ export const LiveViewPage: React.FC<LiveViewPageProps> = ({ mode: explicitMode }
               <LivePlayer
                 camera={currentCamera}
                 capabilities={capabilities}
-                installedPole={installedPole}
               />
               <div className="border-t border-border">
                 <LiveControlBar
@@ -560,5 +559,3 @@ export const LiveViewPage: React.FC<LiveViewPageProps> = ({ mode: explicitMode }
     </div>
   );
 };
-export default LiveViewPage;
-

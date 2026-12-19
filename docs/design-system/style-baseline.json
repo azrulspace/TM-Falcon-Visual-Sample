@@ -16,9 +16,6 @@
    "tokenOpacity": 6,
    "fontSize": 15
   },
-  "src/components/Shared.tsx": {
-   "fontSize": 1
-  },
   "src/components/asset-maps/AssetMapCanvas.tsx": {
    "tailwindPalette": 1
   },
@@ -108,10 +105,6 @@
   "src/components/assets/detail/PoleSpansTab.tsx": {
    "tokenOpacity": 7,
    "fontSize": 2
-  },
-  "src/components/assets/devices/ConfigVersionChip.tsx": {
-   "tailwindPalette": 3,
-   "tokenOpacity": 2
   },
   "src/components/assets/devices/DeviceConfigurationTab.tsx": {
    "tailwindPalette": 22,
@@ -210,12 +203,6 @@
    "fontSize": 8
   },
   "src/components/assets/devices/RetireDeleteDeviceDialog.tsx": {
-   "tailwindPalette": 10,
-   "tokenOpacity": 5,
-   "darkVariant": 1,
-   "fontSize": 5
-  },
-  "src/components/assets/devices/RetireDeviceDialog.tsx": {
    "tailwindPalette": 10,
    "tokenOpacity": 5,
    "darkVariant": 1,
@@ -376,11 +363,6 @@
    "tokenOpacity": 1,
    "fontSize": 1
   },
-  "src/components/common/TabletModeToggle.tsx": {
-   "tokenOpacity": 5,
-   "darkVariant": 1,
-   "fontSize": 3
-  },
   "src/components/common/filterChip.ts": {
    "tokenOpacity": 1
   },
@@ -390,14 +372,14 @@
   },
   "src/components/events/EventGalleryView.tsx": {
    "tailwindPalette": 7,
-   "tokenOpacity": 4,
+   "tokenOpacity": 3,
    "darkVariant": 1,
    "fontSize": 4,
    "glass": 3
   },
   "src/components/events/EventTableView.tsx": {
    "tailwindPalette": 13,
-   "tokenOpacity": 17,
+   "tokenOpacity": 16,
    "fontSize": 15,
    "glass": 2
   },
@@ -414,12 +396,6 @@
    "tailwindPalette": 8,
    "tokenOpacity": 3,
    "darkVariant": 1
-  },
-  "src/components/events/detail/EvidenceStudioCard.tsx": {
-   "tailwindPalette": 2,
-   "tokenOpacity": 5,
-   "darkVariant": 1,
-   "glass": 2
   },
   "src/components/events/detail/KeyFactsCard.tsx": {
    "tailwindPalette": 3
@@ -455,11 +431,6 @@
   },
   "src/components/events/dialogs/LightboxModal.tsx": {
    "tailwindPalette": 30,
-   "tokenOpacity": 1,
-   "fontSize": 1
-  },
-  "src/components/events/dialogs/ResolveEventDialog.tsx": {
-   "tailwindPalette": 3,
    "tokenOpacity": 1,
    "fontSize": 1
   },
@@ -520,54 +491,6 @@
   "src/components/map/mapSprites.ts": {
    "hexColor": 16
   },
-  "src/components/overview/AssetsPill.tsx": {
-   "tokenOpacity": 1,
-   "fontSize": 1
-  },
-  "src/components/overview/AttentionQueue.tsx": {
-   "tokenOpacity": 29,
-   "fontSize": 10
-  },
-  "src/components/overview/ControlRow.tsx": {
-   "tokenOpacity": 1,
-   "fontSize": 1
-  },
-  "src/components/overview/DetailPanel.tsx": {
-   "tokenOpacity": 9,
-   "fontSize": 14
-  },
-  "src/components/overview/DeviceStatusDrawer.tsx": {
-   "tokenOpacity": 4,
-   "fontSize": 5
-  },
-  "src/components/overview/DockedInspector.tsx": {
-   "tokenOpacity": 18,
-   "fontSize": 12,
-   "glass": 2
-  },
-  "src/components/overview/IncidentsPanel.tsx": {
-   "hexColor": 16,
-   "tokenOpacity": 6,
-   "darkVariant": 2,
-   "fontSize": 7
-  },
-  "src/components/overview/KpiRibbon.tsx": {
-   "tokenOpacity": 7,
-   "fontSize": 3
-  },
-  "src/components/overview/KpiStrip.tsx": {
-   "tokenOpacity": 24,
-   "fontSize": 8
-  },
-  "src/components/overview/LayerRail.tsx": {
-   "tailwindPalette": 2,
-   "tokenOpacity": 17,
-   "fontSize": 3
-  },
-  "src/components/overview/MapScaleZoom.tsx": {
-   "tokenOpacity": 5,
-   "fontSize": 6
-  },
   "src/components/overview/popups/CableSpanPopupContent.tsx": {
    "tailwindPalette": 8,
    "tokenOpacity": 5,
@@ -590,166 +513,6 @@
    "tokenOpacity": 5,
    "darkVariant": 4,
    "fontSize": 14
-  },
-  "src/components/reports/DataNotesPopover.tsx": {
-   "tailwindPalette": 6,
-   "tokenOpacity": 7,
-   "fontSize": 5
-  },
-  "src/components/reports/DefinitionsDrawer.tsx": {
-   "tailwindPalette": 10,
-   "tokenOpacity": 13,
-   "darkVariant": 3,
-   "fontSize": 6
-  },
-  "src/components/reports/HistoryTab.tsx": {
-   "tokenOpacity": 3,
-   "fontSize": 6
-  },
-  "src/components/reports/LibraryTab.tsx": {
-   "tokenOpacity": 7,
-   "fontSize": 1
-  },
-  "src/components/reports/QuickReportCard.tsx": {
-   "tokenOpacity": 6,
-   "fontSize": 3
-  },
-  "src/components/reports/ReportCatalogCard.tsx": {
-   "tailwindPalette": 4,
-   "tokenOpacity": 3,
-   "darkVariant": 1,
-   "fontSize": 3
-  },
-  "src/components/reports/ReportDataNotesBar.tsx": {
-   "tokenOpacity": 1
-  },
-  "src/components/reports/ReportHighlights.tsx": {
-   "tailwindPalette": 6,
-   "tokenOpacity": 7
-  },
-  "src/components/reports/ReportKpiStrip.tsx": {
-   "tailwindPalette": 8,
-   "tokenOpacity": 3,
-   "darkVariant": 4,
-   "fontSize": 4
-  },
-  "src/components/reports/ReportParameterBar.tsx": {
-   "tailwindPalette": 3,
-   "tokenOpacity": 5,
-   "fontSize": 10,
-   "glass": 1
-  },
-  "src/components/reports/ReportSection.tsx": {
-   "tailwindPalette": 8,
-   "tokenOpacity": 2,
-   "darkVariant": 2,
-   "fontSize": 2
-  },
-  "src/components/reports/ReportSwitcherCombobox.tsx": {
-   "tailwindPalette": 6,
-   "tokenOpacity": 12,
-   "fontSize": 5,
-   "glass": 1
-  },
-  "src/components/reports/ReportViewerHeader.tsx": {
-   "tailwindPalette": 7,
-   "tokenOpacity": 2,
-   "darkVariant": 1,
-   "fontSize": 1
-  },
-  "src/components/reports/ReportsPageHeader.tsx": {
-   "tailwindPalette": 4,
-   "tokenOpacity": 1,
-   "darkVariant": 1,
-   "fontSize": 1
-  },
-  "src/components/reports/ReportsTabs.tsx": {
-   "tokenOpacity": 1,
-   "fontSize": 1
-  },
-  "src/components/reports/ScheduleReportDialog.tsx": {
-   "tokenOpacity": 7,
-   "fontSize": 6
-  },
-  "src/components/reports/ScheduledTab.tsx": {
-   "tailwindPalette": 13,
-   "tokenOpacity": 5,
-   "darkVariant": 3,
-   "fontSize": 8
-  },
-  "src/components/reports/templates/AssetsCoverageReport.tsx": {
-   "tailwindPalette": 7,
-   "tokenOpacity": 33,
-   "fontSize": 14
-  },
-  "src/components/reports/templates/AuditLogReport.tsx": {
-   "tailwindPalette": 2,
-   "tokenOpacity": 25,
-   "fontSize": 6
-  },
-  "src/components/reports/templates/CaseManagementReport.tsx": {
-   "tailwindPalette": 22,
-   "tokenOpacity": 14,
-   "darkVariant": 5,
-   "fontSize": 25
-  },
-  "src/components/reports/templates/CasesResponseReport.tsx": {
-   "tailwindPalette": 14,
-   "tokenOpacity": 28,
-   "fontSize": 28
-  },
-  "src/components/reports/templates/DailyOperationsReport.tsx": {
-   "tailwindPalette": 38,
-   "tokenOpacity": 10,
-   "darkVariant": 8,
-   "fontSize": 13
-  },
-  "src/components/reports/templates/DataQualityReport.tsx": {
-   "tailwindPalette": 15,
-   "tokenOpacity": 27,
-   "fontSize": 9
-  },
-  "src/components/reports/templates/EventIncidentAnalysisReport.tsx": {
-   "tailwindPalette": 7,
-   "tokenOpacity": 7,
-   "fontSize": 9
-  },
-  "src/components/reports/templates/EvidenceClipReport.tsx": {
-   "tailwindPalette": 7,
-   "tokenOpacity": 2,
-   "fontSize": 3
-  },
-  "src/components/reports/templates/ExecutiveSummaryReport.tsx": {
-   "tailwindPalette": 33,
-   "tokenOpacity": 16,
-   "darkVariant": 5,
-   "fontSize": 23
-  },
-  "src/components/reports/templates/NetworkHealthReport.tsx": {
-   "tailwindPalette": 38,
-   "tokenOpacity": 34,
-   "fontSize": 40
-  },
-  "src/components/reports/templates/OperationsReport.tsx": {
-   "tailwindPalette": 33,
-   "tokenOpacity": 30,
-   "fontSize": 24
-  },
-  "src/components/reports/templates/ResponseSlaReport.tsx": {
-   "tailwindPalette": 20,
-   "tokenOpacity": 3,
-   "fontSize": 9
-  },
-  "src/components/reports/templates/RiskPreventiveWorkReport.tsx": {
-   "tailwindPalette": 27,
-   "tokenOpacity": 19,
-   "fontSize": 6
-  },
-  "src/components/reports/templates/WeeklyOperationsReport.tsx": {
-   "tailwindPalette": 25,
-   "tokenOpacity": 8,
-   "darkVariant": 4,
-   "fontSize": 13
   },
   "src/components/risk/DismissSegmentDialog.tsx": {
    "tailwindPalette": 2,
@@ -809,10 +572,6 @@
    "darkVariant": 1,
    "fontSize": 2
   },
-  "src/components/ui/card.tsx": {
-   "tokenOpacity": 2,
-   "fontSize": 1
-  },
   "src/components/ui/dialog.tsx": {
    "tokenOpacity": 1,
    "fontSize": 1,
@@ -833,10 +592,6 @@
   },
   "src/components/ui/switch.tsx": {
    "darkVariant": 1
-  },
-  "src/components/ui/table.tsx": {
-   "tokenOpacity": 3,
-   "fontSize": 1
   },
   "src/components/ui/tabs.tsx": {
    "tokenOpacity": 3,
@@ -910,7 +665,7 @@
    "tokenOpacity": 4
   },
   "src/index.css": {
-   "hexColor": 18
+   "hexColor": 17
   },
   "src/lib/riskAssessment.ts": {
    "hexColor": 9
@@ -953,23 +708,9 @@
    "tokenOpacity": 1,
    "fontSize": 2
   },
-  "src/pages/ReportViewerPage.tsx": {
-   "tailwindPalette": 5,
-   "tokenOpacity": 10,
-   "fontSize": 8
-  },
   "src/pages/Risk.tsx": {
    "tokenOpacity": 1,
    "fontSize": 1
-  },
-  "src/pages/SavedRunsPage.tsx": {
-   "tokenOpacity": 13,
-   "fontSize": 11
-  },
-  "src/pages/SchedulesPage.tsx": {
-   "tailwindPalette": 13,
-   "tokenOpacity": 10,
-   "fontSize": 16
   },
   "src/pages/SignIn.tsx": {
    "fontSize": 7,
@@ -993,10 +734,6 @@
   },
   "src/styles/app_tokens.css": {
    "hexColor": 14
-  },
-  "src/styles/stagingV1TokenMapping.ts": {
-   "hexColor": 40,
-   "tokenOpacity": 5
   },
   "src/styles/tokens.css": {
    "hexColor": 102

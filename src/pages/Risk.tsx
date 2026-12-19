@@ -351,8 +351,6 @@ export default function Risk() {
                 segments={sortedSegments}
                 selectedSegmentId={selectedSegmentId}
                 onSelectSegment={setSelectedSegmentId}
-                onInvestigate={handleInvestigate}
-                onDismiss={openDismissDialog}
                 renderPopup={(segment, onClose) => (
                   <div className="w-[360px] sm:w-[420px] max-h-[540px] rounded-2xl border border-border bg-card shadow-2xl overflow-hidden flex flex-col">
                     <SegmentDetailContent
@@ -443,7 +441,6 @@ export default function Risk() {
       {currentTab === 'list' && (
         <RiskBulkActionBar
           selectedCount={selectedSegmentIds.size}
-          totalCount={sortedSegments.length}
           onExportSelected={handleExportSelected}
           onClear={handleClearSelection}
         />

@@ -322,12 +322,6 @@
     box-shadow: var(--overlay-shadow);
     border-radius: 12px;
   }
-  .scrim-top {
-    background: var(--scrim-top);
-  }
-  .scrim-bottom {
-    background: var(--scrim-bottom);
-  }
 }
 
 @keyframes dataFlow {
@@ -379,44 +373,6 @@ html.theme_light .text-border {
 
 .falcon-marker-hit[data-selected="true"] .falcon-marker-visual {
   transform: scale(1.1);
-}
-
-@keyframes falconMarkerPulseRing {
-  0% {
-    transform: scale(0.95);
-    opacity: 0.65;
-  }
-  70% {
-    transform: scale(1.55);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(1.55);
-    opacity: 0;
-  }
-}
-
-.falcon-marker-pulse {
-  pointer-events: none;
-  position: absolute;
-  inset: 4px;
-  border-radius: 9999px;
-  animation: falconMarkerPulseRing 2.4s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
-}
-
-.falcon-marker-label {
-  pointer-events: none;
-  position: absolute;
-  left: calc(100% - 4px);
-  top: 50%;
-  transform: translateY(-50%);
-  white-space: nowrap;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #ffffff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.75);
 }
 
 /* Mapbox / MapLibre native controls themed with existing tokens */
@@ -572,14 +528,9 @@ html.theme_light .text-border {
   .sticky {
     display: none !important;
   }
-  .print-only {
-    display: block !important;
-  }
   section,
-  .report-section,
   tr,
-  table,
-  .kpi-card {
+  table {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }

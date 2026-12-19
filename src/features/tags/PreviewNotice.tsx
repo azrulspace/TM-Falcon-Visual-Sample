@@ -8,5 +8,3 @@ import { tagsPreview } from './store';
 export function PreviewNotice({ className }: { className?: string }) {
   return <PrototypeNotice available={tagsPreview} className={className} />;
 }
-
-export { PreviewNotice as PrototypeChip };

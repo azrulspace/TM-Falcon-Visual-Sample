@@ -41,19 +41,6 @@ export const THREAT_TAG_IDS: Readonly<Record<ThreatId, string>> = {
   theft: 'tag_theft',
 };
 
-/** Objects per detector group, as the device Detection tab lists them. */
-export const DETECTION_GROUP_OBJECTS: Readonly<Record<string, readonly string[]>> = {
-  Animal: ['monkey', 'bird', 'cat', 'dog', 'squirrel', 'rat', 'snake'],
-  Person: ['person'],
-  'Foreign object': ['kite', 'balloon', 'plastic sheet', 'bird nest'],
-  Machinery: ['crane', 'excavator', 'boom lift'],
-  Vehicle: ['truck'],
-  Vegetation: ['tree branch'],
-};
-
-/** Detector object groups that no threat watches yet (open question for the PRD owner). */
-export const UNASSIGNED_DETECTION_GROUPS = ['Foreign object', 'Vegetation'] as const;
-
 const PAGE: Record<string, ThreatPageDefinition> = {
   live: { id: 'live', label: 'Live camera', description: 'Cameras that watch for this threat, with their latest event.', requires: 'events.view' },
   events: { id: 'events', label: 'Camera and manual events', description: 'Every event of this threat, from cameras and from operators.', requires: 'events.view' },

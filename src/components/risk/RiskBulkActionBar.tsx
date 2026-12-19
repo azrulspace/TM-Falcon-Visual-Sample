@@ -11,7 +11,6 @@ import { useUiMode } from '@/hooks/useUiMode';
 
 export interface RiskBulkActionBarProps {
   selectedCount: number;
-  totalCount: number;
   onExportSelected: () => void;
   onClear: () => void;
 }

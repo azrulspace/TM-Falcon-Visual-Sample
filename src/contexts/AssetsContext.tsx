@@ -143,10 +143,7 @@ export interface ConfigMutationResult {
 export interface AssetsContextType {
   sites: SiteRecord[];
   poles: PoleWithRelations[];
-  rawPoles: PoleRecord[];
   cableSpans: CableSpanRecord[];
-  devices: DeviceSummaryRecord[];
-  rawDevices: DeviceRecord[];
   richDevices: DeviceWithRelations[];
   vendorRecords: VendorDiscoveryRecord[];
   vendorSyncSummary: VendorSyncSummary;
@@ -159,9 +156,7 @@ export interface AssetsContextType {
   isRefreshing: boolean;
   errorMessage: string | null;
   recentlyCreatedId: string | null;
-  setRecentlyCreatedId: (id: string | null) => void;
   recentlyCreatedDeviceId: string | null;
-  setRecentlyCreatedDeviceId: (id: string | null) => void;
   refreshAssets: () => Promise<void>;
   retryLoad: () => void;
   getPoleById: (identifier: string) => PoleWithRelations | undefined;
@@ -1870,10 +1865,7 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       value={{
         sites,
         poles,
-        rawPoles,
         cableSpans,
-        devices,
-        rawDevices,
         richDevices,
         vendorRecords,
         vendorSyncSummary,
@@ -1886,9 +1878,7 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isRefreshing,
         errorMessage,
         recentlyCreatedId,
-        setRecentlyCreatedId,
         recentlyCreatedDeviceId,
-        setRecentlyCreatedDeviceId,
         refreshAssets,
         retryLoad,
         getPoleById,
@@ -1933,4 +1923,3 @@ export const useAssets = () => {
   if (!ctx) throw new Error('useAssets must be used within AssetsProvider');
   return ctx;
 };
-

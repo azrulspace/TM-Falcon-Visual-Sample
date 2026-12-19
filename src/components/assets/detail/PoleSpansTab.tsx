@@ -128,4 +128,3 @@ export const PoleSpansTab: React.FC<PoleSpansTabProps> = ({ pole }) => {
     </div>
   );
 };
-

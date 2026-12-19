@@ -391,7 +391,7 @@ export function exportEventsToCsv(eventsToExport: FalconEvent[]): void {
   const encodedUri = encodeURI(csvContent);
   const now = new Date();
   const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
-  
+
   const link = document.createElement('a');
   link.setAttribute('href', encodedUri);
   link.setAttribute('download', `events_${dateStr}.csv`);

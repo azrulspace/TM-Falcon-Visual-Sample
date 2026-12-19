@@ -92,7 +92,6 @@ export interface EventTableViewProps extends Partial<PinnedColumns> {
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
   onSelectAllPage: (all: boolean, pageIds: string[]) => void;
-  activeEventId: string | null;
   onRowClick: (event: FalconEvent) => void;
   sortConfig: { key: string; direction: 'asc' | 'desc' };
   onSort: (key: string) => void;
@@ -102,8 +101,6 @@ export interface EventTableViewProps extends Partial<PinnedColumns> {
   setCurrentPage: React.Dispatch<React.SetStateAction<number>>;
   rowsPerPage: number;
   setRowsPerPage: (r: number) => void;
-  onOpenAssignDialog: (id: string) => void;
-  onOpenDismissDialog: (id: string) => void;
   onOpenCreateCaseDialog: (id: string) => void;
   onOpenLightbox?: (event: FalconEvent) => void;
   /** Consolidated inbox: show the threat of each event under its activity. */
@@ -113,7 +110,6 @@ export interface EventTableViewProps extends Partial<PinnedColumns> {
   /** Event to workflow: given on threats with a workflow page, for roles that may start one. */
   onStartWorkflow?: (id: string) => void;
 }
-
 
 interface SortHeaderProps {
   label: string;
@@ -165,7 +161,6 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
   selectedIds,
   onToggleSelect,
   onSelectAllPage,
-  activeEventId,
   onRowClick,
   sortConfig,
   onSort,
@@ -175,8 +170,6 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
   setCurrentPage,
   rowsPerPage,
   setRowsPerPage,
-  onOpenAssignDialog: _onOpenAssignDialog,
-  onOpenDismissDialog: _onOpenDismissDialog,
   onOpenCreateCaseDialog,
   onOpenLightbox,
   showThreat = false,
@@ -362,14 +355,13 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
           <tbody className="divide-y divide-border">
             {paginatedEvents.map((event) => {
               const isSelected = selectedIds.has(event.id);
-              const isActive = activeEventId === event.id;
 
               return (
                 <tr
                   key={event.id}
                   onClick={() => onRowClick(event)}
                   onDoubleClick={() => navigate(`/events/${event.uuid ?? event.id}`)}
-                  data-row={isSelected ? 'selected' : isActive ? 'active' : undefined}
+                  data-row={isSelected ? 'selected' : undefined}
                   className={cn('group transition-colors cursor-pointer', rowHeightClass)}
                 >
                   {/* Selection Checkbox & 2px accent indicator bar */}
@@ -719,7 +711,6 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
       <div className={cn("flex flex-col divide-y divide-border min-h-[300px]", isTabletPortrait ? "flex" : "lg:hidden flex")}>
         {paginatedEvents.map((event) => {
           const isSelected = selectedIds.has(event.id);
-          const isActive = activeEventId === event.id;
 
           return (
             <div
@@ -727,7 +718,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
               onClick={() => onRowClick(event)}
               className={cn(
                 'p-3 flex items-start gap-2.5 transition-colors cursor-pointer relative min-h-[72px]',
-                isSelected ? 'bg-primary/10 hover:bg-primary/15' : isActive ? 'bg-muted/80' : 'hover:bg-muted/40'
+                isSelected ? 'bg-primary/10 hover:bg-primary/15' : 'hover:bg-muted/40'
               )}
             >
               {/* 2px accent bar for selected item */}

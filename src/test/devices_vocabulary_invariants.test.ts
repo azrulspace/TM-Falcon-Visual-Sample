@@ -181,4 +181,3 @@ describe('Phase 1 Devices Vocabulary, Freshness & Availability Invariants', () =
     assert.equal(adminPreview.canDeleteDevice, true);
   });
 });
-

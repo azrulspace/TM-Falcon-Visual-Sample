@@ -3,7 +3,6 @@ import { mapMarkers, mapClusters, mapRoutes, mapPoles, mapCameras } from '@/data
 import { devices } from '@/data/devices';
 import { events } from '@/data/events';
 import { formatId } from '@/lib/utils';
-import type { LayerVisibility } from '@/components/overview/LayerRail';
 import { useOverview } from '@/contexts/OverviewContext';
 import { computePopupPlacement, type PlacementResult } from '@/lib/popupPlacement';
 import { MapPopupShell } from '@/components/overview/popups/MapPopupShell';
@@ -13,6 +12,16 @@ import { PolePopupContent } from '@/components/overview/popups/PolePopupContent'
 import { CableSpanPopupContent } from '@/components/overview/popups/CableSpanPopupContent';
 import { CasePopupContent } from '@/components/overview/popups/CasePopupContent';
 
+/** Layers of the illustrated map. */
+interface LayerVisibility {
+  events: boolean;
+  devices: boolean;
+  poles: boolean;
+  cableRoutes: boolean;
+  cctv: boolean;
+  sites: boolean;
+}
+
 export interface MapCanvasProps {
   selectedId: string | null;
   onMarkerClick: (id: string) => void;
@@ -21,7 +30,6 @@ export interface MapCanvasProps {
   activeLayers?: Partial<LayerVisibility> & { clusters?: boolean };
   className?: string;
   onMouseMoveCoords?: (coords: { lat: number; lon: number }) => void;
-  onZoomChange?: (scale: number) => void;
   zoomInSignal?: number;
   zoomOutSignal?: number;
   centerOffsetX?: number;
@@ -1294,5 +1302,3 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
     </div>
   );
 };
-
-export default MapCanvas;

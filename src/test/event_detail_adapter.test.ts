@@ -126,5 +126,3 @@ test('Event Detail Phase 6: Location and Alert history coordinates and relations
   assert.equal(vm.affectedAsset?.id, 'CBL-005');
   assert.deepEqual(vm.affectedAsset?.connectingAssets, ['AST_006', 'AST_007']);
 });
-
-

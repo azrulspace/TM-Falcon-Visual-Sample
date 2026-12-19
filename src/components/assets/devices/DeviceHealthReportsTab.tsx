@@ -110,4 +110,3 @@ export const DeviceHealthReportsTab: React.FC<DeviceHealthReportsTabProps> = ({
     </div>
   );
 };
-

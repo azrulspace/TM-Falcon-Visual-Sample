@@ -309,4 +309,3 @@ export const EditDeviceDialog: React.FC<EditDeviceDialogProps> = ({
     </Dialog>
   );
 };
-

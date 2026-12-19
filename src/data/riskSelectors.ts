@@ -1,5 +1,4 @@
 import type { RiskSegment, RiskFilterState, RiskSortKey } from '../types/risk.ts';
-import type { FalconEvent } from './events.ts';
 import { formatId } from '../lib/utils.ts';
 
 export interface RiskKpiCounts {
@@ -164,21 +163,6 @@ export function sortRiskSegments(
     default:
       return list;
   }
-}
-
-/**
- * Helper to count events on a span in events.ts to maintain invariant.
- */
-export function getSegmentIncidentCount(
-  segment: RiskSegment,
-  eventsList: FalconEvent[]
-): number {
-  const normSpan = formatId(segment.spanId);
-  return eventsList.filter((e) => {
-    if (!e.asset) return false;
-    const normAsset = formatId(e.asset);
-    return normAsset === normSpan || normAsset === formatId(segment.from) || normAsset === formatId(segment.to);
-  }).length;
 }
 
 /**

@@ -260,4 +260,3 @@ export interface AvailabilitySummary {
   periodsUsedCount: number;
   basisLabel: string;
 }
-

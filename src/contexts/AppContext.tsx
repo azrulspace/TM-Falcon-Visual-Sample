@@ -3,8 +3,6 @@ import type { ReactNode } from 'react';
 import type { ClipStatus } from '@/components/evidence/clipStateMachine';
 
 interface AppContextType {
-  reviewMode: boolean;
-  setReviewMode: (val: boolean) => void;
   accountLabel: string | null;
   setAccountLabel: (val: string | null) => void;
   previewClipStatus: ClipStatus | null;
@@ -18,7 +16,6 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [reviewMode, setReviewMode] = useState(false);
   const [accountLabel, setAccountLabel] = useState<string | null>(
     () => localStorage.getItem("ds_account") || "Admin (sample)"
   );
@@ -52,8 +49,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   return (
     <AppContext.Provider
       value={{
-        reviewMode,
-        setReviewMode,
         accountLabel,
         setAccountLabel: updateAccountLabel,
         previewClipStatus,

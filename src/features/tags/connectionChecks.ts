@@ -453,7 +453,6 @@ const ROWS: Row[] = [
   },
 ];
 
-
 /** Runs every row. `factory` builds an isolated adapter from the snapshot (or on a given storage). */
 export async function runConnectionChecks(factory: Factory, snapshot: string): Promise<ConnectionCheckResult[]> {
   const results: ConnectionCheckResult[] = [];

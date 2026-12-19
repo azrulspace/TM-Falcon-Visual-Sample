@@ -144,4 +144,3 @@ export const PoleEventsTab: React.FC<PoleEventsTabProps> = ({ pole }) => {
     </div>
   );
 };
-

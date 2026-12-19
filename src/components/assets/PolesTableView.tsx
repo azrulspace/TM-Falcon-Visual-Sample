@@ -353,7 +353,6 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
           <span>Edit</span>
         </DropdownMenuItem>
 
-
         <DropdownMenuItem
           disabled={!pole.location}
           onClick={(e) => handleCopyLocation(pole, e as any)}

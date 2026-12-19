@@ -21,9 +21,7 @@ Gemini or any other). They win over every other section, file and habit, and ove
 | CSS | `src/styles/primitives.css`, `src/index.css`, `tailwind.config.ts` |
 | Package for the developer team | `docs/design-system/handoff/` (generated, never edit by hand) |
 
-Nothing else is a source. Do not take values from `ui_style_guide.md`, `ui_style_guide_css_only.md`,
-`UI Style Guide.html`, `DARK_THEME_FIGMA_PROMPT.md`, `tokens_generated.css`, `components_generated.css`,
-the Figma page `Old`, a screenshot, or your own preference.
+Nothing else is a source. Do not take values from the Figma page `Old`, a screenshot, or your own preference.
 
 ### Always
 
@@ -77,7 +75,7 @@ hundreds of places.
 ## 1. What this project is
 
 FALCON is an operations console for a utility/telecom network: poles, cable spans, IoT devices
-and cameras, AI-detected events, investigation cases, risk segments, live video, reports and
+and cameras, AI-detected events, investigation cases, risk segments, live video, predictions and
 administration. It is a **front-end prototype**: React + Vite + Tailwind, mock data, no real
 backend. Backend gaps are shown truthfully in the UI ("Not available yet", "Preview data").
 
@@ -87,7 +85,7 @@ backend. Backend gaps are shown truthfully in the UI ("Not available yet", "Prev
 | Build | Vite 8, alias `@/` → `src/` |
 | Routing | `react-router-dom` v7 (`BrowserRouter` in `main.tsx`, routes in `App.tsx`) |
 | Styling | Tailwind CSS **v3** + CSS variables (shadcn-style tokens), `tw-animate-css`, `shadcn/tailwind.css` |
-| Primitives | `@base-ui/react` (Button, Badge, Dialog, Sheet, Popover, Tooltip, Tabs, Menu, Combobox) and `@radix-ui/*` (Checkbox, Select, Switch, Collapsible, Avatar, Separator) |
+| Primitives | `@base-ui/react` (Button, Badge, Dialog, Sheet, Popover, Tooltip, Tabs, Menu, Combobox) and `@radix-ui/*` (Checkbox, Select, Switch, Collapsible) |
 | Variants | `class-variance-authority` (`cva`) + `cn()` |
 | Icons | `lucide-react` only |
 | Maps | `maplibre-gl` (main), `mapbox-gl` (Overview, needs `VITE_MAPBOX_TOKEN`) |
@@ -117,24 +115,24 @@ Before you call a change done, run `npx tsc -p tsconfig.app.json --noEmit`, `npm
 
 ```
 src/
-  main.tsx              Entry. Imports CSS in this order: primitives → tokens → app_tokens → utilities → components → app_layout → index.css
+  main.tsx              Entry. Imports CSS in this order: primitives → tokens → app_tokens → palette → utilities → components → index.css
   App.tsx               Provider stack + all <Route>s (protected routes wrap <AppShell>)
   components/
     ui/                 Low-level primitives (shadcn-style, base-ui/radix). Shared by everything.
     common/             Cross-module domain widgets (badges, chips, relative time, notes)
-    Shared.tsx          Legacy helpers (PageHeader, EmptyState, SegmentedControl…). Prefer newer patterns.
     AppShell.tsx        Sidebar, header, site picker, theme toggle, global search, <main>
     <module>/           Module components: assets/, asset-maps/, cases/, events/, evidence/,
-                        live/, map/, overview/, reports/, risk/
-  features/<name>/      Self-contained features (tags/, sites/, assets/) – types, config, adapter, hooks, UI
+                        live/, map/, overview/, risk/
+  features/<name>/      Self-contained features (assets, deterrent, eventRisk, manualEvents, predictive,
+                        preventive, sites, tags, threats): types, config, adapter, hooks, UI
   pages/                One file per route. Composes module components and owns page state.
   contexts/             React Context stores per domain (App, UiMode, Toast, Events, Cases, Assets, Overview, LiveStream)
   data/                 Mock fixtures + pure selector functions (filter/sort/KPI/URL-state/CSV)
   adapters/             View-model adapters (event detail)
-  lib/                  Pure utilities: dateTime, permissions, geo, selection, caseGates, metricDictionary…
-  hooks/                Reusable hooks (useUiMode, useEventDetail, useEventEvidence, useClipLifecycle)
+  lib/                  Pure utilities: dateTime, permissions, geo, selection, caseGates…
+  hooks/                Reusable hooks (useUiMode, useEventDetail, useEventEvidence)
   config/               navigation.ts (sidebar/breadcrumb source), slaPolicy.ts
-  types/                Domain types per module (assets, devices, cases, eventDetail, live, reports, risk)
+  types/                Domain types per module (assets, devices, cases, eventDetail, live, risk)
   preview/              Dev-only preview labs + fixtures (must never ship in production)
   stores/               Small non-React stores (eventEvidenceStore)
   styles/               Design tokens and legacy component CSS
@@ -163,8 +161,8 @@ Placement rules:
 
 - **Components**: named exports, either `export const Foo: React.FC<FooProps> = (…) => {}` with an
   `export interface FooProps` (most of the codebase), or `export function Foo(…)` (newer feature
-  code). Pages use `export default function PageName()`. Only `LiveViewPage` and
-  `ReportViewerPage` use named exports.
+  code). Pages use `export default function PageName()`. Only `LiveViewPage` uses a
+  named export.
 - **Props**: callbacks are `onX` (`onOpenChange`, `onSelectKpi`, `onRetry`). Dialogs are
   controlled with `open` + `onOpenChange(next)` and receive the target entity, for example
   `pole: PoleWithRelations | null`.
@@ -177,7 +175,7 @@ Placement rules:
   use **relative runtime imports with the `.ts` extension**, for example
   `import { x } from '../lib/geo.ts'`. Node's test runner does not know the `@/` alias. Type-only
   `@/` imports are erased and therefore tolerated.
-- **No `any`** in new code. Existing `any` in `Shared.tsx` and similar files is legacy.
+- **No `any`** in new code. Existing `any` in older files is legacy.
 - **State**: use local `useState` for UI state and Context for domain data. List pages keep
   filters, sort, page and selection in the URL through `parse*UrlState` / `build*SearchParams`
   selectors (see `data/poleSelectors.ts`), with `setSearchParams(params, { replace: true })`.
@@ -206,7 +204,7 @@ Placement rules:
 
 | Hook | Provides |
 | --- | --- |
-| `useAppContext()` | `accountLabel` (role source), `selectedSite`, `previewDataMode`, `reviewMode` |
+| `useAppContext()` | `accountLabel` (role source), `selectedSite`, `previewDataMode` |
 | `useUiMode()` (`@/hooks/useUiMode`) | `isTablet`, `isDesktop`, `orientation`, `viewportWidth`, preview frame |
 | `useToast()` | `addToast(type, message, title?, { action? })`, type is `success`, `info`, `warning` or `error` |
 | `useEvents()` / `useCases()` / `useAssets()` / `useOverview()` / `useLiveStream()` | Domain data, `isLoading`, `errorMessage`, `permissions`, `capabilities`, mutations |
@@ -274,11 +272,9 @@ Gate prototype implementations behind `import.meta.env.DEV` (tags are on in deve
 
 ## 5. Style guide (how the UI is actually built)
 
-The root files `ui_style_guide.md` and `UI Style Guide.html` are outdated. They describe the original token system
-(underscore CSS classes such as `btn btn_primary`, `field`, `input`). **The live app is built with
-Tailwind utility classes mapped to CSS-variable tokens.** Write new UI with Tailwind semantic
-classes. Use the underscore classes only where they already exist (toast markup, SignIn/SignUp,
-`Shared.tsx`).
+**The app is built with Tailwind utility classes mapped to CSS-variable tokens.** Write new UI with Tailwind
+semantic classes. The older underscore classes (`field`, `input`, `toast`, `text_sm`) remain only where they
+are already used (toast markup, SignIn, SignUp, `EmptyState`). Do not add new uses.
 
 ### 5.1 Themes
 
@@ -382,7 +378,7 @@ inside flex rows. Newer code uses `strokeWidth={1.5}` on small icons. Icon-only 
 
 Page roots may use `animate-in fade-in duration-200`. Floating bars use `animate-in fade-in
 slide-in-from-bottom-4`. `prefers-reduced-motion` is handled globally. Print: elements with
-`print-hidden` are hidden and `print-only` are shown (reports are A4 portrait).
+`print-hidden` are hidden.
 
 ---
 
@@ -434,9 +430,7 @@ markup (§8). If you would otherwise build the same generic piece a second time,
 | `Command*` | cmdk | Command palette and searchable lists (`GlobalSearchCommand`). |
 | `Checkbox` | Radix | `checked`, `onCheckedChange`. |
 | `Select*` | Radix | Use for styled selects. Native `<select>` is acceptable in dense footers (rows per page). |
-| `Switch`, `Collapsible*`, `Avatar*`, `Separator`, `Skeleton` | Radix / plain | `Skeleton` = `animate-pulse rounded-md bg-muted/60`. |
-| `Table*` | plain | Available but barely used. Most tables are hand-written `<table>` (§8.3). |
-| `Card*` | plain | **Unused.** The app's card pattern is a `<section>` (§8.2). Don't introduce `Card` into existing modules. |
+| `Switch`, `Collapsible*`, `Skeleton` | Radix / plain | `Skeleton` = `animate-pulse rounded-md bg-muted/60`. |
 
 **base-ui composition uses the `render` prop, not `asChild`:**
 
@@ -452,8 +446,8 @@ directly, which is legacy; new code uses `@/components/ui/tooltip`.
 
 | Component | Use for |
 | --- | --- |
-| `StatusBadge` (`status`, `label?`, `size?: 'sm' \| 'default'`, `showIcon?`, `tone?: 'neutral'`) | Every event, device, lifecycle or generic status pill (new, acknowledged, in case, dismissed, resolved, online, offline, stale, active, inactive, retired, deleted, maintenance, planned, warning, info). Also re-exports `PriorityBadge` as `SeverityBadge`. |
-| `PriorityBadge` / `SeverityBadge` (`priority` or `severity`) | Critical, high, medium or low. |
+| `StatusBadge` (`status`, `label?`, `size?: 'sm' \| 'default'`, `showIcon?`, `tone?: 'neutral'`) | Every event, device, lifecycle or generic status pill (new, acknowledged, in case, dismissed, resolved, online, offline, stale, active, inactive, retired, deleted, maintenance, planned, warning, info). |
+| `PriorityBadge` (`priority` or `severity`) | Critical, high, medium or low. |
 | `CaseStatusBadge` | Case status: open, in progress, in review, closed. |
 | `AssetChip` (`assetId`, `type?`) | Linked mono chip. Register assets show their code (or "Deleted asset"); other ids open a pole or cable span. |
 | `TabNav` | Underlined module tabs where each tab is a route. A tab with `disabled` and `hint` stays visible but cannot be opened (threat sections not defined yet). |
@@ -466,23 +460,16 @@ directly, which is legacy; new code uses `@/components/ui/tooltip`.
 | `SearchSelect` | Searchable single choice field for long lists (events, rollers). |
 | `RecordHeader` | Head of a record or form page: breadcrumb, title, badges and actions. Sets the browser tab name. |
 | `TableParts` | `SortHeader`, `PlainHeader`, `TablePagination` (`summary` gives "N records, Page 1 of N", `range` gives "Showing 1–25 of N"), loading, error and empty states. |
+| `EmptyState` (`icon`, `title`, `description`, `action`) | Centred empty or no results state. |
 | `AccessDenied`, `PrototypeNotice` | No permission page and the "saved in this browser" chip. |
 | `DeviceChip` (`deviceId`, `status?`, `showDot?`) | Linked mono chip with a status dot and vendor-conflict or unregistered markers. |
 | `RelativeTime` (`date`, `now?`, `showTooltip?`) | "5m ago" with an absolute MYT tooltip and a future-date "Clock mismatch" warning. |
 | `AssigneeCell` | Assignee avatar(s) with initials, plus an optional quick-assign action. |
 | `InlineNote` (`variant: 'info' \| 'neutral'`, `title?`, `compact?`) | Inline callouts, disclaimers and policy notes. |
-| `TabletModeToggle` | Auto/Tablet/Desktop UI mode switch. |
 | `DateRangeCalendar` | Two month calendar for a date range (logic in `lib/calendar.ts`). |
 | `PreviewFrameModal` | Tablet preview iframe (mounted once in App). |
-| `Bento` (`BentoCard`, `MetricStrip`, `StatTile`, `IconTile`, `Delta`, `Sparkbars`, `InfoTip`, `Details`, `SourceNote`, `BentoHeading`, `MeterRow`) | The bento card of the threat and Predictive pages: a tray (`bg-muted`, radius 12, 6 px inset) holding the header (bordered icon tile, title, info tip, action) and the source line, around a panel (`bg-card`, radius 6, concentric) with the content; tiles inside the panel are `bg-muted`. A hand-built tray uses `BENTO_SHELL`, `BENTO_HEAD`, `BENTO_PANEL` and `BENTO_FOOT`, never its own classes. Never give a tray the page colour (`bg-background`). See `docs/design-audit/bento_surfaces_audit.md`; `flush` for tables and lists. `MetricStrip` is KPI cells with caption, delta and sparkbars in one card, a cell with `to` is a link. `InfoTip` and `Details` hold long explanations (popover, accordion) so cards stay short. |
+| `Bento` (`BentoCard`, `MetricStrip`, `StatTile`, `IconTile`, `Sparkbars`, `InfoTip`, `Details`, `SourceNote`, `BentoHeading`, `MeterRow`) | The bento card of the threat and Predictive pages: a tray (`bg-muted`, radius 12, 6 px inset) holding the header (bordered icon tile, title, info tip, action) and the source line, around a panel (`bg-card`, radius 6, concentric) with the content; tiles inside the panel are `bg-muted`. A hand-built tray uses `BENTO_SHELL`, `BENTO_HEAD`, `BENTO_PANEL` and `BENTO_FOOT`, never its own classes. Never give a tray the page colour (`bg-background`). See `docs/design-audit/bento_surfaces_audit.md`; `flush` for tables and lists. `MetricStrip` is KPI cells with caption, delta and sparkbars in one card, a cell with `to` is a link. `InfoTip` and `Details` hold long explanations (popover, accordion) so cards stay short. |
 | `RiskAssessmentCard`, `RiskBadgeWithAi` | Risk assessment card of an event (SCRUM 438): level badge, confidence, summary, probability bar, model details, error states and the acknowledge note, read only. Used on the event page and the case page. `RiskBadgeWithAi` is the title badge, for example "Low (AI: High)". |
-
-### 7.3 Legacy helpers: `src/components/Shared.tsx`
-
-`PageHeader`, `Breadcrumbs`, `StatCard`, `StatusBadge` (kind wrapper), `PendingConfigInfo`,
-`SegmentedControl`, `ConfidenceMeter`, `EmptyState`. These use the old underscore classes and
-`any` props. **Use `EmptyState` or `SegmentedControl` if they fit. For new page headers, follow
-`PolesPageHeader` (§8.1).**
 
 ### 7.4 Module components worth reusing across modules
 
@@ -499,7 +486,6 @@ directly, which is legacy; new code uses `@/components/ui/tooltip`.
 | `RiskConfidenceMeter` | `components/risk/` | Three-pill confidence meter. |
 | `RiskProbabilityBar` | `components/events/detail/` | Stacked low/medium/high probability bar. |
 | `DeviceConnectivityBadge`, `DeviceLifecycleBadge`, `DeviceTypeBadge`, `DeviceConfigBadge`, `VendorMatchBadge` | `components/assets/devices/DeviceStateBadge.tsx` | Device-specific pills. |
-| `ConfigVersionChip` | `components/assets/devices/` | Config version with Applied/Pending/Failed. |
 | `AssetMapTypeIcon`, `renderPointAssetGlyph` | `components/asset-maps/` | Asset type glyphs. |
 | `AssetsModuleTabs` | `components/assets/` | Poles / Cable spans / Devices module switcher. |
 | `MapPopupShell` | `components/overview/popups/` | Map popup frame (type chip, id, footer actions, drawer mode). |
@@ -509,8 +495,7 @@ directly, which is legacy; new code uses `@/components/ui/tooltip`.
 | `PanelHeader`, `PopupField`, `NetworkPopupContent` | `components/overview/panels/`, `popups/` | Overview side panel header, popup fields, and the popup of an asset or cable. |
 | `initMapLibre`, `mapConfig`, `mapSprites` | `components/map/` | **Always** use these to create MapLibre maps. |
 | `MapCanvas` | `components/MapCanvas.tsx` | Illustrated SVG map with markers and layers. |
-| `ReportSection`, `ReportKpiStrip`, `ReportHighlights`, `DataNotesPopover`, `DefinitionsDrawer` | `components/reports/` | Report building blocks; the metric definitions come from `lib/metricDictionary.ts`. |
-| `CameraSwitcherCombobox`, `ReportSwitcherCombobox` | `live/`, `reports/` | Reference implementations for a searchable switcher combobox. |
+| `CameraSwitcherCombobox` | `live/` | Reference implementation for a searchable switcher combobox. |
 
 ### 7.5 Tags feature: `src/features/tags/` (events only)
 
@@ -562,7 +547,7 @@ Read records by the threat on the record (`eventsOfThreat`), never by a UI filte
 | `EventZoneCard`, `zoneOfPlace` (`eventZone.ts`) | Zone of an event on its detail page (cabinet area, street, fibres). |
 | `ActionButton`, `calendarDate` | A threat page action that explains why it is disabled; a calendar date label. |
 | `Section` (`tabs/`) | Bento card of the threat pages whose content runs to the panel edge. Use `MetricStrip` for figures. |
-| `history/charts.tsx`: `TicketCard`, `ValueColumns`, `ChartLegend`, `axisTicks`, `ShareBars`, `CountBar`, `IntervalPlot`, `SourceLine` | Cards and charts of History and patterns (bars on a value axis with dashed guides, hover tooltip and year groups), and the "Source" line. |
+| `history/charts.tsx`: `TicketCard`, `ValueColumns`, `axisTicks`, `ShareBars`, `CountBar`, `IntervalPlot` | Cards and charts of History and patterns (bars on a value axis with dashed guides, hover tooltip and year groups). |
 | `history/summary.ts` (`ticketSummary`), `history/tickets.ts` | TM fault ticket figures per state, exchange and year (pure). |
 | `HotspotsMap`, `EventZoneTable`, `FaultTicketTable` (`hotspots/`) | Hotspots map (on `OverviewGisMap` with its `overlay`), and the ranked level tables. |
 | `hotspots/zones.ts` (`zoneTables`), `hotspots/geometry.ts` (`hotspotShapes`) | Events per street, cabinet area and street box, and their shapes on the map (pure). |
@@ -622,8 +607,7 @@ binomial, split by cable) and the URL state; `predictive_staging_parity.test.ts`
 | `MonthChart`, `DistributionChart`, `BacktestChart` (`charts.tsx`) | Prediction charts. The five figures are a `MetricStrip` (`PredictionFigures`). |
 | `placeShapes` (`shapes.ts`) | Areas and streets on `HotspotsMap`, which takes its own `legend`, `initialView` and no `events`. |
 
-The old Reports pages (`pages/Reports.tsx`, `components/reports/`, `data/reports*`) are no longer routed: `/reports` opens
-Predictive. Do not build on them.
+The old Reports module was removed. `/reports` opens Predictive.
 
 ### 7.5b Risk level at acknowledge: `src/features/eventRisk/` (TFV 342)
 
@@ -661,7 +645,7 @@ Read through `hooks.ts` (`useAssets`, `useAsset`, `useCables`, `useCategories`,
 `formatEventDate`…), `lib/geo.ts` (`formatCoordinates`, `formatDistance`,
 `haversineDistanceMeters`, `validateCoordinatePair`), `lib/permissions.ts`, `lib/selection.ts`
 (URL entity selection), `lib/popupPlacement.ts`, `lib/caseGates.ts`, `lib/riskAssessment.ts`,
-`lib/eventSourceLabels.ts`, `lib/liveCameras.ts`, `lib/liveGroups.ts`, `lib/metricDictionary.ts`,
+`lib/eventSourceLabels.ts`, `lib/liveCameras.ts`, `lib/liveGroups.ts`,
 `lib/utils.ts` (`cn`, `formatId`), and `config/slaPolicy.ts`. CSV export follows
 `build*CsvContent` + `export*ToCsv` in `data/*Selectors.ts`.
 
@@ -680,7 +664,6 @@ Read through `hooks.ts` (`useAssets`, `useAsset`, `useCables`, `useCategories`,
 | Edit dialog with dirty state and unsaved guard | `components/assets/dialogs/EditPoleDialog.tsx` |
 | History/timeline sheet | `components/events/detail/RiskHistorySheet.tsx` |
 | Map page | `pages/AssetMaps.tsx` + `components/asset-maps/` |
-| Report | `pages/ReportViewerPage.tsx` + `components/reports/templates/` |
 | Preview lab and preview adapter | `src/preview/*`, `features/tags/` |
 
 ### 8.1 Page skeleton
@@ -855,18 +838,15 @@ filters show as removable chips with "Clear all". On tablet portrait, filters mo
 
 - Use conventional commits with the module as scope: `feat(assets): …`, `fix(tags): …`,
   `test(tags): …`, `feat(event-detail): …`. Use imperative mood and lowercase after the colon.
-- Work on feature branches (`feature/<name>`). `main` is the PR target.
+- `main` is the only long-lived branch, because this prototype exists for preview by the FE team. Run the
+  checks in §0 before every push: Vercel builds `main`.
 
 ---
 
 ## 12. Pitfalls and things not to do
 
 - Don't add new UI libraries: no MUI, no Headless UI, no new icon set, no CSS-in-JS. The stack in
-  §1 is complete. `@tanstack/react-table` is installed but unused, so keep tables hand-written
-  unless the team agrees to migrate.
-- Don't edit the generated or legacy root files (`tokens_generated.css`,
-  `components_generated.css`, `fix-*.cjs`, `patch_appshell.cjs`, `generate_tailwind_config.py`,
-  `extracted_css.txt`). They are one-off tooling, and the app doesn't import them.
+  §1 is complete. Tables are hand-written (§8.3).
 - Don't create a second toast system, permission system, date formatter or map initializer. Use
   the ones in §7.
 - Don't fetch from real endpoints. Mutations go through contexts or adapters with simulated

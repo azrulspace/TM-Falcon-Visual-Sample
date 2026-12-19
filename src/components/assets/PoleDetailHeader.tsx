@@ -324,4 +324,3 @@ export const PoleDetailHeader: React.FC<PoleDetailHeaderProps> = ({
     </div>
   );
 };
-

@@ -27,7 +27,6 @@ For the Sr. Frontend developer. Front end only, no backend, no new dependencies.
 Added:
 
 ```
-docs/sites/SITES_PLAN.md
 docs/sites/SITES_REPORT.md
 src/components/common/AccessDenied.tsx
 src/components/common/PrototypeNotice.tsx

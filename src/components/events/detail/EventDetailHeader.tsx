@@ -47,8 +47,6 @@ export interface EventDetailHeaderProps {
   /** Opens the acknowledge dialog. Left out for roles without events.acknowledge, so the control is hidden. */
   onAcknowledge?: () => void;
   onOpenCreateCase: () => void;
-  onOpenAssign?: () => void;
-  onOpenResolve?: () => void;
   onOpenVendorData?: () => void;
   onWatchLive?: () => void;
   updatedNotice?: { time: string; changes: string[] } | null;

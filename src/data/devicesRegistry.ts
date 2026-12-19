@@ -18,8 +18,6 @@ export const LIBRARY_OPTIONS_BY_MANUFACTURER: Record<string, string[]> = {
   'Sample vendor': ['Pilot_Edge_v1'],
 };
 
-export const ALL_LIBRARY_OPTIONS = ['HIK_OpenAPI', 'HIK_ISAPI', 'Pilot_Edge_v1'] as const;
-
 export const DEVICE_TYPE_OPTIONS: DeviceTypeCategory[] = [
   'Camera',
   'Speaker',

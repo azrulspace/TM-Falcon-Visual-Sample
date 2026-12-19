@@ -141,4 +141,3 @@ export function unprojectSvgToLatLng(
   const cPx = latLngToWorldPx(center.lat, center.lng, zoom);
   return worldPxToLatLng(cPx.x + (svgX - 500), cPx.y + (svgY - 350), zoom);
 }
-

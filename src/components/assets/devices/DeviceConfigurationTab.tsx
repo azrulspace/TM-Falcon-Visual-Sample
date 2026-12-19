@@ -561,4 +561,3 @@ export const DeviceConfigurationTab: React.FC<DeviceConfigurationTabProps> = ({
     </div>
   );
 };
-

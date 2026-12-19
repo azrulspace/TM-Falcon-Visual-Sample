@@ -66,7 +66,6 @@ export const LiveControlBar: React.FC<LiveControlBarProps> = ({
     activePtzDirection,
     talkPrecondition,
     isTalkActive,
-    isTalkToggleMode,
     startStream,
     stopStream,
     togglePlayPause,
@@ -75,7 +74,6 @@ export const LiveControlBar: React.FC<LiveControlBarProps> = ({
     stopPtz,
     startTalk,
     stopTalk,
-    toggleTalk,
     requestMicPermission,
     takeSnapshot,
   } = useLiveStream();
@@ -482,16 +480,12 @@ export const LiveControlBar: React.FC<LiveControlBarProps> = ({
             variant={isTalkActive ? 'default' : 'outline'}
             size="sm"
             disabled={isPtzMoving}
-            onPointerDown={() => !isTalkToggleMode && startTalk()}
-            onPointerUp={() => !isTalkToggleMode && stopTalk()}
-            onPointerLeave={() => !isTalkToggleMode && stopTalk()}
-            onPointerCancel={() => !isTalkToggleMode && stopTalk()}
+            onPointerDown={() => startTalk()}
+            onPointerUp={() => stopTalk()}
+            onPointerLeave={() => stopTalk()}
+            onPointerCancel={() => stopTalk()}
             onClick={() => {
-              if (talkPrecondition === 'blocked_mic') {
-                requestMicPermission();
-              } else if (isTalkToggleMode) {
-                toggleTalk();
-              }
+              if (talkPrecondition === 'blocked_mic') requestMicPermission();
             }}
             className={`h-8 px-2.5 text-xs gap-1.5 select-none cursor-pointer ${
               isTalkActive

@@ -21,7 +21,6 @@ export interface KeyFactsCardProps {
   manual?: { createdBy: string; createdAt: string } | null;
   event: FalconEvent | EventDetailViewModel;
   onOpenCreateCase: () => void;
-  onOpenAssign?: () => void;
 }
 
 const ANALYSTS = [

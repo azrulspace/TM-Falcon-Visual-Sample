@@ -1214,4 +1214,3 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
     </div>
   );
 };
-

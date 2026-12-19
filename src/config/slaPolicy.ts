@@ -1,6 +1,6 @@
 /**
  * Service Level Agreement (SLA) policy configurations.
- * 
+ *
  * Target durations for operator triage keyed by event priority.
  * NOTE: Target values require formal product confirmation for production.
  */
@@ -54,20 +54,20 @@ export function computeEventSla(params: {
     return null;
   }
 
-  const capturedDate = params.capturedAt instanceof Date 
-    ? params.capturedAt 
-    : params.capturedAt 
-      ? new Date(params.capturedAt) 
+  const capturedDate = params.capturedAt instanceof Date
+    ? params.capturedAt
+    : params.capturedAt
+      ? new Date(params.capturedAt)
       : null;
 
   if (!capturedDate || isNaN(capturedDate.getTime())) {
     return null;
   }
 
-  const nowDate = params.now instanceof Date 
-    ? params.now 
-    : params.now 
-      ? new Date(params.now) 
+  const nowDate = params.now instanceof Date
+    ? params.now
+    : params.now
+      ? new Date(params.now)
       : new Date();
 
   // If already acknowledged/in case/resolved

@@ -214,4 +214,3 @@ test('caseGates: closure tab state shows Ready to close when prerequisites pass'
   assert.equal(getCaseTabState('closure', readyCase).label, 'Ready to close');
   assert.equal(getCaseTabState('closure', readyCase).variant, 'success');
 });
-

@@ -23,7 +23,7 @@ function Stat({ value, label }: { value: React.ReactNode; label: string }) {
  * the Assets & devices panel. A narrow bar folds the right side into one chip.
  */
 export const NetworkSummaryRow: React.FC = () => {
-  const { summaryFilter, toggleSummaryFilter, eventsCountLabel, needingAttentionCount, polesCount, cableSpansCount, devicesCount, totalFeaturesCount, setActivePanel, isShimmering } = useOverview();
+  const { summaryFilter, toggleSummaryFilter, eventsCountLabel, needingAttentionCount, polesCount, cableSpansCount, devicesCount, totalFeaturesCount, setActivePanel } = useOverview();
   const { resolvedMode, orientation } = useUiMode();
   const isTabletPortrait = resolvedMode === 'tablet' && orientation === 'portrait';
   const containerRef = useRef<HTMLDivElement>(null);
@@ -73,7 +73,7 @@ export const NetworkSummaryRow: React.FC = () => {
     <div
       ref={containerRef}
       style={{ zIndex: OVERVIEW_Z_INDEX.headerAndBars }}
-      className={cn('no-scrollbar relative flex h-11 w-full shrink-0 select-none items-center justify-between gap-4 overflow-x-auto border-b border-border bg-card px-4', isShimmering && 'animate-pulse')}
+      className="no-scrollbar relative flex h-11 w-full shrink-0 select-none items-center justify-between gap-4 overflow-x-auto border-b border-border bg-card px-4"
       data-testid="network-summary-row"
     >
       <div className="flex shrink-0 items-center gap-2" role="toolbar" aria-label="Summary filter controls">

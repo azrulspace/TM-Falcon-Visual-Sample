@@ -1,4 +1,4 @@
-export { useUiMode, computeAutoUiMode } from '@/contexts/UiModeContext';
+export { useUiMode } from '@/contexts/UiModeContext';
 export type {
   UiModeSetting,
   ResolvedUiMode,

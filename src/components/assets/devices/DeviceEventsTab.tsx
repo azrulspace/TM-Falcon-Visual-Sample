@@ -182,4 +182,3 @@ export const DeviceEventsTab: React.FC<DeviceEventsTabProps> = ({ device }) => {
     </div>
   );
 };
-

@@ -11,8 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-export { PriorityBadge, PriorityBadge as SeverityBadge } from './PriorityBadge';
-export type { PriorityLevel, PriorityLevel as SeverityType } from './PriorityBadge';
+export { PriorityBadge } from './PriorityBadge';
 
 export type StatusType =
   | 'new'

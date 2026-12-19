@@ -11,9 +11,6 @@ import { aiAttributes, codeOf, mulberry32, SEED_VENDOR, uuidFrom, type SeedEvent
 
 /** Newest and oldest sequence of the Animal and rodent snapshot. */
 export const ANIMAL_SEQ_FIRST = 1147;
-export const ANIMAL_SEQ_LAST = 658;
-export const ANIMAL_EVENT_TOTAL = ANIMAL_SEQ_FIRST - ANIMAL_SEQ_LAST + 1;
-
 /** Places on the map that the snapshot uses. */
 export const SNAPSHOT_PLACES = {
   /** Camera DEV-001, Jalan Manggis. */

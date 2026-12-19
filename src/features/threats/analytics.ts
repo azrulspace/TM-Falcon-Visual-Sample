@@ -36,9 +36,6 @@ function top(entries: string[], limit: number) {
 /** Events of one threat, from the record level threat (not from a UI filter). */
 export const eventsOfThreat = <T extends Pick<FalconEvent, 'threatId'>>(events: T[], threatId: ThreatId) => events.filter((event) => event.threatId === threatId);
 
-/** Cases of one threat, inherited from their source event. */
-export const casesOfThreat = <T extends Pick<FalconCase, 'threatId'>>(cases: T[], threatId: ThreatId) => cases.filter((item) => item.threatId === threatId);
-
 export function threatAnalytics(events: FalconEvent[], cases: Pick<FalconCase, 'status'>[], now: Date, days = 30): ThreatAnalytics {
   const ages = events.map((event) => capturedMinutesAgo(event, now));
   const within = (minutes: number) => ages.filter((age) => age !== null && age <= minutes).length;

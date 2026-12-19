@@ -1,6 +1,6 @@
 /**
  * Truthful Date & Time Utilities for FALCON Infrastructure Monitoring.
- * 
+ *
  * Enforces single timezone: Asia/Kuala_Lumpur (MYT, UTC+8).
  * Never fabricates values at render time.
  * Enforces non-negative durations.
@@ -296,7 +296,6 @@ export function formatStagingLiveClock(dateInput?: string | number | Date | null
   return `${formatted} MYT`;
 }
 
-
 /**
  * Timeline window start label format matching staging:
  * e.g. "27 Oct, 1:49 pm"
@@ -335,27 +334,6 @@ export function formatCaseOpenedDate(dateInput: string | number | Date | null | 
     hour12: true,
     timeZone: 'Asia/Kuala_Lumpur',
   }).format(date);
-}
-
-/**
- * Short date-time format for tablet mode matching spec:
- * e.g. "27 Oct, 2:49 pm MYT"
- */
-export function formatStagingShortMYT(dateInput: string | number | Date | null | undefined): string {
-  if (!dateInput) return '—';
-  const date = parseDate(dateInput);
-  if (!date) return '—';
-
-  const formatted = new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-    timeZone: 'Asia/Kuala_Lumpur',
-  }).format(date);
-
-  return `${formatted} MYT`;
 }
 
 /**
@@ -414,6 +392,3 @@ export function formatOverviewRelativeMYT(
     timeZone: 'Asia/Kuala_Lumpur',
   }).format(date);
 }
-
-
-
