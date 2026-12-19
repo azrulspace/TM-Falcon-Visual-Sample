@@ -1,25 +1,9 @@
 import { useId, useRef } from 'react';
 import { Film, ImageIcon, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { readPhoto } from '@/lib/readPhoto';
 import { cn } from '@/lib/utils';
 import type { EvidenceFile } from './types';
-
-const PHOTO_MAX_EDGE = 1600;
-
-/** Reads a photo into a resized JPEG data URL, so it can be kept in this browser. */
-async function readPhoto(file: File): Promise<string | null> {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.82);
-  } catch {
-    return null;
-  }
-}
 
 const sizeText = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 

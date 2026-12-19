@@ -18,6 +18,21 @@ import { SitesBootstrap } from './features/sites/SitesBootstrap';
 import { sitesPreview } from './features/sites/store';
 import { PreviewTagBootstrap } from './features/tags/PreviewTagBootstrap';
 import { tagsPreview } from './features/tags/store';
+import { FieldActionsProvider } from './features/field/actions';
+import { canOpenAdministration, landingPathFor } from './features/field/rules';
+import { FieldShell } from './features/field/shell/FieldShell';
+import FieldCreateEvent from './features/field/pages/FieldCreateEvent';
+import FieldHome from './features/field/pages/FieldHome';
+import FieldInspect from './features/field/pages/FieldInspect';
+import FieldNewRequest from './features/field/pages/FieldNewRequest';
+import FieldRecordInstallation from './features/field/pages/FieldRecordInstallation';
+import FieldRequestDetail from './features/field/pages/FieldRequestDetail';
+import FieldRequests from './features/field/pages/FieldRequests';
+import FieldSchedule from './features/field/pages/FieldSchedule';
+import FieldSpan from './features/field/pages/FieldSpan';
+import FieldTasks from './features/field/pages/FieldTasks';
+import { AccessDenied } from './components/common/AccessDenied';
+import { getRoleFromAccountLabel } from './lib/permissions';
 
 // Pages, one per route
 import AssetFormPage from './pages/AssetFormPage';
@@ -60,11 +75,38 @@ import TagManagement from './pages/TagManagement';
 import ThreatPage from './pages/ThreatPage';
 import VendorDiscovery from './pages/VendorDiscovery';
 
-const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+/**
+ * Web pages. The Field role has the field app only and lands there. `admin` pages (Administration
+ * and Settings) are closed to Operator.
+ */
+const ProtectedRoute = ({ children, admin = false }: { children: React.ReactNode; admin?: boolean }) => {
   const { accountLabel } = useAppContext();
   const location = useLocation();
   if (!accountLabel) return <Navigate to="/signin" state={{ from: location }} replace />;
+  const role = getRoleFromAccountLabel(accountLabel);
+  if (role === 'Field') return <Navigate to={landingPathFor(role)} replace />;
+  if (admin && !canOpenAdministration(role)) {
+    return (
+      <AppShell>
+        <AccessDenied pageTitle="Administration" message="Operator does not have access to Administration and Settings." />
+      </AppShell>
+    );
+  }
   return <AppShell>{children}</AppShell>;
+};
+
+/** Field app pages: only for the Field role, or an Admin viewing the system as Field. */
+const FieldRoute = ({ children }: { children: React.ReactNode }) => {
+  const { accountLabel } = useAppContext();
+  const location = useLocation();
+  if (!accountLabel) return <Navigate to="/signin" state={{ from: location }} replace />;
+  const role = getRoleFromAccountLabel(accountLabel);
+  if (role !== 'Field') return <Navigate to={landingPathFor(role)} replace />;
+  return (
+    <FieldActionsProvider>
+      <FieldShell>{children}</FieldShell>
+    </FieldActionsProvider>
+  );
 };
 
 /** Old address kept working: moves to the new page with the same query. */
@@ -75,7 +117,7 @@ const MovedRoute = ({ to }: { to: string }) => {
 
 const DefaultRedirect = () => {
   const { accountLabel } = useAppContext();
-  return <Navigate to={accountLabel ? "/overview" : "/signin"} replace />;
+  return <Navigate to={accountLabel ? landingPathFor(getRoleFromAccountLabel(accountLabel)) : '/signin'} replace />;
 };
 
 export default function App() {
@@ -137,8 +179,8 @@ export default function App() {
                       <Route path="/assets/rollers/:id/edit" element={<ProtectedRoute><ProtectionFormPage /></ProtectedRoute>} />
                       <Route path="/assets/categories" element={<ProtectedRoute><CategoryRegister /></ProtectedRoute>} />
                       <Route path="/assets/feature_states" element={<ProtectedRoute><FeatureStateRegister /></ProtectedRoute>} />
-                      <Route path="/assets/import" element={<ProtectedRoute><ImportRegister /></ProtectedRoute>} />
-                      <Route path="/assets/import/:id" element={<ProtectedRoute><ImportRecordPage /></ProtectedRoute>} />
+                      <Route path="/assets/import" element={<ProtectedRoute admin><ImportRegister /></ProtectedRoute>} />
+                      <Route path="/assets/import/:id" element={<ProtectedRoute admin><ImportRecordPage /></ProtectedRoute>} />
                       <Route path="/assets/poles" element={<ProtectedRoute><Poles /></ProtectedRoute>} />
                       <Route path="/assets/poles/:id" element={<ProtectedRoute><PoleDetail /></ProtectedRoute>} />
                       <Route path="/assets/maps" element={<ProtectedRoute><AssetMaps /></ProtectedRoute>} />
@@ -162,14 +204,27 @@ export default function App() {
 
                       {/* Settings */}
                       <Route path="/settings" element={<Navigate to="/settings/sites" replace />} />
-                      <Route path="/settings/sites" element={<ProtectedRoute><Sites /></ProtectedRoute>} />
-                      <Route path="/settings/sites/new" element={<ProtectedRoute><SiteNew /></ProtectedRoute>} />
-                      <Route path="/settings/sites/:id/edit" element={<ProtectedRoute><SiteEdit /></ProtectedRoute>} />
-                      <Route path="/settings/tags" element={<ProtectedRoute><TagManagement /></ProtectedRoute>} />
+                      <Route path="/settings/sites" element={<ProtectedRoute admin><Sites /></ProtectedRoute>} />
+                      <Route path="/settings/sites/new" element={<ProtectedRoute admin><SiteNew /></ProtectedRoute>} />
+                      <Route path="/settings/sites/:id/edit" element={<ProtectedRoute admin><SiteEdit /></ProtectedRoute>} />
+                      <Route path="/settings/tags" element={<ProtectedRoute admin><TagManagement /></ProtectedRoute>} />
                       <Route path="/administration/sites" element={<MovedRoute to="/settings/sites" />} />
                       <Route path="/administration/tags" element={<MovedRoute to="/settings/tags" />} />
 
                       {/* Planned pages */}
+                      {/* Field Team mode: the mobile field app */}
+                      <Route path="/field" element={<FieldRoute><FieldHome /></FieldRoute>} />
+                      <Route path="/field/tasks" element={<FieldRoute><FieldTasks /></FieldRoute>} />
+                      <Route path="/field/create" element={<FieldRoute><FieldCreateEvent /></FieldRoute>} />
+                      <Route path="/field/requests" element={<FieldRoute><FieldRequests /></FieldRoute>} />
+                      <Route path="/field/requests/new" element={<FieldRoute><FieldNewRequest /></FieldRoute>} />
+                      <Route path="/field/requests/:requestId" element={<FieldRoute><FieldRequestDetail /></FieldRoute>} />
+                      <Route path="/field/schedule" element={<FieldRoute><FieldSchedule /></FieldRoute>} />
+                      <Route path="/field/schedule/:requestId/record" element={<FieldRoute><FieldRecordInstallation /></FieldRoute>} />
+                      <Route path="/field/inspect/:taskId" element={<FieldRoute><FieldInspect /></FieldRoute>} />
+                      <Route path="/field/spans/:cableId" element={<FieldRoute><FieldSpan /></FieldRoute>} />
+                      <Route path="/field/*" element={<Navigate to="/field" replace />} />
+
                       <Route path="*" element={<ProtectedRoute><PlannedPage /></ProtectedRoute>} />
                     </Routes>
                     <PreviewFrameModal />

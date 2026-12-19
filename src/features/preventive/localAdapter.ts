@@ -26,7 +26,7 @@ export interface ActionPayload {
   /** The field team that installs, given on approval. */
   team?: string;
   /** The protection that was just added to the asset register. */
-  record?: { rollerCode: string; protectionId: string; rollerCount?: number; protectionLengthM?: number; rollerCodes?: string[]; photosBefore?: string[]; photosAfter?: string[] };
+  record?: { rollerCode: string; protectionId: string; rollerCount?: number; protectedLengthM?: number; rollerCodes?: string[]; photosBefore?: string[]; photosAfter?: string[] };
 }
 
 export interface PreventiveApi {
@@ -134,8 +134,7 @@ export function createLocalPreventiveApi(options: { seed: () => PreventiveDocume
       }
       if (action === 'record') {
         if (!payload.record) throw new PreventiveError('validation', PREVENTIVE_MESSAGES.recordRequired);
-        const { protectionLengthM, ...record } = payload.record;
-        next.record = { ...record, ...(protectionLengthM !== undefined ? { protectedLengthM: protectionLengthM } : {}), recordedBy: by, recordedAt: at };
+        next.record = { ...payload.record, recordedBy: by, recordedAt: at };
       }
       const note = action === 'approve' ? [payload.date, next.assignedTeam].filter(Boolean).join(' · ') : action === 'reject' ? payload.reason?.trim() : next.record?.rollerCode;
       next.history = [entry(at, ACTION_TEXT[action], note), ...(current.history ?? [])];

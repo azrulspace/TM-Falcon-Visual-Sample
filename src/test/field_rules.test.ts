@@ -161,7 +161,7 @@ test('every request step writes history with the person and the role in use; Fie
   assert.deepEqual(approved.history?.map((entry) => [entry.action, entry.role]), [['Approved and scheduled', 'Operator'], ['Requested', 'Field']]);
   assert.ok(canTakeAction('Field', approved, 'record'));
   api.setActor('Field', 'Field (sample)');
-  const recorded = await api.actOnRequest(created.id, 'record', { record: { rollerCode: 'ROL-0009', protectionId: 'p9', rollerCount: 2, protectionLengthM: 6, rollerCodes: ['ROL-0009', 'ROL-0010'], photosBefore: ['a'], photosAfter: ['b'] } });
+  const recorded = await api.actOnRequest(created.id, 'record', { record: { rollerCode: 'ROL-0009', protectionId: 'p9', rollerCount: 2, protectedLengthM: 6, rollerCodes: ['ROL-0009', 'ROL-0010'], photosBefore: ['a'], photosAfter: ['b'] } });
   assert.equal(recorded.stage, 'Completed');
   assert.equal(recorded.record?.protectedLengthM, 6);
   assert.equal(recorded.history?.[0].action, 'Installation recorded');

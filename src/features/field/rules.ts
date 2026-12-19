@@ -67,8 +67,8 @@ export const landingPathFor = (role: UserRole) => (role === 'Field' ? FIELD_CFG.
 
 export const isFieldPath = (pathname: string) => pathname === '/field' || pathname.startsWith('/field/');
 
-/** Operator uses the Admin shell without Administration and Settings. */
-export const canOpenAdministration = (role: UserRole) => role === 'Admin' || role === 'System';
+/** Operator uses the Admin shell without Administration and Settings; Field has the field app only. */
+export const canOpenAdministration = (role: UserRole) => role !== 'Operator' && role !== 'Field';
 
 const pct = (value: number) => Math.round(value * 100);
 

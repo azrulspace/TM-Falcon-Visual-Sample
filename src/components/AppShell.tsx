@@ -38,6 +38,11 @@ import { GlobalSearchCommand } from './GlobalSearchCommand';
 import { navigationConfig, type NavItem } from '@/config/navigation';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { canSeeNavItem } from '@/config/navAccess';
+import { applyTheme, currentTheme } from '@/lib/theme';
+import { ROLE_LABEL } from '@/features/field/config';
+import { canOpenAdministration, isSessionRole } from '@/features/field/rules';
+import { ImpersonationBanner } from '@/features/field/shell/ImpersonationBanner';
+import { RoleSwitchMenu } from '@/features/field/shell/RoleSwitchMenu';
 import { pageTitle } from '@/config/pageTitle';
 import { useEvents } from '@/contexts/EventsContext';
 import { useCases } from '@/contexts/CasesContext';
@@ -59,6 +64,8 @@ const RAIL_TOOLTIP = 'z-50 rounded-md border border-border bg-popover px-2.5 py-
 export const AppShell = ({ children }: { children: React.ReactNode }) => {
   const {
     accountLabel,
+    actualAccountLabel,
+    actualUser,
     setAccountLabel,
     previewClipStatus,
     setPreviewClipStatus,
@@ -73,6 +80,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
   const { sites } = useSites();
 
   const role = getRoleFromAccountLabel(accountLabel);
+  const roleName = isSessionRole(role) ? ROLE_LABEL[role] : role;
   const { events: navEvents } = useEvents();
   const { cases: navCases } = useCases();
   // Threat items show how many of their events are not acknowledged yet (only events the role may see).
@@ -161,26 +169,15 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
   } | null>(null);
   const flyoutCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [theme, setTheme] = useState(
-    document.documentElement.classList.contains("theme_dark") || document.documentElement.classList.contains("dark")
-      ? "dark"
-      : "light"
-  );
+  const [theme, setTheme] = useState(currentTheme);
   const [searchOpen, setSearchOpen] = useState(false);
   const [prototypeToolsOpen, setPrototypeToolsOpen] = useState(false);
   const overview = useOverview();
 
   const toggleTheme = useCallback(() => {
-    const r = document.documentElement;
-    const newTheme = theme === "dark" ? "light" : "dark";
-    r.classList.remove("theme_light", "theme_dark", "dark");
-    r.classList.add("theme_" + newTheme);
-    if (newTheme === "dark") {
-      r.classList.add("dark");
-    }
-    r.setAttribute("data-theme", newTheme);
-    localStorage.setItem("ds_theme", newTheme);
-    setTheme(newTheme);
+    const next = theme === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    setTheme(next);
   }, [theme]);
 
   // Keyboard shortcut '/' to trigger global search and Shift+T for theme
@@ -683,6 +680,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
             </aside>
           )}
         <div className="relative flex min-w-0 flex-1 flex-col print:block">
+        <ImpersonationBanner />
         {/* Header, as on staging: sidebar toggle and page name on the left, site and account on the right. */}
         <header
           style={{ zIndex: OVERVIEW_Z_INDEX.headerAndBars }}
@@ -748,19 +746,25 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
             {/* Account menu: search, live data, appearance, display mode, prototype tools and log out. */}
             <DropdownMenu>
               <DropdownMenuTrigger
-                className="flex items-center gap-1.5 p-1 rounded-md hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary cursor-pointer select-none"
-                aria-label="User account menu"
+                className="flex items-center gap-2 p-1 rounded-md hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary cursor-pointer select-none"
+                aria-label={`User account menu, role ${roleName}`}
               >
                 <div className="size-8 rounded-full bg-accent text-foreground flex items-center justify-center text-xs font-semibold">
-                  A
+                  {(actualUser?.name ?? 'A').charAt(0).toUpperCase()}
                 </div>
+                <span className="hidden min-w-0 flex-col items-start leading-tight sm:flex">
+                  <span className="max-w-32 truncate text-xs font-semibold text-foreground">{actualUser?.name ?? 'Admin'}</span>
+                  <span className="text-xs text-muted-foreground">{roleName}</span>
+                </span>
                 <ChevronDown className="size-3 text-muted-foreground" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56 bg-popover border border-border text-popover-foreground z-50">
+              <DropdownMenuContent align="end" className="w-64 bg-popover border border-border text-popover-foreground z-50">
                 <div className="px-2 py-1.5 border-b border-border">
-                  <div className="text-xs font-semibold">{accountLabel || 'Ahmad Syukri'}</div>
+                  <div className="text-xs font-semibold">{actualAccountLabel || 'Ahmad Syukri'}</div>
                   <div className="text-xs text-muted-foreground">TM Operations • Network Command</div>
                 </div>
+
+                <RoleSwitchMenu />
 
                 <DropdownMenuGroup>
                   <DropdownMenuItem onClick={() => setSearchOpen(true)} className="cursor-pointer justify-between text-xs">
@@ -775,13 +779,17 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
 
                 <DropdownMenuSeparator />
 
-                <DropdownMenuGroup>
-                  <DropdownMenuItem onClick={() => navigate('/planned/admin')} className="cursor-pointer text-xs">
-                    <span>Administration settings</span>
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
+                {canOpenAdministration(role) && (
+                  <>
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem onClick={() => navigate('/planned/admin')} className="cursor-pointer text-xs">
+                        <span>Administration settings</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
 
-                <DropdownMenuSeparator />
+                    <DropdownMenuSeparator />
+                  </>
+                )}
 
                 <DropdownMenuGroup>
                   <DropdownMenuLabel className="text-xs text-muted-foreground">Appearance</DropdownMenuLabel>

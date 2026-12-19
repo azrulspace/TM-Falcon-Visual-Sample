@@ -9,6 +9,8 @@ import { useRollers, useDeterrent } from '@/features/deterrent/store';
 import { PREDICTIONS } from '@/features/predictive/data';
 import { todayMyt } from '@/features/preventive/rules';
 import { usePreventive } from '@/features/preventive/store';
+import { DEFAULT_SITE_ID } from '@/features/sites/config';
+import { useSites } from '@/features/sites/hooks';
 import { getServerNow } from '@/lib/dateTime';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { fieldInspectionStore } from './inspectionStore';
@@ -57,4 +59,11 @@ export function useTasks(team: string | null) {
       ),
     [requests, inspections, fieldInspections, events, rollers, today, team],
   );
+}
+
+/** The site of the field app: the site picked in the header, by name, or the default site. */
+export function useFieldSiteId() {
+  const { selectedSite } = useAppContext();
+  const { sites } = useSites();
+  return sites.find((site) => site.name === selectedSite && !site.isSystem)?.id ?? DEFAULT_SITE_ID;
 }
