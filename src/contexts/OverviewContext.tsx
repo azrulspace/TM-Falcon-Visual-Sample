@@ -51,9 +51,9 @@ export interface OverviewContextType {
   } | null;
   closePopup: () => void;
 
-  // Panel state: 'attention' | 'assets' | null (One at a time, collapsed by default)
-  activePanel: 'attention' | 'assets' | null;
-  setActivePanel: React.Dispatch<React.SetStateAction<'attention' | 'assets' | null>>;
+  // Panel state: 'attention' | 'assets' | 'field' | null (One at a time, collapsed by default)
+  activePanel: 'attention' | 'assets' | 'field' | null;
+  setActivePanel: React.Dispatch<React.SetStateAction<'attention' | 'assets' | 'field' | null>>;
 
   // Map layers
   stagingMapLayers: StagingMapLayers;
@@ -129,7 +129,7 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   } | null>(null);
 
   // Overview panel, collapsed by default
-  const [activePanel, setActivePanel] = useState<'attention' | 'assets' | null>(null);
+  const [activePanel, setActivePanel] = useState<'attention' | 'assets' | 'field' | null>(null);
 
   const closePopup = useCallback(() => {
     setActivePopup(null);

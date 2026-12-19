@@ -172,6 +172,8 @@ export interface TagsApi {
   // Event tags
   listEventTags(eventId: string): EventTagLink[];
   addEventTag(eventId: string, reference: TagReference): Promise<AddTagResult>;
+  /** The threat tag of a new Field report: an existing active tag by id, never a new one. */
+  addReportTag(eventId: string, tagId: string): Promise<AddTagResult>;
   removeEventTag(eventId: string, tagId: string): Promise<EventTagLink>;
   /** Undo of a removal. Restores the original link. */
   restoreEventTag(link: EventTagLink): Promise<void>;

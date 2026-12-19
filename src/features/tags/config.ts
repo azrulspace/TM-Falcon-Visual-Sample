@@ -12,6 +12,8 @@ export const TAG_CFG = {
   deleteInUseBehavior: 'block' as 'block' | 'remove',
   tagManagementRoles: ['Admin', 'Operator'] as readonly string[],
   tagEventRoles: ['Admin', 'Operator'] as readonly string[],
+  /** Roles that may set the existing threat tag on the Field report they create, and nothing else. */
+  reportTagRoles: ['Admin', 'Operator', 'Field'] as readonly string[],
   eventInboxTagScanCap: 1000,
   simulatedLatencyMs: 150,
   /** Things that can carry tags. Only events in this phase. */

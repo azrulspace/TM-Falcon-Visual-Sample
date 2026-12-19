@@ -24,7 +24,7 @@ export function ImpersonationBanner({ touch = false }: { touch?: boolean }) {
     <div role="status" className="print-hidden flex shrink-0 items-center justify-between gap-3 border-b border-status-info-border bg-status-info-tint px-4 py-1.5 text-xs text-foreground">
       <span className="flex min-w-0 items-center gap-2">
         <Eye className="size-3.5 shrink-0 text-status-info" strokeWidth={1.5} />
-        <span className="truncate">
+        <span className="min-w-0">
           Mode <span className="font-semibold">{viewed}</span>, dilihat sebagai {own}
         </span>
       </span>

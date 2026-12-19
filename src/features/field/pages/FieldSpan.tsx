@@ -64,7 +64,7 @@ export default function FieldSpan() {
     roller: chosenKey ? undefined : 'Span ini belum punya roller.',
     status: status ? undefined : 'Pilih hasil observasi.',
     animals: animalCount === null || !Number.isInteger(animalCount) || animalCount < 0 ? 'Isi jumlah hewan, 0 atau lebih.' : undefined,
-    note: note.length > FIELD_CFG.noteMaxLength ? 'Catatan maksimal 500 karakter.' : undefined,
+    note: !note.trim() ? 'Tulis apa yang terlihat.' : note.length > FIELD_CFG.noteMaxLength ? 'Catatan maksimal 500 karakter.' : undefined,
   };
   const invalid = Object.values(problems).some(Boolean);
 
@@ -145,6 +145,7 @@ export default function FieldSpan() {
                 id="observation-note"
                 rows={2}
                 value={note}
+                placeholder="Contoh: monyet berhenti di roller lalu turun."
                 onChange={(event) => setNote(event.target.value)}
                 className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               />

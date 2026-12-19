@@ -253,7 +253,7 @@ export const EventsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       // Each tag set on create writes a normal Tag history record (FR 11, AC 18).
       for (const tagId of record.tagIds) {
         try {
-          await tagsApi.addEventTag(created.id, tagId);
+          await (record.reportSource === 'field_report' ? tagsApi.addReportTag(created.id, tagId) : tagsApi.addEventTag(created.id, tagId));
         } catch {
           warnings.push(`The tag ${tagId.replace('tag_', '')} could not be added. Add it on the event.`);
         }
