@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { computePopupPlacement, POPUP_HEIGHT_SHARE, type PlacementResult } from '@/lib/popupPlacement';
+import React from 'react';
+import { usePopupPlacement } from './usePopupPlacement';
 import { MapPopupShell } from './MapPopupShell';
 import { EventPopupContent } from './EventPopupContent';
 import { DevicePopupContent, DevicePopupFooter } from './DevicePopupContent';
@@ -38,68 +38,8 @@ export const OverviewMapPopup: React.FC<OverviewMapPopupProps> = ({
   activePanel,
   onClose,
 }) => {
-  const popupRef = useRef<HTMLDivElement>(null);
-  const [measuredSize, setMeasuredSize] = useState<{ width: number; height: number }>({
-    width: 376,
-    height: 360,
-  });
-
-  // Safe area insets inside map workspace:
-  // - top: 12px margin below stats bar
-  // - bottom: 68px clearance above 42px bottom-left toolbar + margins
-  // - left: 12px margin
-  // - right: 416px when right panel is open (352px panel + zoom controls + margins), else 64px
-  const safeInsets = {
-    top: 12,
-    bottom: 68,
-    left: 12,
-    right: activePanel ? 416 : 64,
-  };
-
-  // At most 65% of the map, so the marker it points at stays in view below it.
-  const maxPopupHeight = Math.max(220, Math.min(600, containerSize.height * POPUP_HEIGHT_SHARE));
-
-  // Measure actual rendered popup height/width so flip & shift collision handling is exact
-  useEffect(() => {
-    const el = popupRef.current;
-    if (!el || !activePopup) return;
-    const measure = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        setMeasuredSize((prev) =>
-          Math.abs(prev.width - rect.width) > 2 || Math.abs(prev.height - rect.height) > 2
-            ? { width: Math.round(rect.width), height: Math.round(rect.height) }
-            : prev
-        );
-      }
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [activePopup]);
-
+  const { popupRef, placement, maxHeight } = usePopupPlacement(activePopup, activePopup?.unlocated ? null : anchorScreenPos, containerSize, Boolean(activePanel));
   if (!activePopup) return null;
-
-  const effectiveSize = {
-    width: Math.min(measuredSize.width, Math.max(280, containerSize.width - safeInsets.left - safeInsets.right)),
-    height: Math.min(measuredSize.height, maxPopupHeight),
-  };
-
-  const placement: PlacementResult =
-    activePopup.unlocated || !anchorScreenPos
-      ? computePopupPlacement({
-          marker: { x: -1, y: -1 },
-          popupSize: effectiveSize,
-          containerSize,
-          insets: safeInsets,
-        })
-      : computePopupPlacement({
-          marker: anchorScreenPos,
-          popupSize: effectiveSize,
-          containerSize,
-          insets: safeInsets,
-        });
 
   const { type, id, data } = activePopup;
   let typeChip = 'Device';
@@ -153,7 +93,7 @@ export const OverviewMapPopup: React.FC<OverviewMapPopupProps> = ({
       subtitle={subtitle}
       badge={badge}
       unlocated={activePopup.unlocated}
-      maxHeight={maxPopupHeight}
+      maxHeight={maxHeight}
       onClose={onClose}
       footerActions={footer}
       style={{

@@ -1,5 +1,4 @@
 import React from 'react';
-import { OVERVIEW_Z_INDEX } from './overviewLayers';
 
 /** Steps of the activity scale, from fewer to more events. */
 const SCALE = ['opacity-15', 'opacity-30', 'opacity-50', 'opacity-70', 'opacity-100'];
@@ -9,8 +8,7 @@ export const MapLegendOverlays: React.FC<{ showCameraActivityLegend: boolean }> 
   if (!showCameraActivityLegend) return null;
   return (
     <div
-      style={{ zIndex: OVERVIEW_Z_INDEX.toolbarAndLegend }}
-      className="pointer-events-auto absolute left-3 top-3 w-56 select-none space-y-1.5 rounded-xl border border-border bg-popover p-3 text-xs"
+      className="pointer-events-auto w-56 shrink-0 select-none space-y-1.5 rounded-xl border border-border bg-popover p-3 text-xs"
       data-testid="camera-activity-legend-card"
     >
       <div className="flex items-center justify-between gap-2">

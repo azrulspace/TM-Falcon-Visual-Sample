@@ -11,6 +11,8 @@ import type { MarkerTone, OverviewMarker } from '@/data/overviewMarkers';
 import { getOverviewNetwork } from '@/data/overviewNetwork';
 import { OVERVIEW_SITE_CENTER, stagingDevices } from '@/data/overviewStagingFixtures';
 import { readCategoryColour, readImageryCategoryColour, readImageryToken } from '@/features/assets/palette';
+import { drawMapInfo, MAP_INFO_SOURCE, mapInfoAt, selectMapInfo, type MapInfoView } from '@/features/mapInfo/draw';
+import type { MapBounds, MapInfoPick } from '@/features/mapInfo/types';
 import type { EntityType, SelectedEntity } from '@/lib/selection';
 import {
   buildCameraActivityGeoJson,
@@ -55,6 +57,15 @@ export interface OverviewGisMapProps {
   initialView?: { lng: number; lat: number; zoom: number };
   /** The map moves to this box when it changes. */
   fitTo?: [west: number, south: number, east: number, north: number] | null;
+  /** The map information layer that is on, drawn under the network. */
+  info?: MapInfoView | null;
+  /** The picked place of that layer. */
+  infoSelectedId?: number | null;
+  onPickInfo?: (pick: MapInfoPick) => void;
+  /** Tiles of the map information layer did not load. */
+  onInfoError?: () => void;
+  /** The visible part of the map, after every move. */
+  onBoundsChange?: (bounds: MapBounds, zoom: number) => void;
 }
 
 export interface MapOverlayShape {
@@ -166,6 +177,13 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
     propsRef.current.onAnchorScreenPosChange({ x: point.x, y: point.y });
   };
 
+  const emitBounds = () => {
+    const map = mapRef.current;
+    if (!map || !propsRef.current.onBoundsChange) return;
+    const bounds = map.getBounds();
+    propsRef.current.onBoundsChange([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()], map.getZoom());
+  };
+
   const syncLayers = () => {
     const map = mapRef.current;
     if (!map?.getLayer(`${ASSETS}-icons`)) return;
@@ -194,6 +212,14 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
     const target = selected ? getNetworkData().ids.get(selected.id) : undefined;
     selectedFeatureRef.current = target ? { source: target.source, id: target.feature } : null;
     if (selectedFeatureRef.current) map.setFeatureState(selectedFeatureRef.current, { selected: true });
+  };
+
+  /** The map information layer in the colours of the basemap it lies on. */
+  const syncInfo = () => {
+    const map = mapRef.current;
+    if (!map?.getLayer(`${ASSETS}-ring`)) return;
+    drawMapInfo(map, propsRef.current.info ?? null, styleRef.current === 'satellite' ? readImageryToken : readToken, { areas: `${SIGNAL}-fill`, streets: `${ASSETS}-ring` });
+    selectMapInfo(map, propsRef.current.infoSelectedId ?? null);
   };
 
   /** Sources, sprites and layers in the colours of the active theme. Runs after every style load. */
@@ -302,6 +328,7 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
     });
     syncLayers();
     syncSelection();
+    syncInfo();
   };
 
   // The map is created once.
@@ -340,6 +367,10 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
         // Markers do not wait for the imagery, which can take seconds.
         setReady(true);
         emitAnchor();
+        emitBounds();
+      });
+      map.on('error', (event: any) => {
+        if (event.sourceId === MAP_INFO_SOURCE) propsRef.current.onInfoError?.();
       });
 
       const hitAt = (point: { x: number; y: number }) => {
@@ -359,6 +390,7 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
         clearHover();
         if (!feature || id === null) {
           if (wasHovering) planTooltip(null);
+          if (mapInfoAt(map, event.point) !== null) map.getCanvas().style.cursor = 'pointer';
           return;
         }
         hoveredRef.current = { source: feature.source, id };
@@ -370,14 +402,18 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
         clearHover();
         planTooltip(null);
       });
-      // A click selects the asset or cable under it. A click on the empty map closes the popup.
+      // A click selects the asset or cable under it, then a place of the information layer. A click on the empty map closes the popup.
       map.on('click', (event: any) => {
         planTooltip(null);
         const feature = hitAt(event.point);
-        if (!feature) propsRef.current.onEmptyMapClick();
+        const place = feature ? null : mapInfoAt(map, event.point);
+        const { info, onPickInfo } = propsRef.current;
+        if (place !== null && info && onPickInfo) onPickInfo({ layer: info.layer, id: place, lng: event.lngLat.lng, lat: event.lngLat.lat });
+        else if (!feature) propsRef.current.onEmptyMapClick();
         else propsRef.current.onSelectEntity(feature.source === CABLES ? 'span' : 'asset', String(feature.properties.id), 'map');
       });
       for (const name of ['move', 'resize']) map.on(name, emitAnchor);
+      for (const name of ['moveend', 'resize']) map.on(name, emitBounds);
 
       const updateSize = () => {
         const { width, height } = container.getBoundingClientRect();
@@ -460,6 +496,11 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
   useEffect(syncSelection, [selectedEntity]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(emitAnchor, [popupCoordinates]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(syncInfo, [props.info]);
+  useEffect(() => {
+    if (mapRef.current) selectMapInfo(mapRef.current, props.infoSelectedId ?? null);
+  }, [props.infoSelectedId]);
 
   useEffect(() => {
     mapRef.current?.getSource(OVERLAY)?.setData(props.overlay ?? EMPTY_OVERLAY);

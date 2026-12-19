@@ -11,6 +11,8 @@ export interface MapPopupShellProps {
   typeChip: string;
   typeColor?: 'blue' | 'purple' | 'amber' | 'emerald';
   id: string;
+  /** The id is a name or a sentence, not a code, so it is not shown in the code font. */
+  plainId?: boolean;
   badge?: React.ReactNode;
   title?: string;
   /** A line under the id in the header. */
@@ -32,6 +34,7 @@ export const MapPopupShell: React.FC<MapPopupShellProps> = ({
   typeChip,
   typeColor = 'blue',
   id,
+  plainId = false,
   badge,
   title,
   subtitle,
@@ -122,7 +125,7 @@ export const MapPopupShell: React.FC<MapPopupShellProps> = ({
             <span className={`px-2 py-0.5 rounded text-[11px] font-semibold border font-sans ${chipColorClass}`}>
               {typeChip}
             </span>
-            <span className="font-mono text-sm font-bold text-foreground truncate">{id}</span>
+            <span className={`${plainId ? '' : 'font-mono '}text-sm font-bold text-foreground truncate`}>{id}</span>
             {badge}
           </div>
           {subtitle && <p className="mt-1 truncate text-xs text-muted-foreground">{subtitle}</p>}
@@ -218,7 +221,7 @@ export const MapPopupShell: React.FC<MapPopupShellProps> = ({
             >
               {typeChip}
             </span>
-            <span className="font-mono text-sm font-bold text-foreground truncate">{id}</span>
+            <span className={`${plainId ? '' : 'font-mono '}text-sm font-bold text-foreground truncate`}>{id}</span>
             {badge}
           </div>
           {subtitle && <p className="mt-1 truncate text-xs text-muted-foreground">{subtitle}</p>}

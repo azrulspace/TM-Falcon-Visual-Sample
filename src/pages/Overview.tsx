@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { TILE_ERROR_CONFIG } from '@/components/map/mapConfig';
 import { OverviewGisMap } from '@/components/overview/OverviewGisMap';
 import { OverviewMapPopup } from '@/components/overview/popups/OverviewMapPopup';
 import { MapLegendOverlays } from '@/components/overview/MapLegendOverlays';
@@ -9,6 +10,10 @@ import { MapLayersToolbar } from '@/components/overview/MapLayersToolbar';
 import { NetworkSummaryRow } from '@/components/overview/NetworkSummaryRow';
 import { OVERVIEW_Z_INDEX } from '@/components/overview/overviewLayers';
 import { useOverview } from '@/contexts/OverviewContext';
+import { useMapInfo } from '@/features/mapInfo/hooks';
+import { MapInfoPanel } from '@/features/mapInfo/MapInfoPanel';
+import { MapInfoPopup } from '@/features/mapInfo/MapInfoPopup';
+import type { MapBounds, MapInfoKey, MapInfoPick } from '@/features/mapInfo/types';
 import { useUserManualEvents } from '@/components/overview/useUserManualEvents';
 import { buildOverviewMarkers } from '@/data/overviewMarkers';
 import { stagingDevices, stagingRollers } from '@/data/overviewStagingFixtures';
@@ -26,6 +31,8 @@ export default function Overview() {
     toggleStagingLayer,
     setAssetSubLayer,
     setCableSubLayer,
+    mapInfoLayer,
+    setMapInfoLayer,
     mapStyle,
     setMapStyle,
     overviewMapEvents,
@@ -111,17 +118,60 @@ export default function Overview() {
     [selectEntity]
   );
 
+  // Map information layers: the picked day and place, and what the panel needs to know of the map.
+  const [infoDay, setInfoDay] = useState(0);
+  const [infoPick, setInfoPick] = useState<MapInfoPick | null>(null);
+  const [fitTo, setFitTo] = useState<MapBounds | null>(null);
+  const [mapView, setMapView] = useState<{ bounds: MapBounds; zoom: number } | null>(null);
+  const [tilesFailed, setTilesFailed] = useState(false);
+  const info = useMapInfo(mapInfoLayer, infoDay);
+  // One popup at a time: a record wins over a place of the information layer.
+  const shownPick = activePopup || infoPick?.layer !== mapInfoLayer ? null : infoPick;
+
+  const handleInfoLayerChange = useCallback(
+    (layer: MapInfoKey | null) => {
+      setMapInfoLayer(layer);
+      setInfoPick(null);
+      setTilesFailed(false);
+      tileErrorsRef.current = [];
+    },
+    [setMapInfoLayer]
+  );
+  const handlePickInfo = useCallback(
+    (pick: MapInfoPick) => {
+      closePopup();
+      setInfoPick(pick);
+    },
+    [closePopup]
+  );
+  const closeInfoPopup = useCallback(() => setInfoPick(null), []);
+  // One missing tile is normal. Several in a short time mean the source does not answer.
+  const tileErrorsRef = useRef<number[]>([]);
+  const handleInfoError = useCallback(() => {
+    const now = Date.now();
+    tileErrorsRef.current = [...tileErrorsRef.current.filter((time) => now - time < TILE_ERROR_CONFIG.windowMs), now];
+    if (tileErrorsRef.current.length >= TILE_ERROR_CONFIG.thresholdCount) setTilesFailed(true);
+  }, []);
+  const handleBoundsChange = useCallback((bounds: MapBounds, zoom: number) => setMapView({ bounds, zoom }), []);
+  const retryInfo = () => {
+    setTilesFailed(false);
+    tileErrorsRef.current = [];
+    info.retry();
+  };
+
   const handleEmptyMapClick = useCallback(() => {
     closePopup();
+    setInfoPick(null);
   }, [closePopup]);
 
   const popupCoordinates = useMemo(() => {
+    if (shownPick) return { lat: shownPick.lat, lng: shownPick.lng };
     if (!activePopup?.data?.coordinates) return null;
     return {
       lat: activePopup.data.coordinates.lat,
       lng: activePopup.data.coordinates.lng,
     };
-  }, [activePopup?.data?.coordinates?.lat, activePopup?.data?.coordinates?.lng]);
+  }, [shownPick, activePopup?.data?.coordinates?.lat, activePopup?.data?.coordinates?.lng]);
 
   const navigate = useNavigate();
   const manual = useUserManualEvents();
@@ -153,11 +203,34 @@ export default function Overview() {
             onAnchorScreenPosChange={setAnchorScreenPos}
             onContainerSizeChange={setMapContainerSize}
             onOpenEvent={openEvent}
+            fitTo={fitTo}
+            info={info.view}
+            infoSelectedId={shownPick?.id ?? null}
+            onPickInfo={handlePickInfo}
+            onInfoError={handleInfoError}
+            onBoundsChange={handleBoundsChange}
           />
         </div>
 
-        {/* 2b. Camera activity legend (zIndex: 20) */}
-        <MapLegendOverlays showCameraActivityLegend={stagingMapLayers.cameraActivity} />
+        {/* 2b. Map information panel and Camera activity legend, above the toolbar (zIndex: 20) */}
+        <div style={{ zIndex: OVERVIEW_Z_INDEX.toolbarAndLegend }} className="pointer-events-none absolute bottom-20 left-3 top-3 flex max-w-[calc(100%-7.5rem)] flex-col items-start gap-2">
+          {mapInfoLayer && (
+            <MapInfoPanel
+              key={mapInfoLayer}
+              layer={mapInfoLayer}
+              info={info}
+              failed={info.status === 'error' || tilesFailed}
+              dayIndex={infoDay}
+              onDayChange={setInfoDay}
+              view={mapView}
+              onImagery={mapStyle === 'satellite'}
+              onMoveTo={(bounds) => setFitTo([...bounds])}
+              onRetry={retryInfo}
+              onClose={() => handleInfoLayerChange(null)}
+            />
+          )}
+          <MapLegendOverlays showCameraActivityLegend={stagingMapLayers.cameraActivity} />
+        </div>
 
         {/* A cable has no marker of its own, so a ring shows where its popup points. */}
         {activePopup?.type === 'span' && anchorScreenPos && (
@@ -176,6 +249,7 @@ export default function Overview() {
           activePanel={activePanel}
           onClose={closePopup}
         />
+        {shownPick && <MapInfoPopup pick={shownPick} info={info} dayIndex={infoDay} anchorScreenPos={anchorScreenPos} containerSize={mapContainerSize} panelOpen={Boolean(activePanel)} onClose={closeInfoPopup} />}
 
         {/* 2d. Right-side Floating Panels & Icons (zIndex: 40, clear of zoom controls & bottom bar) */}
         <div
@@ -188,13 +262,15 @@ export default function Overview() {
         {/* 2e. Bottom-Left Toolbar & Map Controls (ALWAYS visible in all states, zIndex: 20) */}
         <div
           style={{ zIndex: OVERVIEW_Z_INDEX.toolbarAndLegend }}
-          className="absolute bottom-3 left-3 pointer-events-none"
+          className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] pointer-events-none"
         >
           <MapLayersToolbar
             stagingMapLayers={stagingMapLayers}
             onToggleStagingLayer={toggleStagingLayer}
             onSetAssetSubLayer={setAssetSubLayer}
             onSetCableSubLayer={setCableSubLayer}
+            infoLayer={mapInfoLayer}
+            onInfoLayerChange={handleInfoLayerChange}
             mapStyle={mapStyle}
             onMapStyleChange={setMapStyle}
             maxPanelHeight={mapContainerSize.height - 88}

@@ -9,6 +9,7 @@ import {
 } from '@/lib/selection';
 import { getOverviewEvents, getOverviewMapEvents, getOverviewMetrics, type StagingEvent } from '@/data/overviewStagingFixtures';
 import type { DateRange } from '@/lib/calendar';
+import type { MapInfoKey } from '@/features/mapInfo/types';
 
 export interface StagingMapLayers {
   assets: boolean;
@@ -60,6 +61,9 @@ export interface OverviewContextType {
   toggleStagingLayer: (key: keyof StagingMapLayers) => void;
   setAssetSubLayer: (key: AssetLayerKey, checked: boolean) => void;
   setCableSubLayer: (key: CableLayerKey, checked: boolean) => void;
+  /** The map information layer that is on (weather, trees, floods, buildings or traffic). */
+  mapInfoLayer: MapInfoKey | null;
+  setMapInfoLayer: (layer: MapInfoKey | null) => void;
   mapStyle: MapStyleMode;
   setMapStyle: (style: MapStyleMode) => void;
 
@@ -157,6 +161,8 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     jnt: true,
     trunk: false,
   });
+
+  const [mapInfoLayer, setMapInfoLayer] = useState<MapInfoKey | null>(null);
 
   const [mapStyle, setMapStyleState] = useState<MapStyleMode>(() => {
     if (typeof window !== 'undefined') {
@@ -352,6 +358,8 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     toggleStagingLayer,
     setAssetSubLayer,
     setCableSubLayer,
+    mapInfoLayer,
+    setMapInfoLayer,
     mapStyle,
     setMapStyle,
     toastNotification,

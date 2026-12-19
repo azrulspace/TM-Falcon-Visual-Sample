@@ -123,7 +123,7 @@ src/
     AppShell.tsx        Sidebar, header, site picker, theme toggle, global search, <main>
     <module>/           Module components: assets/, asset-maps/, cases/, events/, evidence/,
                         live/, map/, overview/, risk/
-  features/<name>/      Self-contained features (assets, deterrent, eventRisk, manualEvents, predictive,
+  features/<name>/      Self-contained features (assets, deterrent, eventRisk, manualEvents, mapInfo, predictive,
                         preventive, sites, tags, threats): types, config, adapter, hooks, UI
   pages/                One file per route. Composes module components and owns page state.
   contexts/             React Context stores per domain (App, UiMode, Toast, Events, Cases, Assets, Overview, LiveStream)
@@ -614,7 +614,28 @@ binomial, split by cable) and the URL state; `predictive_staging_parity.test.ts`
 
 The old Reports module was removed. `/reports` opens Predictive.
 
-### 7.4h Field Team mode: `src/features/field/` (Dec 2026)
+### 7.4h Map information: `src/features/mapInfo/`
+
+The six layers behind the icons in the Overview toolbar: weather forecast, weather warnings, tree cover, flood
+history, buildings and traffic. One is on at a time (`mapInfoLayer` in `OverviewContext`). `config.ts` holds the
+name, legend, colour token, source and credit of each layer; the map and the legend both read the token from there.
+`rules.ts` is pure (parsing, matching districts, counting), `api.ts` loads and caches, `useMapInfo` joins it all and
+`draw.ts` draws it on `OverviewGisMap` (props `info`, `infoSelectedId`, `onPickInfo`).
+
+| Layer | Data |
+| --- | --- |
+| Forecast, warnings | Live from MET Malaysia (data.gov.my), coloured on `public/map-data/districts.geojson`. Sample data with a notice and Retry when it does not answer (development and demo builds only) |
+| Tree cover | ESA WorldCover map tiles |
+| Floods, buildings | `public/map-data/floods.geojson` and `buildings.json`. Built by `scripts/build_map_data.py`, never edited by hand |
+| Traffic | Mapbox Traffic with `VITE_MAPBOX_TOKEN`, sample traffic without it |
+
+| Component | Use for |
+| --- | --- |
+| `MapInfoPanel` | Top left panel: content of the layer, legend, source, loading, error and sample states. |
+| `MapInfoPopup` | Popup of a picked district or flooded place, in `MapPopupShell` (`plainId` for a name instead of a code). |
+| `usePopupPlacement` (`components/overview/popups/`) | Measures a map popup and places it inside the safe area. |
+
+### 7.4i Field Team mode: `src/features/field/` (Dec 2026)
 
 An Admin views the system as Admin, Operator or Field Team from the account menu (`RoleSwitchMenu`); the
 role in use is `accountLabel` of `useAppContext()`, and `actor` keeps the person who signed in for every
@@ -878,7 +899,8 @@ filters show as removable chips with "Clear all". On tablet portrait, filters mo
 - Don't create a second toast system, permission system, date formatter or map initializer. Use
   the ones in §7.
 - Don't fetch from real endpoints. Mutations go through contexts or adapters with simulated
-  latency.
+  latency. The one exception is open public data for the map information layers (§7.4h), read only, with
+  sample data behind it.
 - Don't leak preview fixtures into production (`npm run build` runs a leak check). The one exception
   is `npm run build:demo`, which the public Vercel site uses: gate prototype data with
   `import.meta.env.DEV || import.meta.env.VITE_DEMO_DATA === 'true'`.
