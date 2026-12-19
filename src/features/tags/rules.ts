@@ -94,7 +94,7 @@ export function validateTagName(
 
 // Permissions
 
-export type TagPermission = 'events.view' | 'events.tag' | 'tagmanagement.view' | 'tagmanagement.edit';
+export type TagPermission = 'events.view' | 'events.tag' | 'events.report' | 'tagmanagement.view' | 'tagmanagement.edit';
 
 export function can(role: UserRole, permission: TagPermission): boolean {
   switch (permission) {
@@ -102,6 +102,8 @@ export function can(role: UserRole, permission: TagPermission): boolean {
       return true;
     case 'events.tag':
       return TAG_CFG.tagEventRoles.includes(role);
+    case 'events.report':
+      return TAG_CFG.reportTagRoles.includes(role);
     case 'tagmanagement.view':
     case 'tagmanagement.edit':
       return TAG_CFG.tagManagementRoles.includes(role);

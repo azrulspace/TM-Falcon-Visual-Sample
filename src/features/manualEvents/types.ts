@@ -24,6 +24,8 @@ export interface ManualEventInput {
   acknowledge: boolean;
   photo: EvidenceFile | null;
   video: EvidenceFile | null;
+  /** Set by the field app: the event shows the source Field report. */
+  reportSource?: 'field_report';
 }
 
 export type ManualEventField = 'siteId' | 'location' | 'tagIds' | 'happenedAt' | 'reportedAt' | 'description' | 'level' | 'photo' | 'video';
@@ -45,6 +47,9 @@ export interface ManualEventRecord {
   video: EvidenceFile | null;
   createdBy: string;
   createdAt: string;
+  reportSource?: 'field_report';
+  /** The role in use when the event was created. */
+  createdAsRole?: string;
 }
 
 export interface ManualEventsDocument {

@@ -1,0 +1,69 @@
+[
+  {
+    "id": "F1 switch to Field lands on /field",
+    "status": "PASS"
+  },
+  {
+    "id": "F2 banner shows while viewed as Field",
+    "status": "PASS"
+  },
+  {
+    "id": "F4 AI priority site request sent",
+    "status": "PASS",
+    "note": "PPR-0007"
+  },
+  {
+    "id": "F3 back to Admin without a reload",
+    "status": "PASS"
+  },
+  {
+    "id": "F5 request table shows the source chip",
+    "status": "PASS"
+  },
+  {
+    "id": "F6 Overview shows Field activity",
+    "status": "PASS"
+  },
+  {
+    "id": "F7 installation recorded and span opened",
+    "status": "PASS"
+  },
+  {
+    "id": "F8 observation saved",
+    "status": "PASS"
+  },
+  {
+    "id": "F9 Field report in the Event inbox",
+    "status": "PASS"
+  },
+  {
+    "id": "F10 Effectiveness success rate changes",
+    "status": "PASS",
+    "note": "Observations 0 Recorded by operators Successful 0 The animal did not cross Unsuccessful 0 The animal crossed Success rate — Of observations with an outcome → Observations 1 Recorded by operators Successful 1 The animal did not cross Unsuccessful 0 The animal crossed Success rate 100% Of observations with an outcome"
+  },
+  {
+    "id": "F11 Operator sidebar has no Administration",
+    "status": "PASS"
+  },
+  {
+    "id": "F12 Operator gets Access denied on Settings",
+    "status": "PASS"
+  },
+  {
+    "id": "P1 manifest is served",
+    "status": "PASS"
+  },
+  {
+    "id": "P2 field app opens offline from the cached shell",
+    "status": "PASS"
+  },
+  {
+    "id": "P3 offline badge shows",
+    "status": "PASS"
+  },
+  {
+    "id": "F0 no console errors",
+    "status": "PASS",
+    "note": ""
+  }
+]

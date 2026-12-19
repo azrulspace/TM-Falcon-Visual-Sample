@@ -27,6 +27,7 @@ export const readOnlyTagsApi: TagsApi = {
   suggestTags: () => [],
   listEventTags: () => [],
   addEventTag: unavailable,
+  addReportTag: unavailable,
   removeEventTag: unavailable,
   restoreEventTag: unavailable,
   getTaggedEventIds: () => [],

@@ -38,7 +38,7 @@ export interface OverviewGisMapProps {
   /** Events, devices and rollers, from buildOverviewMarkers. */
   markers: OverviewMarker[];
   selectedEntity: SelectedEntity | null;
-  activePanel: 'attention' | 'assets' | null;
+  activePanel: 'attention' | 'assets' | 'field' | null;
   popupCoordinates: { lat?: number; lng?: number } | null;
   flyToSignal: {
     id: string;

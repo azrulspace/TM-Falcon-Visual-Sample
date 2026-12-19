@@ -6,7 +6,7 @@
 import { createMemoryTextStorage, type TextStorage } from '../../lib/jsonStorage.ts';
 import type { UserRole } from '../../lib/permissions.ts';
 import { MANUAL_EVENT_CFG, MANUAL_EVENT_MESSAGES } from './config.ts';
-import { canCreateManualEvent, validateManualEvent } from './rules.ts';
+import { canCreateFieldReport, canCreateManualEvent, validateManualEvent } from './rules.ts';
 import type { ManualEventInput, ManualEventRecord, ManualEventsDocument } from './types.ts';
 
 export class ManualEventError extends Error {
@@ -56,7 +56,8 @@ export function createManualEventsStore(storage: TextStorage = createMemoryTextS
       return () => listeners.delete(listener);
     },
     create(input, actor, ids, knownTagIds) {
-      if (!canCreateManualEvent(actor.role)) throw new ManualEventError('forbidden', MANUAL_EVENT_MESSAGES.forbidden);
+      const allowed = input.reportSource === 'field_report' ? canCreateFieldReport(actor.role) : canCreateManualEvent(actor.role);
+      if (!allowed) throw new ManualEventError('forbidden', MANUAL_EVENT_MESSAGES.forbidden);
       const at = now();
       const errors = validateManualEvent(input, at, knownTagIds);
       if (Object.keys(errors).length) throw new ManualEventError('validation', Object.values(errors)[0]!, errors as Record<string, string>);
@@ -76,6 +77,7 @@ export function createManualEventsStore(storage: TextStorage = createMemoryTextS
         video: input.video,
         createdBy: actor.name,
         createdAt: at.toISOString(),
+        ...(input.reportSource ? { reportSource: input.reportSource, createdAsRole: actor.role } : {}),
       };
       doc = { ...doc, records: [record, ...doc.records] };
       try {

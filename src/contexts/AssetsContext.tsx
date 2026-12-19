@@ -222,7 +222,7 @@ const SAVED_VIEWS_KEY = 'falcon_poles_saved_views';
 const DEVICE_SAVED_VIEWS_KEY = 'falcon_devices_saved_views';
 
 export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { accountLabel, previewDataMode } = useAppContext();
+  const { accountLabel, actualAccountLabel, previewDataMode } = useAppContext();
   const { events } = useEvents();
   const { addToast } = useToast();
 
@@ -339,9 +339,9 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const actorName = useMemo(() => {
-    if (!accountLabel) return 'Admin';
-    return accountLabel.replace(/\s*\(sample\)\s*/i, '').trim() || 'Admin';
-  }, [accountLabel]);
+    if (!actualAccountLabel) return 'Admin';
+    return actualAccountLabel.replace(/\s*\(sample\)\s*/i, '').trim() || 'Admin';
+  }, [actualAccountLabel]);
 
   const richDevices = useMemo<DeviceWithRelations[]>(() => {
     const now = getServerNow();

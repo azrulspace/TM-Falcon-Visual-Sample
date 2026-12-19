@@ -3,6 +3,7 @@
  * the preventive workflow items started from events of Theft and vandalism. No database exists
  * yet, so the prototype keeps them in this browser.
  */
+import type { UserRole } from '../../lib/permissions.ts';
 import type { ThreatId } from '../threats/types.ts';
 
 /** The three steps of a protection request, as staging runs them. */
@@ -15,7 +16,12 @@ export interface HistoryEntry {
   by: string;
   action: string;
   note?: string;
+  /** The role in use when the step was taken, for example Field while an Admin views as Field. */
+  role?: UserRole;
 }
+
+/** Where a request came from: a field report, an AI assist priority site, or the map. */
+export type RequestSource = 'field_report' | 'ai_priority_site' | 'map';
 
 export interface InstallationRecord {
   rollerCode: string;
@@ -23,6 +29,13 @@ export interface InstallationRecord {
   protectionId: string;
   recordedBy: string;
   recordedAt: string;
+  /** Set when the field app records the installation. */
+  rollerCount?: number;
+  protectedLengthM?: number;
+  /** Every roller saved for this installation, the first one included. */
+  rollerCodes?: string[];
+  photosBefore?: string[];
+  photosAfter?: string[];
 }
 
 /** What the event said when the request was sent, so the request reads the same later. */
@@ -54,6 +67,16 @@ export interface InstallationRequest {
   rejectedAt?: string;
   rejectReason?: string;
   record?: InstallationRecord;
+  /** Where the request came from. Staging requests have none. */
+  source?: RequestSource;
+  /** The cable span chosen for the rollers, an asset register id. */
+  cableId?: string;
+  /** The street of an AI assist priority site. */
+  street?: string;
+  /** The field team that installs. Unset until a team is given on approval. */
+  assignedTeam?: string;
+  /** Every step, newest first. Staging requests start with none. */
+  history?: HistoryEntry[];
 }
 
 export type WorkflowStage = 'To do' | 'In progress' | 'Done';
@@ -86,6 +109,9 @@ export interface NewRequestInput {
   /** Null until an event is chosen. */
   event: (RequestEvent & { lat: number; lng: number }) | null;
   reason: string;
+  source?: RequestSource;
+  cableId?: string;
+  street?: string;
 }
 
 export interface NewWorkflowInput {

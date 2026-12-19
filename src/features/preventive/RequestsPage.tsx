@@ -29,6 +29,7 @@ import {
   TableToolbar,
 } from "@/features/threats/tabs/TableCard";
 import { useRollers } from "@/features/deterrent/store";
+import { useAssetsSnapshot } from "@/features/assets/hooks";
 import { useTableView } from "@/features/threats/tabs/usePage";
 import { ThreatEmptyState } from "@/features/threats/ThreatEmptyState";
 import { ThreatPageBar } from "@/features/threats/ThreatPageBar";
@@ -36,7 +37,7 @@ import type { ThreatDefinition } from "@/features/threats/types";
 import { useUiMode } from "@/hooks/useUiMode";
 import type { UserRole } from "@/lib/permissions";
 import { cn, EMPTY_VALUE } from "@/lib/utils";
-import { PREVENTIVE_CFG, PREVENTIVE_MESSAGES, STEP_SHORT } from "./config";
+import { PREVENTIVE_CFG, PREVENTIVE_MESSAGES, REQUEST_SOURCE_LABEL, STEP_SHORT } from "./config";
 import { NewRequestDialog } from "./NewRequestDialog";
 import { recordInstallationPath, requestPath } from "./paths";
 import { availableActions } from "./rules";
@@ -84,11 +85,14 @@ export function RequestsPage({
   );
   const rollers = useRollers();
   /** The span is known once the installation is recorded. */
+  const { cables } = useAssetsSnapshot();
+  // The span of the installed roller, else the span the field app chose on the request.
   const spanOf = (item: InstallationRequest) =>
-    item.record &&
-    rollers.find((row) => row.key === item.record!.protectionId)?.span;
+    (item.record && rollers.find((row) => row.key === item.record!.protectionId)?.span) ||
+    (item.cableId ? cables.find((cable) => cable.id === item.cableId)?.spanLabel : null) ||
+    null;
   const { rows, footer, sort, query, search } = useTableView(shown, {
-    fields: (item) => [item.id, item.reason, item.event.id, spanOf(item)],
+    fields: (item) => [item.id, item.reason, item.event.id, spanOf(item), item.requestedBy, item.source ? REQUEST_SOURCE_LABEL[item.source] : null],
     values: {
       request: (item) => item.id,
       date: (item) => item.plannedFor,
@@ -268,7 +272,7 @@ export function RequestsPage({
           icon={ClipboardList}
           description="Open a row for the request. The button is the next step your role can take."
           label="Installation requests"
-          minWidth="min-w-[1040px]"
+          minWidth="min-w-[1280px]"
           toolbar={
             <TableToolbar count={`${footer.total} of ${shown.length} requests`}>
               <SearchField
@@ -284,10 +288,15 @@ export function RequestsPage({
             { label: "Request", sortKey: "request", first: "desc" },
             {
               label: "Cable span",
-              info: "A request names a place. The span is chosen when the installation is recorded.",
+              info: "The field app names the span with the request. Otherwise the span is chosen when the installation is recorded.",
             },
             { label: "Reason" },
             { label: "Event" },
+            {
+              label: "Source",
+              info: "Field report, AI priority site or Map for requests from the field app. Requests from the web have none.",
+            },
+            { label: "Requested by" },
             { label: "Step" },
             { label: "Installation date", sortKey: "date", first: "desc" },
             { label: "Actions", hidden: true, action: true },
@@ -298,7 +307,7 @@ export function RequestsPage({
         >
           {!rows.length && (
             <NoMatchRow
-              columns={7}
+              columns={9}
               message={`No request matches "${query}".`}
               onClear={() => search("")}
             />
@@ -341,6 +350,16 @@ export function RequestsPage({
                   {item.event.id}
                 </Link>
               </td>
+              <td className={TD}>
+                {item.source ? (
+                  <span className="inline-flex h-6 items-center rounded-[6px] border border-border bg-muted px-2 text-xs font-medium text-foreground">
+                    {REQUEST_SOURCE_LABEL[item.source]}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">{EMPTY_VALUE}</span>
+                )}
+              </td>
+              <td className={`${TD} text-foreground`}>{item.requestedBy}</td>
               <td className={TD}>
                 <StageBadge stage={item.stage} />
               </td>

@@ -133,6 +133,7 @@ export const navigationConfig: NavSection[] = [
         route: '/settings/sites',
         description: 'Sites, reference data, users and roles',
         activePrefixes: ['/settings'],
+        permission: 'administration',
         children: [
           { id: 'settings-sites', label: 'Sites', icon: MapPinned, route: '/settings/sites', permission: 'sites' },
           { id: 'settings-tags', label: 'Tag management', icon: Tags, route: '/settings/tags', permission: 'tag-management' },

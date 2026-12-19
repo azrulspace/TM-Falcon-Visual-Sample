@@ -131,6 +131,7 @@ export function createLocalDeterrentApi(options: { seed: () => DeterrentDocument
         id: nextId('OBS', doc.observations.map((item) => item.id)),
         by: person(),
         at: now().toISOString(),
+        role: actor.role,
       };
       commit({ ...doc, observations: [record, ...doc.observations] });
       return record;

@@ -23,10 +23,10 @@ export const deterrentApi = preventivePreview
 
 /** The roller records, kept in step with the signed in role for writes. */
 export function useDeterrent() {
-  const { accountLabel } = useAppContext();
+  const { accountLabel, actor } = useAppContext();
   useEffect(() => {
-    deterrentApi.setActor(getRoleFromAccountLabel(accountLabel), accountLabel || 'Viewer (sample)');
-  }, [accountLabel]);
+    deterrentApi.setActor(getRoleFromAccountLabel(accountLabel), actor.label);
+  }, [accountLabel, actor.label]);
   return useSyncExternalStore(deterrentApi.subscribe, deterrentApi.getSnapshot, deterrentApi.getSnapshot);
 }
 

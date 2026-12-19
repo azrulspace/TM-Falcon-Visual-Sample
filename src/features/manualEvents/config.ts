@@ -7,6 +7,9 @@ import { TAG_CFG } from '../tags/config.ts';
 export const MANUAL_EVENT_CFG = {
   /** events.create_manual: the same roles as events.tag. */
   createRoles: TAG_CFG.tagEventRoles,
+  /** Field reports from the field app: the field team reports what it sees on site. */
+  fieldReportRoles: ['Admin', 'Operator', 'Field'] as readonly string[],
+  fieldReportLabel: 'Field report',
   photoTypes: ['image/jpeg', 'image/png'] as readonly string[],
   photoMaxBytes: 10 * 1024 * 1024,
   videoTypes: ['video/mp4'] as readonly string[],

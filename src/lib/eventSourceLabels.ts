@@ -8,6 +8,8 @@ const SOURCE_LABEL_MAP: Record<string, string> = {
   'edge_service': 'Edge service',
   'edge service': 'Edge service',
   manual: 'Manual',
+  'field report': 'Field report',
+  field_report: 'Field report',
   'partner-feed': 'Partner feed',
   'partner_feed': 'Partner feed',
   'partner feed': 'Partner feed',

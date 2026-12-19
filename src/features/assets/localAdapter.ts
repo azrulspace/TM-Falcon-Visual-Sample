@@ -173,9 +173,10 @@ export function createLocalAssetsAdapter(options: LocalAssetsOptions): AssetsApi
     await sleep(failure === 'slow' ? ASSET_CFG.slowNetworkLatencyMs : latency);
   }
 
-  async function mutate<T>(change: (draft: AssetsDocument, view: AssetsSnapshot) => T, needs: 'edit' | 'admin' = 'edit'): Promise<T> {
+  async function mutate<T>(change: (draft: AssetsDocument, view: AssetsSnapshot) => T, needs: 'edit' | 'admin' | 'install' = 'edit'): Promise<T> {
     const permissions = getAssetRegisterPermissions(role);
-    if (needs === 'admin' ? !permissions.canAdmin : !permissions.canEdit) throw new AssetsError('forbidden', ASSET_MESSAGES.forbidden);
+    const allowed = needs === 'admin' ? permissions.canAdmin : needs === 'install' ? ASSET_CFG.installRoles.includes(role) : permissions.canEdit;
+    if (!allowed) throw new AssetsError('forbidden', ASSET_MESSAGES.forbidden);
     await wait();
     if (failure === 'fail') {
       failure = 'none';
@@ -447,7 +448,7 @@ export function createLocalAssetsAdapter(options: LocalAssetsOptions): AssetsApi
         draft.protections.push(item);
         audit(draft, { action: 'created', entityType: 'protection', entityId: item.id });
         return item;
-      }),
+      }, 'install'),
 
     updateProtection: (id, input) =>
       mutate((draft, view) => {

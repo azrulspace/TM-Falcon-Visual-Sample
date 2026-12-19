@@ -321,6 +321,18 @@ export function createLocalTagsAdapter(options: LocalAdapterOptions): TagsApi {
       });
     },
 
+    addReportTag(eventId, tagId) {
+      return mutate('events.report', TAG_MESSAGES.eventConflict, (draft) => {
+        const tag = draft.tags.find((item) => item.id === tagId && !isTombstone(item));
+        if (!tag) throw new TagsError('not_found', 'This tag no longer exists.');
+        if (tag.status === 'Inactive') throw new TagsError('deactivated', TAG_MESSAGES.deactivated);
+        if (draft.eventLinks.some((link) => link.eventId === eventId)) throw new TagsError('already_present', 'This event already has tags.');
+        draft.eventLinks.push({ eventId, tagId: tag.id, addedAt: iso(), addedBy: actor });
+        addAudit(draft, { action: 'event.tag.added', tagId: tag.id, tagName: tag.name, eventId });
+        return { tag, created: false };
+      });
+    },
+
     removeEventTag(eventId, tagId) {
       return mutate('events.tag', TAG_MESSAGES.eventConflict, (draft) => {
         const link = draft.eventLinks.find((item) => item.eventId === eventId && item.tagId === tagId);

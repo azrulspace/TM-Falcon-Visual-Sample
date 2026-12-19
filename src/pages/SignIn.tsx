@@ -4,6 +4,8 @@ import { Mail, Lock, Eye, EyeOff} from 'lucide-react';import { useAppContext } f
 import * as Dialog from '@radix-ui/react-dialog';
 import { useToast } from '../contexts/ToastContext';
 import { Logo } from '../components/Logo';
+import { landingPathFor } from '@/features/field/rules';
+import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { accounts, samplePassword } from '../data/accounts';
 import signInBg from '../assets/sign-up-in-image.png';
 
@@ -31,7 +33,7 @@ export default function SignIn() {
       setError(false);
       setTimeout(() => {
         setAccountLabel(acc.label);
-        navigate('/overview');
+        navigate(landingPathFor(getRoleFromAccountLabel(acc.label)));
       }, 600);
     } else {
       setError(true);

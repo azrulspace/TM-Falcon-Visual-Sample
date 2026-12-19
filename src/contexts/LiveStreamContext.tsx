@@ -70,7 +70,7 @@ const DEFAULT_BITRATE_MBPS = 2.4;
 
 export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { addToast } = useToast();
-  const { accountLabel } = useAppContext();
+  const { accountLabel, actualAccountLabel } = useAppContext();
 
   // Re-evaluate preview overrides dynamically when Preview Lab changes roles or flags
   const [, setPreviewTick] = useState(0);
@@ -235,7 +235,7 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           deviceId,
           cameraName: cameraName || deviceId,
-          user: accountLabel || 'Current User',
+          user: actualAccountLabel || 'Current User',
           role: userRole,
           startedAt: new Date(startTime).toISOString(),
           stoppedAt: new Date().toISOString(),
@@ -250,7 +250,7 @@ export const LiveStreamProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         // Safe fallback
       }
     },
-    [accountLabel, userRole]
+    [actualAccountLabel, userRole]
   );
 
   // Stop Stream internal implementation

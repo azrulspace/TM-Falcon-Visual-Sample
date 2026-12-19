@@ -21,7 +21,7 @@ export interface OverviewMapPopupProps {
   } | null;
   anchorScreenPos: { x: number; y: number } | null;
   containerSize: { width: number; height: number };
-  activePanel: 'attention' | 'assets' | null;
+  activePanel: 'attention' | 'assets' | 'field' | null;
   onClose: () => void;
 }
 

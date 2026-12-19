@@ -33,3 +33,10 @@ export const STEP_SHORT: Record<(typeof PREVENTIVE_CFG.requestSteps)[number], st
   Approved: 'Operator approves and sets the date',
   Completed: 'Installation done',
 };
+
+/** Where a request came from, as its chip reads. Staging requests have no source. */
+export const REQUEST_SOURCE_LABEL: Record<import('./types.ts').RequestSource, string> = {
+  field_report: 'Field report',
+  ai_priority_site: 'AI priority site',
+  map: 'Map',
+};

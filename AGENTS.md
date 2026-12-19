@@ -635,6 +635,29 @@ name, legend, colour token, source and credit of each layer; the map and the leg
 | `MapInfoPopup` | Popup of a picked district or flooded place, in `MapPopupShell` (`plainId` for a name instead of a code). |
 | `usePopupPlacement` (`components/overview/popups/`) | Measures a map popup and places it inside the safe area. |
 
+### 7.4i Field Team mode: `src/features/field/` (Dec 2026)
+
+An Admin views the system as Admin, Operator or Field Team from the account menu (`RoleSwitchMenu`); the
+role in use is `accountLabel` of `useAppContext()`, and `actor` keeps the person who signed in for every
+history entry. Field lands on `/field`, a mobile app inside `FieldShell` (480 px wide, bottom bar, 44 px
+targets, `/field/*` routes in `App.tsx`). Operator keeps the web shell without Administration
+(`canOpenAdministration`). Field screens write through the stores that own the records (preventive,
+deterrent, assets, manual events, tags) via `useFieldActions`, which queues writes while offline
+(`queue.ts`). Rules in `rules.ts`, routes and screen titles in `paths.ts`, the place of an AI assist street
+in `place.ts`. Field copy is Indonesian; Admin pages stay English.
+
+| Component | Use for |
+| --- | --- |
+| `ImpersonationBanner` (`shell/`) | Banner while viewed as another role, with "Kembali ke Admin". In both shells. |
+| `RoleSwitchMenu` (`shell/`) | "Lihat sistem sebagai" group of an account menu. |
+| `FieldShell` (`shell/`) | Frame of every field screen. |
+| `FieldActionsProvider`, `useFieldActions` (`actions.tsx`) | Field writes, online or queued, and the queue state. |
+| `FieldCard`, `FieldGroup`, `ChipGroup`, `PhotoCapture`, `RequestTracker`, `TaskRow`, `SpanPicker`, `QueuedNotice` (`parts.tsx`) | Touch blocks of the field screens. `SpanPicker` is a small `LineMap` with the nearest spans as a list. |
+| `FieldActivityPanel` | Overview panel: field tasks running, scheduled and done, and the AI assist streets. |
+
+The app is a PWA: `public/manifest.webmanifest` (start `/field`), `public/sw.js` (app shell cache, never
+API responses), registered in `main.tsx` in production only. Check with `scripts/verify_field.mjs`.
+
 ### 7.5b Risk level at acknowledge: `src/features/eventRisk/` (TFV 342)
 
 The AI level of an event (`priority`, or none when `aiRated === false`) never changes. The level set

@@ -44,7 +44,7 @@ export interface FalconEvent {
   state: 'New' | 'Acknowledged' | 'In case' | 'Resolved';
   status: 'New' | 'Acknowledged' | 'In case' | 'Resolved';
   caseId: string | null;
-  source: 'Edge service' | 'Manual' | 'Partner feed' | 'Simulation';
+  source: 'Edge service' | 'Manual' | 'Field report' | 'Partner feed' | 'Simulation';
   site?: string;
   ruleCode: string;
   vendorCode: string;

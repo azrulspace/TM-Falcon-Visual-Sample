@@ -30,7 +30,7 @@ export function AcknowledgeDialog({ event, onClose }: { event: Pick<FalconEvent,
 
 function AcknowledgeForm({ event, onClose }: { event: Pick<FalconEvent, 'id' | 'priority' | 'aiRated'>; onClose: () => void }) {
   const { acknowledgeEvent } = useEvents();
-  const { accountLabel } = useAppContext();
+  const { accountLabel, actor } = useAppContext();
   const { isTablet } = useUiMode();
   const ai = aiLevelOf(event as FalconEvent);
   const [level, setLevel] = useState<AckLevel | null>(startLevel(ai));
@@ -52,7 +52,7 @@ function AcknowledgeForm({ event, onClose }: { event: Pick<FalconEvent, 'id' | '
     setSubmitted(true);
     if (validation) return;
     try {
-      acknowledgeEvent(event.id, { level, reason, actor: (accountLabel ?? '').replace(/\s*\(sample\)\s*/i, '').trim() || 'Operator', role: getRoleFromAccountLabel(accountLabel) });
+      acknowledgeEvent(event.id, { level, reason, actor: actor.name || 'Operator', role: getRoleFromAccountLabel(accountLabel) });
       onClose();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to acknowledge. Try again.');

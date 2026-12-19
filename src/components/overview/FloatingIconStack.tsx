@@ -1,9 +1,12 @@
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, Plus, Router, type LucideIcon } from 'lucide-react';
+import { Bell, HardHat, Plus, Router, type LucideIcon } from 'lucide-react';
 import { AssetsAndDevicesPanel } from '@/components/overview/panels/AssetsAndDevicesPanel';
 import { NeedsAttentionPanel } from '@/components/overview/panels/NeedsAttentionPanel';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { FieldActivityPanel } from '@/features/field/FieldActivityPanel';
+import { useTasks } from '@/features/field/hooks';
+import { canThreat } from '@/features/threats/rules';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAppContext } from '@/contexts/AppContext';
 import { useOverview } from '@/contexts/OverviewContext';
@@ -13,12 +16,12 @@ import { useUiMode } from '@/hooks/useUiMode';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 
-type PanelKey = 'attention' | 'assets';
+type PanelKey = 'attention' | 'assets' | 'field';
 
 const iconButton = 'pointer-events-auto relative flex shrink-0 items-center justify-center rounded-xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
 
 /**
- * Right side of the Overview map: Needs attention, Assets & devices and Create event. An open panel
+ * Right side of the Overview map: Needs attention, Assets & devices, Field activity and Create event. An open panel
  * takes the place of its icon, and the other icons stay around it.
  */
 export const FloatingIconStack: React.FC = () => {
@@ -27,7 +30,9 @@ export const FloatingIconStack: React.FC = () => {
   const { resolvedMode, orientation } = useUiMode();
   const isTablet = resolvedMode === 'tablet';
   const asSheet = isTablet && orientation === 'portrait';
-  const canCreate = canCreateManualEvent(getRoleFromAccountLabel(accountLabel)) && manualEventsStore.available;
+  const role = getRoleFromAccountLabel(accountLabel);
+  const canCreate = canCreateManualEvent(role) && manualEventsStore.available;
+  const fieldRunning = useTasks(null).filter((task) => task.status === 'in_progress').length;
 
   const close = () => {
     setActivePanel(null);
@@ -53,6 +58,9 @@ export const FloatingIconStack: React.FC = () => {
   const panels: { key: PanelKey; label: string; icon: LucideIcon; badge: string; badgeClass: string; content: React.ReactNode }[] = [
     { key: 'attention', label: 'Needs attention', icon: Bell, badge: bellBadgeLabel, badgeClass: 'bg-destructive text-destructive-foreground', content: <NeedsAttentionPanel onClose={close} /> },
     { key: 'assets', label: 'Assets & devices', icon: Router, badge: String(totalFeaturesCount), badgeClass: 'bg-primary text-primary-foreground', content: <AssetsAndDevicesPanel onClose={close} /> },
+    ...(canThreat(role, 'animal', 'preventive.view')
+      ? [{ key: 'field' as const, label: 'Field activity', icon: HardHat, badge: String(fieldRunning), badgeClass: 'bg-primary text-primary-foreground', content: <FieldActivityPanel onClose={close} /> }]
+      : []),
   ];
 
   return (

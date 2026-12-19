@@ -25,9 +25,10 @@ export const preventiveApi = preventivePreview
 
 /** The preventive document, kept in step with the signed in role for writes. */
 export function usePreventive() {
-  const { accountLabel } = useAppContext();
+  const { accountLabel, actor } = useAppContext();
   useEffect(() => {
-    preventiveApi.setActor(getRoleFromAccountLabel(accountLabel), accountLabel || 'Viewer (sample)');
-  }, [accountLabel]);
+    // The role in use decides what is allowed; the history names the person who signed in.
+    preventiveApi.setActor(getRoleFromAccountLabel(accountLabel), actor.label);
+  }, [accountLabel, actor.label]);
   return useSyncExternalStore(preventiveApi.subscribe, preventiveApi.getSnapshot, preventiveApi.getSnapshot);
 }

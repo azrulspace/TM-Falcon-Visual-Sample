@@ -98,7 +98,7 @@ export const THREAT_ROLE_GRANTS: Record<UserRole, Partial<Record<ThreatId | '*',
   System: { '*': VIEW },
   Viewer: { '*': VIEW },
   Field: {
-    animal: ['events.view', 'analytics.view', 'deterrent.view', 'deterrent.observe', 'preventive.view', 'preventive.request', 'preventive.manage', 'cases.view', 'cases.manage'],
+    animal: ['events.view', 'analytics.view', 'deterrent.view', 'deterrent.observe', 'preventive.view', 'preventive.request', 'preventive.record', 'preventive.manage', 'cases.view', 'cases.manage'],
     theft: ['events.view'],
   },
 };

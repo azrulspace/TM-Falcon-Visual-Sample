@@ -122,7 +122,7 @@ export function validateResult(input: InspectionResultInput, today: string): Err
 export function validateObservation(input: NewObservationInput, now: string): Errors<'rollerKey' | 'sourceEventId' | 'observedAt' | 'animals' | 'status' | 'note'> {
   return withMessages({
     rollerKey: input.rollerKey ? undefined : DETERRENT_MESSAGES.rollerRequired,
-    sourceEventId: input.sourceEventId ? undefined : DETERRENT_MESSAGES.eventRequired,
+    sourceEventId: input.sourceEventId || input.fromField ? undefined : DETERRENT_MESSAGES.eventRequired,
     observedAt: checkDate(input.observedAt, now),
     animals: input.animals === null || !Number.isInteger(input.animals) || input.animals < 0 ? DETERRENT_MESSAGES.animalsRequired : undefined,
     status: input.status ? undefined : DETERRENT_MESSAGES.statusRequired,
