@@ -25,6 +25,7 @@ import FieldCreateEvent from './features/field/pages/FieldCreateEvent';
 import FieldHome from './features/field/pages/FieldHome';
 import FieldInspect from './features/field/pages/FieldInspect';
 import FieldNewRequest from './features/field/pages/FieldNewRequest';
+import FieldProfile from './features/field/pages/FieldProfile';
 import FieldRecordInstallation from './features/field/pages/FieldRecordInstallation';
 import FieldRequestDetail from './features/field/pages/FieldRequestDetail';
 import FieldRequests from './features/field/pages/FieldRequests';
@@ -215,6 +216,7 @@ export default function App() {
                       {/* Field Team mode: the mobile field app */}
                       <Route path="/field" element={<FieldRoute><FieldHome /></FieldRoute>} />
                       <Route path="/field/tasks" element={<FieldRoute><FieldTasks /></FieldRoute>} />
+                      <Route path="/field/profile" element={<FieldRoute><FieldProfile /></FieldRoute>} />
                       <Route path="/field/create" element={<FieldRoute><FieldCreateEvent /></FieldRoute>} />
                       <Route path="/field/requests" element={<FieldRoute><FieldRequests /></FieldRoute>} />
                       <Route path="/field/requests/new" element={<FieldRoute><FieldNewRequest /></FieldRoute>} />

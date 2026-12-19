@@ -10,8 +10,7 @@ import { THREAT_TAG_IDS } from '@/features/threats/config';
 import { getServerNow } from '@/lib/dateTime';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { useFieldActions } from '../actions';
-import { FIELD_CFG } from '../config';
-import { useFieldSiteId, useSession, useTasks } from '../hooks';
+import { useFieldSettings, useFieldSiteId, useSession, useTasks } from '../hooks';
 import { ChipGroup, FieldAlert, FieldCard, PhotoCapture, QueuedNotice } from '../parts';
 import { FIELD_PATHS } from '../paths';
 import { validateInspectionItems } from '../rules';
@@ -42,7 +41,8 @@ export default function FieldInspect() {
   const inspection = inspections.find((item) => item.id === task?.sourceId);
   const roller = rollers.find((item) => item.key === inspection?.rollerKey);
 
-  const [items, setItems] = useState<InspectionItemInput[]>(() => FIELD_CFG.checklist.map((label) => ({ label, result: null, photo: null })));
+  const { checklist } = useFieldSettings();
+  const [items, setItems] = useState<InspectionItemInput[]>(() => checklist.map((label) => ({ label, result: null, photo: null })));
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -9,10 +9,10 @@ import { usePreventive } from '@/features/preventive/store';
 import type { InstallationRequest } from '@/features/preventive/types';
 import { formatEventDate } from '@/lib/dateTime';
 import { useFieldActions } from '../actions';
-import { useFieldSiteId } from '../hooks';
+import { useFieldSiteId, useSession } from '../hooks';
 import { FIELD_PATHS } from '../paths';
 
-type Filter = 'open' | 'all';
+type Filter = 'open' | 'mine' | 'all';
 
 /** A request row: id, stage, source and the event it came from. */
 export function RequestRow({ request }: { request: InstallationRequest }) {
@@ -35,21 +35,23 @@ export function RequestRow({ request }: { request: InstallationRequest }) {
 /** Roller requests of Animal and rodent at the site, newest first, with the ones waiting to sync. */
 export default function FieldRequests() {
   const siteId = useFieldSiteId();
+  const { actualUser } = useSession();
+  const me = actualUser?.name ?? '';
   const { requests } = usePreventive();
   const { pending } = useFieldActions();
   const [filter, setFilter] = useState<Filter>('open');
   const shown = useMemo(
     () =>
       requests
-        .filter((item) => item.threatId === 'animal' && item.siteId === siteId && (filter === 'all' || item.stage === 'Requested' || item.stage === 'Approved'))
+        .filter((item) => item.threatId === 'animal' && item.siteId === siteId && (filter === 'all' || (filter === 'mine' ? item.requestedBy === me : item.stage === 'Requested' || item.stage === 'Approved')))
         .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
-    [requests, siteId, filter],
+    [requests, siteId, filter, me],
   );
   const waiting = pending.filter((item) => item.kind === 'request');
 
   return (
     <div className="space-y-3 animate-in fade-in duration-200">
-      <Link to={FIELD_PATHS.newRequest} className="flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-primary-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Link to={FIELD_PATHS.newRequest} className="flex h-11 w-full items-center md:w-auto md:px-5 justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-primary-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <Plus className="size-4" strokeWidth={2} />
         Request roller
       </Link>
@@ -57,6 +59,7 @@ export default function FieldRequests() {
         label="Request yang tampil"
         options={[
           { value: 'open', label: 'Berjalan' },
+          { value: 'mine', label: 'Request saya' },
           { value: 'all', label: 'Semua' },
         ]}
         value={filter}
@@ -81,7 +84,7 @@ export default function FieldRequests() {
           ))}
         </div>
       ) : (
-        <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-xs text-muted-foreground">Belum ada request yang berjalan di site ini.</p>
+        <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-xs text-muted-foreground">{filter === 'mine' ? 'Kamu belum membuat request di site ini.' : 'Belum ada request yang berjalan di site ini.'}</p>
       )}
     </div>
   );

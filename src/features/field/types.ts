@@ -22,6 +22,8 @@ export interface FieldUser {
 export interface SessionState {
   /** The role the actual user views the system as, or null for their own role. */
   viewAsRole: SessionRole | null;
+  /** The field team an Admin views the field app as. Null keeps the default team. */
+  viewAsTeam?: string | null;
 }
 
 export type TaskType = 'inspection' | 'installation' | 'verify_event';

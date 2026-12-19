@@ -25,6 +25,8 @@ import { useDeterrent, useRollers } from '@/features/deterrent/store';
 import { EventReference, PersonLine } from '@/features/preventive/EventReference';
 import { ANIMAL_HOME, INVENTORY_PATH, requestPath } from '@/features/preventive/paths';
 import { usePreventive } from '@/features/preventive/store';
+import { useFieldInspections } from '@/features/field/hooks';
+import { checklistSummary, fieldChecklistOf, type FieldInspection } from '@/features/field/inspections';
 import { eventsOfThreat } from '@/features/threats/analytics';
 import { ActionButton } from '@/features/threats/ActionButton';
 import { calendarDate } from '@/features/threats/calendarDate';
@@ -89,6 +91,7 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
   const { getCategory } = useCategories();
   const rollers = useRollers();
   const doc = useDeterrent();
+  const fieldInspections = useFieldInspections();
   const [params, setParams] = useSearchParams();
   const [dialog, setDialog] = useState<'inspection' | 'observation' | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -168,13 +171,13 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
         <TabsContent value="inspections">
           <TableCard
             label="Inspections"
-            minWidth="min-w-[960px]"
-            heads={[{ label: 'Inspection' }, { label: 'Status' }, { label: 'Reason' }, { label: 'Requested' }, { label: 'Inspection date' }, { label: 'Condition' }, { label: 'Findings' }]}
+            minWidth="min-w-[1120px]"
+            heads={[{ label: 'Inspection' }, { label: 'Status' }, { label: 'Reason' }, { label: 'Requested' }, { label: 'Inspection date' }, { label: 'Condition' }, { label: 'Findings' }, { label: 'Field checklist' }]}
             footer={<TablePagination {...footer} summary={`${inspections.length} ${inspections.length === 1 ? 'record' : 'records'}`} noun={['record', 'records']} />}
           >
             {!rows.length && (
               <tr>
-                <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
+                <td colSpan={8} className="px-4 py-12 text-center text-muted-foreground">
                   No inspections recorded yet.
                 </td>
               </tr>
@@ -196,6 +199,9 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
                 <td className={`${TD} text-foreground`}>{item.inspectedAt ? `Inspected ${calendarDate(item.inspectedAt)}` : <span className="text-muted-foreground">{EMPTY_VALUE}</span>}</td>
                 <td className={TD}>{item.condition ? <ConditionBadge condition={item.condition} /> : <span className="text-muted-foreground">{EMPTY_VALUE}</span>}</td>
                 <td className="max-w-72 px-4 py-2 text-foreground">{item.findings || <span className="text-muted-foreground">{EMPTY_VALUE}</span>}</td>
+                <td className="px-4 py-2 align-top">
+                  <FieldChecklistCell checklist={fieldChecklistOf(fieldInspections.records, item.id)} />
+                </td>
               </tr>
             ))}
           </TableCard>
@@ -219,6 +225,42 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
         </>
       )}
     </div>
+  );
+}
+
+/** The checklist a field team filled for an inspection: Pass and Issue per item, and the events the issues made. */
+function FieldChecklistCell({ checklist }: { checklist: FieldInspection | null }) {
+  if (!checklist) return <span className="text-muted-foreground">{EMPTY_VALUE}</span>;
+  return (
+    <details className="text-xs">
+      <summary className="cursor-pointer font-medium text-foreground">{checklistSummary(checklist)}</summary>
+      <ul className="mt-1.5 space-y-1">
+        {checklist.items.map((entry) => (
+          <li key={entry.label} className="flex items-center gap-1.5">
+            <span className={cn('inline-flex h-5 items-center rounded-[6px] border px-1.5 font-medium', entry.result === 'pass' ? 'border-status-online-border bg-status-online-tint text-status-online' : 'border-status-warning-border bg-status-warning-tint text-status-warning')}>
+              {entry.result === 'pass' ? 'Pass' : 'Issue'}
+            </span>
+            <span className="text-foreground">{entry.label}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-muted-foreground">
+        {checklist.by}, {formatEventDate(checklist.at)}
+        {checklist.createdEventIds.length > 0 && (
+          <>
+            {'. Events: '}
+            {checklist.createdEventIds.map((eventId, index) => (
+              <span key={eventId}>
+                {index > 0 && ', '}
+                <Link to={`/events/${eventId}`} className={`${CODE_LINK} font-mono`}>
+                  {eventId}
+                </Link>
+              </span>
+            ))}
+          </>
+        )}
+      </p>
+    </details>
   );
 }
 

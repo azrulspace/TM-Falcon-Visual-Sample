@@ -57,8 +57,9 @@ export function labelForRole(role: UserRole): string {
 }
 
 /** The team a role works in on the field app: the Field user's team while viewing as Field. */
-export function teamOf(user: FieldUser | null, role: UserRole): string | null {
+export function teamOf(user: FieldUser | null, role: UserRole, viewAsTeam: string | null = null): string | null {
   if (user?.teamName) return user.teamName;
+  if (role === 'Field' && viewAsTeam && canSwitchRole(user) && (FIELD_TEAMS as readonly string[]).includes(viewAsTeam)) return viewAsTeam;
   return role === 'Field' ? (FIELD_USERS.find((item) => item.role === 'Field')?.teamName ?? null) : null;
 }
 
@@ -72,22 +73,68 @@ export const canOpenAdministration = (role: UserRole) => role !== 'Operator' && 
 
 const pct = (value: number) => Math.round(value * 100);
 
+/** Facts the AI assist may add to a card, each from a source an Admin turned on. */
+export interface InsightFacts {
+  /** Events of the threat in each cabinet area, by area code. Set when event density is on. */
+  eventsByArea?: ReadonlyMap<string, number>;
+  /** Open installation requests per street name. Set when open requests is on. */
+  openRequestsByStreet?: ReadonlyMap<string, number>;
+}
+
 /**
  * The AI assist cards from the forecast top streets: a chance at or above the high risk line is a
  * high risk zone (make it an event), below it a priority site (request rollers). The reason is built
- * from the forecast's own figures; nothing is added.
+ * from the forecast's own figures, plus the event density and open requests when an Admin turned
+ * those sources on. The order stays the forecast's: the weights of the other sources are not agreed.
  */
-export function aiInsights(streets: ReadonlyArray<{ street: StreetFacts; year: number }>, count: number = FIELD_CFG.insightCount): AiInsight[] {
+export function aiInsights(streets: ReadonlyArray<{ street: StreetFacts; year: number }>, count: number = FIELD_CFG.insightCount, facts: InsightFacts = {}): AiInsight[] {
   return streets.slice(0, count).map(({ street, year }, index) => {
     const areas = street.areas.map((code) => code.replace('TPG_', '')).join(', ');
+    const extra: string[] = [];
+    if (facts.eventsByArea) {
+      const events = street.areas.reduce((sum, code) => sum + (facts.eventsByArea!.get(code) ?? 0), 0);
+      extra.push(`${events} event Animal and rodent tercatat di kabinet tersebut.`);
+    }
+    if (facts.openRequestsByStreet) {
+      const open = facts.openRequestsByStreet.get(street.name) ?? 0;
+      extra.push(open ? `${open} request roller masih terbuka di jalan ini.` : 'Belum ada request roller terbuka di jalan ini.');
+    }
     return {
       kind: year >= FIELD_CFG.highRiskChance ? 'high_risk_zone' : 'priority_site',
       street: street.name,
       chanceYearPct: pct(year),
-      reason: `Peringkat ${index + 1} di Top 10 streets Forecast. Kabel ${street.cableKm} km melewati kabinet ${areas}${street.moreAreas ? ' dan lainnya' : ''}.`,
+      reason: [`Peringkat ${index + 1} di Top 10 streets Forecast. Kabel ${street.cableKm} km melewati kabinet ${areas}${street.moreAreas ? ' dan lainnya' : ''}.`, ...extra].join(' '),
       spanIds: [],
     };
   });
+}
+
+/** Events per cabinet area, from the rows of the Hotspots area table. */
+export const eventsByArea = (rows: ReadonlyArray<{ id: string; events: number }>) => new Map(rows.map((row) => [row.id, row.events]));
+
+/** Open installation requests per street, for the requests that name one. */
+export function openRequestsByStreet(requests: ReadonlyArray<Pick<InstallationRequest, 'street' | 'stage'>>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const request of requests) {
+    if (!request.street || (request.stage !== 'Requested' && request.stage !== 'Approved')) continue;
+    counts.set(request.street, (counts.get(request.street) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Read only summary of one threat on one site for the field app: events waiting, high risk, open requests. */
+export function threatSiteSummary(
+  events: ReadonlyArray<{ threatId?: string; siteId?: string; state: string; highRisk: boolean }>,
+  requests: ReadonlyArray<Pick<InstallationRequest, 'threatId' | 'siteId' | 'stage'>>,
+  threatId: string,
+  siteId: string,
+) {
+  const own = events.filter((event) => event.threatId === threatId && (!event.siteId || event.siteId === siteId));
+  return {
+    pending: own.filter((event) => event.state === 'New').length,
+    highRisk: own.filter((event) => event.highRisk).length,
+    openRequests: requests.filter((request) => request.threatId === threatId && request.siteId === siteId && (request.stage === 'Requested' || request.stage === 'Approved')).length,
+  };
 }
 
 /** A task is active from its due date; before it, to do; done when its record is complete. */
@@ -233,4 +280,36 @@ export function validateInstallation(draft: { spanId: string | null; rollerCount
     length: length === null || !Number.isFinite(length) || length <= 0 || length > FIELD_CFG.maxLengthM ? FIELD_MESSAGES.lengthRequired : undefined,
     photos: draft.photoBefore && draft.photoAfter ? undefined : FIELD_MESSAGES.photosRequired,
   });
+}
+
+/** A calendar day some days after another, both year month day. */
+export function addDays(day: string, count: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * The figures at the top of the field Home, for the person and the team in use: tasks of today, the
+ * person's own roller requests still open, and the team's installations in the next seven days.
+ */
+export function homeSummary(
+  tasks: Task[],
+  requests: ReadonlyArray<Pick<InstallationRequest, 'threatId' | 'siteId' | 'stage' | 'requestedBy' | 'plannedFor' | 'assignedTeam'>>,
+  input: { me: string; team: string | null; siteId: string; today: string },
+) {
+  const week = addDays(input.today, 7);
+  const site = requests.filter((request) => request.threatId === 'animal' && request.siteId === input.siteId);
+  return {
+    today: todayTasks(tasks, input.today).length,
+    myOpenRequests: site.filter((request) => request.requestedBy === input.me && (request.stage === 'Requested' || request.stage === 'Approved')).length,
+    nextWeek: site.filter(
+      (request) =>
+        request.stage === 'Approved' &&
+        Boolean(request.plannedFor) &&
+        request.plannedFor! >= input.today &&
+        request.plannedFor! <= week &&
+        (!input.team || !request.assignedTeam || request.assignedTeam === input.team),
+    ).length,
+  };
 }

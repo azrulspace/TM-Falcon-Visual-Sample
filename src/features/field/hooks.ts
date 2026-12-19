@@ -13,8 +13,11 @@ import { DEFAULT_SITE_ID } from '@/features/sites/config';
 import { useSites } from '@/features/sites/hooks';
 import { getServerNow } from '@/lib/dateTime';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
+import { eventsOfThreat } from '@/features/threats/analytics';
+import { zoneTables } from '@/features/threats/hotspots/zones';
 import { fieldInspectionStore } from './inspectionStore';
-import { aiInsights, deriveTasks, teamOf } from './rules';
+import { aiInsights, deriveTasks, eventsByArea, openRequestsByStreet, teamOf } from './rules';
+import { fieldSettingsStore } from './settingsStore';
 import { sessionStore } from './store';
 import type { SessionRole } from './types';
 
@@ -22,14 +25,28 @@ import type { SessionRole } from './types';
 export function useSession() {
   const { actualUser, viewAsRole, impersonating, accountLabel } = useAppContext();
   const role = getRoleFromAccountLabel(accountLabel);
-  const setViewAsRole = useCallback((next: SessionRole) => sessionStore.setViewAsRole(next, actualUser), [actualUser]);
+  const { viewAsTeam } = useSyncExternalStore(sessionStore.subscribe, sessionStore.getSnapshot, sessionStore.getSnapshot);
+  const setViewAsRole = useCallback((next: SessionRole, team?: string | null) => sessionStore.setViewAsRole(next, actualUser, team), [actualUser]);
   const resetRole = useCallback(() => sessionStore.resetRole(), []);
-  return { actualUser, viewAsRole, role, impersonating, team: teamOf(actualUser, role), setViewAsRole, resetRole };
+  return { actualUser, viewAsRole, role, impersonating, team: teamOf(actualUser, role, viewAsTeam ?? null), setViewAsRole, resetRole };
 }
 
-/** The AI assist cards of the selected threat (Animal and rodent, the only forecast with streets). */
+/** Field Team settings: the inspection checklist and the AI assist sources. */
+export function useFieldSettings() {
+  return useSyncExternalStore(fieldSettingsStore.subscribe, fieldSettingsStore.getSnapshot, fieldSettingsStore.getSnapshot);
+}
+
+/**
+ * The AI assist cards of Animal and rodent (the only forecast with streets), with the facts of the
+ * sources an Admin turned on.
+ */
 export function useAiInsights() {
-  return useMemo(() => aiInsights(PREDICTIONS.animal?.streets ?? []), []);
+  const { aiSources } = useFieldSettings();
+  const { events } = useEvents();
+  const { requests } = usePreventive();
+  const areaCounts = useMemo(() => (aiSources.eventDensity ? eventsByArea(zoneTables(eventsOfThreat(events, 'animal')).areas.rows) : undefined), [aiSources.eventDensity, events]);
+  const requestCounts = useMemo(() => (aiSources.openRequests ? openRequestsByStreet(requests) : undefined), [aiSources.openRequests, requests]);
+  return useMemo(() => aiInsights(PREDICTIONS.animal?.streets ?? [], undefined, { eventsByArea: areaCounts, openRequestsByStreet: requestCounts }), [areaCounts, requestCounts]);
 }
 
 export function useFieldInspections() {

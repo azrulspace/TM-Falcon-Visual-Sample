@@ -649,14 +649,20 @@ in `place.ts`. Field copy is Indonesian; Admin pages stay English.
 | Component | Use for |
 | --- | --- |
 | `ImpersonationBanner` (`shell/`) | Banner while viewed as another role, with "Kembali ke Admin". In both shells. |
-| `RoleSwitchMenu` (`shell/`) | "Lihat sistem sebagai" group of an account menu. |
-| `FieldShell` (`shell/`) | Frame of every field screen. |
+| `RoleSwitchMenu` (`shell/`) | "Lihat sistem sebagai" group of an account menu. Field Team lists one item per team (`FIELD_TEAMS`); the team picked is `viewAsTeam` in the session and `team` of `useSession()`. |
+| `FieldShell` (`shell/`) | Frame of every field screen. Phone: 480 px with bottom bar. Tablet (`md` and up): full width, side rail instead of the bottom bar, home screens up to `max-w-5xl` in two columns. |
+| `FieldGreeting` | Top of Field Home: date, name and team, and the user's own counts (tasks today, own open requests, next 7 days) from `homeSummary` in `rules.ts`. |
 | `FieldActionsProvider`, `useFieldActions` (`actions.tsx`) | Field writes, online or queued, and the queue state. |
 | `FieldCard`, `FieldGroup`, `ChipGroup`, `PhotoCapture`, `RequestTracker`, `TaskRow`, `SpanPicker`, `QueuedNotice` (`parts.tsx`) | Touch blocks of the field screens. `SpanPicker` is a small `LineMap` with the nearest spans as a list. |
 | `FieldActivityPanel` | Overview panel: field tasks running, scheduled and done, and the AI assist streets. |
+| `SettingsDialogs` (`ChecklistDialog`, `AiSourcesDialog`) | Admin settings of the field app: the inspection checklist template (Roller inventory) and the AI assist sources (Field activity panel). Stored in `settings.ts`, read with `useFieldSettings`. |
+| `SiteSummaryCard` | Read only summary per threat on the field team's site (Field Home). |
+| `pages/FieldProfile.tsx` | Field Profil: account, team to view as (Admin only), way back to Admin, offline queue, theme, log out. |
+| `ScheduleCalendar` (`features/preventive/`) | Month view of scheduled installations with their team; the Schedule page switches List and Calendar. |
 
 The app is a PWA: `public/manifest.webmanifest` (start `/field`), `public/sw.js` (app shell cache, never
 API responses), registered in `main.tsx` in production only. Check with `scripts/verify_field.mjs`.
+Requirements of the design alignment meeting and the API gaps: `docs/field-team/design_alignment_handoff.md`.
 
 ### 7.5b Risk level at acknowledge: `src/features/eventRisk/` (TFV 342)
 
