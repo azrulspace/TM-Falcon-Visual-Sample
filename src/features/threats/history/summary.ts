@@ -236,6 +236,13 @@ export function ticketSummary(filter: TicketFilter): TicketSummary {
   return result;
 }
 
+/** The tickets of one filter. */
+export function ticketsOf(filter: TicketFilter): readonly AnimalTicket[] {
+  return animalTickets().filter(
+    (ticket) => (filter.exchange ? ticket.exchange === filter.exchange : !filter.state || ticket.stateId === filter.state) && (filter.year === 'both' || ticket.date.startsWith(filter.year)),
+  );
+}
+
 function build(filter: TicketFilter): TicketSummary {
   const exchange = ticketExchangeByCode(filter.exchange) ?? null;
   const state = ticketStateById(exchange?.stateId ?? filter.state) ?? null;

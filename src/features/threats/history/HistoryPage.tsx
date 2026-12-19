@@ -1,23 +1,32 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CalendarClock, ChevronRight, Clock3, Flame, Gauge, Lightbulb, ListOrdered, MapPinned, Repeat2, Sparkles, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, ArrowRight, CalendarClock, ChevronRight, Clock3, Flame, Gauge, Lightbulb, ListOrdered, MapPinned, Repeat2, Sparkles, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react';
 import { BENTO_HEAD, BENTO_PANEL, BENTO_SHELL, BentoCard, BentoHeading, Details, InfoTip, SourceNote, StatTile } from '@/components/common/Bento';
+import { CardSelect } from '@/components/common/CardSelect';
+import { SearchField } from '@/components/common/SearchField';
 import { TablePagination } from '@/components/common/TableParts';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 import { threatPath } from '../rules';
 import { ROW, ROW_STATIC, TD } from '../tabs/table';
-import { TableHeadRow } from '../tabs/TableCard';
+import { ActionCell, NoMatchRow, RowAction, TableHeadRow, TableToolbar } from '../tabs/TableCard';
+import { useTableView } from '../tabs/usePage';
 import { ThreatPageBar } from '../ThreatPageBar';
-import { CountBar, ShareBars, ValueColumns } from './charts';
+import { CountBar, ShareBars } from './charts';
 import { FindingFigure } from './FindingFigures';
 import { FINDINGS, READ_WITH_CARE } from './findings';
-import { cabinetRows, dateLabel, FIBRE_TICKETS, hoursLabel, parseTicketFilter, ticketFilterParams, ticketSummary, WEEKDAYS, type PlaceRow, type TicketFilter, type TicketSummary } from './summary';
+import { ticketExchangeByCode } from './places';
+import { HISTORY_SECTIONS, SectionNav } from './SectionNav';
+import { cabinetRows, dateLabel, FIBRE_TICKETS, hoursLabel, parseTicketFilter, ticketFilterParams, ticketSummary, type PlaceRow, type TicketFilter, type TicketSummary } from './summary';
 import { TicketFilters } from './TicketFilters';
+import type { AnimalTicket } from './tickets';
+import { TimeCharts } from './TimeCharts';
 
 const TM = 'TM NTT FIBER 2025 and 2026';
 const number = (value: number) => value.toLocaleString('en-US');
+/** Days of a "20 days" gap; "one day" has no gap to sort by. */
+const gapDays = (gap: string) => (/^\d/.test(gap) ? parseInt(gap, 10) : null);
 const hour = (value: number) => `${String(value).padStart(2, '0')}:00`;
 /** One short name per "Read with care" line, in the same order. */
 const CARE_LABELS = ['Cause labels', 'Restoration time', 'Services cut', 'State boundaries', 'Partial final month'];
@@ -101,23 +110,83 @@ function Highlights({ lines }: { lines: string[] }) {
 }
 
 const PLACE_TEXT = {
-  state: { title: 'States and federal territories', column: 'State or territory', description: 'Ranked by animal tickets. Choose a state to see its exchanges.', noun: ['state', 'states'] },
-  exchange: { title: 'Exchanges', column: 'Exchange', description: 'Ranked by animal tickets. Choose an exchange to see its network elements.', noun: ['exchange', 'exchanges'] },
-  element: { title: 'Network elements', column: 'Network element', description: 'Ranked by animal tickets. Choose an element to see its cabinets.', noun: ['element', 'elements'] },
-  cabinet: { title: 'Cabinets', column: 'Cabinet', description: 'The cabinets on the tickets of this network element.', noun: ['cabinet', 'cabinets'] },
+  state: { title: 'States and federal territories', column: 'State or territory', description: 'Ranked by animal tickets. Open a state to see its exchanges.', noun: ['state', 'states'], action: 'See exchanges', search: 'State name' },
+  exchange: { title: 'Exchanges', column: 'Exchange', description: 'Ranked by animal tickets. Open an exchange to see its network elements and every ticket.', noun: ['exchange', 'exchanges'], action: 'See elements', search: 'Code or area' },
+  element: { title: 'Network elements', column: 'Network element', description: 'Ranked by animal tickets. Open an element to see its cabinets.', noun: ['element', 'elements'], action: 'See cabinets', search: 'Element or kind' },
+  cabinet: { title: 'Cabinets', column: 'Cabinet', description: 'The cabinets on the tickets of this network element.', noun: ['cabinet', 'cabinets'], action: null, search: 'Cabinet code' },
 } as const;
 const ELEMENT_INFO = "The NE ID on TM's ticket. A feeder runs from the exchange to its cabinets, a junction cable joins two exchanges.";
+/** Fewer rows than this read at a glance, so a search box would only add noise. */
+const SEARCH_FROM = 8;
+
+type RankedPlace = PlaceRow & { rank: number };
+
+/** One level of places: search, sortable columns and the way down as a visible button. */
+function PlaceTable({ rows, level, onOpen }: { rows: PlaceRow[]; level: keyof typeof PLACE_TEXT; onOpen: (row: PlaceRow) => void }) {
+  const { isTablet } = useUiMode();
+  const text = PLACE_TEXT[level];
+  const max = Math.max(1, ...rows.map((row) => row.tickets));
+  const view = useTableView<RankedPlace>(
+    rows.map((row, index) => ({ ...row, rank: index + 1 })),
+    { fields: (row) => [row.label, row.note], values: { name: (row) => row.label, tickets: (row) => row.tickets, restore: (row) => row.medianRestore, gap: (row) => gapDays(row.gap) } },
+  );
+  return (
+    <>
+      {rows.length >= SEARCH_FROM && (
+        <TableToolbar count={`${number(view.footer.total)} of ${number(rows.length)} ${text.noun[1]}`}>
+          <SearchField label={`Search ${text.noun[1]}`} placeholder={text.search} value={view.query} onChange={view.search} />
+        </TableToolbar>
+      )}
+      <div className="overflow-x-auto overscroll-x-contain">
+        <table aria-label={text.title} className="w-full min-w-[820px] border-collapse text-xs">
+          <TableHeadRow
+            sort={view.sort}
+            heads={[
+              { label: 'Rank', className: 'w-14' },
+              { label: text.column, sortKey: 'name' },
+              { label: 'Animal tickets', className: 'w-[30%]', sortKey: 'tickets', first: 'desc' },
+              { label: 'Share', align: 'right' },
+              { label: 'Median restore', align: 'right', sortKey: 'restore', info: 'Half of the tickets here were back in service within this time.' },
+              { label: 'Typical gap', align: 'right', sortKey: 'gap', first: 'asc', info: 'The median number of days between two days with a ticket. A short gap means the place is hit often.' },
+              ...(text.action ? [{ label: 'Actions', hidden: true, action: true }] : []),
+            ]}
+          />
+          <tbody className="divide-y divide-border">
+            {!view.rows.length && <NoMatchRow columns={7} message={`No ${text.noun[0]} matches "${view.query}".`} onClear={() => view.search('')} />}
+            {view.rows.map((row) => {
+              const link = text.action !== null && row.key !== '';
+              return (
+                <tr key={row.key || 'none'} onClick={link ? () => onOpen(row) : undefined} className={cn(link ? ROW : ROW_STATIC, isTablet && 'h-14')}>
+                  <td className={cn(TD, 'tabular-nums text-muted-foreground')}>{row.rank}</td>
+                  <td className={TD}>
+                    <span className={cn('font-semibold text-foreground', level !== 'state' && row.key && 'font-mono')}>{row.label}</span>
+                    {row.note && <span className="ml-2 text-muted-foreground">{row.note}</span>}
+                  </td>
+                  <td className={TD}>
+                    <CountBar value={row.tickets} max={max} />
+                  </td>
+                  <td className={cn(TD, 'text-right tabular-nums text-foreground')}>{row.percent === 0 ? '<1%' : `${row.percent}%`}</td>
+                  <td className={cn(TD, 'text-right tabular-nums text-foreground')}>{hoursLabel(row.medianRestore)}</td>
+                  <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>{row.gap}</td>
+                  {text.action && <ActionCell>{link && <RowAction label={text.action} name={row.label} icon={ArrowRight} onClick={() => onOpen(row)} />}</ActionCell>}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {rows.length > 25 && <TablePagination {...view.footer} noun={[...text.noun]} />}
+    </>
+  );
+}
 
 /** Ranked places, one level at a time (states, exchanges, network elements, cabinets), with the trail back up. */
 function Places({ summary, onFilter }: { summary: TicketSummary; onFilter: (filter: TicketFilter) => void }) {
   const { isTablet } = useUiMode();
   const [element, setElement] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
   const level = element ? 'cabinet' : summary.level;
   const text = PLACE_TEXT[level];
   const rows: PlaceRow[] = element ? cabinetRows(summary.list ?? [], element) : summary.places;
-  const max = Math.max(1, ...rows.map((row) => row.tickets));
   const trail: Array<{ label: string; go?: () => void }> = [{ label: 'Malaysia', go: summary.state ? () => onFilter({ ...summary.filter, state: null, exchange: null }) : undefined }];
   if (summary.state) trail.push({ label: summary.state.name, go: summary.exchange ? () => onFilter({ ...summary.filter, exchange: null }) : undefined });
   if (summary.exchange) trail.push({ label: summary.exchange.code, go: element ? () => setElement(null) : undefined });
@@ -128,7 +197,6 @@ function Places({ summary, onFilter }: { summary: TicketSummary; onFilter: (filt
     else if (level === 'exchange') onFilter({ ...summary.filter, exchange: row.key });
     else if (level === 'element' && row.key) setElement(row.key);
   };
-  const shown = rows.slice((page - 1) * pageSize, page * pageSize);
   return (
     <BentoCard
       flush
@@ -160,88 +228,41 @@ function Places({ summary, onFilter }: { summary: TicketSummary; onFilter: (filt
           </span>
         ))}
       </nav>
-      <div className="overflow-x-auto overscroll-x-contain">
-        <table aria-label={text.title} className="w-full min-w-[720px] border-collapse text-xs">
-          <TableHeadRow
-            heads={[
-              { label: 'Rank', className: 'w-14' },
-              { label: text.column },
-              { label: 'Animal tickets', className: 'w-[34%]' },
-              { label: 'Share', align: 'right' },
-              { label: 'Median restore', align: 'right', info: 'Half of the tickets here were back in service within this time.' },
-              { label: 'Typical gap', align: 'right', info: 'The median number of days between two days with a ticket.' },
-            ]}
-          />
-          <tbody className="divide-y divide-border">
-            {shown.map((row, index) => {
-              const link = level !== 'cabinet' && row.key !== '';
-              const rank = (page - 1) * pageSize + index + 1;
-              return (
-                <tr key={row.key || 'none'} onClick={link ? () => open(row) : undefined} className={cn(link ? ROW : ROW_STATIC, rank === 1 && 'bg-muted', isTablet && 'h-14')}>
-                  <td className={cn(TD, 'tabular-nums text-muted-foreground')}>{rank}</td>
-                  <td className={TD}>
-                    {link ? (
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          open(row);
-                        }}
-                        className={cn('rounded font-semibold text-foreground hover:text-link hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', level !== 'state' && 'font-mono')}
-                      >
-                        {row.label}
-                      </button>
-                    ) : (
-                      <span className={cn('text-foreground', row.key && 'font-mono')}>{row.label}</span>
-                    )}
-                    {row.note && <span className="ml-2 text-muted-foreground">{row.note}</span>}
-                  </td>
-                  <td className={TD}>
-                    <CountBar value={row.tickets} max={max} />
-                  </td>
-                  <td className={cn(TD, 'text-right tabular-nums text-foreground')}>{row.percent}%</td>
-                  <td className={cn(TD, 'text-right tabular-nums text-foreground')}>{hoursLabel(row.medianRestore)}</td>
-                  <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>{row.gap}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      {rows.length > 25 && (
-        <TablePagination
-          page={page}
-          pageSize={pageSize}
-          total={rows.length}
-          noun={[...text.noun]}
-          onPage={setPage}
-          onPageSize={(size) => {
-            setPageSize(size);
-            setPage(1);
-          }}
-        />
-      )}
+      <PlaceTable key={element ?? 'places'} rows={rows} level={level} onOpen={open} />
     </BentoCard>
   );
 }
 
-function MostRepeated({ summary }: { summary: TicketSummary }) {
+/** The exchange at the head of an element name (TPG_F004, TPG-KLV48C_J). */
+const exchangeOfElement = (element: string) => ticketExchangeByCode(element.split(/[_-]/)[0]);
+
+function MostRepeated({ summary, onExchange, onTickets }: { summary: TicketSummary; onExchange: (code: string) => void; onTickets: (element: string) => void }) {
   return (
     <BentoCard flush title="Elements with the most tickets" icon={ListOrdered} description="Alarm days count separate dates: several tickets on one day may be the same incident." info={<p>{ELEMENT_INFO}</p>} source={`${TM}: NE ID and alarm start time`} className="xl:col-span-7">
       {summary.mostRepeated.length ? (
         <div className="overflow-x-auto overscroll-x-contain">
-          <table aria-label="Elements with the most tickets" className="w-full min-w-[520px] border-collapse text-xs">
-            <TableHeadRow heads={[{ label: 'Network element' }, { label: 'Tickets', align: 'right' }, { label: 'Alarm days', align: 'right' }, { label: 'First alarm' }, { label: 'Last alarm' }]} />
+          <table aria-label="Elements with the most tickets" className="w-full min-w-[620px] border-collapse text-xs">
+            <TableHeadRow heads={[{ label: 'Network element' }, { label: 'Tickets', align: 'right' }, { label: 'Alarm days', align: 'right' }, { label: 'First alarm' }, { label: 'Last alarm' }, { label: 'Actions', hidden: true, action: true }]} />
             <tbody className="divide-y divide-border">
-              {summary.mostRepeated.map((row) => (
-                <tr key={row.element} className={ROW_STATIC}>
-                  <td className={cn(TD, 'font-mono text-foreground')}>{row.element}</td>
-                  <td className={cn(TD, 'text-right font-semibold tabular-nums text-foreground')}>{row.tickets}</td>
-                  <td className={cn(TD, 'text-right tabular-nums text-foreground')}>{row.days}</td>
-                  <td className={cn(TD, 'text-foreground')}>{dateLabel(row.first)}</td>
-                  <td className={cn(TD, 'text-foreground')}>{dateLabel(row.last)}</td>
-                </tr>
-              ))}
+              {summary.mostRepeated.map((row) => {
+                const exchange = exchangeOfElement(row.element);
+                return (
+                  <tr key={row.element} className={ROW_STATIC}>
+                    <td className={cn(TD, 'font-mono font-semibold text-foreground')}>{row.element}</td>
+                    <td className={cn(TD, 'text-right font-semibold tabular-nums text-foreground')}>{row.tickets}</td>
+                    <td className={cn(TD, 'text-right tabular-nums text-foreground')}>{row.days}</td>
+                    <td className={cn(TD, 'text-foreground')}>{dateLabel(row.first)}</td>
+                    <td className={cn(TD, 'text-foreground')}>{dateLabel(row.last)}</td>
+                    <ActionCell>
+                      {summary.exchange ? (
+                        <RowAction label="See tickets" name={row.element} icon={ArrowDownToLine} onClick={() => onTickets(row.element)} />
+                      ) : (
+                        exchange && <RowAction label={`Open ${exchange.code}`} name={`exchange of ${row.element}`} icon={ArrowRight} onClick={() => onExchange(exchange.code)} />
+                      )}
+                    </ActionCell>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -252,23 +273,66 @@ function MostRepeated({ summary }: { summary: TicketSummary }) {
   );
 }
 
-/** Every ticket of one exchange, newest first. */
-function EveryTicket({ summary }: { summary: TicketSummary }) {
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+const RESTORES = [
+  { value: 'all', label: 'Any restore time' },
+  { value: 'day', label: 'Within a day' },
+  { value: 'over', label: 'More than a day' },
+] as const;
+const CABLES = [
+  { value: 'all', label: 'Every cable location' },
+  { value: 'Overhead', label: 'Overhead' },
+  { value: 'Underground', label: 'Underground' },
+  { value: 'Both', label: 'Both' },
+] as const;
+
+/** Every ticket of one exchange, newest first, with search, filters and sortable columns. */
+function EveryTicket({ summary, element }: { summary: TicketSummary; /** Network element to search for at the start. */ element: string }) {
+  const [restore, setRestore] = useState<(typeof RESTORES)[number]['value']>('all');
+  const [cable, setCable] = useState<(typeof CABLES)[number]['value']>('all');
   const list = summary.list ?? [];
+  const view = useTableView<AnimalTicket>(
+    list.filter((ticket) => (restore === 'all' || ticket.restoreHours > 24 === (restore === 'over')) && (cable === 'all' || ticket.placement === cable)),
+    {
+      initialQuery: element,
+      fields: (ticket) => [ticket.element, ticket.cabinet, ticket.animal, dateLabel(ticket.date)],
+      values: { alarm: (ticket) => `${ticket.date} ${String(ticket.hour).padStart(2, '0')}`, element: (ticket) => ticket.element, restore: (ticket) => ticket.restoreHours, services: (ticket) => ticket.services },
+    },
+  );
+  const clear = () => {
+    view.search('');
+    setRestore('all');
+    setCable('all');
+  };
   return (
     <BentoCard flush title={`Every animal ticket at ${summary.exchange!.code}`} icon={CalendarClock} description={`${summary.years}, newest first. Restores that took more than a day are marked.`} source={TM}>
+      <TableToolbar count={`${number(view.footer.total)} of ${number(list.length)} tickets`}>
+        <SearchField label="Search tickets" placeholder="Element, cabinet, animal or date" value={view.query} onChange={view.search} />
+        <CardSelect label="Restore time" value={restore} onChange={setRestore} options={RESTORES} />
+        <CardSelect label="Cable location" value={cable} onChange={setCable} options={CABLES} />
+      </TableToolbar>
       <div className="overflow-x-auto overscroll-x-contain">
-        <table aria-label={`Every animal ticket at ${summary.exchange!.code}`} className="w-full min-w-[760px] border-collapse text-xs">
-          <TableHeadRow heads={[{ label: 'Alarm' }, { label: 'Network element' }, { label: 'Restore', align: 'right' }, { label: 'Services', align: 'right' }, { label: 'Cable' }, { label: 'Named in text' }]} />
+        <table aria-label={`Every animal ticket at ${summary.exchange!.code}`} className="w-full min-w-[820px] border-collapse text-xs">
+          <TableHeadRow
+            sort={view.sort}
+            heads={[
+              { label: 'Alarm', sortKey: 'alarm', first: 'desc' },
+              { label: 'Network element', sortKey: 'element' },
+              { label: 'Cabinet' },
+              { label: 'Restore', align: 'right', sortKey: 'restore' },
+              { label: 'Services', align: 'right', sortKey: 'services', info: "TM's #MASS on the ticket: mass-market services that were cut." },
+              { label: 'Cable' },
+              { label: 'Named in text' },
+            ]}
+          />
           <tbody className="divide-y divide-border">
-            {list.slice((page - 1) * pageSize, page * pageSize).map((ticket, index) => (
+            {!view.rows.length && <NoMatchRow columns={7} message="No ticket matches these filters." onClear={clear} />}
+            {view.rows.map((ticket, index) => (
               <tr key={`${ticket.date}-${ticket.hour}-${ticket.element}-${index}`} className={ROW_STATIC}>
                 <td className={cn(TD, 'text-foreground')}>
                   {dateLabel(ticket.date)} <span className="font-mono text-muted-foreground">{hour(ticket.hour)}</span>
                 </td>
                 <td className={cn(TD, ticket.element ? 'font-mono text-foreground' : 'text-muted-foreground')}>{ticket.element ?? 'Not on the ticket'}</td>
+                <td className={cn(TD, ticket.cabinet ? 'font-mono text-foreground' : 'text-muted-foreground')}>{ticket.cabinet ?? 'Not on the ticket'}</td>
                 <td className={cn(TD, 'text-right tabular-nums')}>
                   <span className={cn(ticket.restoreHours > 24 ? 'inline-flex items-center gap-1 rounded-[6px] border border-status-warning-border bg-status-warning-tint px-1.5 py-0.5 font-semibold text-status-warning' : 'text-foreground')}>
                     {ticket.restoreHours > 24 && <Flame aria-hidden="true" className="size-3" />}
@@ -283,19 +347,7 @@ function EveryTicket({ summary }: { summary: TicketSummary }) {
           </tbody>
         </table>
       </div>
-      {list.length > 25 && (
-        <TablePagination
-          page={page}
-          pageSize={pageSize}
-          total={list.length}
-          noun={['ticket', 'tickets']}
-          onPage={setPage}
-          onPageSize={(size) => {
-            setPageSize(size);
-            setPage(1);
-          }}
-        />
-      )}
+      {list.length > 10 && <TablePagination {...view.footer} noun={['ticket', 'tickets']} />}
     </BentoCard>
   );
 }
@@ -325,9 +377,21 @@ export function HistoryPage() {
   const summary = ticketSummary(filter);
   const key = ticketFilterParams(filter).toString();
   const change = (next: TicketFilter) => setParams(ticketFilterParams(next), { replace: true });
-  const peakHour = summary.hours.reduce((best, value, index) => (value > summary.hours[best] ? index : best), 0);
-  const peakDay = summary.weekdays.reduce((best, value, index) => (value > summary.weekdays[best] ? index : best), 0);
-  const dayMax = Math.max(1, ...summary.weekdays);
+  // Going into a place is a step the Back button can undo, and the reader lands on the table it opened.
+  const landOn = useRef<string | null>(null);
+  const drill = (next: TicketFilter) => {
+    landOn.current = 'places';
+    setParams(ticketFilterParams(next));
+  };
+  useEffect(() => {
+    if (landOn.current) document.getElementById(landOn.current)?.scrollIntoView({ block: 'start' });
+    landOn.current = null;
+  }, [key]);
+  const [element, setElement] = useState({ name: '', turn: 0 });
+  const showTickets = (name: string) => {
+    setElement({ name, turn: element.turn + 1 });
+    document.getElementById('tickets')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   const link = cn('gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs');
 
   return (
@@ -349,40 +413,17 @@ export function HistoryPage() {
         }
       />
       <TicketFilters filter={filter} onChange={change} />
-      <p role="status" aria-live="polite" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        Showing
-        <span className="rounded-md border border-border bg-card px-2 py-0.5 font-semibold text-foreground">{summary.place}</span>
-        <span className="rounded-md border border-border bg-card px-2 py-0.5 font-semibold text-foreground">{summary.years}</span>
-        {summary.few && <span className="text-status-warning">Few tickets here: read the change as a rough guide only.</span>}
-      </p>
+      <SectionNav place={summary.place} years={summary.years} tickets={summary.tickets} />
+      {summary.few && <p className="text-xs text-status-warning">Few tickets here: read the change as a rough guide only.</p>}
 
+      <span id={HISTORY_SECTIONS[0].id} className="sr-only scroll-mt-28" />
       <Overview summary={summary} />
       {summary.highlights.length > 0 && <Highlights lines={summary.highlights} />}
 
-      <BentoHeading title="When faults occur" description="Grouped by the local alarm start time: when the fibre went down, not when someone reported it." />
-      <BentoCard title="Tickets by month" icon={CalendarClock} description={summary.months.some((month) => month.partial) ? 'The last month is not complete in the data, so it is drawn lighter.' : 'Every month of the filter.'} source={`${TM}: alarm start time (created time where it is blank)`}>
-        <ValueColumns label="Animal tickets by month" className="h-52" items={summary.months.map((month) => ({ key: month.title, label: month.title.slice(0, 3), title: month.title, value: month.value, light: month.partial, group: month.title.slice(-4) }))} />
-      </BentoCard>
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <BentoCard title="Time of day" icon={Clock3} description={`The busiest hour was ${hour(peakHour)}, with ${number(summary.hours[peakHour])} alarms.`} source={`${TM}: alarm start time (created time where it is blank)`} className="xl:col-span-8">
-          <ValueColumns label="Animal tickets by hour" className="h-44" items={summary.hours.map((value, index) => ({ key: String(index), label: isTablet && index % 3 ? '' : String(index).padStart(2, '0'), title: hour(index), value }))} />
-        </BentoCard>
-        <BentoCard title="Day of week" icon={CalendarClock} description={`Busiest on ${WEEKDAYS[peakDay]}, but the days are close.`} source={`${TM}: alarm start time`} className="xl:col-span-4">
-          <ul className="flex flex-col gap-3">
-            {summary.weekdays.map((value, index) => (
-              <li key={WEEKDAYS[index]} className="grid grid-cols-[2.5rem_minmax(0,1fr)_3.5rem] items-center gap-3 text-xs">
-                <span className={index === peakDay ? 'font-semibold text-foreground' : 'text-foreground'}>{WEEKDAYS[index]}</span>
-                <span aria-hidden="true" className="block h-2 overflow-hidden rounded-full bg-border">
-                  <span className="block h-full rounded-full bg-primary" style={{ width: `${(value / dayMax) * 100}%` }} />
-                </span>
-                <span className="text-right font-semibold tabular-nums text-foreground">{number(value)}</span>
-              </li>
-            ))}
-          </ul>
-        </BentoCard>
-      </div>
+      <BentoHeading id="when" title="When faults occur" description="Grouped by the local alarm start time: when the fibre went down, not when someone reported it." />
+      <TimeCharts key={`time-${key}`} filter={filter} />
 
-      <BentoHeading title="Restoration and impact" description="Time from the alarm to restoration, the cables hit and the animal named on the ticket." />
+      <BentoHeading id="restore" title="Restoration and impact" description="Time from the alarm to restoration, the cables hit and the animal named on the ticket." />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <BentoCard
           title="Time to restore service"
@@ -429,8 +470,10 @@ export function HistoryPage() {
         </BentoCard>
       </div>
 
-      <BentoHeading title="Where and how often" description="Choose a row to go one level down; the trail above the table takes you back up." />
-      <Places key={`places-${key}`} summary={summary} onFilter={change} />
+      <BentoHeading id="where" title="Where and how often" description="Open a row to go one level down; the trail above the table takes you back up." />
+      <div id="places" className="scroll-mt-28 xl:scroll-mt-16">
+        <Places key={`places-${key}`} summary={summary} onFilter={drill} />
+      </div>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <BentoCard
           title="Tickets per element"
@@ -445,12 +488,16 @@ export function HistoryPage() {
             <span className="font-semibold">{summary.repeatedPercent}%</span> of the tickets came from elements with repeat tickets: {number(summary.repeatedElements)} of {number(summary.elements)} elements had more than one.
           </p>
         </BentoCard>
-        <MostRepeated summary={summary} />
+        <MostRepeated summary={summary} onExchange={(code) => drill({ ...filter, exchange: code, state: ticketExchangeByCode(code)!.stateId })} onTickets={showTickets} />
       </div>
 
-      {summary.list && summary.list.length > 0 && <EveryTicket key={`list-${key}`} summary={summary} />}
+      {summary.list && summary.list.length > 0 && (
+        <div id="tickets" className="scroll-mt-28 xl:scroll-mt-16">
+          <EveryTicket key={`list-${key}-${element.turn}`} summary={summary} element={element.name} />
+        </div>
+      )}
 
-      <BentoHeading title="Findings across Malaysia" description="The eight findings of the FALCON PoC analysis. They cover the whole country, so the filter above does not change them." />
+      <BentoHeading id="findings" title="Findings across Malaysia" description="The eight findings of the FALCON PoC analysis. They cover the whole country, so the filter above does not change them." />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {FINDINGS.map((finding) => {
           const [lead, rest] = splitLead(finding.text);

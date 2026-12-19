@@ -1,18 +1,23 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, History, ListOrdered, MapPinned, Receipt, X } from 'lucide-react';
 import { BentoCard, BentoHeading, Details, InfoTip, MetricStrip, SourceNote } from '@/components/common/Bento';
+import { CardSelect } from '@/components/common/CardSelect';
+import { SearchField } from '@/components/common/SearchField';
+import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { Button, buttonVariants } from '@/components/ui/button';
 import type { FalconEvent } from '@/data/events';
 import { useUiMode } from '@/hooks/useUiMode';
+import { getServerNow } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { threatPath } from '../rules';
+import { matchesQuery } from '../tabs/tableRules';
 import { ThreatPageBar } from '../ThreatPageBar';
 import { FAULT_SUMMARY, TICKET_CABINETS, TICKET_FEEDERS, type FaultRow } from './faultTickets';
 import { boundsOf, hotspotShapes, zoneKey, type Bounds } from './geometry';
 import { HotspotsMap } from './HotspotsMap';
 import { EventZoneTable, FaultTicketTable } from './HotspotTables';
-import { cabinetPath, dayTone, gapText, zoneTables, type DayTone, type HotspotLevel, type ZoneRow } from './zones';
+import { cabinetPath, dayTone, EVENT_LEVELS, EVENT_PERIODS, gapText, hotspotEvents, zoneTables, type DayTone, type EventLevel, type EventPeriod, type HotspotLevel, type ZoneRow } from './zones';
 
 const LEVELS: ReadonlyArray<{ id: HotspotLevel; label: string }> = [
   { id: 'streets', label: 'Street zones' },
@@ -21,6 +26,20 @@ const LEVELS: ReadonlyArray<{ id: HotspotLevel; label: string }> = [
   { id: 'ticketCabinets', label: 'Ticket cabinets' },
   { id: 'ticketFeeders', label: 'Ticket feeders' },
 ];
+
+type EventZoneLevel = 'streets' | 'areas' | 'boxes';
+type TicketLevel = 'ticketCabinets' | 'ticketFeeders';
+const EVENT_TABLES: ReadonlyArray<{ value: EventZoneLevel; label: string }> = [
+  { value: 'streets', label: 'Street zones' },
+  { value: 'areas', label: 'Event areas' },
+  { value: 'boxes', label: 'Street boxes' },
+];
+const TICKET_TABLES: ReadonlyArray<{ value: TicketLevel; label: string }> = [
+  { value: 'ticketCabinets', label: 'Cabinets' },
+  { value: 'ticketFeeders', label: 'Feeders' },
+];
+const NO_STREET = 'No named street within 40 m';
+const NO_BOX = 'No distribution point within 150 m';
 
 const TONE_DOT: Record<DayTone, string> = { most: 'bg-destructive', several: 'bg-severity-high', one: 'bg-status-stale' };
 const count = (value: number, one: string, many = `${one}s`) => `${value.toLocaleString('en-US')} ${value === 1 ? one : many}`;
@@ -57,11 +76,19 @@ function ZoneItem({ rank, tone, label, mono, total, lines, active, onSelect }: {
 
 /**
  * Hotspots: where events and fault tickets repeat, by street, cabinet area, street box, ticket
- * cabinet and ticket feeder. The level buttons choose what the map and the side list show; every
- * level keeps its table below.
+ * cabinet and ticket feeder. The level buttons choose what the map and the side list show; the
+ * tables below show one level at a time. The period and risk level filter the events everywhere.
  */
-export function HotspotsPage({ events }: { events: readonly FalconEvent[] }) {
+export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }) {
   const { isTablet } = useUiMode();
+  const [period, setPeriod] = useState<EventPeriod>('all');
+  const [risk, setRisk] = useState<EventLevel>('all');
+  const [eventTable, setEventTable] = useState<EventZoneLevel>('streets');
+  const [ticketTable, setTicketTable] = useState<TicketLevel>('ticketCabinets');
+  const [query, setQuery] = useState('');
+  const mapRow = useRef<HTMLDivElement>(null);
+  const events = useMemo(() => hotspotEvents(all, period, risk, getServerNow()), [all, period, risk]);
+  const filtered = period !== 'all' || risk !== 'all';
   const [levels, setLevels] = useState<ReadonlySet<HotspotLevel>>(new Set<HotspotLevel>(['streets']));
   const [selected, setSelected] = useState<{ level: HotspotLevel; id: string } | null>(null);
   const [fitTo, setFitTo] = useState<Bounds | null>(null);
@@ -82,6 +109,17 @@ export function HotspotsPage({ events }: { events: readonly FalconEvent[] }) {
     setLevels(next);
     setSelected({ level, id });
     setFitTo(boundsOf(hotspotShapes(next, tables, null), zoneKey(level, id)));
+    if (level === 'ticketCabinets' || level === 'ticketFeeders') setTicketTable(level);
+    else setEventTable(level);
+  };
+  // The tables sit far below the map, so a row that shows its zone also brings the map into view.
+  const showOnMap = (level: HotspotLevel, id: string) => {
+    if (idOf(level) !== id) select(level, id);
+    mapRow.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const filterEvents = (change: () => void) => {
+    change();
+    setSelected(null);
   };
   const idOf = (level: HotspotLevel) => (selected?.level === level ? selected.id : null);
   // A distribution point or cabinet on the map opens its zone, when it has one.
@@ -106,7 +144,7 @@ export function HotspotsPage({ events }: { events: readonly FalconEvent[] }) {
     <div className="flex flex-col gap-4">
       <ThreatPageBar
         description="Places where animal events and fault tickets repeat. Turn levels on to draw them on the map; choose a zone to zoom to it."
-        meta={`${events.length} events, ${TICKET_CABINETS.rows.length} ticket cabinets.`}
+        meta={`${filtered ? `${events.length.toLocaleString('en-US')} of ${all.length}` : all.length} events, ${TICKET_CABINETS.rows.length} ticket cabinets.`}
         actions={
           <>
             <Link to={threatPath('animal', 'analysis', 'history')} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), button)}>
@@ -169,6 +207,29 @@ export function HotspotsPage({ events }: { events: readonly FalconEvent[] }) {
             </button>
           );
         })}
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <CardSelect label="Period of the events" value={period} onChange={(next) => filterEvents(() => setPeriod(next))} options={EVENT_PERIODS} />
+          <CardSelect label="Risk level of the events" value={risk} onChange={(next) => filterEvents(() => setRisk(next))} options={EVENT_LEVELS} />
+          {filtered && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className={button}
+              onClick={() =>
+                filterEvents(() => {
+                  setPeriod('all');
+                  setRisk('all');
+                })
+              }
+            >
+              <X className="size-3.5" />
+              Clear
+            </Button>
+          )}
+          <InfoTip label="the event filters">
+            <p>Period and risk level filter the events on the map, in the list and in the event tables. Fault tickets cover January 2025 to November 2026 and do not change.</p>
+          </InfoTip>
+        </span>
       </section>
 
       {(chosen || chosenTicket) && (
@@ -202,19 +263,24 @@ export function HotspotsPage({ events }: { events: readonly FalconEvent[] }) {
         </div>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div ref={mapRow} className="grid scroll-mt-4 gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <HotspotsMap events={events} shapes={shapes} fitTo={fitTo} onPickCode={pickCode} />
         <BentoCard flush title="Hotspots" icon={ListOrdered} description="Ranked by distinct event days, then count." info={<p>Under each place: how bad it was (severity) and how often it came back (frequency). The dot colour matches the map.</p>} className="max-h-[520px]">
+          <div className="border-b border-border p-2">
+            <SearchField label="Search hotspots" placeholder="Street, cabinet or feeder" value={query} onChange={setQuery} className="sm:w-full" />
+          </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {levels.size === 0 && <p className="px-4 py-3 text-xs text-muted-foreground">Turn on a level to list its hotspots.</p>}
             {LEVELS.filter((level) => levels.has(level.id)).map((level) => {
               const own = eventRows(level.id);
               const tickets = ticketRows(level.id);
               const most = (own ?? tickets)![0]?.days ?? 0;
+              const found = (own ?? tickets)!.some((row) => matchesQuery(query, ['label' in row ? row.label : row.id]));
               return (
                 <Fragment key={level.id}>
                   <h4 className="sticky top-0 z-10 border-y border-border bg-muted px-4 py-2 text-xs font-semibold text-foreground first:border-t-0">{level.label}</h4>
-                  {own?.map((row, index) => (
+                  {!found && <p className="px-4 py-3 text-xs text-muted-foreground">{query ? `No match for "${query}".` : 'No event in this choice.'}</p>}
+                  {own?.map((row, index) => matchesQuery(query, [row.label]) && (
                     <ZoneItem
                       key={row.id}
                       rank={index + 1}
@@ -230,7 +296,7 @@ export function HotspotsPage({ events }: { events: readonly FalconEvent[] }) {
                       onSelect={() => select(level.id, row.id)}
                     />
                   ))}
-                  {tickets?.map((row, index) => (
+                  {tickets?.map((row, index) => matchesQuery(query, [row.id]) && (
                     <ZoneItem
                       key={row.id}
                       rank={index + 1}
@@ -255,10 +321,18 @@ export function HotspotsPage({ events }: { events: readonly FalconEvent[] }) {
         </BentoCard>
       </div>
 
-      <BentoHeading title="Events by zone" description="Choose a zone name to see it on the map. The last row holds the events no zone could take." />
-      <EventZoneTable title="Street zones" table={tables.streets} reason="No named street within 40 m" selected={idOf('streets')} onSelect={(id) => select('streets', id)} />
-      <EventZoneTable title="Event areas" table={tables.areas} reason="No distribution point within 150 m" selected={idOf('areas')} mono cabinetLink="Open" onSelect={(id) => select('areas', id)} />
-      <EventZoneTable title="Street boxes" table={tables.boxes} reason="No distribution point within 150 m, or corrected to no cabinet" selected={idOf('boxes')} mono cabinetLink="Cabinet page" onSelect={(id) => select('boxes', id)} />
+      <BentoHeading title="Events by zone" description="One level at a time. Show on map zooms the map to the zone; the last row holds the events no zone could take." />
+      <EventZoneTable
+        key={eventTable}
+        title={EVENT_TABLES.find((level) => level.value === eventTable)!.label}
+        table={tables[eventTable]}
+        reason={eventTable === 'streets' ? NO_STREET : eventTable === 'areas' ? NO_BOX : `${NO_BOX}, or corrected to no cabinet`}
+        selected={idOf(eventTable)}
+        mono={eventTable !== 'streets'}
+        cabinetLink={eventTable === 'streets' ? undefined : 'Open cabinet'}
+        onSelect={(id) => showOnMap(eventTable, id)}
+        action={<SegmentedRadio label="Level of the event table" options={EVENT_TABLES} value={eventTable} onChange={setEventTable} />}
+      />
       <Details title="How the event tables are counted">
         <p>
           High, medium and low count each zone&apos;s events by their priority, as the markers colour them. A repeat is an event day within 90 days of the zone&apos;s previous one, and the typical gap is the middle number of days between event days.
@@ -275,8 +349,16 @@ export function HotspotsPage({ events }: { events: readonly FalconEvent[] }) {
         info={<p>From TM_NEPS_Deterrent_Platform_Analysis.py over NTT FIBER 2025 and 2026. Per year counts tickets from Jan 1, 2025 to Nov 11, 2026.</p>}
         items={FAULT_SUMMARY.map((cell) => ({ key: cell.label, label: cell.label, value: cell.value }))}
       />
-      <FaultTicketTable title="Ticket cabinets" table={TICKET_CABINETS} selected={idOf('ticketCabinets')} mono onSelect={(id) => select('ticketCabinets', id)} />
-      <FaultTicketTable title="Ticket feeders" table={TICKET_FEEDERS} selected={idOf('ticketFeeders')} mono onSelect={(id) => select('ticketFeeders', id)} />
+      <FaultTicketTable
+        key={ticketTable}
+        title={ticketTable === 'ticketCabinets' ? 'Ticket cabinets' : 'Ticket feeders'}
+        table={ticketTable === 'ticketCabinets' ? TICKET_CABINETS : TICKET_FEEDERS}
+        cabinetLink={ticketTable === 'ticketCabinets' ? 'Open cabinet' : undefined}
+        selected={idOf(ticketTable)}
+        mono
+        onSelect={(id) => showOnMap(ticketTable, id)}
+        action={<SegmentedRadio label="Level of the ticket table" options={TICKET_TABLES} value={ticketTable} onChange={setTicketTable} />}
+      />
       <Details title="How the ticket tables are counted">
         <p>
           Per year counts tickets from Jan 1, 2025 to Nov 11, 2026. A repeat is a fault day within 90 days of the last one in the same cabinet or feeder. Restore time runs from the alarm to restoration, and services cut adds up TM&apos;s #MASS for each

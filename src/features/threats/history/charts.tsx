@@ -26,12 +26,14 @@ const tickLabel = (value: number) => (value >= 1000 ? `${(value / 1000).toLocale
 /**
  * Vertical bars on a value axis with dashed guide lines, 4 px rounded ends and 2 px gaps. Each
  * column is a full-height hover target with a tooltip; the highest bar carries its value so the
- * peak reads without hovering. Columns of one group (a year) share a label under the axis.
+ * peak reads without hovering. Columns of one group (a year) share a label under the axis. With
+ * `onPick` every column is a button, so the chart also works with the keyboard.
  */
-export function ValueColumns({ label, items, className, barClass, unit = '' }: { label: string; items: readonly ColumnItem[]; className?: string; barClass?: string; /** Said after the value in the tooltip, for example " tickets". */ unit?: string }) {
+export function ValueColumns({ label, items, className, barClass, unit = '', onPick, pickHint }: { label: string; items: readonly ColumnItem[]; className?: string; barClass?: string; /** Said after the value in the tooltip, for example " tickets". */ unit?: string; onPick?: (item: ColumnItem) => void; /** What a click does, in the tooltip. */ pickHint?: string }) {
   const ticks = axisTicks(Math.max(1, ...items.map((item) => item.value)));
   const top = ticks[ticks.length - 1];
   const peak = Math.max(...items.map((item) => item.value));
+  const peakAt = items.findIndex((item) => item.value === peak);
   const groups = items.reduce<Array<{ name: string; size: number }>>((list, item) => {
     const name = item.group ?? '';
     if (list.length && list[list.length - 1].name === name) list[list.length - 1].size += 1;
@@ -39,8 +41,9 @@ export function ValueColumns({ label, items, className, barClass, unit = '' }: {
     return list;
   }, []);
   const startsGroup = (index: number) => index > 0 && items[index].group !== undefined && items[index].group !== items[index - 1].group;
+  const Column = onPick ? 'button' : 'div';
   return (
-    <div role="img" aria-label={`${label}: ${items.map((item) => `${item.title} ${item.value.toLocaleString('en-US')}`).join(', ')}`} className="flex gap-2">
+    <div role={onPick ? 'group' : 'img'} aria-label={onPick ? label : `${label}: ${items.map((item) => `${item.title} ${item.value.toLocaleString('en-US')}`).join(', ')}`} className="flex gap-2">
       <div aria-hidden="true" className={cn('relative w-8 shrink-0', className)}>
         {ticks.map((tick) => (
           <span key={tick} className="type-10 absolute right-0 translate-y-1/2 tabular-nums text-muted-foreground" style={{ bottom: `${(tick / top) * 100}%` }}>
@@ -54,15 +57,25 @@ export function ValueColumns({ label, items, className, barClass, unit = '' }: {
             <span key={tick} aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${(tick / top) * 100}%` }} />
           ))}
           {items.map((item, index) => (
-            <div key={item.key} className={cn('group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-t-md transition-colors hover:bg-muted', startsGroup(index) && 'ml-1.5 border-l border-dashed border-border-strong pl-1.5')}>
-              <span role="tooltip" className="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-lg border border-border bg-popover px-2 py-1 text-xs font-medium text-popover-foreground shadow-xs group-hover:block">
+            <Column
+              key={item.key}
+              {...(onPick && { type: 'button' as const, onClick: () => onPick(item), 'aria-label': `${item.title}, ${item.value.toLocaleString('en-US')}${unit}${item.light ? ', not complete' : ''}. ${pickHint ?? ''}` })}
+              className={cn('group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-t-md transition-colors hover:bg-muted', onPick && 'cursor-pointer focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', startsGroup(index) && 'ml-1.5 border-l border-dashed border-border-strong pl-1.5')}
+            >
+              <span role="tooltip" className={cn('pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-lg border border-border bg-popover px-2 py-1 text-left text-xs font-medium text-popover-foreground shadow-xs group-hover:block group-focus-visible:block', index < items.length * 0.1 ? 'left-0' : index >= items.length * 0.9 && 'right-0')}>
                 {item.title} · {item.value.toLocaleString('en-US')}
                 {unit}
-                {item.light ? ' (month not complete)' : ''}
+                {item.light ? ' (not complete)' : ''}
+                {onPick && pickHint && <span className="block font-normal text-muted-foreground">{pickHint}</span>}
               </span>
-              {item.value === peak && peak > 0 && <span className="type-10 mb-1 font-bold tabular-nums text-foreground">{item.value.toLocaleString('en-US')}</span>}
+              {/* The value sits above the bar without taking its height, so the peak keeps its true size. */}
+              {index === peakAt && peak > 0 && (
+                <span className="type-10 absolute left-1/2 mb-1 -translate-x-1/2 font-bold tabular-nums text-foreground group-hover:hidden" style={{ bottom: `${(peak / top) * 100}%` }}>
+                  {item.value.toLocaleString('en-US')}
+                </span>
+              )}
               <span className={cn('block w-full max-w-10 rounded-t-[4px]', item.value > 0 ? 'bg-primary' : 'bg-border-strong', item.light && 'opacity-40', barClass)} style={{ height: item.value > 0 ? `${(item.value / top) * 100}%` : 2 }} />
-            </div>
+            </Column>
           ))}
         </div>
         <div aria-hidden="true" className="flex gap-0.5 pt-1.5">
@@ -99,7 +112,7 @@ export function ShareBars({ rows, highlight = true, className }: { rows: Readonl
         <MeterRow
           key={row.label}
           label={row.label}
-          value={`${row.percent}%`}
+          value={row.count > 0 && row.percent === 0 ? '<1%' : `${row.percent}%`}
           count={row.count.toLocaleString('en-US')}
           share={(share(row.count) / max) * 100}
           compare={row.other !== undefined ? (row.other / max) * 100 : undefined}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { rollerPath } from '@/features/assets/paths';
 import { ROW_STATIC, TD } from '@/features/threats/tabs/table';
@@ -8,7 +9,7 @@ import { ObservationBadge } from './badges';
 import type { CrossingObservation, RollerRow } from './types';
 
 /** The recorded crossing observations, newest first, with the empty line staging shows. */
-export function ObservationTable({ observations, rollers, framed }: { observations: CrossingObservation[]; rollers: RollerRow[]; framed: boolean }) {
+export function ObservationTable({ observations, rollers, framed, emptyMessage = 'No crossing observations recorded yet.', emptyAction }: { observations: CrossingObservation[]; rollers: RollerRow[]; framed: boolean; emptyMessage?: string; /** What to do when the table is empty. */ emptyAction?: ReactNode }) {
   const byKey = new Map(rollers.map((row) => [row.key, row]));
   const rows = [...observations].sort((a, b) => b.observedAt.localeCompare(a.observedAt));
   return (
@@ -21,7 +22,10 @@ export function ObservationTable({ observations, rollers, framed }: { observatio
       {!rows.length && (
         <tr>
           <td colSpan={8} className="px-4 py-12 text-center text-muted-foreground">
-            No crossing observations recorded yet.
+            <div className="flex flex-col items-center gap-3">
+              {emptyMessage}
+              {emptyAction}
+            </div>
           </td>
         </tr>
       )}

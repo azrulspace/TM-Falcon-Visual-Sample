@@ -1,8 +1,18 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronRight, ClipboardList, Plus, Workflow, X } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronRight,
+  ClipboardCheck,
+  ClipboardList,
+  Plus,
+  Workflow,
+  Wrench,
+  X,
+} from "lucide-react";
 import { BentoCard } from "@/components/common/Bento";
 import { Button } from "@/components/ui/button";
+import { SearchField } from "@/components/common/SearchField";
 import { TablePagination } from "@/components/common/TableParts";
 import type { FalconEvent } from "@/data/events";
 import { ActionButton } from "@/features/threats/ActionButton";
@@ -10,8 +20,16 @@ import { calendarDate } from "@/features/threats/calendarDate";
 import { THREAT_MESSAGES } from "@/features/threats/config";
 import { canThreat } from "@/features/threats/rules";
 import { ROW, TD } from "@/features/threats/tabs/table";
-import { CODE_LINK, TableCard } from "@/features/threats/tabs/TableCard";
-import { usePage } from "@/features/threats/tabs/usePage";
+import {
+  ActionCell,
+  CODE_LINK,
+  NoMatchRow,
+  RowAction,
+  TableCard,
+  TableToolbar,
+} from "@/features/threats/tabs/TableCard";
+import { useRollers } from "@/features/deterrent/store";
+import { useTableView } from "@/features/threats/tabs/usePage";
 import { ThreatEmptyState } from "@/features/threats/ThreatEmptyState";
 import { ThreatPageBar } from "@/features/threats/ThreatPageBar";
 import type { ThreatDefinition } from "@/features/threats/types";
@@ -20,7 +38,8 @@ import type { UserRole } from "@/lib/permissions";
 import { cn, EMPTY_VALUE } from "@/lib/utils";
 import { PREVENTIVE_CFG, PREVENTIVE_MESSAGES, STEP_SHORT } from "./config";
 import { NewRequestDialog } from "./NewRequestDialog";
-import { requestPath } from "./paths";
+import { recordInstallationPath, requestPath } from "./paths";
+import { availableActions } from "./rules";
 import { StageBadge } from "./StageBadge";
 import { preventiveApi } from "./store";
 import type { InstallationRequest, RequestStage } from "./types";
@@ -63,7 +82,35 @@ export function RequestsPage({
         .sort((a, b) => b.id.localeCompare(a.id)),
     [requests, stage],
   );
-  const { rows, footer } = usePage(shown);
+  const rollers = useRollers();
+  /** The span is known once the installation is recorded. */
+  const spanOf = (item: InstallationRequest) =>
+    item.record &&
+    rollers.find((row) => row.key === item.record!.protectionId)?.span;
+  const { rows, footer, sort, query, search } = useTableView(shown, {
+    fields: (item) => [item.id, item.reason, item.event.id, spanOf(item)],
+    values: {
+      request: (item) => item.id,
+      date: (item) => item.plannedFor,
+    },
+  });
+  /** The one thing this role can do next with a request, or just open it. */
+  const nextStep = (item: InstallationRequest) => {
+    const actions = availableActions(role, item);
+    if (actions.includes("approve"))
+      return {
+        label: "Review",
+        icon: ClipboardCheck,
+        to: requestPath(item.id),
+      };
+    if (actions.includes("record"))
+      return {
+        label: "Record installation",
+        icon: Wrench,
+        to: recordInstallationPath(item.id),
+      };
+    return { label: "Open", icon: ArrowRight, to: requestPath(item.id) };
+  };
   const setStage = (value: string | null) => {
     const next = new URLSearchParams(params);
     if (value) next.set("stage", value);
@@ -219,21 +266,43 @@ export function RequestsPage({
         <TableCard
           title={stage ? `Requests at ${stage.toLowerCase()}` : "All requests"}
           icon={ClipboardList}
-          description="Choose a row to open the request, its event or its next step."
+          description="Open a row for the request. The button is the next step your role can take."
           label="Installation requests"
-          minWidth="min-w-[860px]"
+          minWidth="min-w-[1040px]"
+          toolbar={
+            <TableToolbar count={`${footer.total} of ${shown.length} requests`}>
+              <SearchField
+                label="Search requests"
+                placeholder="Request, reason, event or span"
+                value={query}
+                onChange={search}
+              />
+            </TableToolbar>
+          }
+          sort={sort}
           heads={[
-            { label: "Request" },
-            { label: "Cable span" },
+            { label: "Request", sortKey: "request", first: "desc" },
+            {
+              label: "Cable span",
+              info: "A request names a place. The span is chosen when the installation is recorded.",
+            },
             { label: "Reason" },
             { label: "Event" },
-            { label: "Step and next" },
-            { label: "Date" },
+            { label: "Step" },
+            { label: "Installation date", sortKey: "date", first: "desc" },
+            { label: "Actions", hidden: true, action: true },
           ]}
           footer={
             <TablePagination {...footer} range noun={["request", "requests"]} />
           }
         >
+          {!rows.length && (
+            <NoMatchRow
+              columns={7}
+              message={`No request matches "${query}".`}
+              onClear={() => search("")}
+            />
+          )}
           {rows.map((item) => (
             <tr
               key={item.id}
@@ -249,8 +318,14 @@ export function RequestsPage({
                   {item.id}
                 </Link>
               </td>
-              {/* A request names a place. The span is chosen when the installation is recorded. */}
-              <td className={`${TD} text-muted-foreground`}>{EMPTY_VALUE}</td>
+              <td
+                className={cn(
+                  TD,
+                  spanOf(item) ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
+                {spanOf(item) ?? "Set at installation"}
+              </td>
               <td
                 className={cn(TD, "max-w-64 truncate text-foreground")}
                 title={item.reason}
@@ -276,6 +351,9 @@ export function RequestsPage({
                   <span className="text-muted-foreground">{EMPTY_VALUE}</span>
                 )}
               </td>
+              <ActionCell>
+                <RowAction {...nextStep(item)} name={item.id} />
+              </ActionCell>
             </tr>
           ))}
         </TableCard>

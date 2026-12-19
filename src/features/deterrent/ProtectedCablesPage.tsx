@@ -1,18 +1,25 @@
 import { Link } from "react-router-dom";
-import { Cable, ShieldCheck } from "lucide-react";
+import { ArrowRight, Cable, Cylinder, ShieldCheck } from "lucide-react";
 import { MetricStrip } from "@/components/common/Bento";
+import { SearchField } from "@/components/common/SearchField";
 import { TablePagination } from "@/components/common/TableParts";
 import { useSiteLabel } from "@/features/assets/hooks";
 import { cablePath } from "@/features/assets/paths";
 import { calendarDate } from "@/features/threats/calendarDate";
 import { THREAT_MESSAGES } from "@/features/threats/config";
 import { ROW_STATIC, TD } from "@/features/threats/tabs/table";
-import { CODE_LINK, TableCard } from "@/features/threats/tabs/TableCard";
-import { usePage } from "@/features/threats/tabs/usePage";
+import {
+  ActionCell,
+  CODE_LINK,
+  NoMatchRow,
+  RowAction,
+  TableCard,
+  TableToolbar,
+} from "@/features/threats/tabs/TableCard";
+import { useTableView } from "@/features/threats/tabs/usePage";
 import { ThreatEmptyState } from "@/features/threats/ThreatEmptyState";
 import { threatPath } from "@/features/threats/rules";
 import { ThreatPageBar } from "@/features/threats/ThreatPageBar";
-import { EMPTY_VALUE } from "@/lib/utils";
 import { protectedCables } from "./rules";
 import { useRollers } from "./store";
 
@@ -20,7 +27,16 @@ import { useRollers } from "./store";
 export function ProtectedCablesPage({ description }: { description: string }) {
   const site = useSiteLabel();
   const cables = protectedCables(useRollers());
-  const { rows, footer } = usePage(cables);
+  const { rows, footer, sort, query, search } = useTableView(cables, {
+    fields: (row) => [row.cableCode, site(row.siteId)],
+    values: {
+      cable: (row) => row.cableCode,
+      rollers: (row) => row.rollers,
+      length: (row) => row.lengthM,
+      installed: (row) => row.lastInstalled,
+    },
+  });
+  const inventory = threatPath("animal", "deterrent", "inventory");
 
   return (
     <div className="flex flex-col gap-4">
@@ -54,7 +70,7 @@ export function ProtectedCablesPage({ description }: { description: string }) {
                   cables.reduce((sum, row) => sum + row.rollers, 0),
                 ),
                 caption: "Across these spans",
-                to: threatPath("animal", "deterrent", "rollers"),
+                to: inventory,
               },
               {
                 key: "length",
@@ -67,21 +83,39 @@ export function ProtectedCablesPage({ description }: { description: string }) {
           <TableCard
             title="Protected cables"
             icon={Cable}
-            description="Choose a cable code to open the span in the asset register."
+            description="Open the span in the asset register, or see the rollers on it."
             label="Protected cables"
             minWidth="min-w-[860px]"
+            toolbar={
+              <TableToolbar count={`${footer.total} of ${cables.length} spans`}>
+                <SearchField
+                  label="Search protected cables"
+                  placeholder="Cable or site"
+                  value={query}
+                  onChange={search}
+                />
+              </TableToolbar>
+            }
+            sort={sort}
             heads={[
-              { label: "Cable" },
+              { label: "Cable", sortKey: "cable" },
               { label: "Site" },
-              { label: "Roller records" },
-              { label: "Protected length", align: "right" },
-              { label: "Last installed" },
-              { label: "Open request" },
+              { label: "Roller records", align: "right", sortKey: "rollers" },
+              { label: "Protected length", align: "right", sortKey: "length" },
+              { label: "Last installed", sortKey: "installed", first: "desc" },
+              { label: "Actions", hidden: true, action: true },
             ]}
             footer={
               <TablePagination {...footer} range noun={["span", "spans"]} />
             }
           >
+            {!rows.length && (
+              <NoMatchRow
+                columns={6}
+                message={`No protected cable matches "${query}".`}
+                onClear={() => search("")}
+              />
+            )}
             {rows.map((row) => (
               <tr key={row.cableId ?? row.cableCode} className={ROW_STATIC}>
                 <td className={TD}>
@@ -94,7 +128,7 @@ export function ProtectedCablesPage({ description }: { description: string }) {
                   )}
                 </td>
                 <td className={`${TD} text-foreground`}>{site(row.siteId)}</td>
-                <td className={`${TD} tabular-nums text-foreground`}>
+                <td className={`${TD} text-right tabular-nums text-foreground`}>
                   {row.rollers}
                 </td>
                 <td className={`${TD} text-right tabular-nums text-foreground`}>
@@ -103,8 +137,23 @@ export function ProtectedCablesPage({ description }: { description: string }) {
                 <td className={`${TD} text-foreground`}>
                   {calendarDate(row.lastInstalled)}
                 </td>
-                {/* A request starts from the place of an event. Its cable is known once the installation is recorded. */}
-                <td className={`${TD} text-muted-foreground`}>{EMPTY_VALUE}</td>
+                <ActionCell>
+                  <RowAction
+                    quiet
+                    label="See rollers"
+                    name={row.cableCode}
+                    icon={Cylinder}
+                    to={`${inventory}?q=${encodeURIComponent(row.cableCode)}`}
+                  />
+                  {row.cableId && (
+                    <RowAction
+                      label="Open cable"
+                      name={row.cableCode}
+                      icon={ArrowRight}
+                      to={cablePath(row.cableId)}
+                    />
+                  )}
+                </ActionCell>
               </tr>
             ))}
           </TableCard>

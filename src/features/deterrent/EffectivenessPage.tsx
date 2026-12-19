@@ -3,16 +3,33 @@ import { Eye, Plus } from "lucide-react";
 import type { FalconEvent } from "@/data/events";
 import { ActionButton } from "@/features/threats/ActionButton";
 import { THREAT_MESSAGES } from "@/features/threats/config";
+import { CardSelect } from "@/components/common/CardSelect";
+import { SearchField } from "@/components/common/SearchField";
 import { MetricStrip } from "@/components/common/Bento";
 import { Section } from "@/features/threats/tabs/Section";
+import { TableToolbar } from "@/features/threats/tabs/TableCard";
+import { matchesQuery } from "@/features/threats/tabs/tableRules";
 import { ThreatPageBar } from "@/features/threats/ThreatPageBar";
 import type { UserRole } from "@/lib/permissions";
 import { EMPTY_VALUE } from "@/lib/utils";
+import { OBSERVATION_LABELS } from "./config";
 import { ObservationDialog } from "./dialogs";
 import { ObservationTable } from "./ObservationTable";
 import { deterrentBlocked } from "./RollerInventoryPage";
 import { crossingSummary } from "./rules";
 import { useDeterrent, useRollers } from "./store";
+import type { ObservationStatus } from "./types";
+
+const RESULTS: ReadonlyArray<{
+  value: ObservationStatus | "all";
+  label: string;
+}> = [
+  { value: "all", label: "Every result" },
+  ...(Object.keys(OBSERVATION_LABELS) as ObservationStatus[]).map((value) => ({
+    value,
+    label: OBSERVATION_LABELS[value],
+  })),
+];
 
 /** Roller effectiveness from recorded observations. It reports what was seen and claims no cause. */
 export function EffectivenessPage({
@@ -31,20 +48,37 @@ export function EffectivenessPage({
     deterrentBlocked(role) ??
     (rollers.length ? undefined : THREAT_MESSAGES.noRollers);
   const total = crossingSummary(observations);
+  const [result, setResult] = useState<ObservationStatus | "all">("all");
+  const [query, setQuery] = useState("");
+  const shown = observations.filter((item) => {
+    const roller = rollers.find((row) => row.key === item.rollerKey);
+    return (
+      (result === "all" || item.status === result) &&
+      matchesQuery(query, [
+        roller?.code,
+        roller?.span,
+        item.sourceEventId,
+        item.note,
+        item.by,
+      ])
+    );
+  });
+  const record = (variant: "default" | "outline") => (
+    <ActionButton
+      variant={variant}
+      label="Record observation"
+      icon={Plus}
+      disabledReason={blocked}
+      onClick={() => setOpen(true)}
+    />
+  );
 
   return (
     <div className="flex flex-col gap-4">
       <ThreatPageBar
         description={description}
         meta="Based on recorded observations only, so a small count says little."
-        actions={
-          <ActionButton
-            label="Record observation"
-            icon={Plus}
-            disabledReason={blocked}
-            onClick={() => setOpen(true)}
-          />
-        }
+        actions={record("default")}
       />
       <MetricStrip
         title="Crossings seen at the rollers"
@@ -94,10 +128,34 @@ export function EffectivenessPage({
         icon={Eye}
         description={`${observations.length} ${observations.length === 1 ? "observation" : "observations"}, the latest first.`}
       >
+        {observations.length > 0 && (
+          <TableToolbar
+            count={`${shown.length} of ${observations.length} observations`}
+          >
+            <SearchField
+              label="Search observations"
+              placeholder="Roller, event, note or person"
+              value={query}
+              onChange={setQuery}
+            />
+            <CardSelect
+              label="Result"
+              value={result}
+              onChange={setResult}
+              options={RESULTS}
+            />
+          </TableToolbar>
+        )}
         <ObservationTable
-          observations={observations}
+          observations={shown}
           rollers={rollers}
           framed={false}
+          emptyMessage={
+            observations.length
+              ? "No observation matches these filters."
+              : undefined
+          }
+          emptyAction={observations.length ? undefined : record("outline")}
         />
       </Section>
       <ObservationDialog

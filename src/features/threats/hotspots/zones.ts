@@ -159,3 +159,26 @@ export const gapText = (gap: number | null) => (gap === null ? '—' : `${gap} d
 
 /** A cabinet opens on the Overview map, where its record is. */
 export const cabinetPath = (code: string) => `/overview?selected=${code}`;
+
+export const EVENT_PERIODS = [
+  { value: 'all', label: 'All time', days: null },
+  { value: '30d', label: 'Last 30 days', days: 30 },
+  { value: '7d', label: 'Last 7 days', days: 7 },
+  { value: '24h', label: 'Last 24 hours', days: 1 },
+] as const;
+export type EventPeriod = (typeof EVENT_PERIODS)[number]['value'];
+export const EVENT_LEVELS = [
+  { value: 'all', label: 'Every risk level' },
+  { value: 'High', label: 'High' },
+  { value: 'Medium', label: 'Medium' },
+  { value: 'Low', label: 'Low' },
+] as const;
+export type EventLevel = (typeof EVENT_LEVELS)[number]['value'];
+
+/** The events of a period and risk level. The level is the priority the markers and tables count. */
+export function hotspotEvents(events: readonly FalconEvent[], period: EventPeriod, level: EventLevel, now: Date): readonly FalconEvent[] {
+  const days = EVENT_PERIODS.find((item) => item.value === period)!.days;
+  if (days === null && level === 'all') return events;
+  const since = days === null ? -Infinity : now.getTime() - days * DAY_MS;
+  return events.filter((event) => Date.parse(event.captured) >= since && (level === 'all' || event.priority === level));
+}

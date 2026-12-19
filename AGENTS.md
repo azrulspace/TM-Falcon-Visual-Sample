@@ -466,6 +466,8 @@ directly, which is legacy; new code uses `@/components/ui/tooltip`.
 | `RelativeTime` (`date`, `now?`, `showTooltip?`) | "5m ago" with an absolute MYT tooltip and a future-date "Clock mismatch" warning. |
 | `AssigneeCell` | Assignee avatar(s) with initials, plus an optional quick-assign action. |
 | `InlineNote` (`variant: 'info' \| 'neutral'`, `title?`, `compact?`) | Inline callouts, disclaimers and policy notes. |
+| `SearchField` (`label`, `value`, `onChange`, `placeholder`) | Search box of a card or table, with clear button and Escape. |
+| `CardSelect` (`label`, `value`, `onChange`, `options`) | Compact dropdown in a card header or table toolbar: what a chart shows, or which rows a table keeps. |
 | `DateRangeCalendar` | Two month calendar for a date range (logic in `lib/calendar.ts`). |
 | `PreviewFrameModal` | Tablet preview iframe (mounted once in App). |
 | `Bento` (`BentoCard`, `MetricStrip`, `StatTile`, `IconTile`, `Sparkbars`, `InfoTip`, `Details`, `SourceNote`, `BentoHeading`, `MeterRow`) | The bento card of the threat and Predictive pages: a tray (`bg-muted`, radius 12, 6 px inset) holding the header (bordered icon tile, title, info tip, action) and the source line, around a panel (`bg-card`, radius 6, concentric) with the content; tiles inside the panel are `bg-muted`. A hand-built tray uses `BENTO_SHELL`, `BENTO_HEAD`, `BENTO_PANEL` and `BENTO_FOOT`, never its own classes. Never give a tray the page colour (`bg-background`). See `docs/design-audit/bento_surfaces_audit.md`; `flush` for tables and lists. `MetricStrip` is KPI cells with caption, delta and sparkbars in one card, a cell with `to` is a link. `InfoTip` and `Details` hold long explanations (popover, accordion) so cards stay short. |
@@ -544,6 +546,9 @@ Read records by the threat on the record (`eventsOfThreat`), never by a UI filte
 | `ThreatEmptyState` | Empty or locked page. |
 | `HistoryPage`, `HotspotsPage`, `LiveCameraPage`, `DeterrentMethodsPage`, `InstallationRecordsTab` | Threat pages. |
 | `TableCard`, `TableHeadRow`, `CODE_LINK`, `usePage` (`tabs/`) | Table frame of the threat pages (pass `title` and `icon` for the bento frame), the head row with column info tips, the record code link, and paging. |
+| `useTableView`, `TableToolbar`, `NoMatchRow`, `ActionCell`, `RowAction` (`tabs/`) | Search, sort and paging of a threat table in one hook (rules in `tableRules.ts`), the row above the table, the "no match" row, and the row actions as visible buttons in a pinned column. Every threat table has a visible action, never hover alone. |
+| `history/TimeCharts.tsx`, `history/series.ts` | Tickets by month, week or day, by hour and by weekday, each with a dropdown. Finer splits are sample data outside AAR and TPG, and the card says so. |
+| `history/SectionNav.tsx` | Sticky bar with the parts of a long page and the filter in use. |
 | `EventZoneCard`, `zoneOfPlace` (`eventZone.ts`) | Zone of an event on its detail page (cabinet area, street, fibres). |
 | `ActionButton`, `calendarDate` | A threat page action that explains why it is disabled; a calendar date label. |
 | `Section` (`tabs/`) | Bento card of the threat pages whose content runs to the panel edge. Use `MetricStrip` for figures. |

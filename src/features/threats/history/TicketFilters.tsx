@@ -133,9 +133,10 @@ export function TicketFilters({ filter, onChange }: { filter: TicketFilter; onCh
           <MapPin className="size-3.5" />
           TPG pilot site
         </Button>
-        {filter.state && (
-          <Button variant="ghost" size="sm" className={button} onClick={() => onChange({ ...filter, state: null, exchange: null })}>
-            All of Malaysia
+        {(filter.state || filter.year !== 'both') && (
+          <Button variant="ghost" size="sm" className={button} onClick={() => onChange({ state: null, exchange: null, year: 'both' })}>
+            <X className="size-3.5" />
+            Clear filters
           </Button>
         )}
       </div>

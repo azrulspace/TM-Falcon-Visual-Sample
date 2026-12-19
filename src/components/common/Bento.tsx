@@ -293,9 +293,9 @@ export function StatTile({ label, value, hint, info, infoLabel, icon: Icon, tone
 /** A heading between groups of cards: title, one line and optional actions on the right. */
 export function BentoHeading({ title, description, action, id }: { title: string; description?: ReactNode; action?: ReactNode; id?: string }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pt-2">
+    <div id={id} className="flex scroll-mt-28 flex-wrap xl:scroll-mt-16 items-end justify-between gap-x-4 gap-y-2 pt-2">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <h2 id={id} className="text-sm font-semibold text-foreground">
+        <h2 className="text-sm font-semibold text-foreground">
           {title}
         </h2>
         {description && <p className="text-xs text-muted-foreground">{description}</p>}

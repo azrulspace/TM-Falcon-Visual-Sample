@@ -74,3 +74,9 @@ export function nextId(prefix: string, ids: string[]): string {
   const max = ids.reduce((value, id) => Math.max(value, Number(id.replace(/\D/g, '')) || 0), 0);
   return `${prefix}-${String(max + 1).padStart(4, '0')}`;
 }
+
+/** Where an installation date stands against today (both YYYY-MM-DD): how many days late or ahead. */
+export function dueState(plannedFor: string, today: string): { state: 'overdue' | 'today' | 'upcoming'; days: number } {
+  const days = Math.round((Date.parse(plannedFor) - Date.parse(today)) / 86_400_000);
+  return { state: days < 0 ? 'overdue' : days === 0 ? 'today' : 'upcoming', days: Math.abs(days) };
+}
