@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ClipboardCheck, Cylinder } from "lucide-react";
+import { ClipboardCheck, Cylinder, ListChecks } from "lucide-react";
 import { MetricStrip } from "@/components/common/Bento";
 import { SearchField } from "@/components/common/SearchField";
 import { TablePagination } from "@/components/common/TableParts";
 import { useSiteLabel } from "@/features/assets/hooks";
 import { rollerPath } from "@/features/assets/paths";
+import { FIELD_MESSAGES } from "@/features/field/config";
+import { canEditFieldSettings } from "@/features/field/settings";
+import { ChecklistDialog } from "@/features/field/SettingsDialogs";
 import { ActionButton } from "@/features/threats/ActionButton";
 import { calendarDate } from "@/features/threats/calendarDate";
 import { THREAT_MESSAGES } from "@/features/threats/config";
@@ -58,6 +61,7 @@ export function RollerInventoryPage({
   const { inspections } = useDeterrent();
   const site = useSiteLabel();
   const [asking, setAsking] = useState(false);
+  const [editingChecklist, setEditingChecklist] = useState(false);
   /** The roller of the row that asked, or null from the page button. */
   const [askFor, setAskFor] = useState<string | null>(null);
   const ask = (key: string | null) => {
@@ -103,12 +107,21 @@ export function RollerInventoryPage({
         description={description}
         meta={`${all.length} roller ${all.length === 1 ? "record" : "records"}, ${needWork} ${needWork === 1 ? "needs" : "need"} work.`}
         actions={
-          <ActionButton
-            label="Request inspection"
-            icon={ClipboardCheck}
-            disabledReason={deterrentBlocked(role)}
-            onClick={() => ask(null)}
-          />
+          <>
+            <ActionButton
+              variant="outline"
+              label="Inspection checklist"
+              icon={ListChecks}
+              disabledReason={canEditFieldSettings(role) ? undefined : FIELD_MESSAGES.settingsForbidden}
+              onClick={() => setEditingChecklist(true)}
+            />
+            <ActionButton
+              label="Request inspection"
+              icon={ClipboardCheck}
+              disabledReason={deterrentBlocked(role)}
+              onClick={() => ask(null)}
+            />
+          </>
         }
       />
 
@@ -301,6 +314,7 @@ export function RollerInventoryPage({
         </TableCard>
       )}
 
+      <ChecklistDialog open={editingChecklist} onOpenChange={setEditingChecklist} />
       <RequestInspectionDialog
         open={asking}
         onOpenChange={setAsking}

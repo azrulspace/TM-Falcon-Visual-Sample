@@ -8,9 +8,12 @@ export const FIELD_CFG = {
   sessionKey: 'falcon_session',
   queueKey: 'falcon_field_queue',
   inspectionKey: 'falcon.fieldInspections.v1',
+  settingsKey: 'falcon.fieldSettings.v1',
   schemaVersion: 1,
   /** Inspection checklist. Staging has none yet: a proposal to confirm with the TM field team. */
   checklist: ['Roller terpasang lengkap', 'Kabel tidak rusak', 'Pole tegak dan stabil', 'Tidak ada jejak hewan baru'] as const,
+  checklistMaxItems: 8,
+  checklistItemMaxLength: 60,
   /** A forecast chance at or above this is a high risk zone; below it, a priority site. */
   highRiskChance: 0.4,
   /** How many forecast streets the AI assist shows. */
@@ -57,4 +60,9 @@ export const FIELD_MESSAGES = {
   lengthRequired: 'Isi panjang terlindungi dalam meter.',
   photosRequired: 'Ambil foto sebelum dan sesudah.',
   notAvailable: 'Belum tersedia: Field Team mode butuh layanannya.',
+  checklistEmpty: 'Every item needs text, and the checklist needs at least one item.',
+  checklistTooMany: 'A checklist holds at most 8 items.',
+  checklistItemTooLong: 'An item holds at most 60 characters.',
+  checklistDuplicate: 'Each item can appear only once.',
+  settingsForbidden: 'Only Admin can change Field Team settings.',
 } as const;

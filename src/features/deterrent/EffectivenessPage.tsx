@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Eye, Plus } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Cable, Eye, Plus } from "lucide-react";
+import { cablePath } from "@/features/assets/paths";
 import type { FalconEvent } from "@/data/events";
 import { ActionButton } from "@/features/threats/ActionButton";
 import { THREAT_MESSAGES } from "@/features/threats/config";
@@ -7,7 +9,8 @@ import { CardSelect } from "@/components/common/CardSelect";
 import { SearchField } from "@/components/common/SearchField";
 import { MetricStrip } from "@/components/common/Bento";
 import { Section } from "@/features/threats/tabs/Section";
-import { TableToolbar } from "@/features/threats/tabs/TableCard";
+import { CODE_LINK, TableCard, TableToolbar } from "@/features/threats/tabs/TableCard";
+import { ROW_STATIC, TD } from "@/features/threats/tabs/table";
 import { matchesQuery } from "@/features/threats/tabs/tableRules";
 import { ThreatPageBar } from "@/features/threats/ThreatPageBar";
 import type { UserRole } from "@/lib/permissions";
@@ -16,7 +19,7 @@ import { OBSERVATION_LABELS } from "./config";
 import { ObservationDialog } from "./dialogs";
 import { ObservationTable } from "./ObservationTable";
 import { deterrentBlocked } from "./RollerInventoryPage";
-import { crossingSummary } from "./rules";
+import { crossingSummary, successBySpan } from "./rules";
 import { useDeterrent, useRollers } from "./store";
 import type { ObservationStatus } from "./types";
 
@@ -48,6 +51,7 @@ export function EffectivenessPage({
     deterrentBlocked(role) ??
     (rollers.length ? undefined : THREAT_MESSAGES.noRollers);
   const total = crossingSummary(observations);
+  const spans = successBySpan(observations, rollers);
   const [result, setResult] = useState<ObservationStatus | "all">("all");
   const [query, setQuery] = useState("");
   const shown = observations.filter((item) => {
@@ -123,6 +127,35 @@ export function EffectivenessPage({
           },
         ]}
       />
+      <TableCard
+        title="Success rate per span"
+        icon={Cable}
+        description="The observations of the rollers on each cable span, counted the same way as the total above."
+        label="Success rate per span"
+        minWidth="min-w-[640px]"
+        heads={[{ label: "Cable span" }, { label: "Rollers" }, { label: "Observations" }, { label: "Successful" }, { label: "Unsuccessful" }, { label: "Success rate" }]}
+      >
+        {spans.map((row) => (
+          <tr key={row.key} className={ROW_STATIC}>
+            <td className={TD}>
+              {row.cableId ? (
+                <Link to={cablePath(row.cableId)} className={`${CODE_LINK} font-mono`}>
+                  {row.cableCode} · {row.span}
+                </Link>
+              ) : (
+                <span className="font-mono text-foreground">
+                  {row.cableCode} · {row.span}
+                </span>
+              )}
+            </td>
+            <td className={`${TD} font-mono tabular-nums text-foreground`}>{row.rollers}</td>
+            <td className={`${TD} font-mono tabular-nums text-foreground`}>{row.total}</td>
+            <td className={`${TD} font-mono tabular-nums text-status-online`}>{row.successful}</td>
+            <td className={`${TD} font-mono tabular-nums ${row.unsuccessful ? "text-destructive" : "text-foreground"}`}>{row.unsuccessful}</td>
+            <td className={`${TD} font-mono font-semibold tabular-nums text-foreground`}>{row.successRate === null ? EMPTY_VALUE : `${row.successRate}%`}</td>
+          </tr>
+        ))}
+      </TableCard>
       <Section
         title="Crossing observations"
         icon={Eye}

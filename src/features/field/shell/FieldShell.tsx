@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CalendarDays, ChevronDown, CloudOff, ClipboardList, Home, LogOut, Moon, Plus, RefreshCw, Send, Sun } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChevronDown, CloudOff, ClipboardList, Home, LogOut, Moon, Plus, RefreshCw, Send, Sun, UserRound } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import {
   DropdownMenu,
@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import { useFieldActions } from '../actions';
 import { FIELD_MESSAGES, ROLE_LABEL } from '../config';
 import { useSession } from '../hooks';
-import { FIELD_TABS, fieldScreen, type FieldTab } from '../paths';
+import { FIELD_PATHS, FIELD_TABS, fieldScreen, type FieldTab } from '../paths';
 import { isSessionRole } from '../rules';
 import { ImpersonationBanner } from './ImpersonationBanner';
 import { RoleSwitchMenu } from './RoleSwitchMenu';
@@ -70,6 +70,13 @@ function FieldAccountMenu() {
           <div className="text-xs font-semibold">{actualUser?.name ?? 'Field'}</div>
           <div className="text-xs text-muted-foreground">Role aktif: {isSessionRole(role) ? ROLE_LABEL[role] : role}</div>
         </div>
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={() => navigate(FIELD_PATHS.profile)} className="min-h-11 cursor-pointer gap-2 text-xs">
+            <UserRound className="size-4" strokeWidth={1.5} />
+            Profil
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
         <RoleSwitchMenu />
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={() => switchTheme(theme === 'dark' ? 'light' : 'dark')} className="min-h-11 cursor-pointer gap-2 text-xs">

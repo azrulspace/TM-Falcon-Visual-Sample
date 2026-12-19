@@ -132,3 +132,25 @@ export function validateObservation(input: NewObservationInput, now: string): Er
 
 /** Now in MYT as the value of a date and time field. */
 export const localMinute = (now: Date) => new Date(now.getTime() + 8 * 3_600_000).toISOString().slice(0, 16);
+
+/**
+ * Success rate per cable span: the observations of the rollers on each span, counted the same way
+ * as the page total. Spans with rollers but no observation are listed with no rate. Highest count first.
+ */
+export function successBySpan(observations: Pick<CrossingObservation, 'status' | 'rollerKey'>[], rows: Pick<RollerRow, 'key' | 'span' | 'cableCode' | 'cableId'>[]) {
+  const spanOf = new Map(rows.map((row) => [row.key, `${row.cableId ?? row.cableCode}|${row.span}`]));
+  const groups = new Map<string, { span: string; cableCode: string; cableId: string | null; rollers: number; observations: Pick<CrossingObservation, 'status'>[] }>();
+  for (const row of rows) {
+    const key = spanOf.get(row.key)!;
+    const group = groups.get(key) ?? { span: row.span, cableCode: row.cableCode, cableId: row.cableId, rollers: 0, observations: [] };
+    group.rollers += 1;
+    groups.set(key, group);
+  }
+  for (const item of observations) {
+    const key = spanOf.get(item.rollerKey);
+    if (key) groups.get(key)!.observations.push(item);
+  }
+  return [...groups.entries()]
+    .map(([key, group]) => ({ key, span: group.span, cableCode: group.cableCode, cableId: group.cableId, rollers: group.rollers, ...crossingSummary(group.observations) }))
+    .sort((a, b) => b.total - a.total || a.span.localeCompare(b.span));
+}

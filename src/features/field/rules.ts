@@ -72,22 +72,68 @@ export const canOpenAdministration = (role: UserRole) => role !== 'Operator' && 
 
 const pct = (value: number) => Math.round(value * 100);
 
+/** Facts the AI assist may add to a card, each from a source an Admin turned on. */
+export interface InsightFacts {
+  /** Events of the threat in each cabinet area, by area code. Set when event density is on. */
+  eventsByArea?: ReadonlyMap<string, number>;
+  /** Open installation requests per street name. Set when open requests is on. */
+  openRequestsByStreet?: ReadonlyMap<string, number>;
+}
+
 /**
  * The AI assist cards from the forecast top streets: a chance at or above the high risk line is a
  * high risk zone (make it an event), below it a priority site (request rollers). The reason is built
- * from the forecast's own figures; nothing is added.
+ * from the forecast's own figures, plus the event density and open requests when an Admin turned
+ * those sources on. The order stays the forecast's: the weights of the other sources are not agreed.
  */
-export function aiInsights(streets: ReadonlyArray<{ street: StreetFacts; year: number }>, count: number = FIELD_CFG.insightCount): AiInsight[] {
+export function aiInsights(streets: ReadonlyArray<{ street: StreetFacts; year: number }>, count: number = FIELD_CFG.insightCount, facts: InsightFacts = {}): AiInsight[] {
   return streets.slice(0, count).map(({ street, year }, index) => {
     const areas = street.areas.map((code) => code.replace('TPG_', '')).join(', ');
+    const extra: string[] = [];
+    if (facts.eventsByArea) {
+      const events = street.areas.reduce((sum, code) => sum + (facts.eventsByArea!.get(code) ?? 0), 0);
+      extra.push(`${events} event Animal and rodent tercatat di kabinet tersebut.`);
+    }
+    if (facts.openRequestsByStreet) {
+      const open = facts.openRequestsByStreet.get(street.name) ?? 0;
+      extra.push(open ? `${open} request roller masih terbuka di jalan ini.` : 'Belum ada request roller terbuka di jalan ini.');
+    }
     return {
       kind: year >= FIELD_CFG.highRiskChance ? 'high_risk_zone' : 'priority_site',
       street: street.name,
       chanceYearPct: pct(year),
-      reason: `Peringkat ${index + 1} di Top 10 streets Forecast. Kabel ${street.cableKm} km melewati kabinet ${areas}${street.moreAreas ? ' dan lainnya' : ''}.`,
+      reason: [`Peringkat ${index + 1} di Top 10 streets Forecast. Kabel ${street.cableKm} km melewati kabinet ${areas}${street.moreAreas ? ' dan lainnya' : ''}.`, ...extra].join(' '),
       spanIds: [],
     };
   });
+}
+
+/** Events per cabinet area, from the rows of the Hotspots area table. */
+export const eventsByArea = (rows: ReadonlyArray<{ id: string; events: number }>) => new Map(rows.map((row) => [row.id, row.events]));
+
+/** Open installation requests per street, for the requests that name one. */
+export function openRequestsByStreet(requests: ReadonlyArray<Pick<InstallationRequest, 'street' | 'stage'>>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const request of requests) {
+    if (!request.street || (request.stage !== 'Requested' && request.stage !== 'Approved')) continue;
+    counts.set(request.street, (counts.get(request.street) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Read only summary of one threat on one site for the field app: events waiting, high risk, open requests. */
+export function threatSiteSummary(
+  events: ReadonlyArray<{ threatId?: string; siteId?: string; state: string; highRisk: boolean }>,
+  requests: ReadonlyArray<Pick<InstallationRequest, 'threatId' | 'siteId' | 'stage'>>,
+  threatId: string,
+  siteId: string,
+) {
+  const own = events.filter((event) => event.threatId === threatId && (!event.siteId || event.siteId === siteId));
+  return {
+    pending: own.filter((event) => event.state === 'New').length,
+    highRisk: own.filter((event) => event.highRisk).length,
+    openRequests: requests.filter((request) => request.threatId === threatId && request.siteId === siteId && (request.stage === 'Requested' || request.stage === 'Approved')).length,
+  };
 }
 
 /** A task is active from its due date; before it, to do; done when its record is complete. */

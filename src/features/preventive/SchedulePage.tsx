@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CalendarDays, Clock3, TriangleAlert, Wrench } from 'lucide-react';
 import { SearchField } from '@/components/common/SearchField';
+import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { TablePagination } from '@/components/common/TableParts';
 import { useSiteLabel } from '@/features/assets/hooks';
 import { ActionButton } from '@/features/threats/ActionButton';
@@ -17,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { PREVENTIVE_MESSAGES } from './config';
 import { recordInstallationPath, requestPath } from './paths';
 import { canTakeAction, dueState, scheduledRequests, todayMyt } from './rules';
+import { ScheduleCalendar } from './ScheduleCalendar';
 import type { InstallationRequest } from './types';
 
 const days = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
@@ -44,17 +47,38 @@ export function SchedulePage({ requests, role, description }: { requests: Instal
   const site = useSiteLabel();
   const scheduled = scheduledRequests(requests);
   const today = todayMyt(getServerNow());
+  const [view, setView] = useState<'list' | 'calendar'>('list');
   const late = scheduled.filter((item) => dueState(item.plannedFor!, today).state === 'overdue').length;
   const { rows, footer, sort, query, search } = useTableView(scheduled, {
-    fields: (item) => [item.id, item.reason, item.event.id, site(item.siteId)],
+    fields: (item) => [item.id, item.reason, item.event.id, site(item.siteId), item.assignedTeam],
     values: { date: (item) => item.plannedFor, request: (item) => item.id },
   });
 
   return (
     <div className="flex flex-col gap-4">
-      <ThreatPageBar description={description} meta={`${scheduled.length} ${scheduled.length === 1 ? 'installation' : 'installations'} scheduled${late ? `, ${late} past ${late === 1 ? 'its' : 'their'} date` : ''}.`} />
+      <ThreatPageBar
+        description={description}
+        meta={`${scheduled.length} ${scheduled.length === 1 ? 'installation' : 'installations'} scheduled${late ? `, ${late} past ${late === 1 ? 'its' : 'their'} date` : ''}.`}
+        actions={
+          scheduled.length > 0 && (
+            <SegmentedRadio
+              label="Schedule view"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'list', label: 'List' },
+                { value: 'calendar', label: 'Calendar' },
+              ]}
+            />
+          )
+        }
+      />
       {!scheduled.length ? (
         <ThreatEmptyState icon={CalendarDays} title="No installations scheduled" message="Approved requests show here with their installation date." />
+      ) : view === 'calendar' ? (
+        <Section title="Installation calendar" icon={CalendarDays} description="Each installation on its date with the field team. Late ones are marked.">
+          <ScheduleCalendar scheduled={scheduled} today={today} />
+        </Section>
       ) : (
         <Section title="Scheduled installations" icon={CalendarDays} description="The earliest first. Record the installation once the field team is done.">
           <TableCard
@@ -67,10 +91,10 @@ export function SchedulePage({ requests, role, description }: { requests: Instal
               </TableToolbar>
             }
             sort={sort}
-            heads={[{ label: 'Installation date', sortKey: 'date' }, { label: 'Due' }, { label: 'Request', sortKey: 'request' }, { label: 'Reason' }, { label: 'Site' }, { label: 'Actions', hidden: true, action: true }]}
+            heads={[{ label: 'Installation date', sortKey: 'date' }, { label: 'Due' }, { label: 'Request', sortKey: 'request' }, { label: 'Reason' }, { label: 'Field team' }, { label: 'Site' }, { label: 'Actions', hidden: true, action: true }]}
             footer={<TablePagination {...footer} range noun={['installation', 'installations']} />}
           >
-            {!rows.length && <NoMatchRow columns={6} message={`No installation matches "${query}".`} onClear={() => search('')} />}
+            {!rows.length && <NoMatchRow columns={7} message={`No installation matches "${query}".`} onClear={() => search('')} />}
             {rows.map((item) => (
               <tr key={item.id} className={ROW_STATIC}>
                 <td className={`${TD} text-foreground`}>{calendarDate(item.plannedFor!)}</td>
@@ -85,6 +109,7 @@ export function SchedulePage({ requests, role, description }: { requests: Instal
                 <td className={cn(TD, 'max-w-64 truncate text-foreground')} title={item.reason}>
                   {item.reason}
                 </td>
+                <td className={`${TD} text-foreground`}>{item.assignedTeam ?? <span className="text-muted-foreground">Not given</span>}</td>
                 <td className={`${TD} text-foreground`}>{site(item.siteId)}</td>
                 <ActionCell>
                     <ActionButton

@@ -103,3 +103,13 @@ export const readOnlyFieldInspectionStore: FieldInspectionStore = {
     throw new FieldError('not_available', FIELD_MESSAGES.notAvailable);
   },
 };
+
+/** The field checklist saved for a roller inspection, by the inspection id. */
+export const fieldChecklistOf = (records: readonly FieldInspection[], inspectionId: string) => records.find((record) => record.taskId === `TSK-INSP-${inspectionId}`) ?? null;
+
+/** "4 Pass" or "3 Pass, 1 Issue": the result of a field checklist in a few words. */
+export function checklistSummary(record: Pick<FieldInspection, 'items'>): string {
+  const issues = record.items.filter((item) => item.result === 'issue').length;
+  const passes = record.items.length - issues;
+  return [passes ? `${passes} Pass` : null, issues ? `${issues} Issue` : null].filter(Boolean).join(', ');
+}

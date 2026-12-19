@@ -16,6 +16,7 @@ export const FIELD_PATHS = {
   record: (id: string) => `/field/schedule/${encodeURIComponent(id)}/record`,
   inspect: (taskId: string) => `/field/inspect/${encodeURIComponent(taskId)}`,
   span: (cableId: string) => `/field/spans/${encodeURIComponent(cableId)}`,
+  profile: '/field/profile',
 } as const;
 
 export type FieldTab = 'home' | 'tasks' | 'create' | 'requests' | 'schedule';
@@ -52,6 +53,7 @@ export function fieldScreen(pathname: string): FieldScreen {
     return { title: 'Schedule', tab: 'schedule', back: null };
   }
   if (first === 'inspect') return { title: 'Inspection', tab: 'tasks', back: FIELD_PATHS.tasks };
+  if (first === 'profile') return { title: 'Profil', tab: null, back: FIELD_PATHS.home };
   if (first === 'spans') return { title: 'Cable span', tab: null, back: FIELD_PATHS.tasks };
   return { title: 'Field Team', tab: null, back: FIELD_PATHS.home };
 }

@@ -654,9 +654,14 @@ in `place.ts`. Field copy is Indonesian; Admin pages stay English.
 | `FieldActionsProvider`, `useFieldActions` (`actions.tsx`) | Field writes, online or queued, and the queue state. |
 | `FieldCard`, `FieldGroup`, `ChipGroup`, `PhotoCapture`, `RequestTracker`, `TaskRow`, `SpanPicker`, `QueuedNotice` (`parts.tsx`) | Touch blocks of the field screens. `SpanPicker` is a small `LineMap` with the nearest spans as a list. |
 | `FieldActivityPanel` | Overview panel: field tasks running, scheduled and done, and the AI assist streets. |
+| `SettingsDialogs` (`ChecklistDialog`, `AiSourcesDialog`) | Admin settings of the field app: the inspection checklist template (Roller inventory) and the AI assist sources (Field activity panel). Stored in `settings.ts`, read with `useFieldSettings`. |
+| `SiteSummaryCard` | Read only summary per threat on the field team's site (Field Home). |
+| `pages/FieldProfile.tsx` | Field Profil: account, way back to Admin, offline queue, theme, log out. |
+| `ScheduleCalendar` (`features/preventive/`) | Month view of scheduled installations with their team; the Schedule page switches List and Calendar. |
 
 The app is a PWA: `public/manifest.webmanifest` (start `/field`), `public/sw.js` (app shell cache, never
 API responses), registered in `main.tsx` in production only. Check with `scripts/verify_field.mjs`.
+Requirements of the design alignment meeting and the API gaps: `docs/field-team/design_alignment_handoff.md`.
 
 ### 7.5b Risk level at acknowledge: `src/features/eventRisk/` (TFV 342)
 

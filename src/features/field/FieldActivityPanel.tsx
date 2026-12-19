@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, ClipboardCheck, Hammer, ScanEye, Sparkles } from 'lucide-react';
+import { ChevronRight, ClipboardCheck, Hammer, ScanEye, Settings2, Sparkles } from 'lucide-react';
 import { PanelHeader } from '@/components/overview/panels/PanelHeader';
 import { requestPath, SCHEDULE_PATH } from '@/features/preventive/paths';
 import { cn } from '@/lib/utils';
-import { useAiInsights, useTasks } from './hooks';
+import { useAiInsights, useFieldSettings, useSession, useTasks } from './hooks';
 import { fieldActivity } from './rules';
+import { canEditFieldSettings } from './settings';
+import { AiSourcesDialog } from './SettingsDialogs';
 import type { Task } from './types';
 
 const ICON = { installation: Hammer, inspection: ClipboardCheck, verify_event: ScanEye } as const;
@@ -20,6 +23,10 @@ const taskTarget = (task: Task) => (task.type === 'installation' ? requestPath(t
 export function FieldActivityPanel({ onClose }: { onClose: () => void }) {
   const tasks = useTasks(null);
   const insights = useAiInsights();
+  const { role } = useSession();
+  const { aiSources } = useFieldSettings();
+  const [editing, setEditing] = useState(false);
+  const sourceCount = 1 + Number(aiSources.eventDensity) + Number(aiSources.openRequests);
   const { running, scheduled, done } = fieldActivity(tasks);
   const open = [...running, ...scheduled].slice(0, ROWS);
   const cells = [
@@ -63,10 +70,22 @@ export function FieldActivityPanel({ onClose }: { onClose: () => void }) {
           <ChevronRight className="size-3.5" />
         </Link>
         <div className="space-y-2 border-t border-border pt-3">
-          <h3 className="flex items-center gap-1.5 font-semibold text-foreground">
-            <Sparkles className="size-3.5" strokeWidth={1.5} />
-            AI assist
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-1.5 font-semibold text-foreground">
+              <Sparkles className="size-3.5" strokeWidth={1.5} />
+              AI assist
+            </h3>
+            {canEditFieldSettings(role) && (
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium text-link hover:text-link-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+              >
+                <Settings2 className="size-3.5" strokeWidth={1.5} />
+                {`Sources (${sourceCount})`}
+              </button>
+            )}
+          </div>
           <ul className="space-y-1.5">
             {insights.map((insight) => (
               <li key={insight.street} className="flex items-center gap-2">
@@ -81,6 +100,7 @@ export function FieldActivityPanel({ onClose }: { onClose: () => void }) {
             <ChevronRight className="size-3.5" />
           </Link>
         </div>
+        <AiSourcesDialog open={editing} onOpenChange={setEditing} />
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import { getServerNow } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { useAiInsights, useSession, useTasks } from '../hooks';
 import { FieldCard, TaskRow } from '../parts';
+import { SiteSummaryCard } from '../SiteSummaryCard';
 import { FIELD_PATHS } from '../paths';
 import { todayTasks } from '../rules';
 import type { AiInsight } from '../types';
@@ -97,6 +98,8 @@ export default function FieldHome() {
           <p className="text-xs text-muted-foreground">Tidak ada tugas untuk hari ini.</p>
         )}
       </FieldCard>
+
+      <SiteSummaryCard />
     </div>
   );
 }
