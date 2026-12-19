@@ -102,10 +102,41 @@ function FieldAccountMenu() {
   );
 }
 
+/** One item of the field navigation: a bottom bar cell on a phone, a rail cell on a tablet. */
+function NavItem({ tab, active, rail }: { tab: (typeof FIELD_TABS)[number]; active: boolean; rail: boolean }) {
+  const Icon = TAB_ICON[tab.id];
+  if (tab.id === 'create') {
+    return (
+      <Link to={tab.to} aria-current={active ? 'page' : undefined} className={cn('flex flex-col items-center justify-center gap-0.5 focus-visible:outline-none', rail ? 'py-2' : 'py-1.5')}>
+        <span className={cn('flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs', active && 'ring-2 ring-ring')}>
+          <Icon className="size-5" strokeWidth={2} />
+        </span>
+        <span className={cn('text-xs', active ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{tab.label}</span>
+      </Link>
+    );
+  }
+  return (
+    <Link
+      to={tab.to}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+        rail && 'min-h-16 w-full',
+        active ? 'font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground',
+        rail && active && 'bg-muted',
+      )}
+    >
+      <Icon className="size-5" strokeWidth={1.5} />
+      {tab.label}
+    </Link>
+  );
+}
+
 /**
- * Shell of the field app: at most 480 px wide in the middle of a desktop screen, full width on a
- * phone. The banner while viewed as another role, a header with the screen, site and team, and a
- * bottom bar of five items with 44 px targets.
+ * Shell of the field app. Phone (below 768 px): one column at most 480 px wide, header on top and a
+ * bottom bar of five items. Tablet (768 px and wider, portrait or landscape): the same five items in
+ * a rail on the left and a wider content area, so lists and Home use two columns. The banner while
+ * viewed as another role stays on top in both. Every target is at least 44 px.
  */
 export function FieldShell({ children }: { children: ReactNode }) {
   const location = useLocation();
@@ -113,66 +144,57 @@ export function FieldShell({ children }: { children: ReactNode }) {
   const { selectedSite } = useAppContext();
   const { team } = useSession();
   const screen = fieldScreen(location.pathname);
+  // Lists and Home use the tablet width; forms and detail screens stay at a readable width.
+  const wide = screen.back === null && screen.tab !== 'create';
 
   return (
     <div className="flex h-[100dvh] w-full justify-center bg-muted text-foreground">
-      <div className="flex h-full w-full max-w-[480px] flex-col border-x border-border bg-background">
+      <div className="flex h-full w-full max-w-[480px] flex-col border-x border-border bg-background md:max-w-none md:border-x-0">
         <ImpersonationBanner touch />
-        <header className="flex h-16 shrink-0 items-center gap-1 border-b border-border bg-card px-2">
-          {screen.back ? (
-            <button
-              type="button"
-              onClick={() => navigate(screen.back!)}
-              aria-label="Kembali"
-              className="flex size-11 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
-            >
-              <ArrowLeft className="size-5" strokeWidth={1.5} />
-            </button>
-          ) : (
-            <span className="flex size-11 shrink-0 items-center justify-center text-foreground">
+        <div className="flex min-h-0 flex-1">
+          <nav aria-label="Navigasi Field Team" className="hidden w-24 shrink-0 flex-col items-center gap-1 border-r border-border bg-card px-2 py-3 md:flex">
+            <span className="mb-2 flex size-11 items-center justify-center text-foreground">
               <Logo className="h-5 w-auto" markOnly mono />
             </span>
-          )}
-          <div className="min-w-0 flex-1">
-            <h1 className="type-18 truncate font-semibold text-foreground">{screen.title}</h1>
-            <p className="truncate text-xs text-muted-foreground">
-              {selectedSite}
-              {team ? ` · ${team}` : ''}
-            </p>
+            {FIELD_TABS.map((tab) => (
+              <NavItem key={tab.id} tab={tab} active={screen.tab === tab.id} rail />
+            ))}
+          </nav>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header className="flex h-16 shrink-0 items-center gap-1 border-b border-border bg-card px-2 md:px-4">
+              {screen.back ? (
+                <button
+                  type="button"
+                  onClick={() => navigate(screen.back!)}
+                  aria-label="Kembali"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                >
+                  <ArrowLeft className="size-5" strokeWidth={1.5} />
+                </button>
+              ) : (
+                <span className="flex size-11 shrink-0 items-center justify-center text-foreground md:hidden">
+                  <Logo className="h-5 w-auto" markOnly mono />
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <h1 className="type-18 truncate font-semibold text-foreground">{screen.title}</h1>
+                <p className="truncate text-xs text-muted-foreground">
+                  {selectedSite}
+                  {team ? ` · ${team}` : ''}
+                </p>
+              </div>
+              <SyncBadge />
+              <FieldAccountMenu />
+            </header>
+            <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4 md:px-6 md:pt-5">
+              <div className={cn('mx-auto w-full', wide ? 'md:max-w-5xl' : 'md:max-w-2xl')}>{children}</div>
+            </main>
           </div>
-          <SyncBadge />
-          <FieldAccountMenu />
-        </header>
-        <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4">{children}</main>
-        <nav aria-label="Navigasi Field Team" className="grid shrink-0 grid-cols-5 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)]">
-          {FIELD_TABS.map((tab) => {
-            const Icon = TAB_ICON[tab.id];
-            const active = screen.tab === tab.id;
-            if (tab.id === 'create') {
-              return (
-                <Link key={tab.id} to={tab.to} aria-current={active ? 'page' : undefined} className="flex flex-col items-center justify-center gap-0.5 py-1.5 focus-visible:outline-none">
-                  <span className={cn('flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs', active && 'ring-2 ring-ring')}>
-                    <Icon className="size-5" strokeWidth={2} />
-                  </span>
-                  <span className={cn('text-xs', active ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{tab.label}</span>
-                </Link>
-              );
-            }
-            return (
-              <Link
-                key={tab.id}
-                to={tab.to}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
-                  active ? 'font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Icon className="size-5" strokeWidth={1.5} />
-                {tab.label}
-              </Link>
-            );
-          })}
+        </div>
+        <nav aria-label="Navigasi Field Team" className="grid shrink-0 grid-cols-5 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
+          {FIELD_TABS.map((tab) => (
+            <NavItem key={tab.id} tab={tab} active={screen.tab === tab.id} rail={false} />
+          ))}
         </nav>
       </div>
     </div>

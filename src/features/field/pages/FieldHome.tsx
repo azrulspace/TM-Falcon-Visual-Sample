@@ -7,14 +7,23 @@ import { getServerNow } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { useAiInsights, useSession, useTasks } from '../hooks';
 import { FieldCard, TaskRow } from '../parts';
+import { FieldGreeting } from '../FieldGreeting';
 import { SiteSummaryCard } from '../SiteSummaryCard';
 import { FIELD_PATHS } from '../paths';
 import { todayTasks } from '../rules';
 import type { AiInsight } from '../types';
 
 const KIND = {
-  high_risk_zone: { label: 'High risk zone', tone: 'border-severity-high bg-severity-high-tint text-severity-high', action: 'Jadikan event' },
-  priority_site: { label: 'Priority site', tone: 'border-status-info-border bg-status-info-tint text-status-info', action: 'Request roller' },
+  high_risk_zone: {
+    label: 'High risk zone',
+    tone: 'border-severity-high bg-severity-high-tint text-severity-high',
+    action: 'Jadikan event',
+  },
+  priority_site: {
+    label: 'Priority site',
+    tone: 'border-status-info-border bg-status-info-tint text-status-info',
+    action: 'Request roller',
+  },
 } as const;
 
 function insightLink(insight: AiInsight) {
@@ -58,48 +67,65 @@ export default function FieldHome() {
 
   return (
     <div className="space-y-4 animate-in fade-in duration-200">
-      <div className="grid grid-cols-2 gap-3">
-        <Link to={FIELD_PATHS.create} className="flex min-h-24 flex-col justify-between gap-2 rounded-xl bg-primary p-3 text-primary-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <Plus className="size-5" strokeWidth={2} />
-          <span className="text-sm font-semibold">Buat event</span>
-        </Link>
-        <Link to={FIELD_PATHS.newRequest} className="flex min-h-24 flex-col justify-between gap-2 rounded-xl border border-border bg-card p-3 text-foreground shadow-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
-          <Send className="size-5" strokeWidth={1.5} />
-          <span className="text-sm font-semibold">Request roller</span>
-        </Link>
-      </div>
-
-      <FieldCard title="AI assist" icon={<Sparkles className="size-4 text-foreground" strokeWidth={1.5} />}>
-        <p className="mb-3 text-xs text-muted-foreground">Dari Top 10 streets Forecast Animal and rodent. Peluang di atas 40% ditandai high risk zone.</p>
-        <ul className="space-y-2.5">
-          {insights.map((insight) => (
-            <InsightCard key={insight.street} insight={insight} />
-          ))}
-        </ul>
-      </FieldCard>
-
-      <FieldCard
-        title="Tugas hari ini"
-        icon={<ClipboardList className="size-4 text-foreground" strokeWidth={1.5} />}
-        action={
-          <Link to={FIELD_PATHS.tasks} className="flex h-11 items-center gap-1 rounded-md px-2 text-xs font-medium text-link hover:text-link-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
-            Semua tugas
-            <ChevronRight className="size-3.5" />
-          </Link>
-        }
-      >
-        {todays.length ? (
-          <div className="-mx-4 -mb-4 divide-y divide-border border-t border-border">
-            {todays.map((task) => (
-              <TaskRow key={task.id} task={task} spanLabel={spanLabel(task.spanId)} />
-            ))}
+      <FieldGreeting />
+      {/* Phone: one column. Tablet: actions and AI assist on the left, the day's work on the right. */}
+      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <Link
+              to={FIELD_PATHS.create}
+              className="flex min-h-24 flex-col justify-between gap-2 rounded-xl bg-primary p-3 text-primary-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="size-5" strokeWidth={2} />
+              <span className="text-sm font-semibold">Buat event</span>
+            </Link>
+            <Link
+              to={FIELD_PATHS.newRequest}
+              className="flex min-h-24 flex-col justify-between gap-2 rounded-xl border border-border bg-card p-3 text-foreground shadow-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+            >
+              <Send className="size-5" strokeWidth={1.5} />
+              <span className="text-sm font-semibold">Request roller</span>
+            </Link>
           </div>
-        ) : (
-          <p className="text-xs text-muted-foreground">Tidak ada tugas untuk hari ini.</p>
-        )}
-      </FieldCard>
 
-      <SiteSummaryCard />
+          <FieldCard title="AI assist" icon={<Sparkles className="size-4 text-foreground" strokeWidth={1.5} />}>
+            <p className="mb-3 text-xs text-muted-foreground">Dari Top 10 streets Forecast Animal and rodent. Peluang di atas 40% ditandai high risk zone.</p>
+            <ul className="space-y-2.5">
+              {insights.map((insight) => (
+                <InsightCard key={insight.street} insight={insight} />
+              ))}
+            </ul>
+          </FieldCard>
+        </div>
+
+        <div className="space-y-4">
+          <FieldCard
+            title="Tugas hari ini"
+            icon={<ClipboardList className="size-4 text-foreground" strokeWidth={1.5} />}
+            action={
+              <Link
+                to={FIELD_PATHS.tasks}
+                className="flex h-11 items-center gap-1 rounded-md px-2 text-xs font-medium text-link hover:text-link-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+              >
+                Semua tugas
+                <ChevronRight className="size-3.5" />
+              </Link>
+            }
+          >
+            {todays.length ? (
+              <div className="-mx-4 -mb-4 divide-y divide-border border-t border-border">
+                {todays.map((task) => (
+                  <TaskRow key={task.id} task={task} spanLabel={spanLabel(task.spanId)} />
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">Tidak ada tugas untuk hari ini.</p>
+            )}
+          </FieldCard>
+
+          <SiteSummaryCard />
+        </div>
+      </div>
     </div>
   );
 }

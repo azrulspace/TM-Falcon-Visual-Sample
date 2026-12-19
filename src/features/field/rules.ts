@@ -57,8 +57,9 @@ export function labelForRole(role: UserRole): string {
 }
 
 /** The team a role works in on the field app: the Field user's team while viewing as Field. */
-export function teamOf(user: FieldUser | null, role: UserRole): string | null {
+export function teamOf(user: FieldUser | null, role: UserRole, viewAsTeam: string | null = null): string | null {
   if (user?.teamName) return user.teamName;
+  if (role === 'Field' && viewAsTeam && canSwitchRole(user) && (FIELD_TEAMS as readonly string[]).includes(viewAsTeam)) return viewAsTeam;
   return role === 'Field' ? (FIELD_USERS.find((item) => item.role === 'Field')?.teamName ?? null) : null;
 }
 
@@ -279,4 +280,36 @@ export function validateInstallation(draft: { spanId: string | null; rollerCount
     length: length === null || !Number.isFinite(length) || length <= 0 || length > FIELD_CFG.maxLengthM ? FIELD_MESSAGES.lengthRequired : undefined,
     photos: draft.photoBefore && draft.photoAfter ? undefined : FIELD_MESSAGES.photosRequired,
   });
+}
+
+/** A calendar day some days after another, both year month day. */
+export function addDays(day: string, count: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * The figures at the top of the field Home, for the person and the team in use: tasks of today, the
+ * person's own roller requests still open, and the team's installations in the next seven days.
+ */
+export function homeSummary(
+  tasks: Task[],
+  requests: ReadonlyArray<Pick<InstallationRequest, 'threatId' | 'siteId' | 'stage' | 'requestedBy' | 'plannedFor' | 'assignedTeam'>>,
+  input: { me: string; team: string | null; siteId: string; today: string },
+) {
+  const week = addDays(input.today, 7);
+  const site = requests.filter((request) => request.threatId === 'animal' && request.siteId === input.siteId);
+  return {
+    today: todayTasks(tasks, input.today).length,
+    myOpenRequests: site.filter((request) => request.requestedBy === input.me && (request.stage === 'Requested' || request.stage === 'Approved')).length,
+    nextWeek: site.filter(
+      (request) =>
+        request.stage === 'Approved' &&
+        Boolean(request.plannedFor) &&
+        request.plannedFor! >= input.today &&
+        request.plannedFor! <= week &&
+        (!input.team || !request.assignedTeam || request.assignedTeam === input.team),
+    ).length,
+  };
 }

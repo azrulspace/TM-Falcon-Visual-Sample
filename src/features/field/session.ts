@@ -4,24 +4,27 @@
  */
 import { createMemoryTextStorage, type TextStorage } from '../../lib/jsonStorage.ts';
 import { FIELD_CFG, FIELD_MESSAGES } from './config.ts';
-import { canSwitchRole, isSessionRole } from './rules.ts';
+import { canSwitchRole, FIELD_TEAMS, isSessionRole } from './rules.ts';
 import type { FieldUser, SessionRole, SessionState } from './types.ts';
 
 export interface SessionStore {
   getSnapshot(): SessionState;
   subscribe(listener: () => void): () => void;
-  /** Throws when the user may not switch role. */
-  setViewAsRole(role: SessionRole, user: FieldUser | null): void;
+  /** Throws when the user may not switch role. A team applies to the Field role only. */
+  setViewAsRole(role: SessionRole, user: FieldUser | null, team?: string | null): void;
   resetRole(): void;
 }
 
-const EMPTY: SessionState = { viewAsRole: null };
+const EMPTY: SessionState = { viewAsRole: null, viewAsTeam: null };
+
+const isTeam = (value: unknown): value is string => typeof value === 'string' && (FIELD_TEAMS as readonly string[]).includes(value);
 
 function parse(text: string | null): SessionState {
   if (!text) return EMPTY;
   try {
     const value = JSON.parse(text) as Partial<SessionState>;
-    return isSessionRole(value.viewAsRole) ? { viewAsRole: value.viewAsRole } : EMPTY;
+    if (!isSessionRole(value.viewAsRole)) return EMPTY;
+    return { viewAsRole: value.viewAsRole, viewAsTeam: value.viewAsRole === 'Field' && isTeam(value.viewAsTeam) ? value.viewAsTeam : null };
   } catch {
     return EMPTY;
   }
@@ -50,9 +53,10 @@ export function createSessionStore(storage: TextStorage = createMemoryTextStorag
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    setViewAsRole(role, user) {
+    setViewAsRole(role, user, team = null) {
       if (!canSwitchRole(user)) throw new Error(FIELD_MESSAGES.switchForbidden);
-      save({ viewAsRole: role === user!.role ? null : role });
+      const viewAsRole = role === user!.role ? null : role;
+      save({ viewAsRole, viewAsTeam: viewAsRole === 'Field' && isTeam(team) ? team : null });
     },
     resetRole() {
       if (state.viewAsRole) save(EMPTY);

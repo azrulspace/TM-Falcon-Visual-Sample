@@ -25,9 +25,10 @@ import type { SessionRole } from './types';
 export function useSession() {
   const { actualUser, viewAsRole, impersonating, accountLabel } = useAppContext();
   const role = getRoleFromAccountLabel(accountLabel);
-  const setViewAsRole = useCallback((next: SessionRole) => sessionStore.setViewAsRole(next, actualUser), [actualUser]);
+  const { viewAsTeam } = useSyncExternalStore(sessionStore.subscribe, sessionStore.getSnapshot, sessionStore.getSnapshot);
+  const setViewAsRole = useCallback((next: SessionRole, team?: string | null) => sessionStore.setViewAsRole(next, actualUser, team), [actualUser]);
   const resetRole = useCallback(() => sessionStore.resetRole(), []);
-  return { actualUser, viewAsRole, role, impersonating, team: teamOf(actualUser, role), setViewAsRole, resetRole };
+  return { actualUser, viewAsRole, role, impersonating, team: teamOf(actualUser, role, viewAsTeam ?? null), setViewAsRole, resetRole };
 }
 
 /** Field Team settings: the inspection checklist and the AI assist sources. */

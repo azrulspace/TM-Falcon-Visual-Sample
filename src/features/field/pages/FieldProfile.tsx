@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CloudOff, LogOut, Moon, RefreshCw, Sun, Undo2, UserRound } from 'lucide-react';
 import { InlineNote } from '@/components/common/InlineNote';
+import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { Button } from '@/components/ui/button';
 import { useAppContext } from '@/contexts/AppContext';
 import { formatEventDate } from '@/lib/dateTime';
@@ -10,7 +11,7 @@ import { useFieldActions } from '../actions';
 import { FIELD_MESSAGES, ROLE_LABEL } from '../config';
 import { useSession } from '../hooks';
 import { FieldCard } from '../parts';
-import { isSessionRole, landingPathFor } from '../rules';
+import { FIELD_TEAMS, isSessionRole, landingPathFor } from '../rules';
 
 /**
  * Profile of the field app: who is signed in, the team and site, the way back to Admin while an
@@ -19,7 +20,7 @@ import { isSessionRole, landingPathFor } from '../rules';
 export default function FieldProfile() {
   const navigate = useNavigate();
   const { selectedSite, setAccountLabel } = useAppContext();
-  const { actualUser, role, team, impersonating, resetRole } = useSession();
+  const { actualUser, role, team, impersonating, resetRole, setViewAsRole } = useSession();
   const { online, pending, syncing, syncNow } = useFieldActions();
   const [theme, setTheme] = useState<Theme>(currentTheme);
   const roleLabel = isSessionRole(role) ? ROLE_LABEL[role] : role;
@@ -41,6 +42,21 @@ export default function FieldProfile() {
             </div>
           ))}
         </dl>
+        {impersonating && actualUser && role === 'Field' && (
+          <div className="mt-4 space-y-1.5">
+            <p id="field-team-pick" className="text-xs font-semibold text-foreground">
+              Lihat sebagai tim
+            </p>
+            <SegmentedRadio
+              labelledBy="field-team-pick"
+              options={FIELD_TEAMS.map((name) => ({ value: name, label: name }))}
+              value={team ?? FIELD_TEAMS[0]}
+              onChange={(next) => setViewAsRole('Field', next)}
+              className="h-11 w-full"
+            />
+            <p className="text-xs text-muted-foreground">Tugas, jadwal, dan ringkasan di Home mengikuti tim yang dipilih.</p>
+          </div>
+        )}
         {impersonating && actualUser && (
           <Button
             variant="outline"
