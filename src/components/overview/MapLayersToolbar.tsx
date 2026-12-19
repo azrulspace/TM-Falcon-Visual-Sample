@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Activity, Cylinder, Database, Info, Layers, Radio, Router, X, type LucideIcon } from 'lucide-react';
+import { Activity, Building2, Car, CloudLightning, Cylinder, Database, Info, Layers, Radio, Router, Trees, TriangleAlert, Waves, X, type LucideIcon } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { AssetLayerKey, CableLayerKey, MapStyleMode, StagingMapLayers } from '@/contexts/OverviewContext';
 import { CategoryAvatar } from '@/features/assets/CategoryBadge';
+import { MAP_INFO_LAYERS, MAP_INFO_ORDER } from '@/features/mapInfo/config';
+import type { MapInfoKey } from '@/features/mapInfo/types';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 import { ASSET_LAYERS, CABLE_LAYERS } from './networkLayers';
@@ -14,6 +16,9 @@ export interface MapLayersToolbarProps {
   onToggleStagingLayer: (key: keyof StagingMapLayers) => void;
   onSetAssetSubLayer: (key: AssetLayerKey, checked: boolean) => void;
   onSetCableSubLayer: (key: CableLayerKey, checked: boolean) => void;
+  /** The map information layer that is on. One at a time. */
+  infoLayer: MapInfoKey | null;
+  onInfoLayerChange: (layer: MapInfoKey | null) => void;
   mapStyle: MapStyleMode;
   onMapStyleChange: (style: MapStyleMode) => void;
   maxPanelHeight?: number;
@@ -25,6 +30,8 @@ const LAYER_BUTTONS: { key: 'assets' | 'devices' | 'signal' | 'cameraActivity'; 
   { key: 'signal', label: 'Signal', icon: Radio },
   { key: 'cameraActivity', label: 'Camera activity', icon: Activity },
 ];
+
+const INFO_ICONS: Record<MapInfoKey, LucideIcon> = { forecast: CloudLightning, warnings: TriangleAlert, trees: Trees, floods: Waves, buildings: Building2, traffic: Car };
 
 const MAP_STYLES: { key: MapStyleMode; label: string }[] = [
   { key: 'street', label: 'Street' },
@@ -75,7 +82,7 @@ function ToolbarButton({ label, icon: Icon, active, onClick, isTablet, ...aria }
             onClick={onClick}
             aria-label={label}
             className={cn(
-              'flex cursor-pointer items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+              'flex shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
               isTablet ? 'size-11' : 'size-8',
               active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )}
@@ -107,8 +114,8 @@ function ToolbarPanel({ title, maxHeight, onClose, children, testId }: { title: 
   );
 }
 
-/** Bottom left toolbar of the Overview map: the legend, the four layers and the Map controls. */
-export const MapLayersToolbar: React.FC<MapLayersToolbarProps> = ({ stagingMapLayers, onToggleStagingLayer, onSetAssetSubLayer, onSetCableSubLayer, mapStyle, onMapStyleChange, maxPanelHeight }) => {
+/** Bottom left toolbar of the Overview map: the legend, the four layers, the map information layers and the Map controls. */
+export const MapLayersToolbar: React.FC<MapLayersToolbarProps> = ({ stagingMapLayers, onToggleStagingLayer, onSetAssetSubLayer, onSetCableSubLayer, infoLayer, onInfoLayerChange, mapStyle, onMapStyleChange, maxPanelHeight }) => {
   const isTablet = useUiMode().resolvedMode === 'tablet';
   const [panel, setPanel] = useState<'info' | 'controls' | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -218,13 +225,17 @@ export const MapLayersToolbar: React.FC<MapLayersToolbarProps> = ({ stagingMapLa
         </ToolbarPanel>
       )}
 
-      <div role="toolbar" aria-label="Map layers and controls" data-testid="map-layers-toolbar" className="flex items-center gap-1 rounded-xl border border-border bg-popover p-1">
+      <div role="toolbar" aria-label="Map layers and controls" data-testid="map-layers-toolbar" className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-popover p-1">
         <ToolbarButton label="Info" icon={Info} isTablet={isTablet} active={panel === 'info'} aria-expanded={panel === 'info'} onClick={() => setPanel((open) => (open === 'info' ? null : 'info'))} />
         <span className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
         {LAYER_BUTTONS.map((button) => (
           <ToolbarButton key={button.key} label={button.label} icon={button.icon} isTablet={isTablet} active={stagingMapLayers[button.key]} aria-pressed={stagingMapLayers[button.key]} onClick={() => onToggleStagingLayer(button.key)} />
         ))}
-        <span className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
+        <span className="mx-0.5 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
+        {MAP_INFO_ORDER.map((key) => (
+          <ToolbarButton key={key} label={MAP_INFO_LAYERS[key].label} icon={INFO_ICONS[key]} isTablet={isTablet} active={infoLayer === key} aria-pressed={infoLayer === key} onClick={() => onInfoLayerChange(infoLayer === key ? null : key)} />
+        ))}
+        <span className="mx-0.5 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
         <ToolbarButton label="Map controls" icon={Layers} isTablet={isTablet} active={panel === 'controls'} aria-expanded={panel === 'controls'} onClick={() => setPanel((open) => (open === 'controls' ? null : 'controls'))} />
       </div>
     </div>

@@ -14,7 +14,7 @@ npm run dev          # http://localhost:5173
 ```
 
 You are signed in as Admin. Open the user menu, then **Prototype tools**, to change the role or reset the data.
-The maps work without a token on a fallback style. For Mapbox, put `VITE_MAPBOX_TOKEN=...` in `.env.local`.
+The maps work without a token on a fallback style. For Mapbox, put `VITE_MAPBOX_TOKEN=...` in `.env.local`. The Traffic layer of the Overview shows sample data until the token is there.
 
 | Command | What it does |
 | --- | --- |
