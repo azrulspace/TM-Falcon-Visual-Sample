@@ -66,6 +66,18 @@ for (const [name, w, h] of [['tablet_landscape', 1180, 820], ['tablet_portrait',
   await page.screenshot({ path: `${out}/${name}_dark_requests_mine.png` });
 }
 
+// No screen may be wider than its scroll area: the right side would be cut off.
+for (const width of [360, 390, 430, 820, 1180]) {
+  await page.setViewportSize({ width, height: 844 });
+  for (const path of ['', '/tasks', '/create', '/requests', '/requests/new', '/schedule', '/profile']) {
+    await page.goto(`${base}/field${path}?theme=dark`);
+    await page.locator('main').waitFor();
+    await wait(400);
+    const extra = await page.locator('main').evaluate((main) => main.scrollWidth - main.clientWidth);
+    ok(`no cut off ${width} /field${path}`, extra <= 0, extra > 0 ? `${extra}px too wide` : '');
+  }
+}
+
 // Field inspection uses the new template (team Beta sees tasks without a team).
 await page.setViewportSize({ width: 820, height: 1180 });
 await page.goto(`${base}/field/tasks?theme=dark`); await wait(1500);
