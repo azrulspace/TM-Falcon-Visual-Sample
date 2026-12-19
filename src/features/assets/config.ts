@@ -9,6 +9,8 @@ export const ASSET_CFG = {
   slowNetworkLatencyMs: 2000,
   /** Roles that may add, edit, delete and restore assets, cables and passive protection. */
   editorRoles: ['Admin', 'Operator'] as readonly string[],
+  /** Roles that may add the protection of a recorded installation: the editors and the field team. */
+  installRoles: ['Admin', 'Operator', 'Field'] as readonly string[],
   categoryNameMaxLength: 40,
   /** Lowest contrast of a custom colour against the dark card surface before a warning shows. */
   colourMinContrast: 3,

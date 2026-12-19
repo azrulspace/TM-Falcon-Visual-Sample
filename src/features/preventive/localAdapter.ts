@@ -7,7 +7,9 @@ import type { UserRole } from '../../lib/permissions.ts';
 import { canThreat } from '../threats/rules.ts';
 import { PREVENTIVE_CFG, PREVENTIVE_MESSAGES } from './config.ts';
 import { REQUEST_TRANSITIONS, moveStage, nextId, todayMyt, validateNewRequest, validateSchedule, validateWorkflow } from './rules.ts';
-import type { InstallationRequest, NewRequestInput, NewWorkflowInput, PreventiveDocument, RequestAction, WorkflowItem } from './types.ts';
+import type { HistoryEntry, InstallationRequest, NewRequestInput, NewWorkflowInput, PreventiveDocument, RequestAction, WorkflowItem } from './types.ts';
+
+const ACTION_TEXT: Record<RequestAction, string> = { approve: 'Approved and scheduled', reject: 'Rejected', record: 'Installation recorded' };
 
 export class PreventiveError extends Error {
   readonly code: 'forbidden' | 'validation' | 'wrong_stage' | 'not_found' | 'not_available';
@@ -21,8 +23,10 @@ export class PreventiveError extends Error {
 export interface ActionPayload {
   reason?: string;
   date?: string;
+  /** The field team that installs, given on approval. */
+  team?: string;
   /** The protection that was just added to the asset register. */
-  record?: { rollerCode: string; protectionId: string };
+  record?: { rollerCode: string; protectionId: string; rollerCount?: number; protectionLengthM?: number; rollerCodes?: string[]; photosBefore?: string[]; photosAfter?: string[] };
 }
 
 export interface PreventiveApi {
@@ -68,6 +72,7 @@ export function createLocalPreventiveApi(options: { seed: () => PreventiveDocume
     }
     listeners.forEach((listener) => listener());
   };
+  const entry = (at: string, action: string, note?: string): HistoryEntry => ({ at, by: personName(actor.name), action, role: actor.role, ...(note ? { note } : {}) });
   const require = (ok: boolean) => {
     if (!ok) throw new PreventiveError('forbidden', PREVENTIVE_MESSAGES.forbidden);
   };
@@ -88,6 +93,7 @@ export function createLocalPreventiveApi(options: { seed: () => PreventiveDocume
       const errors = validateNewRequest(input);
       if (Object.keys(errors).length) throw new PreventiveError('validation', Object.values(errors)[0]!);
       const { lat, lng, ...event } = input.event!;
+      const at = now().toISOString();
       const request: InstallationRequest = {
         id: nextId('PPR', doc.requests.map((item) => item.id)),
         threatId: input.threatId,
@@ -98,7 +104,11 @@ export function createLocalPreventiveApi(options: { seed: () => PreventiveDocume
         reason: input.reason.trim(),
         stage: 'Requested',
         requestedBy: personName(actor.name),
-        requestedAt: now().toISOString(),
+        requestedAt: at,
+        ...(input.source ? { source: input.source } : {}),
+        ...(input.cableId ? { cableId: input.cableId } : {}),
+        ...(input.street ? { street: input.street } : {}),
+        history: [entry(at, 'Requested')],
       };
       commit({ ...doc, requests: [request, ...doc.requests] });
       return request;
@@ -116,7 +126,7 @@ export function createLocalPreventiveApi(options: { seed: () => PreventiveDocume
       if (action === 'approve') {
         const error = validateSchedule(payload.date ?? '', todayMyt(now()));
         if (error) throw new PreventiveError('validation', error);
-        Object.assign(next, { approvedBy: by, approvedAt: at, plannedFor: payload.date });
+        Object.assign(next, { approvedBy: by, approvedAt: at, plannedFor: payload.date, ...(payload.team?.trim() ? { assignedTeam: payload.team.trim() } : {}) });
       }
       if (action === 'reject') {
         if (!payload.reason?.trim()) throw new PreventiveError('validation', PREVENTIVE_MESSAGES.rejectReasonRequired);
@@ -124,8 +134,11 @@ export function createLocalPreventiveApi(options: { seed: () => PreventiveDocume
       }
       if (action === 'record') {
         if (!payload.record) throw new PreventiveError('validation', PREVENTIVE_MESSAGES.recordRequired);
-        next.record = { ...payload.record, recordedBy: by, recordedAt: at };
+        const { protectionLengthM, ...record } = payload.record;
+        next.record = { ...record, ...(protectionLengthM !== undefined ? { protectedLengthM: protectionLengthM } : {}), recordedBy: by, recordedAt: at };
       }
+      const note = action === 'approve' ? [payload.date, next.assignedTeam].filter(Boolean).join(' · ') : action === 'reject' ? payload.reason?.trim() : next.record?.rollerCode;
+      next.history = [entry(at, ACTION_TEXT[action], note), ...(current.history ?? [])];
       commit({ ...doc, requests: doc.requests.map((item) => (item.id === id ? next : item)) });
       return next;
     },
@@ -143,7 +156,7 @@ export function createLocalPreventiveApi(options: { seed: () => PreventiveDocume
         stage: 'To do',
         createdBy: actor.name,
         createdAt: at,
-        history: [{ at, by: actor.name, action: input.sourceEventId ? 'Started from the event' : 'Created' }],
+        history: [{ at, by: actor.name, action: input.sourceEventId ? 'Started from the event' : 'Created', role: actor.role }],
       };
       commit({ ...doc, workflow: [item, ...doc.workflow] });
       return item;
@@ -156,7 +169,7 @@ export function createLocalPreventiveApi(options: { seed: () => PreventiveDocume
       const stage = moveStage(current.stage, direction);
       if (!stage) throw new PreventiveError('wrong_stage', PREVENTIVE_MESSAGES.wrongStage);
       const at = now().toISOString();
-      const next: WorkflowItem = { ...current, stage, history: [{ at, by: actor.name, action: `Moved to ${stage}` }, ...current.history] };
+      const next: WorkflowItem = { ...current, stage, history: [{ at, by: actor.name, action: `Moved to ${stage}`, role: actor.role }, ...current.history] };
       commit({ ...doc, workflow: doc.workflow.map((item) => (item.id === id ? next : item)) });
       return next;
     },

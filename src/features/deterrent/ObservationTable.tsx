@@ -49,9 +49,13 @@ export function ObservationTable({ observations, rollers, framed, emptyMessage =
             <td className={`${TD} text-foreground`}>{roller?.span ?? EMPTY_VALUE}</td>
             <td className={`${TD} text-right tabular-nums text-foreground`}>{item.animals}</td>
             <td className={TD}>
-              <Link to={`/events/${item.sourceEventId}`} className={`${CODE_LINK} font-mono`}>
-                {item.sourceEventId}
-              </Link>
+              {item.sourceEventId ? (
+                <Link to={`/events/${item.sourceEventId}`} className={`${CODE_LINK} font-mono`}>
+                  {item.sourceEventId}
+                </Link>
+              ) : (
+                <span className="text-muted-foreground">{item.fromField ? 'Field team' : EMPTY_VALUE}</span>
+              )}
             </td>
             <td className="min-w-48 max-w-72 px-4 py-2 text-foreground">
               {item.note}

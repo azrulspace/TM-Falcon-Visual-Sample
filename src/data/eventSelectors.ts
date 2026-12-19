@@ -30,10 +30,11 @@ export interface EventFilterState {
   origin?: InboxOrigin;
 }
 
-export type InboxOrigin = 'camera' | 'manual';
+export type InboxOrigin = 'camera' | 'manual' | 'field';
 export const ORIGIN_OPTIONS: ReadonlyArray<{ value: InboxOrigin; label: string }> = [
   { value: 'camera', label: 'Camera' },
   { value: 'manual', label: 'Manual' },
+  { value: 'field', label: 'Field report' },
 ];
 
 export type InboxRisk = 'high' | 'medium' | 'low' | 'none';
@@ -206,7 +207,7 @@ export function matchEvent(
 
   if (filters.risk && effectiveRiskKey(e) !== filters.risk) return false;
   if (filters.ack && ackStateOf(e) !== filters.ack) return false;
-  if (filters.origin && (e.origin ?? 'camera') !== filters.origin) return false;
+  if (filters.origin === 'field' ? e.source !== 'Field report' : filters.origin && (e.origin ?? 'camera') !== filters.origin) return false;
 
   // 4. Case filter
   if (filters.caseFilter && filters.caseFilter !== 'all') {

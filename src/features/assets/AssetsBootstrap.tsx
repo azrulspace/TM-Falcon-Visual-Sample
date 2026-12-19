@@ -5,9 +5,9 @@ import { assetsApi } from './store';
 
 /** Keeps the asset adapter in step with the signed in role. */
 export function AssetsBootstrap() {
-  const { accountLabel } = useAppContext();
+  const { accountLabel, actor } = useAppContext();
   useEffect(() => {
-    assetsApi.setRole(getRoleFromAccountLabel(accountLabel), accountLabel || 'Admin (sample)');
-  }, [accountLabel]);
+    assetsApi.setRole(getRoleFromAccountLabel(accountLabel), actor.label);
+  }, [accountLabel, actor.label]);
   return null;
 }

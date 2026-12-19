@@ -428,7 +428,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               {formatId(event.id)}
                             </span>
                             {event.origin === 'manual' ? (
-                              <span className="rounded border border-primary/40 bg-primary/10 px-1 text-[10px] font-semibold text-primary">Manual</span>
+                              <span className="rounded border border-primary/40 bg-primary/10 px-1 text-[10px] font-semibold text-primary">{event.source === 'Field report' ? 'Field report' : 'Manual'}</span>
                             ) : (
                               <Camera className="size-3 text-muted-foreground shrink-0 opacity-70" />
                             )}
@@ -776,7 +776,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                       {formatId(event.id)}
                     </span>
                     {event.origin === 'manual' ? (
-                              <span className="rounded border border-primary/40 bg-primary/10 px-1 text-[10px] font-semibold text-primary">Manual</span>
+                              <span className="rounded border border-primary/40 bg-primary/10 px-1 text-[10px] font-semibold text-primary">{event.source === 'Field report' ? 'Field report' : 'Manual'}</span>
                             ) : (
                               <Camera className="size-3 text-muted-foreground shrink-0 opacity-70" />
                             )}

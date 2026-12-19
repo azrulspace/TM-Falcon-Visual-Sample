@@ -65,6 +65,10 @@ export interface CrossingObservation {
   videoName: string | null;
   by: string;
   at: string;
+  /** The role in use when it was recorded. */
+  role?: string;
+  /** Recorded from the field app, where the event is optional. */
+  fromField?: boolean;
 }
 
 export interface DeterrentDocument {
@@ -98,4 +102,6 @@ export interface NewObservationInput {
   note: string;
   imageName: string | null;
   videoName: string | null;
+  /** The field app records an observation from a cable span; the event is optional there. */
+  fromField?: boolean;
 }

@@ -14,8 +14,8 @@ import type { AuditFilter, EventTagLink, Tag } from './types';
 
 /** Current role and the name written into history. */
 export function useTagSession(): { role: UserRole; actor: string } {
-  const { accountLabel } = useAppContext();
-  return { role: getRoleFromAccountLabel(accountLabel), actor: accountLabel || 'Admin (sample)' };
+  const { accountLabel, actor } = useAppContext();
+  return { role: getRoleFromAccountLabel(accountLabel), actor: actor.label };
 }
 
 /** The only way a component decides to show or hide a tag control. */

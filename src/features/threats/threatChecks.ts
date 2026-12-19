@@ -75,7 +75,7 @@ export function runThreatChecks(now: Date = NOW): EventCheck[] {
       const keys = JSON.stringify(Object.keys(threatAnalytics(eventsOfThreat(events, 'animal'), [], now)));
       return !/forecast|predict|projected/i.test(keys) && THREAT_MESSAGES.predictionNotAvailable.startsWith('Not available yet') ? true : keys;
     }),
-    check('T9', 'Installation flow roles: Field requests, Operator approves with a date, Admin records', () => {
+    check('T9', 'Installation flow roles: Field requests, Operator approves with a date, Admin and Field record', () => {
       const request = { threatId: 'animal' as const, stage: 'Requested' as const };
       const ok =
         canThreat('Field', 'animal', 'preventive.request') &&
@@ -83,6 +83,7 @@ export function runThreatChecks(now: Date = NOW): EventCheck[] {
         canTakeAction('Operator', request, 'approve') &&
         !canTakeAction('Field', request, 'approve') &&
         canTakeAction('Admin', { ...request, stage: 'Approved' }, 'record') &&
+        canTakeAction('Field', { ...request, stage: 'Approved' }, 'record') &&
         !canTakeAction('Operator', { ...request, stage: 'Approved' }, 'record');
       return ok ? true : 'A role can take a step it should not, or cannot take its own';
     }),

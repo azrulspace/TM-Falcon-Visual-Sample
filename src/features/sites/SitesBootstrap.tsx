@@ -11,11 +11,11 @@ const SELECTED_KEY = 'falcon_selected_site_ref';
  * on the same site when it is renamed or deleted (here, in another tab, or before a reload).
  */
 export function SitesBootstrap() {
-  const { accountLabel, selectedSite, setSelectedSite } = useAppContext();
+  const { accountLabel, actor, selectedSite, setSelectedSite } = useAppContext();
   const doc = useSitesState();
   useEffect(() => {
-    sitesApi.setRole(getRoleFromAccountLabel(accountLabel), accountLabel || 'Admin (sample)');
-  }, [accountLabel]);
+    sitesApi.setRole(getRoleFromAccountLabel(accountLabel), actor.label);
+  }, [accountLabel, actor.label]);
 
   useEffect(() => {
     const match = doc.sites.find((site) => site.name === selectedSite);

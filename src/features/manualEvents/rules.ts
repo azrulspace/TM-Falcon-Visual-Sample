@@ -14,6 +14,9 @@ import type { EvidenceFile, ManualEventField, ManualEventInput, ManualEventRecor
 /** events.create_manual (Admin and Operator by default). */
 export const canCreateManualEvent = (role: UserRole) => MANUAL_EVENT_CFG.createRoles.includes(role);
 
+/** A Field report is a manual event sent from the field app; the field team may send one. */
+export const canCreateFieldReport = (role: UserRole) => MANUAL_EVENT_CFG.fieldReportRoles.includes(role);
+
 /** The file error of one evidence file, or undefined when it is fine (FR 18). */
 export function evidenceError(kind: 'photo' | 'video', file: Pick<EvidenceFile, 'type' | 'size'> | null): string | undefined {
   if (!file) return undefined;
@@ -123,11 +126,11 @@ export function buildManualEvent(record: ManualEventRecord): FalconEvent {
     state: 'New',
     status: 'New',
     caseId: null,
-    source: 'Manual',
+    source: record.reportSource === 'field_report' ? 'Field report' : 'Manual',
     ruleCode: '',
     vendorCode: '',
     observed: 'Not supplied',
-    detection: MANUAL_EVENT_CFG.detectionLabel,
+    detection: record.reportSource === 'field_report' ? MANUAL_EVENT_CFG.fieldReportLabel : MANUAL_EVENT_CFG.detectionLabel,
     assignee: null,
     slaMinutes: 30,
     unacknowledgedDuration: '',
@@ -137,7 +140,15 @@ export function buildManualEvent(record: ManualEventRecord): FalconEvent {
     rawJson: {},
     createdBy: record.createdBy,
     createdAt: record.createdAt,
-    timeline: [{ id: `t-created-${record.id}`, icon: 'received', text: 'Created manually', actor: record.createdBy, time: record.createdAt }],
+    timeline: [
+      {
+        id: `t-created-${record.id}`,
+        icon: 'received',
+        text: record.reportSource === 'field_report' ? `Created from the field app${record.createdAsRole ? ` as ${record.createdAsRole}` : ''}` : 'Created manually',
+        actor: record.createdBy,
+        time: record.createdAt,
+      },
+    ],
     location: { lat: record.lat, lng: record.lng, coordinatesText: `${record.lat.toFixed(6)}, ${record.lng.toFixed(6)}` },
   };
 }
