@@ -19,11 +19,11 @@ answer "Not available yet".
 | R7 | Schedule with Record installation | Schedule list (with field team) and calendar view, Record installation on web and field |
 | R8 | Effectiveness: record whether animals still cross | Observation on web and field, success rate in total and per cable span |
 | R9 | Forecast and Top 10 streets as the base of priority sites | AI assist reads the Animal and rodent forecast streets |
-| Extra | Switch user to Field Team (only Admin mode existed) | Account menu "Lihat sistem sebagai", banner and "Kembali ke Admin", Field Profil screen |
+| Extra | Switch user to Field Team (only Admin mode existed) | Account menu "View the system as", banner and "Back to Admin", Field Profile screen |
 
 Module table of the analysis document, also done in this round:
 
-* Field Profil screen with the way back to Admin, the offline queue and the theme.
+* Field Profile screen with the way back to Admin, the offline queue and the theme.
 * Field Home "Ringkasan site": per threat, events not acknowledged, high risk and open requests (read only).
 * Admin inspection checklist template (Roller inventory, "Inspection checklist"), used by every field inspection.
 * Admin view of field inspection results: column "Field checklist" on the roller record.
@@ -42,7 +42,7 @@ Module table of the analysis document, also done in this round:
 | Observation from the field with optional event | Field span screen, Effectiveness | Observation needs an event |
 | AI assist endpoint: streets with chance, reason facts and span ids | Home cards, Field activity | Forecast Top 10 streets only, no span ids |
 | Event count per cabinet area and open requests per street | AI assist sources | Computed in the browser from loaded events |
-| Roller stock per team and per warehouse | Field Profil "Stok roller tim", Roller inventory | Not available, the screen says so |
+| Roller stock per team and per warehouse | Field Profile "Team roller stock", Roller inventory | Not available, the screen says so |
 | Upload for photos (before, after, inspection) | Record installation, inspection | Photos are kept as data URLs in the browser |
 | Idempotent writes for the offline queue (client id per write) | Offline queue | Not available |
 

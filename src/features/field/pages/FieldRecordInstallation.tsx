@@ -75,7 +75,7 @@ function RecordForm({ request }: { request: InstallationRequest }) {
     >
       <FieldCard>
         <p className="text-sm font-semibold text-foreground">
-          <span className="font-mono">{request.id}</span> untuk <span className="font-mono">{request.event.id}</span>
+          <span className="font-mono">{request.id}</span> for <span className="font-mono">{request.event.id}</span>
         </p>
         <p className="text-xs text-muted-foreground">
           Scheduled <span className="font-mono tabular-nums">{request.plannedFor}</span>

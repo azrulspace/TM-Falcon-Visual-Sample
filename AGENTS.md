@@ -644,12 +644,12 @@ targets, `/field/*` routes in `App.tsx`). Operator keeps the web shell without A
 (`canOpenAdministration`). Field screens write through the stores that own the records (preventive,
 deterrent, assets, manual events, tags) via `useFieldActions`, which queues writes while offline
 (`queue.ts`). Rules in `rules.ts`, routes and screen titles in `paths.ts`, the place of an AI assist street
-in `place.ts`. Field copy is Indonesian; Admin pages stay English.
+in `place.ts`. All copy, field and admin, is English.
 
 | Component | Use for |
 | --- | --- |
-| `ImpersonationBanner` (`shell/`) | Banner while viewed as another role, with "Kembali ke Admin". In both shells. |
-| `RoleSwitchMenu` (`shell/`) | "Lihat sistem sebagai" group of an account menu. Field Team lists one item per team (`FIELD_TEAMS`); the team picked is `viewAsTeam` in the session and `team` of `useSession()`. |
+| `ImpersonationBanner` (`shell/`) | Banner while viewed as another role, with "Back to Admin". In both shells. |
+| `RoleSwitchMenu` (`shell/`) | "View the system as" group of an account menu. Field Team lists one item per team (`FIELD_TEAMS`); the team picked is `viewAsTeam` in the session and `team` of `useSession()`. |
 | `FieldShell` (`shell/`) | Frame of every field screen. Phone: 480 px with bottom bar. Tablet (`md` and up): full width, side rail instead of the bottom bar, home screens up to `max-w-5xl` in two columns. |
 | `FieldGreeting` | Top of Field Home: date, name and team, and the user's own counts (tasks today, own open requests, next 7 days) from `homeSummary` in `rules.ts`. |
 | `FieldActionsProvider`, `useFieldActions` (`actions.tsx`) | Field writes, online or queued, and the queue state. |
@@ -657,7 +657,7 @@ in `place.ts`. Field copy is Indonesian; Admin pages stay English.
 | `FieldActivityPanel` | Overview panel: field tasks running, scheduled and done, and the AI assist streets. |
 | `SettingsDialogs` (`ChecklistDialog`, `AiSourcesDialog`) | Admin settings of the field app: the inspection checklist template (Roller inventory) and the AI assist sources (Field activity panel). Stored in `settings.ts`, read with `useFieldSettings`. |
 | `SiteSummaryCard` | Read only summary per threat on the field team's site (Field Home). |
-| `pages/FieldProfile.tsx` | Field Profil: account, team to view as (Admin only), way back to Admin, offline queue, theme, log out. |
+| `pages/FieldProfile.tsx` | Field Profile: account, team to view as (Admin only), way back to Admin, offline queue, theme, log out. |
 | `ScheduleCalendar` (`features/preventive/`) | Month view of scheduled installations with their team; the Schedule page switches List and Calendar. |
 
 The app is a PWA: `public/manifest.webmanifest` (start `/field`), `public/sw.js` (app shell cache, never
