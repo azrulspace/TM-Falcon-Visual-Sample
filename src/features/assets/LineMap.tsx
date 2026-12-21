@@ -169,6 +169,12 @@ export function LineMap({
       });
       map.addSource('range', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addLayer({ id: 'range', type: 'line', source: 'range', paint: { 'line-color': ['get', 'colour'], 'line-width': 2, 'line-dasharray': [2, 2] } });
+      // On a narrow map the open attribution hides the place. It stays one tap away behind its (i) button.
+      if (map.getContainer().clientWidth < 480) {
+        const credit = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
+        credit?.classList.remove('maplibregl-compact-show');
+        credit?.removeAttribute('open');
+      }
       setReady(true);
     });
     map.on('click', (event) => {
@@ -337,7 +343,8 @@ export function LineMap({
   }
   return (
     <div className={cn('relative h-80 overflow-hidden rounded-lg border border-border bg-muted', className)}>
-      <div ref={containerRef} role="region" aria-label={label} data-map-ready={ready} className="absolute inset-0" />
+      {/* The MapLibre style sheet makes its container relative, so it needs a size of its own. */}
+      <div ref={containerRef} role="region" aria-label={label} data-map-ready={ready} className="size-full" />
       {anchor && renderPointPopup?.(anchor)}
     </div>
   );
