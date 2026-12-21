@@ -56,7 +56,7 @@ export const TimeBar: React.FC<TimeBarProps> = ({ timeMode, onTimeModeChange, hi
               setPicking(key === 'History' && !historyRange);
             }}
             className={cn(
-              'flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+              'flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
               isTablet ? 'h-11' : 'h-7',
               timeMode === key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
             )}

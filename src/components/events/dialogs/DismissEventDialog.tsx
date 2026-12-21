@@ -75,7 +75,7 @@ export const DismissEventDialog: React.FC<DismissEventDialogProps> = ({
               <select
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="h-9 px-2.5 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="h-9 px-2.5 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-hidden focus:ring-2 focus:ring-primary/40"
               >
                 <option value="Camera glare / lighting artifact">Camera glare / lighting artifact</option>
                 <option value="Vegetation sway / non-encroaching foliage">Vegetation sway / non-encroaching foliage</option>
@@ -96,7 +96,7 @@ export const DismissEventDialog: React.FC<DismissEventDialogProps> = ({
                   placeholder="Provide explicit reason..."
                   value={customNote}
                   onChange={(e) => setCustomNote(e.target.value)}
-                  className="p-2.5 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
+                  className="p-2.5 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-hidden focus:ring-2 focus:ring-primary/40 resize-none"
                 />
               </div>
             )}

@@ -194,7 +194,7 @@ export const GroupManageDialog: React.FC<GroupManageDialogProps> = ({
                 disabled={isSystem}
                 maxLength={40}
                 placeholder="e.g. North Sector Feeders"
-                className="w-full h-9 px-3 text-xs rounded-lg bg-background border border-input text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:opacity-50"
+                className="w-full h-9 px-3 text-xs rounded-lg bg-background border border-input text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary disabled:opacity-50"
               />
               {isSystem && (
                 <span className="text-xs text-muted-foreground mt-0.5 block">
@@ -212,7 +212,7 @@ export const GroupManageDialog: React.FC<GroupManageDialogProps> = ({
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
                 maxLength={120}
                 placeholder="Brief description of the cameras included in this group..."
-                className="w-full h-16 p-3 text-xs rounded-lg bg-background border border-input text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary resize-none"
+                className="w-full h-16 p-3 text-xs rounded-lg bg-background border border-input text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary resize-none"
               />
             </div>
           </div>
@@ -236,7 +236,7 @@ export const GroupManageDialog: React.FC<GroupManageDialogProps> = ({
                     value={searchQuery}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
                     placeholder="Search camera..."
-                    className="w-full h-8 pl-8 pr-3 text-xs rounded-lg bg-background border border-input text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                    className="w-full h-8 pl-8 pr-3 text-xs rounded-lg bg-background border border-input text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
                   />
                 </div>
                 <select

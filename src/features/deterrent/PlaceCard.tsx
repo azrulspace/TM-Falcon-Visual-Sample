@@ -83,7 +83,7 @@ export function PlaceCard({
               {nearby.map((row) => (
                 <li key={row.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
                   <span className="flex flex-wrap items-center gap-2">
-                    <Link to={rollerPath(row.key)} className="rounded font-mono text-link hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+                    <Link to={rollerPath(row.key)} className="rounded font-mono text-link hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
                       {row.code}
                     </Link>
                     <span className="text-foreground">Roller</span>

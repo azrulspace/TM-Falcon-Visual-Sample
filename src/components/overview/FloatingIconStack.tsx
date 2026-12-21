@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 
 type PanelKey = 'attention' | 'assets' | 'field';
 
-const iconButton = 'pointer-events-auto relative flex shrink-0 items-center justify-center rounded-xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+const iconButton = 'pointer-events-auto relative flex shrink-0 items-center justify-center rounded-xl border focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary';
 
 /**
  * Right side of the Overview map: Needs attention, Assets & devices, Field activity and Create event. An open panel

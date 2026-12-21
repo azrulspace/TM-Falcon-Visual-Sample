@@ -63,7 +63,7 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({ event, c
       {canAcknowledge && onAcknowledge && (
         <>
           {' '}
-          <button type="button" onClick={onAcknowledge} className="font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xs">
+          <button type="button" onClick={onAcknowledge} className="font-semibold text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs">
             Acknowledge
           </button>
         </>
@@ -136,7 +136,7 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({ event, c
               {probabilities && <RiskProbabilityBar probabilities={probabilities} minVisiblePx={3} tooltipText={formatProbabilities(event.ai!.probabilities!)} />}
               {modelRows.length > 0 && (
                 <div className="border-t border-border pt-3">
-                  <button type="button" aria-expanded={modelsOpen} onClick={() => setModelsOpen((open) => !open)} className="flex h-9 w-full items-center justify-between text-left text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xs">
+                  <button type="button" aria-expanded={modelsOpen} onClick={() => setModelsOpen((open) => !open)} className="flex h-9 w-full items-center justify-between text-left text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs">
                     Model details
                     <ChevronDown className={cn('size-4 transition-transform', modelsOpen && 'rotate-180')} strokeWidth={1.5} />
                   </button>

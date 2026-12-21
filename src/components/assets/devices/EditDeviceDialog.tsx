@@ -28,7 +28,7 @@ export interface EditDeviceDialogProps {
 }
 
 const INPUT_CLASS =
-  'w-full h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50';
+  'w-full h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/50';
 
 export const EditDeviceDialog: React.FC<EditDeviceDialogProps> = ({
   device,

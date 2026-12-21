@@ -33,7 +33,7 @@ export function SegmentedRadio<T extends string>({ options, value, onChange, lab
           aria-checked={value === option.value}
           tabIndex={value === option.value ? 0 : -1}
           onClick={() => onChange(option.value)}
-          className={cn('whitespace-nowrap rounded-md px-3 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', isTablet ? 'text-sm' : 'text-xs', value === option.value ? 'bg-segment-active font-semibold text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+          className={cn('whitespace-nowrap rounded-md px-3 transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', isTablet ? 'text-sm' : 'text-xs', value === option.value ? 'bg-segment-active font-semibold text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}
         >
           {option.label}
         </button>

@@ -351,7 +351,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               <Link
                 to="/overview"
                 aria-label="Falcon overview"
-                className={`flex h-[60px] shrink-0 items-center border-b border-sidebar text-sidebar focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary ${sidebarMinimized || isTabletLandscape ? 'justify-center' : 'px-5'}`}
+                className={`flex h-[60px] shrink-0 items-center border-b border-sidebar text-sidebar focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary ${sidebarMinimized || isTabletLandscape ? 'justify-center' : 'px-5'}`}
               >
                 <Logo className="h-5 w-auto" markOnly mono />
               </Link>
@@ -422,7 +422,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                                   isLeafActive
                                     ? 'bg-sidebar-active text-sidebar-active font-semibold'
                                     : 'text-sidebar hover:bg-sidebar-hover hover:text-sidebar-active'
-                                } focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary`}
+                                } focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary`}
                                 onClick={() => {
                                   if (hasChildren && !sidebarMinimized) {
                                     toggleGroup(item.id);
@@ -692,7 +692,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                 <button
                   type="button"
                   onClick={() => (isTabletPortrait || viewportWidth < 1024 ? setMobileNavOpen(true) : handleToggleSidebar())}
-                  className={`flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${isTablet ? 'size-11' : 'size-8'}`}
+                  className={`flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary ${isTablet ? 'size-11' : 'size-8'}`}
                   aria-label="Toggle sidebar"
                 >
                   <PanelLeft className="size-4" strokeWidth={1.5} />
@@ -713,7 +713,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               <>
             <DropdownMenu>
               <DropdownMenuTrigger
-                className="flex h-9 min-w-0 cursor-pointer select-none items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                className="flex h-9 min-w-0 cursor-pointer select-none items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
                 aria-label={`Select site, ${selectedSite}`}
               >
                 <MapPin className="size-3.5 text-muted-foreground shrink-0" />
@@ -746,7 +746,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
             {/* Account menu: search, live data, appearance, display mode, prototype tools and log out. */}
             <DropdownMenu>
               <DropdownMenuTrigger
-                className="flex items-center gap-2 p-1 rounded-md hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary cursor-pointer select-none"
+                className="flex items-center gap-2 p-1 rounded-md hover:bg-muted transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary cursor-pointer select-none"
                 aria-label={`User account menu, role ${roleName}`}
               >
                 <div className="size-8 rounded-full bg-accent text-foreground flex items-center justify-center text-xs font-semibold">
@@ -1090,7 +1090,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                   <React.Fragment key={crumb + idx}>
                     <ChevronRight className="size-3 text-muted-foreground" />
                     {crumb === 'Sites' && idx < breadcrumbs.length - 1 ? (
-                      <Link to="/settings/sites" className="rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary transition-colors">
+                      <Link to="/settings/sites" className="rounded hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary transition-colors">
                         {crumb}
                       </Link>
                     ) : (

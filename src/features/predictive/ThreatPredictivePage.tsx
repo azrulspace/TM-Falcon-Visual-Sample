@@ -59,7 +59,7 @@ function Summary({ threat, data, description }: { threat: ThreatDefinition; data
           <ol className="divide-y divide-border">
             {areas.map((area, index) => (
               <li key={area.id}>
-                <Link to={predictivePath(threat.id, { horizon, place: area.id })} className="group flex items-center gap-2 px-4 py-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary">
+                <Link to={predictivePath(threat.id, { horizon, place: area.id })} className="group flex items-center gap-2 px-4 py-3 transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary">
                   <PlaceItem place={area} rank={index + 1} top={areas[0].chance} />
                   <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                 </Link>

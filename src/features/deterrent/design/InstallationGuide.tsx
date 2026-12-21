@@ -23,7 +23,7 @@ const SECTIONS = [
   ['checks', 'Final checks'],
 ] as const;
 
-const LINK = 'rounded text-link hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary';
+const LINK = 'rounded text-link hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
 
 /** Position from 0 to 1 of a movement that runs between two steps. */
 const between = (position: number, from: number, to: number) => Math.min(1, Math.max(0, (position - from) / (to - from)));

@@ -153,7 +153,7 @@ export function TagHistoryTable({
                                 aria-expanded={open}
                                 aria-controls={`merge-${entry.id}`}
                                 onClick={() => setExpanded(open ? null : entry.id)}
-                                className="inline-flex items-center gap-1 rounded text-link outline-none hover:text-link-hover focus-visible:ring-1 focus-visible:ring-primary"
+                                className="inline-flex items-center gap-1 rounded text-link outline-hidden hover:text-link-hover focus-visible:ring-1 focus-visible:ring-primary"
                               >
                                 {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
                                 {AUDIT_ACTION_LABELS[entry.action]}

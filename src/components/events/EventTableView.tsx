@@ -209,7 +209,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
 
   const rowHeightClass = isTablet ? 'h-16' : density === 'comfortable' ? 'h-20' : 'h-11';
   const rowButton = cn(
-    'inline-flex shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+    'inline-flex shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
     isTablet ? 'size-11' : 'size-7',
   );
   const rowIcon = isTablet ? 'size-5' : 'size-4';
@@ -793,7 +793,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                         <DropdownMenuTrigger render={
                           <button
                             type="button"
-                            className="size-11 -mr-2 -my-2 rounded flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none"
+                            className="size-11 -mr-2 -my-2 rounded flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-hidden"
                             aria-label="More actions"
                           >
                             <MoreHorizontal className="size-4" />
@@ -939,7 +939,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
               <span>Rows per page</span>
               <div className="relative h-7 bg-muted/60 border border-border rounded-md flex items-center hover:bg-muted transition-colors">
                 <select
-                  className="h-full pl-2 pr-6 bg-transparent font-medium text-foreground cursor-pointer outline-none appearance-none text-xs"
+                  className="h-full pl-2 pr-6 bg-transparent font-medium text-foreground cursor-pointer outline-hidden appearance-none text-xs"
                   value={rowsPerPage}
                   onChange={(e) => {
                     setRowsPerPage(Number(e.target.value));

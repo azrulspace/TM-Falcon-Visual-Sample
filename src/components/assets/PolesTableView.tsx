@@ -808,7 +808,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
                   setRowsPerPage(Number(e.target.value));
                   setCurrentPage(1);
                 }}
-                className="h-full pl-2.5 pr-7 bg-transparent text-xs font-medium text-foreground cursor-pointer outline-none appearance-none"
+                className="h-full pl-2.5 pr-7 bg-transparent text-xs font-medium text-foreground cursor-pointer outline-hidden appearance-none"
               >
                 <option value={10}>10</option>
                 <option value={25}>25</option>

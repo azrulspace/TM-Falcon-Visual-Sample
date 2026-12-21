@@ -464,7 +464,7 @@ export const RiskTableView: React.FC<RiskTableViewProps> = ({
               <span>Rows per page</span>
               <div className="relative h-8 bg-card border border-border hover:bg-muted transition-colors rounded-lg flex items-center">
                 <select
-                  className="h-full pl-2.5 pr-7 bg-transparent text-xs font-semibold text-foreground cursor-pointer outline-none appearance-none"
+                  className="h-full pl-2.5 pr-7 bg-transparent text-xs font-semibold text-foreground cursor-pointer outline-hidden appearance-none"
                   value={itemsPerPage}
                   onChange={(e) => {
                     onItemsPerPageChange(Number(e.target.value));

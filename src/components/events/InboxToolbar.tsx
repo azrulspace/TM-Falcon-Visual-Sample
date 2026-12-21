@@ -217,7 +217,7 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
               onChange={(e) => setLocalSearch(e.target.value)}
               placeholder="Search by ID, type or device"
               className={cn(
-                'w-full pl-8 pr-8 text-xs bg-card border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-xs',
+                'w-full pl-8 pr-8 text-xs bg-card border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary shadow-xs',
                 searchHeight,
                 isTablet && 'text-sm',
               )}
@@ -251,7 +251,7 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
                 aria-pressed={viewMode === mode}
                 onClick={() => setViewMode(mode)}
                 className={cn(
-                  'flex items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                  'flex items-center justify-center rounded-md transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
                   isTablet ? 'size-11' : 'size-7',
                   viewMode === mode ? 'bg-segment-active text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
                 )}

@@ -42,7 +42,7 @@ export function SectionNav({ place, years, tickets }: { place: string; years: st
               type="button"
               aria-current={current === section.id ? 'location' : undefined}
               onClick={() => go(section.id)}
-              className={cn('whitespace-nowrap rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs', current === section.id ? 'bg-segment-active text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}
+              className={cn('whitespace-nowrap rounded-lg font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs', current === section.id ? 'bg-segment-active text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}
             >
               {section.label}
             </button>

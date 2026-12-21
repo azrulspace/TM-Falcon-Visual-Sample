@@ -103,7 +103,7 @@ export function ImportWizard({ files, onRemove, onClose }: { files: ChosenZip[];
   return (
     <section aria-label="Import wizard" className="max-w-3xl space-y-4 rounded-xl border border-border bg-card p-4 text-xs shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 ref={heading} tabIndex={-1} className="text-sm font-semibold text-foreground outline-none">
+        <h2 ref={heading} tabIndex={-1} className="text-sm font-semibold text-foreground outline-hidden">
           Step {step + 1} of {STEPS.length}: {STEPS[step]}
         </h2>
         <ol aria-label="Import steps" className="flex items-center gap-3 text-muted-foreground">
@@ -159,7 +159,7 @@ export function ImportWizard({ files, onRemove, onClose }: { files: ChosenZip[];
               </div>
               {review.rejected > 0 && (
                 <Collapsible className="border-t border-border">
-                  <CollapsibleTrigger className="group flex w-full items-center gap-1.5 px-3 py-2 text-left text-link outline-none hover:underline focus-visible:ring-1 focus-visible:ring-primary">
+                  <CollapsibleTrigger className="group flex w-full items-center gap-1.5 px-3 py-2 text-left text-link outline-hidden hover:underline focus-visible:ring-1 focus-visible:ring-primary">
                     <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
                     Show rejected rows ({review.rejected})
                   </CollapsibleTrigger>

@@ -94,7 +94,7 @@ export function DevicePopupContent({ entity, onClose }: DevicePopupContentProps)
               onClose();
               navigate(`/events?device=${encodeURIComponent(id)}`);
             }}
-            className="cursor-pointer font-semibold text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+            className="cursor-pointer font-semibold text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
           >
             View all
           </button>
@@ -105,7 +105,7 @@ export function DevicePopupContent({ entity, onClose }: DevicePopupContentProps)
           <ul className="space-y-1">
             {captured.slice(0, SHOWN_EVENTS).map((event) => (
               <li key={event.id}>
-                <button type="button" onClick={() => selectEntity('event', event.id, { fly: true })} className="flex w-full cursor-pointer items-center gap-3 rounded py-0.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+                <button type="button" onClick={() => selectEntity('event', event.id, { fly: true })} className="flex w-full cursor-pointer items-center gap-3 rounded py-0.5 text-left hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
                   <span className="shrink-0 font-mono font-semibold text-foreground">{event.id}</span>
                   <span className="truncate text-muted-foreground">{event.title}</span>
                 </button>

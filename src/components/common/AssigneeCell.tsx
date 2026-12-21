@@ -70,7 +70,7 @@ export const AssigneeCell: React.FC<AssigneeCellProps> = ({
           <button
             type="button"
             onClick={onAssignClick}
-            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors py-0.5 px-1.5 -ml-1.5 rounded hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors py-0.5 px-1.5 -ml-1.5 rounded hover:bg-primary/10 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
             title="Click to assign case"
           >
             <UserPlus className="size-3.5 shrink-0 text-muted-foreground group-hover/assignee:text-primary transition-colors" />

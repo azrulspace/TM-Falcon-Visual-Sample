@@ -76,7 +76,7 @@ export function DateRangeCalendar({ value, onChange, months = 2, touch = false }
                           aria-label={rangeLabel({ from: day, to: day })}
                           onClick={() => choose(day)}
                           className={cn(
-                            'flex items-center justify-center rounded-md font-mono tabular-nums text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:pointer-events-none disabled:text-muted-foreground disabled:opacity-40',
+                            'flex items-center justify-center rounded-md font-mono tabular-nums text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary disabled:pointer-events-none disabled:text-muted-foreground disabled:opacity-40',
                             touch ? 'size-11' : 'size-8',
                             day === today && 'font-bold',
                             edge && 'bg-primary text-primary-foreground hover:bg-primary',

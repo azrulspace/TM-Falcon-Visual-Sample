@@ -18,7 +18,7 @@ import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 
 const NO_CATEGORIES: string[] = [];
-const link = 'rounded text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary';
+const link = 'rounded text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
 
 /** The Passive Protection tab (file A2, section 1): protection installed on distribution spans. */
 export default function ProtectionRegister() {

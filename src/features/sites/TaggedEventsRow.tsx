@@ -18,7 +18,7 @@ export function TaggedEventsRow({ site }: { site: Site }) {
     <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-xs shadow-xs">
       <Tags className="size-4 shrink-0 text-primary" />
       <span className="text-muted-foreground">Tagged events:</span>
-      <Link to={`/events?${query.toString()}`} className="rounded font-mono text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+      <Link to={`/events?${query.toString()}`} className="rounded font-mono text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
         {formatCount(usage.taggedEvents)} of {formatCount(usage.events)}
       </Link>
     </div>

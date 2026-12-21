@@ -21,14 +21,14 @@ export function SearchField({ label, value, onChange, placeholder, className }: 
           event.stopPropagation();
           onChange('');
         }}
-        className={cn('w-full rounded-lg border border-input bg-card pl-8 text-foreground shadow-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary', isTablet ? 'h-11 pr-11 text-sm' : 'h-8 pr-8 text-xs')}
+        className={cn('w-full rounded-lg border border-input bg-card pl-8 text-foreground shadow-xs placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary', isTablet ? 'h-11 pr-11 text-sm' : 'h-8 pr-8 text-xs')}
       />
       {value && (
         <button
           type="button"
           aria-label="Clear the search"
           onClick={() => onChange('')}
-          className={cn('absolute inset-y-0 right-0 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', isTablet ? 'w-11' : 'w-8')}
+          className={cn('absolute inset-y-0 right-0 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', isTablet ? 'w-11' : 'w-8')}
         >
           <X className="size-3.5" />
         </button>

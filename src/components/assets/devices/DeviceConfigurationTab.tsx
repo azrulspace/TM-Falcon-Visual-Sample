@@ -320,7 +320,7 @@ export const DeviceConfigurationTab: React.FC<DeviceConfigurationTabProps> = ({
                         value={String(val ?? '')}
                         onChange={(e) => updateField(field.key, e.target.value)}
                         className={cn(
-                          'w-full h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50',
+                          'w-full h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/50',
                           (!active || !permissions.canConfigureDevice) &&
                             'opacity-55 cursor-not-allowed bg-muted/40'
                         )}
@@ -343,7 +343,7 @@ export const DeviceConfigurationTab: React.FC<DeviceConfigurationTabProps> = ({
                         onChange={(e) => updateField(field.key, e.target.value)}
                         placeholder={field.placeholder}
                         className={cn(
-                          'w-full rounded-lg border border-input bg-background p-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50',
+                          'w-full rounded-lg border border-input bg-background p-2.5 text-xs text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/50',
                           (!active || !permissions.canConfigureDevice) &&
                             'opacity-55 cursor-not-allowed bg-muted/40'
                         )}
@@ -377,7 +377,7 @@ export const DeviceConfigurationTab: React.FC<DeviceConfigurationTabProps> = ({
                             value={val === undefined || val === null ? '' : String(val)}
                             onChange={(e) => updateField(field.key, e.target.value === '' ? '' : Number(e.target.value))}
                             className={cn(
-                              'flex-1 h-9 bg-transparent px-2.5 text-xs font-mono text-foreground focus:outline-none',
+                              'flex-1 h-9 bg-transparent px-2.5 text-xs font-mono text-foreground focus:outline-hidden',
                               (!active || !permissions.canConfigureDevice) &&
                                 'opacity-55 cursor-not-allowed'
                             )}

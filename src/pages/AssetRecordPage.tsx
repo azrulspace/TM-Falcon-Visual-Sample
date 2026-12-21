@@ -22,7 +22,7 @@ function AssetDetails({ asset }: { asset: Asset }) {
           {
             label: 'Parent',
             value: parent ? (
-              <Link to={assetPath(parent.id)} className="rounded font-mono text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+              <Link to={assetPath(parent.id)} className="rounded font-mono text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
                 {parent.code}
                 {parent.deleted ? ' (deleted)' : ''}
               </Link>

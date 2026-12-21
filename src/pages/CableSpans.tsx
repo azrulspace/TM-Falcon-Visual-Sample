@@ -249,7 +249,7 @@ export default function CableSpans() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search identifier, route, or pole..."
-                className="w-full h-8 pl-8 pr-3 text-xs rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className="w-full h-8 pl-8 pr-3 text-xs rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
               />
             </div>
 
@@ -418,7 +418,7 @@ export default function CableSpans() {
                     setRowsPerPage(Number(e.target.value));
                     setCurrentPage(1);
                   }}
-                  className="h-full pl-2.5 pr-7 bg-transparent text-xs font-medium text-foreground cursor-pointer outline-none appearance-none"
+                  className="h-full pl-2.5 pr-7 bg-transparent text-xs font-medium text-foreground cursor-pointer outline-hidden appearance-none"
                 >
                   <option value={10}>10</option>
                   <option value={15}>15</option>

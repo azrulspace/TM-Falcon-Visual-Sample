@@ -18,7 +18,7 @@ Gemini or any other). They win over every other section, file and habit, and ove
 | --- | --- |
 | Token values | `docs/design-system/tokens.json` |
 | Figma | File `TM-Falcon-UI-UX`, page `UI Style Guide`. Ids in `docs/design-system/figma-map.json` |
-| CSS | `src/styles/primitives.css`, `src/index.css`, `tailwind.config.ts` |
+| CSS | `src/styles/primitives.css`, `src/index.css` (both themes, and the `@theme` block that maps tokens to Tailwind classes) |
 | Package for the developer team | `docs/design-system/handoff/` (generated, never edit by hand) |
 
 Nothing else is a source. Do not take values from the Figma page `Old`, a screenshot, or your own preference.
@@ -38,8 +38,9 @@ Nothing else is a source. Do not take values from the Figma page `Old`, a screen
 
 1. Never add a hex, `rgb()`, `hsl()` or `oklch()` colour, a Tailwind palette class (`text-red-500`), a
    primitive (`bg-neutral-carbon`, `var(--falcon-500)`) or a `dark:` class to a component.
-2. Never put an opacity on a token class (`bg-primary/10`, `bg-muted/40`). It produces no CSS here. Use
-   a `-tint` token or a solid token.
+2. Never put an opacity on a token class (`bg-primary/10`, `bg-muted/40`) in new code. Tailwind v4 draws
+   it, but the colour is not a Figma variable. Use a `-tint` token or a solid token. Older files keep the
+   ones they have (counted by the style guard).
 3. Never change a token value, rename a token or add one without the owner's written approval in the
    task. **The dark palette is final.**
 4. Never add a font, icon set, UI library, CSS-in-JS, gradient, glass effect or new shadow.
@@ -57,7 +58,7 @@ problems. After a clean up, run `node scripts/style_guard.mjs --lower` to save t
 
 ### Changing a token (only with the owner's approval)
 
-1. Change `tokens.json`, then `primitives.css`, both themes in `src/index.css`, and `tailwind.config.ts`.
+1. Change `tokens.json`, then `primitives.css`, both themes in `src/index.css`, and its `@theme` block.
 2. Change the same variable in Figma, and `figma-map.json` when it is new.
 3. Run `npm run design:handoff` and send the new package to the developer team.
 4. Set `tokensSha256` in `style-baseline.json` to the new hash: `shasum -a 256 docs/design-system/tokens.json`.
@@ -65,8 +66,8 @@ problems. After a clean up, run `node scripts/style_guard.mjs --lower` to save t
 
 ### Known gaps in this prototype
 
-`tailwind.config.ts` maps `text-primary` to the normal text colour and `border-primary` to the normal
-border colour, not to the action blue as the style guide and the developer package do. `bg-primary`,
+The `@theme` block in `src/index.css` maps `text-primary` to the normal text colour and `border-primary`
+to the normal border colour (`--text-color-primary`, `--border-color-primary`), not to the action blue as the style guide and the developer package do. `bg-primary`,
 `fill-primary` and `ring-primary` are correct. Do not fix this inside another task, because it changes
 hundreds of places.
 
@@ -84,7 +85,7 @@ backend. Backend gaps are shown truthfully in the UI ("Not available yet", "Prev
 | Framework | React 19, TypeScript ~6 (strict unused checks, `verbatimModuleSyntax`, `erasableSyntaxOnly`) |
 | Build | Vite 8, alias `@/` → `src/` |
 | Routing | `react-router-dom` v7 (`BrowserRouter` in `main.tsx`, routes in `App.tsx`) |
-| Styling | Tailwind CSS **v3** + CSS variables (shadcn-style tokens), `tw-animate-css`, `shadcn/tailwind.css` |
+| Styling | Tailwind CSS **v4** (`@tailwindcss/vite`, configured in CSS, no `tailwind.config`) + CSS variables (shadcn-style tokens), `tw-animate-css`, `shadcn/tailwind.css` |
 | Primitives | `@base-ui/react` (Button, Badge, Dialog, Sheet, Popover, Tooltip, Tabs, Menu, Combobox) and `@radix-ui/*` (Checkbox, Select, Switch, Collapsible) |
 | Variants | `class-variance-authority` (`cva`) + `cn()` |
 | Icons | `lucide-react` only |
@@ -115,7 +116,7 @@ Before you call a change done, run `npx tsc -p tsconfig.app.json --noEmit`, `npm
 
 ```
 src/
-  main.tsx              Entry. Imports CSS in this order: primitives → tokens → app_tokens → palette → utilities → components → index.css
+  main.tsx              Entry. Imports index.css, which loads the files in styles/ into the low `legacy` layer, then Tailwind
   App.tsx               Provider stack + all <Route>s (protected routes wrap <AppShell>)
   components/
     ui/                 Low-level primitives (shadcn-style, base-ui/radix). Shared by everything.
@@ -353,11 +354,11 @@ KPI "active" cells use `bg-status-X-tint ring-1 ring-inset ring-status-X-border`
 ### 5.5 Style contract (forbidden in new code; enforced everywhere by `test/style_guard.test.ts`, and more strictly by `test/tags_style.test.ts` (recursive over `features/tags`) and `scripts/check-live-view-tokens.js`)
 
 - ❌ Hex colors (`#1d4ed8`) and arbitrary color classes (`bg-[#…]`, `text-[#…]`, `border-[…]`).
-  Use tokens. If a token is missing, add it to `src/index.css` (`:root` **and** `.dark`) and
-  `tailwind.config.ts`.
+  Use tokens. If a token is missing, add it to `src/index.css` (`:root` **and** `.dark`) and its
+  `@theme` block (§0).
 - ❌ `backdrop-blur*` (glass effects).
 - ❌ `shadow-sm|md|lg|xl|2xl` in feature components (see §5.4).
-- ❌ Opacity on any token class: `bg-card/50`, `bg-primary/10`, `border-border/60`. It produces no CSS.
+- ❌ Opacity on any token class: `bg-card/50`, `bg-primary/10`, `border-border/60`. It renders, but the colour is not in Figma. Use a `-tint` token.
 - ❌ Font sizes outside the scale (`text-base`, `text-lg`, `text-xl`, `text-[13px]`…).
 - ❌ The `ExternalLink` icon on in-app navigation. Use `ChevronRight` or a plain link.
 - ❌ Invented wording that the spec doesn't use (for example "Standby", "Camera fleet"). Reuse the
@@ -914,5 +915,9 @@ filters show as removable chips with "Clear all". On tablet portrait, filters mo
   `getServerNow()`.
 - When you add a design token, define it for **both** light (`:root, .theme_light`) and dark
   (`.dark, .theme_dark, [data-theme="dark"]`) in `src/index.css`, then expose it in
-  `tailwind.config.ts`.
+  its `@theme` block.
 - **When you add a reusable component, update §7 of this file.**
+- Tailwind v4 in this repo: the files in `src/styles/` load into the `legacy` cascade layer, below
+  Tailwind. Never import a style file outside a layer: unlayered CSS beats every utility. Breakpoints are
+  all in px (mixed units sort wrongly) and the `text-*` line heights are fixed rem values, as in v3. Keep
+  both when you touch the `@theme` block.

@@ -15,7 +15,7 @@ import { CATEGORY_ICONS, categoryIcon, readCategoryColour } from './palette';
 import { toAssetSaveError, validateCategory } from './rules';
 import type { Category } from './types';
 
-const trigger = 'flex h-9 items-center justify-between gap-2 rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary/40';
+const trigger = 'flex h-9 items-center justify-between gap-2 rounded-md border border-border bg-background px-3 text-xs text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40';
 
 /** One category: its name, colour and icon. The code and the kind cannot change. */
 export function CategoryCard({ category, editable }: { category: Category; editable: boolean }) {

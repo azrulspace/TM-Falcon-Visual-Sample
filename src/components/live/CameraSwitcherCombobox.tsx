@@ -123,7 +123,7 @@ export const CameraSwitcherCombobox: React.FC<CameraSwitcherComboboxProps> = ({
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Search identifier, model, or pole..."
-                className="w-full pl-9 pr-3 h-9 text-xs rounded-lg bg-background border border-input text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                className="w-full pl-9 pr-3 h-9 text-xs rounded-lg bg-background border border-input text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
                 autoFocus
               />
             </div>

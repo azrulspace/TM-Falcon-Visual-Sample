@@ -62,7 +62,7 @@ export function ScheduleCalendar({ scheduled, today }: { scheduled: Installation
                                   to={requestPath(item.id)}
                                   title={`${item.id}${item.assignedTeam ? `, ${item.assignedTeam}` : ''}${late ? ', late' : ''}`}
                                   className={cn(
-                                    'block truncate rounded-md border px-1.5 py-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                                    'block truncate rounded-md border px-1.5 py-0.5 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
                                     late ? 'border-status-offline-border bg-status-offline-tint text-status-offline' : 'border-status-info-border bg-status-info-tint text-status-info',
                                   )}
                                 >

@@ -17,7 +17,7 @@ type Filter = 'open' | 'mine' | 'all';
 /** A request row: id, stage, source and the event it came from. */
 export function RequestRow({ request }: { request: InstallationRequest }) {
   return (
-    <Link to={FIELD_PATHS.request(request.id)} className="flex min-h-16 items-center gap-3 px-3 py-2.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary">
+    <Link to={FIELD_PATHS.request(request.id)} className="flex min-h-16 items-center gap-3 px-3 py-2.5 hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary">
       <span className="min-w-0 flex-1 space-y-1">
         <span className="flex items-center gap-2">
           <span className="font-mono text-sm font-semibold text-foreground">{request.id}</span>
@@ -51,7 +51,7 @@ export default function FieldRequests() {
 
   return (
     <div className="space-y-3 animate-in fade-in duration-200">
-      <Link to={FIELD_PATHS.newRequest} className="flex h-11 w-full items-center md:w-auto md:px-5 justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-primary-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Link to={FIELD_PATHS.newRequest} className="flex h-11 w-full items-center md:w-auto md:px-5 justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-primary-foreground shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
         <Plus className="size-4" strokeWidth={2} />
         Request roller
       </Link>

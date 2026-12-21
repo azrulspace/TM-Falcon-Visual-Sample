@@ -343,7 +343,7 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
                 type="button"
                 onClick={() => handleTabChange(tab.key)}
                 className={cn(
-                  'flex items-center rounded-md font-medium transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                  'flex items-center rounded-md font-medium transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
                   isTablet ? 'h-[44px] px-3.5 text-sm gap-2' : 'h-8 px-3 text-xs gap-1.5',
                   isActive
                     ? 'bg-segment-active text-foreground font-semibold shadow-xs'
@@ -532,7 +532,7 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
               onChange={(e) => setLocalSearch(e.target.value)}
               placeholder="Search by ID, event, asset, device, owner..."
               className={cn(
-                "w-full pr-7 bg-card border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-xs transition-colors",
+                "w-full pr-7 bg-card border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary shadow-xs transition-colors",
                 isTablet ? "h-[44px] pl-9 text-sm" : "h-8 pl-8 text-xs"
               )}
             />

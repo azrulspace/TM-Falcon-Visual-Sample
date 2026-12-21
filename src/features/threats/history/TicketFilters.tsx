@@ -44,7 +44,7 @@ function ExchangePicker({ id, filter, onPick }: { id: string; filter: TicketFilt
             <button
               id={id}
               type="button"
-              className={cn('flex w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', height, picked ? 'pr-9 text-foreground' : 'text-muted-foreground')}
+              className={cn('flex w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', height, picked ? 'pr-9 text-foreground' : 'text-muted-foreground')}
             />
           }
         >
@@ -80,7 +80,7 @@ function ExchangePicker({ id, filter, onPick }: { id: string; filter: TicketFilt
           type="button"
           aria-label="Clear the exchange"
           onClick={() => onPick(null)}
-          className={cn('absolute inset-y-0 right-0 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', isTablet ? 'w-11' : 'w-8')}
+          className={cn('absolute inset-y-0 right-0 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', isTablet ? 'w-11' : 'w-8')}
         >
           <X className="size-3.5" />
         </button>

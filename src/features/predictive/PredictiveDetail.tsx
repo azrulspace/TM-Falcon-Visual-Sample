@@ -71,7 +71,7 @@ export function PredictiveDetail({ data, state, onChange }: { data: PredictionDa
   const when = inPeriod(horizon, from);
   const insideCount = tests.filter((item) => item.inside).length;
   const areaLink = (id: string) => (
-    <button type="button" onClick={() => select('areas', id)} className="rounded font-mono font-semibold text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+    <button type="button" onClick={() => select('areas', id)} className="rounded font-mono font-semibold text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
       {id}
     </button>
   );
@@ -174,7 +174,7 @@ export function PredictiveDetail({ data, state, onChange }: { data: PredictionDa
                     type="button"
                     aria-pressed={active}
                     onClick={() => select(level, place.id)}
-                    className={cn('relative w-full px-4 py-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', active && 'bg-muted')}
+                    className={cn('relative w-full px-4 py-3 transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', active && 'bg-muted')}
                   >
                     {active && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-primary" />}
                     <PlaceItem place={place} rank={index + 1} top={places[0].chance} />
@@ -218,7 +218,7 @@ export function PredictiveDetail({ data, state, onChange }: { data: PredictionDa
                       event.stopPropagation();
                       select('streets', place.id);
                     }}
-                    className="rounded font-semibold text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                    className="rounded font-semibold text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
                   >
                     {place.id}
                   </button>

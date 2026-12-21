@@ -51,7 +51,7 @@ export default function Predictive() {
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <span>Threats</span>
           <ChevronRight className="size-3" />
-          <Link to={threatPath(threat.id, 'analysis', 'predictive')} className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+          <Link to={threatPath(threat.id, 'analysis', 'predictive')} className="rounded transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
             {threat.name}
           </Link>
           <ChevronRight className="size-3" />

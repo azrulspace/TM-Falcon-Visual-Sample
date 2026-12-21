@@ -20,7 +20,7 @@ const COLUMNS: RecordColumn<ImportJob>[] = [
     key: 'date',
     label: 'Date',
     render: (job) => (
-      <Link to={importPath(job.id)} onClick={(event) => event.stopPropagation()} className="rounded text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+      <Link to={importPath(job.id)} onClick={(event) => event.stopPropagation()} className="rounded text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
         {formatEventDate(job.at)}
       </Link>
     ),
