@@ -53,7 +53,7 @@ export function FieldActivityPanel({ onClose }: { onClose: () => void }) {
               const Icon = ICON[task.type];
               return (
                 <li key={task.id}>
-                  <Link to={taskTarget(task)} className="flex items-center gap-2 px-2.5 py-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary">
+                  <Link to={taskTarget(task)} className="flex items-center gap-2 px-2.5 py-2 hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary">
                     <Icon className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.5} />
                     <span className="min-w-0 flex-1 truncate text-foreground">{task.title}</span>
                     <span className="shrink-0 font-mono tabular-nums text-muted-foreground">{task.dueDate}</span>
@@ -79,7 +79,7 @@ export function FieldActivityPanel({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium text-link hover:text-link-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium text-link hover:text-link-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
               >
                 <Settings2 className="size-3.5" strokeWidth={1.5} />
                 {`Sources (${sourceCount})`}

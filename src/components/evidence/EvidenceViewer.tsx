@@ -268,7 +268,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
     return (
       <div className={`space-y-2 select-none ${className}`} data-testid="evidence-viewer-compact">
         {/* 16:9 Frame with fixed stable height */}
-        <div className="media_surface relative aspect-video w-full rounded-lg bg-black overflow-hidden border border-border shadow-sm flex items-center justify-center">
+        <div className="media_surface relative aspect-video w-full rounded-lg bg-black overflow-hidden border border-border shadow-xs flex items-center justify-center">
           {/* SNAPSHOT VIEW */}
           {activeTab === 'snapshot' && (
             <div className="relative w-full h-full flex items-center justify-center group">
@@ -336,7 +336,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
                       size="sm"
                       onClick={requestClip}
                       disabled={!deviceIsOnline || !hasPermission}
-                      className="h-7 px-3 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm cursor-pointer"
+                      className="h-7 px-3 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs cursor-pointer"
                     >
                       Request clip
                     </Button>
@@ -514,7 +514,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
                 role="tab"
                 aria-selected={activeTab === tab}
                 onClick={() => setActiveTab(tab)}
-                className={cn('w-24 cursor-pointer space-y-1 rounded-lg p-1 text-left text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', activeTab === tab ? 'ring-2 ring-inset ring-primary' : 'hover:bg-muted')}
+                className={cn('w-24 cursor-pointer space-y-1 rounded-lg p-1 text-left text-xs font-medium text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', activeTab === tab ? 'ring-2 ring-inset ring-primary' : 'hover:bg-muted')}
               >
                 <span className="flex aspect-video items-center justify-center overflow-hidden rounded-md bg-background">
                   {tab === 'clip' ? <Play className="size-4 text-foreground" /> : snapshotUrl ? <img src={snapshotUrl} alt="" className="size-full object-cover" /> : <ImageOff className="size-4 text-muted-foreground" />}
@@ -626,7 +626,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
                 type="button"
                 onClick={() => setZoomLevel((z) => Math.max(1, z - 0.25))}
                 disabled={zoomLevel <= 1}
-                className="size-8 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="size-8 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                 title="Zoom out (Ctrl + -)"
                 aria-label="Zoom out"
               >
@@ -641,7 +641,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
                 type="button"
                 onClick={() => setZoomLevel((z) => Math.min(3, z + 0.25))}
                 disabled={zoomLevel >= 3}
-                className="size-8 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="size-8 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                 title="Zoom in (Ctrl + +)"
                 aria-label="Zoom in"
               >
@@ -653,7 +653,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
                   setZoomLevel(1);
                   setPan({ x: 0, y: 0 });
                 }}
-                className={`h-8 px-2.5 rounded-lg text-xs transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                className={`h-8 px-2.5 rounded-lg text-xs transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary ${
                   zoomLevel === 1
                     ? 'bg-muted font-semibold text-foreground border border-border shadow-2xs'
                     : 'hover:bg-muted font-medium text-muted-foreground hover:text-foreground'
@@ -666,7 +666,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
               <button
                 type="button"
                 onClick={handleDownloadSnapshot}
-                className="size-8 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="size-8 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                 title="Download snapshot image"
                 aria-label="Download snapshot"
               >
@@ -680,7 +680,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
               <button
                 type="button"
                 onClick={handleDownloadClip}
-                className="size-8 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="size-8 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                 title="Download video clip"
                 aria-label="Download video clip"
               >
@@ -689,7 +689,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
               <button
                 type="button"
                 onClick={handleFullscreen}
-                className="size-8 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="size-8 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                 title="Fullscreen (F)"
                 aria-label="Fullscreen"
               >
@@ -702,7 +702,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
             <button
               type="button"
               onClick={() => onOpenLightbox(activeFrameIndex)}
-              className="size-8 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="size-8 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center justify-center focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
               title="Open full size in lightbox (Space)"
               aria-label="Open lightbox"
             >
@@ -1015,7 +1015,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
           role="tab"
           aria-selected={activeTab === 'snapshot'}
           onClick={() => setActiveTab('snapshot')}
-          className={`w-[168px] h-16 flex items-center gap-2.5 p-2 rounded-lg border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+          className={`w-[168px] h-16 flex items-center gap-2.5 p-2 rounded-lg border transition-all cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
             activeTab === 'snapshot'
               ? 'border-primary bg-primary/10 ring-2 ring-primary shadow-xs'
               : 'border-border bg-card hover:bg-muted/60'
@@ -1040,7 +1040,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
                 role="tab"
                 aria-selected={activeTab === 'clip'}
                 onClick={() => setActiveTab('clip')}
-                className={`w-[168px] h-16 flex items-center gap-2.5 p-2 rounded-lg border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                className={`w-[168px] h-16 flex items-center gap-2.5 p-2 rounded-lg border transition-all cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
                   activeTab === 'clip'
                     ? 'border-primary bg-primary/10 ring-2 ring-primary shadow-xs'
                     : 'border-border bg-card hover:bg-muted/60'

@@ -129,7 +129,7 @@ export const AssetsAndDevicesPanel: React.FC<{ onClose: () => void }> = ({ onClo
             onChange={(event) => setSearch(event.target.value)}
             aria-label="Search features"
             placeholder="Search features"
-            className={cn('w-full rounded-lg border border-input bg-background pl-8 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary', isTablet ? 'h-11' : 'h-9')}
+            className={cn('w-full rounded-lg border border-input bg-background pl-8 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary', isTablet ? 'h-11' : 'h-9')}
           />
           {search && (
             <button
@@ -139,7 +139,7 @@ export const AssetsAndDevicesPanel: React.FC<{ onClose: () => void }> = ({ onClo
                 setSearch('');
                 inputRef.current?.focus();
               }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+              className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
             >
               <X className="size-3.5" />
             </button>
@@ -158,7 +158,7 @@ export const AssetsAndDevicesPanel: React.FC<{ onClose: () => void }> = ({ onClo
             {virtualizer.getVirtualItems().map((virtualRow) => {
               const row = rows[virtualRow.index];
               const position = { height: virtualRow.size, transform: `translateY(${virtualRow.start}px)` };
-              const base = 'absolute left-0 top-0 flex w-full cursor-pointer items-center gap-3 border-b border-border px-3.5 text-left text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary';
+              const base = 'absolute left-0 top-0 flex w-full cursor-pointer items-center gap-3 border-b border-border px-3.5 text-left text-xs hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary';
               if (row.kind === 'group') {
                 const Chevron = row.open ? ChevronDown : ChevronRight;
                 return (

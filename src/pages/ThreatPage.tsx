@@ -164,7 +164,7 @@ export default function ThreatPage() {
                   title={item.description}
                   onClick={() => navigate(threatPath(id, current.id, item.id))}
                   className={cn(
-                    'flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                    'flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
                     isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs',
                     active ? 'bg-segment-active font-semibold text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
                   )}

@@ -19,7 +19,7 @@ export function ThreatChip({ threatId, link = true, className }: { threatId: Thr
   const classes = cn('inline-flex h-6 max-w-full items-center gap-1.5 rounded-md border border-border bg-muted px-2 text-xs font-medium text-foreground', className);
   if (!link) return <span className={classes}>{body}</span>;
   return (
-    <Link to={`/threats/${threatId}`} className={cn(classes, 'hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary')}>
+    <Link to={`/threats/${threatId}`} className={cn(classes, 'hover:border-primary hover:text-primary focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary')}>
       {body}
     </Link>
   );

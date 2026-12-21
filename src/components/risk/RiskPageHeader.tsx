@@ -71,7 +71,7 @@ export const RiskPageHeader: React.FC<RiskPageHeaderProps> = ({
                       <button
                         type="button"
                         onClick={() => setInfoOpen(true)}
-                        className="p-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="p-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                         aria-label="How ranking works"
                       >
                         <Info className="size-4.5" />

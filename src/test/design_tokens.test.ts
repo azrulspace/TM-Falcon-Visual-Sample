@@ -18,7 +18,7 @@ const tokens = JSON.parse(read('docs/design-system/tokens.json')) as {
 };
 const primitivesCss = read('src/styles/primitives.css');
 const indexCss = read('src/index.css');
-const tailwind = read('tailwind.config.ts');
+const tailwind = indexCss.slice(indexCss.indexOf('@theme {'), indexCss.indexOf('/* Tailwind v4 dropped'));
 
 const cssName = (primitive: string) => `--${primitive.replaceAll('/', '-')}`;
 const darkStart = indexCss.indexOf('  .dark,\n  .theme_dark,');
@@ -52,7 +52,8 @@ test('every colour token has a Tailwind class', () => {
 
 test('the type scale matches the Figma text styles', () => {
   for (const { size, lineHeight } of tokens.type) {
-    assert.match(tailwind, new RegExp(`\\b${size}: ${String(lineHeight).replace('.', '\\.')}\\b`), String(size));
+    const rule = `@utility type-${size} { font-size: ${size / 16}rem; line-height: ${lineHeight}; }`;
+    assert.ok(tailwind.includes(rule), rule);
   }
 });
 

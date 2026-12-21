@@ -53,7 +53,7 @@ export const NetworkSummaryRow: React.FC = () => {
   };
 
   const networkTrigger = (
-    <button type="button" className="flex min-h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-border bg-popover px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+    <button type="button" className="flex min-h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-border bg-popover px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
       <Network className="size-4 shrink-0" />
       Assets
       <span className="rounded-full bg-primary px-1.5 font-mono font-bold tabular-nums text-primary-foreground">{totalFeaturesCount}</span>
@@ -62,7 +62,7 @@ export const NetworkSummaryRow: React.FC = () => {
   const networkCells = (
     <div className="grid grid-cols-3 gap-2">
       {totals.map((item) => (
-        <button key={item.label} type="button" onClick={openAssets} className="flex min-h-14 cursor-pointer flex-col items-start justify-center gap-0.5 rounded-lg border border-border bg-card px-3 hover:border-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+        <button key={item.label} type="button" onClick={openAssets} className="flex min-h-14 cursor-pointer flex-col items-start justify-center gap-0.5 rounded-lg border border-border bg-card px-3 hover:border-primary focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
           <Stat value={item.value} label={item.label} />
         </button>
       ))}
@@ -85,7 +85,7 @@ export const NetworkSummaryRow: React.FC = () => {
                   type="button"
                   onClick={() => toggleSummaryFilter(item.key)}
                   aria-pressed={summaryFilter === item.key}
-                  className={cn('flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', summaryFilter === item.key && 'bg-muted ring-1 ring-inset ring-border-strong')}
+                  className={cn('flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', summaryFilter === item.key && 'bg-muted ring-1 ring-inset ring-border-strong')}
                 >
                   <span className={cn('size-2 shrink-0 rounded-full', item.dot)} />
                   <Stat value={item.value} label={item.label} />
@@ -119,7 +119,7 @@ export const NetworkSummaryRow: React.FC = () => {
       ) : (
         <div className="flex shrink-0 items-center gap-4">
           {totals.map((item) => (
-            <button key={item.label} type="button" onClick={openAssets} className="flex cursor-pointer items-baseline gap-1.5 rounded-md px-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+            <button key={item.label} type="button" onClick={openAssets} className="flex cursor-pointer items-baseline gap-1.5 rounded-md px-1 hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
               <Stat value={item.value} label={item.label} />
             </button>
           ))}

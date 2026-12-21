@@ -9,7 +9,7 @@ export interface ThreatStep {
   to: string;
 }
 
-const CARD = 'group flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-xs transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary';
+const CARD = 'group flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-xs transition-colors hover:border-border-strong focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
 
 /** The page before and after the open one, so a reader can walk the whole threat without the tabs. */
 export function ThreatPageSteps({ previous, next }: { previous: ThreatStep | null; next: ThreatStep | null }) {

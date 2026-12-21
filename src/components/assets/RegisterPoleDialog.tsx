@@ -312,7 +312,7 @@ export const RegisterPoleDialog: React.FC<RegisterPoleDialogProps> = ({
               placeholder="e.g. TGP_P012"
               aria-invalid={Boolean(identifierError)}
               className={cn(
-                'w-full h-9 rounded-md border bg-background px-3 text-sm font-mono text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40',
+                'w-full h-9 rounded-md border bg-background px-3 text-sm font-mono text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40',
                 identifierError ? 'border-destructive' : 'border-input'
               )}
             />
@@ -336,7 +336,7 @@ export const RegisterPoleDialog: React.FC<RegisterPoleDialogProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Optional display name (defaults to identifier)"
-              className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+              className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40"
             />
           </div>
 
@@ -355,7 +355,7 @@ export const RegisterPoleDialog: React.FC<RegisterPoleDialogProps> = ({
                 }}
                 aria-invalid={Boolean(siteError)}
                 className={cn(
-                  'w-full h-9 rounded-md border bg-background px-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40',
+                  'w-full h-9 rounded-md border bg-background px-2.5 text-sm text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40',
                   siteError ? 'border-destructive' : 'border-input'
                 )}
               >
@@ -376,7 +376,7 @@ export const RegisterPoleDialog: React.FC<RegisterPoleDialogProps> = ({
                 id="reg-pole-lifecycle"
                 value={lifecycle}
                 onChange={(e) => setLifecycle(e.target.value as Exclude<PoleLifecycle, 'Deleted'>)}
-                className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-sm text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40"
               >
                 {LIFECYCLE_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -429,7 +429,7 @@ export const RegisterPoleDialog: React.FC<RegisterPoleDialogProps> = ({
                   }
                   aria-invalid={Boolean(latError)}
                   className={cn(
-                    'w-full h-8 rounded-md border bg-background px-2.5 text-xs font-mono text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40',
+                    'w-full h-8 rounded-md border bg-background px-2.5 text-xs font-mono text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40',
                     latError ? 'border-destructive' : 'border-input'
                   )}
                 />
@@ -458,7 +458,7 @@ export const RegisterPoleDialog: React.FC<RegisterPoleDialogProps> = ({
                   }
                   aria-invalid={Boolean(lngError)}
                   className={cn(
-                    'w-full h-8 rounded-md border bg-background px-2.5 text-xs font-mono text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40',
+                    'w-full h-8 rounded-md border bg-background px-2.5 text-xs font-mono text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40',
                     lngError ? 'border-destructive' : 'border-input'
                   )}
                 />
@@ -503,7 +503,7 @@ export const RegisterPoleDialog: React.FC<RegisterPoleDialogProps> = ({
               value={protection}
               onChange={(e) => setProtection(e.target.value)}
               placeholder="e.g. Earth-fault relay (leave blank if none)"
-              className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+              className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40"
             />
           </div>
 
@@ -518,7 +518,7 @@ export const RegisterPoleDialog: React.FC<RegisterPoleDialogProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Optional site note or physical mounting observation"
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40 resize-none"
             />
           </div>
         </div>

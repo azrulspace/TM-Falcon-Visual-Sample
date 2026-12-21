@@ -157,7 +157,7 @@ export const PreviewLabSheet: React.FC = () => {
                 <select
                   value={selectedCam}
                   onChange={(e) => setSelectedCam(e.target.value)}
-                  className="h-8 flex-1 rounded-md border border-input bg-card px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                  className="h-8 flex-1 rounded-md border border-input bg-card px-2.5 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
                 >
                   {CAMERAS.map((cam) => (
                     <option key={cam} value={cam}>
@@ -194,7 +194,7 @@ export const PreviewLabSheet: React.FC = () => {
               <select
                 value={session.nextStartResult}
                 onChange={(e) => handleUpdate({ nextStartResult: e.target.value as any })}
-                className="h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                className="h-8 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
               >
                 <option value="success">Success (Connects cleanly to stream)</option>
                 <option value="edge_timeout">Edge service timeout (504 Gateway)</option>

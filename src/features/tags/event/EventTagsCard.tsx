@@ -134,7 +134,7 @@ export function EventTagsCard({ eventId, onOpenHistory }: { eventId: string; onO
           <button
             type="button"
             onClick={(event) => onOpenHistory(event.currentTarget)}
-            className={cn('ml-auto cursor-pointer rounded text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', isTablet ? 'min-h-11 px-2' : 'min-h-7 px-1')}
+            className={cn('ml-auto cursor-pointer rounded text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', isTablet ? 'min-h-11 px-2' : 'min-h-7 px-1')}
           >
             History ({changes})
           </button>

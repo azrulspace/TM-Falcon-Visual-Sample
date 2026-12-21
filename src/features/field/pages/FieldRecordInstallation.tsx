@@ -112,7 +112,7 @@ function RecordForm({ request }: { request: InstallationRequest }) {
                 inputMode="numeric"
                 value={rollers}
                 onChange={(event) => setRollers(event.target.value.replace(/\D/g, ''))}
-                className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-center font-mono text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-center font-mono text-sm tabular-nums text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
               />
               <Button type="button" variant="outline" size="icon" aria-label="Add a roller" onClick={() => step(1)} className="size-11 shrink-0">
                 <Plus className="size-4" />
@@ -126,7 +126,7 @@ function RecordForm({ request }: { request: InstallationRequest }) {
               value={length}
               onChange={(event) => setLength(event.target.value)}
               placeholder="28"
-              className="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              className="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
             />
           </FieldGroup>
         </div>

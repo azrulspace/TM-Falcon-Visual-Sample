@@ -233,7 +233,7 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
               onChange={(e) => setFindingsSummary(e.target.value)}
               disabled={isLocked}
               placeholder="Describe physical condition of cable, mounting brackets, poles, or equipment observed on site..."
-              className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y leading-relaxed"
+              className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y leading-relaxed"
             />
           </div>
 
@@ -249,7 +249,7 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
                 onChange={(e) => setEquipmentUsed(e.target.value)}
                 disabled={isLocked}
                 placeholder="e.g. Optical time-domain reflectometer, safety harness, torque wrench..."
-                className="w-full h-8 px-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"
+                className="w-full h-8 px-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60"
               />
             </div>
 
@@ -280,7 +280,7 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
               onChange={(e) => setActionTaken(e.target.value)}
               disabled={isLocked}
               placeholder="Describe maintenance actions performed, repairs made, or component replacements..."
-              className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y leading-relaxed"
+              className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y leading-relaxed"
             />
           </div>
 
@@ -295,7 +295,7 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
               onChange={(e) => setTechnicianNotes(e.target.value)}
               disabled={isLocked}
               placeholder="Weather conditions, line clearance observations, or notes for subsequent inspections..."
-              className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y leading-relaxed"
+              className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y leading-relaxed"
             />
           </div>
 
@@ -396,7 +396,7 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
           role="dialog"
           aria-modal="true"
           aria-labelledby="submit-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-150"
         >
           <div className="w-full max-w-md rounded-xl border border-border bg-card shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150 text-xs">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-muted/20">

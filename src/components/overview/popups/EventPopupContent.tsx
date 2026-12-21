@@ -101,7 +101,7 @@ export function EventPopupContent({ entity, onClose }: EventPopupContentProps) {
             <button
               type="button"
               onClick={() => selectEntity('device', deviceId, { fly: true })}
-              className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-muted px-2 font-mono text-link hover:text-link-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-muted px-2 font-mono text-link hover:text-link-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
             >
               {formatId(deviceId)}
               <span className={cn('size-2 rounded-full', online ? 'bg-status-online' : 'bg-status-offline')} title={online ? 'Online' : 'Offline'} />

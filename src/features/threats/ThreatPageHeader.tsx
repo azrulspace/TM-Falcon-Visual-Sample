@@ -20,7 +20,7 @@ export interface ThreatCrumb {
   to?: string;
 }
 
-const CRUMB_LINK = 'rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary';
+const CRUMB_LINK = 'rounded transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
 
 /**
  * Header of a threat page: the full trail (threat, section, page, each one a link back), title,

@@ -81,7 +81,7 @@ export function RegisterList<T extends Row>({
         sort: 'code',
         className: 'w-[200px] min-w-[200px] max-w-[200px]',
         render: (record) => (
-          <Link to={pathOf(record.id)} title={record.code} onClick={(event) => event.stopPropagation()} className="inline-block max-w-full truncate rounded align-middle font-mono font-semibold text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+          <Link to={pathOf(record.id)} title={record.code} onClick={(event) => event.stopPropagation()} className="inline-block max-w-full truncate rounded align-middle font-mono font-semibold text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
             {record.code}
           </Link>
         ),

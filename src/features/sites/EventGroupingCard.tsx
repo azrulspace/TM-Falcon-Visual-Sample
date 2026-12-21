@@ -23,7 +23,7 @@ function NumberField({ label, help, value, onChange, error, disabled }: { label:
         aria-invalid={Boolean(error)}
         aria-describedby={`${id}-help${error ? ` ${id}-error` : ''}`}
         className={cn(
-          'h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60',
+          'h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60',
           error ? 'border-destructive' : 'border-input',
         )}
       />

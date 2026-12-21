@@ -12,7 +12,7 @@ export function EventReference({ event }: { event: RequestEvent }) {
   return (
     <div className="flex flex-col gap-1 rounded-lg border border-border px-3 py-2.5 text-xs">
       <div className="flex flex-wrap items-center gap-2">
-        <Link to={`/events/${uuid ?? event.id}`} className="rounded font-mono text-link hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+        <Link to={`/events/${uuid ?? event.id}`} className="rounded font-mono text-link hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
           {event.id}
         </Link>
         {event.level && <PriorityBadge priority={event.level} />}

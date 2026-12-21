@@ -149,7 +149,7 @@ export const PolesKpiStrip: React.FC<PolesKpiStripProps> = ({
             aria-pressed={isActive}
             title={cell.hint}
             className={cn(
-              'flex flex-col justify-center px-4 py-3 text-left transition-all cursor-pointer group border-border focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+              'flex flex-col justify-center px-4 py-3 text-left transition-all cursor-pointer group border-border focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
               isTablet ? 'min-h-[80px]' : 'min-h-[74px]',
               idx > 0 && 'lg:border-l',
               idx % 2 === 1 && 'border-l sm:border-l-0',

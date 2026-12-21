@@ -50,7 +50,7 @@ function LayerContent({ layer, info, dayIndex, onDayChange, view, onImagery }: P
               aria-pressed={index === dayIndex}
               onClick={() => onDayChange(index)}
               className={cn(
-                'cursor-pointer rounded-md border px-2 font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                'cursor-pointer rounded-md border px-2 font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
                 isTablet ? 'h-11 px-3' : 'h-7',
                 index === dayIndex ? 'border-ring bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-muted',
               )}
@@ -92,7 +92,7 @@ function LayerContent({ layer, info, dayIndex, onDayChange, view, onImagery }: P
               </p>
               {site && coversDistrict(warning, site.properties) && !ended && <p className="font-medium text-status-warning">{`Includes ${site.properties.name}, this site.`}</p>}
               <details className="group">
-                <summary className={cn('flex cursor-pointer list-none items-center gap-1 rounded text-link hover:text-link-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', isTablet && 'min-h-11')}>
+                <summary className={cn('flex cursor-pointer list-none items-center gap-1 rounded text-link hover:text-link-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', isTablet && 'min-h-11')}>
                   <ChevronDown className="size-3.5 shrink-0 transition-transform group-open:rotate-180" />
                   {info.sample ? 'Full text' : 'Full text from MET'}
                 </summary>
@@ -139,7 +139,7 @@ export function MapInfoPanel({ layer, info, failed, dayIndex, onDayChange, view,
   const config = MAP_INFO_LAYERS[layer];
   const wide = WIDE_VIEW[layer];
   const atSite = view ? view.zoom > 12.5 && boxesOverlap(view.bounds, SITE_BOUNDS) : true;
-  const iconButton = cn('flex cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', isTablet ? 'size-11' : 'size-7');
+  const iconButton = cn('flex cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', isTablet ? 'size-11' : 'size-7');
   const button = cn('gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs');
 
   let body: ReactNode;
@@ -174,7 +174,7 @@ export function MapInfoPanel({ layer, info, failed, dayIndex, onDayChange, view,
             <p className="min-w-0">
               {layer === 'traffic' ? 'Sample data. Live traffic needs a Mapbox token.' : 'Sample data. The live weather did not answer.'}
               {layer !== 'traffic' && (
-                <button type="button" onClick={onRetry} className={cn('ml-1 cursor-pointer rounded font-semibold text-link hover:text-link-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', isTablet && 'min-h-11 px-2')}>
+                <button type="button" onClick={onRetry} className={cn('ml-1 cursor-pointer rounded font-semibold text-link hover:text-link-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', isTablet && 'min-h-11 px-2')}>
                   Retry
                 </button>
               )}

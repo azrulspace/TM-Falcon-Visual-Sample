@@ -215,7 +215,7 @@ export function RequestsPage({
                   aria-pressed={active}
                   onClick={() => setStage(active ? null : step)}
                   className={cn(
-                    "flex h-full w-full items-center gap-3 py-3 pl-5 pr-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary",
+                    "flex h-full w-full items-center gap-3 py-3 pl-5 pr-5 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary",
                     isTablet && "min-h-16",
                     active
                       ? "bg-status-info-tint ring-1 ring-inset ring-status-info-border"

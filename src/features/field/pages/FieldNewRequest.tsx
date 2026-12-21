@@ -127,7 +127,7 @@ export default function FieldNewRequest() {
               placeholder="Search by event id or type"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              className="h-11 w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              className="h-11 w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
             />
           </div>
           <div role="radiogroup" aria-label="Event" className="divide-y divide-border overflow-hidden rounded-lg border border-border">
@@ -140,7 +140,7 @@ export default function FieldNewRequest() {
                   role="radio"
                   aria-checked={active}
                   onClick={() => setEventId(event.id)}
-                  className={cn('flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', active && 'bg-muted')}
+                  className={cn('flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', active && 'bg-muted')}
                 >
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
@@ -175,7 +175,7 @@ export default function FieldNewRequest() {
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             placeholder="Why does this place need a roller?"
-            className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
           />
           <p className="text-right font-mono text-xs tabular-nums text-muted-foreground">{`${reason.length} / ${FIELD_CFG.reasonMaxLength}`}</p>
         </FieldGroup>

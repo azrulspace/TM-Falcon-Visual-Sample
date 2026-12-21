@@ -106,7 +106,7 @@ export function ChipGroup<T extends string>({
             title={option.disabled ? option.reason : undefined}
             onClick={() => onChange(option.value)}
             className={cn(
-              'inline-flex h-11 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+              'inline-flex h-11 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
               active ? 'border-ring bg-segment-active text-foreground' : 'border-border bg-card text-foreground hover:bg-muted',
               option.disabled && 'cursor-not-allowed text-muted-foreground hover:bg-card',
             )}
@@ -173,7 +173,7 @@ export function PhotoCapture({ label, value, onChange, compact = false }: { labe
           onClick={() => input.current?.click()}
           disabled={reading}
           className={cn(
-            'flex w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-strong bg-muted text-sm font-medium text-foreground hover:bg-card focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+            'flex w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-strong bg-muted text-sm font-medium text-foreground hover:bg-card focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
             compact ? 'h-24' : 'h-36',
           )}
         >
@@ -249,7 +249,7 @@ export function TaskRow({ task, spanLabel }: { task: Task; spanLabel?: string | 
   );
   const row = 'flex min-h-14 items-center gap-3 px-3 py-2';
   return to ? (
-    <Link to={to} className={cn(row, 'hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary')}>
+    <Link to={to} className={cn(row, 'hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary')}>
       {body}
     </Link>
   ) : (
@@ -334,7 +334,7 @@ export function SpanPicker({
               role="radio"
               aria-checked={active}
               onClick={() => pick(item.cable.id)}
-              className={cn('flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', active && 'bg-muted')}
+              className={cn('flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', active && 'bg-muted')}
             >
               <MapPin className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
               <span className="min-w-0 flex-1">

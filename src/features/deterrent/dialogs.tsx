@@ -264,7 +264,7 @@ function FileField({ label, hint, accept, types, maxBytes, message, onChange }: 
           onChange(file && !invalid ? file.name : null, invalid);
         }}
         className={cn(
-          'block w-full cursor-pointer rounded-md border bg-background text-xs text-muted-foreground file:mr-3 file:h-9 file:cursor-pointer file:border-0 file:border-r file:border-solid file:border-border file:bg-muted file:px-3 file:text-xs file:font-medium file:text-foreground focus:outline-none focus:ring-2 focus:ring-primary',
+          'block w-full cursor-pointer rounded-md border bg-background text-xs text-muted-foreground file:mr-3 file:h-9 file:cursor-pointer file:border-0 file:border-r file:border-solid file:border-border file:bg-muted file:px-3 file:text-xs file:font-medium file:text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary',
           error ? 'border-destructive' : 'border-input',
         )}
       />

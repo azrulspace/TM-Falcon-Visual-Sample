@@ -96,7 +96,7 @@ export function Legend({ items }: { items: ReadonlyArray<readonly [material: Mat
   );
 }
 
-const RANGE = 'h-1 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary';
+const RANGE = 'h-1 cursor-pointer accent-primary focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
 
 /** A labelled slider from 0 to 100. */
 export function SliderField({ id, label, value, onChange }: { id: string; label: string; value: number; onChange: (value: number) => void }) {

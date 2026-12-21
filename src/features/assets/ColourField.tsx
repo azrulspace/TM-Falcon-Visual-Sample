@@ -62,7 +62,7 @@ function ColourPanel({ value, onPreview, onDone }: { value: string; onPreview: (
               title={colour}
               onClick={() => choose(colour)}
               style={swatch(colour)}
-              className={cn('category_avatar flex items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring', isTablet ? 'size-11' : 'size-9')}
+              className={cn('category_avatar flex items-center justify-center rounded-md outline-hidden focus-visible:ring-2 focus-visible:ring-ring', isTablet ? 'size-11' : 'size-9')}
             >
               {pending === colour && <Check className="size-4" />}
             </button>
@@ -80,7 +80,7 @@ function ColourPanel({ value, onPreview, onDone }: { value: string; onPreview: (
               const hex = normalizeHex(event.target.value);
               if (hex) choose(hex, hex);
             }}
-            className={cn('shrink-0 cursor-pointer rounded-md border border-input bg-background p-1 outline-none focus-visible:ring-2 focus-visible:ring-primary/40', isTablet ? 'h-11 w-14' : 'h-9 w-12')}
+            className={cn('shrink-0 cursor-pointer rounded-md border border-input bg-background p-1 outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40', isTablet ? 'h-11 w-14' : 'h-9 w-12')}
           />
           <input
             aria-label="Hex colour"
@@ -92,7 +92,7 @@ function ColourPanel({ value, onPreview, onDone }: { value: string; onPreview: (
               const hex = normalizeHex(text);
               if (hex) setText(hex);
             }}
-            className={cn('w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary/40', isTablet ? 'h-11' : 'h-9', invalid ? 'border-destructive' : 'border-input')}
+            className={cn('w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40', isTablet ? 'h-11' : 'h-9', invalid ? 'border-destructive' : 'border-input')}
           />
         </div>
         {invalid && (
@@ -148,7 +148,7 @@ export function ColourField({
             <button
               type="button"
               aria-label={`Colour for ${code}, current ${hex}`}
-              className="flex h-9 w-32 items-center gap-2 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="flex h-9 w-32 items-center gap-2 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40"
             />
           }
         >

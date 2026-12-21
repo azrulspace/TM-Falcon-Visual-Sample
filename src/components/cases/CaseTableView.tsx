@@ -236,7 +236,7 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
                     onClick={(e) => e.stopPropagation()}
                   >
                     <Checkbox
-                      checked={isAllPageSelected ? true : isSomePageSelected ? 'indeterminate' : false}
+                      checked={isAllPageSelected} indeterminate={!isAllPageSelected && isSomePageSelected}
                       onCheckedChange={(checked) => onSelectAllPage(!!checked, pageIds)}
                       aria-label="Select all cases on page"
                     />
@@ -674,7 +674,7 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
                 setCurrentPage(1);
               }}
               className={cn(
-                "bg-card border border-input rounded-md text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer",
+                "bg-card border border-input rounded-md text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary cursor-pointer",
                 isTablet ? "h-11 px-2.5 text-sm" : "h-7 text-xs px-1.5"
               )}
             >

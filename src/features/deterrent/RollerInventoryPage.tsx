@@ -193,7 +193,7 @@ export function RollerInventoryPage({
                     footer.onPage(1);
                   }}
                   className={cn(
-                    "flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary",
+                    "flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary",
                     isTablet ? "h-11 px-4 text-sm" : "h-8 px-3 text-xs",
                     filter === item
                       ? "bg-segment-active font-semibold text-foreground shadow-xs"

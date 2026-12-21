@@ -52,7 +52,7 @@ import { cn } from '@/lib/utils';
 import type { DeviceLifecycleState, DeviceTypeCategory } from '@/types/devices';
 
 const UNIFIED_CONTROL_CLASS =
-  'h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors';
+  'h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors';
 
 export default function CreateDevice() {
   const navigate = useNavigate();
@@ -959,7 +959,7 @@ export default function CreateDevice() {
               value={componentsText}
               onChange={(e) => setComponentsText(e.target.value)}
               placeholder={'Camera\nSolar MPPT\nBattery 12V'}
-              className="w-full rounded-lg border border-input bg-background p-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
+              className="w-full rounded-lg border border-input bg-background p-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/50 focus:border-primary"
             />
 
             {/* Quick add component chips */}

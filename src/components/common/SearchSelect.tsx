@@ -84,7 +84,7 @@ export function SearchSelect({
               aria-invalid={Boolean(error)}
               aria-describedby={error ? `${id}-error` : undefined}
               className={cn(
-                'flex w-full items-center justify-between gap-2 rounded-md border bg-background px-3 text-left text-xs focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60',
+                'flex w-full items-center justify-between gap-2 rounded-md border bg-background px-3 text-left text-xs focus:outline-hidden focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60',
                 isTablet ? 'h-11 text-sm' : 'h-9',
                 error ? 'border-destructive' : 'border-input',
               )}
@@ -119,7 +119,7 @@ export function SearchSelect({
                 else return;
                 event.preventDefault();
               }}
-              className={cn('w-full bg-transparent pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none', isTablet ? 'h-11 text-sm' : 'h-9')}
+              className={cn('w-full bg-transparent pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden', isTablet ? 'h-11 text-sm' : 'h-9')}
             />
           </div>
           <ul ref={list} id={`${id}-list`} role="listbox" aria-labelledby={`${id}-label`} className="max-h-60 overflow-y-auto p-1">

@@ -532,7 +532,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
                 <th scope="col" className="w-9 py-2.5 px-2 text-center">
                   <div className="flex items-center justify-center">
                     <Checkbox
-                      checked={isAllPageSelected ? true : isSomePageSelected ? 'indeterminate' : false}
+                      checked={isAllPageSelected} indeterminate={!isAllPageSelected && isSomePageSelected}
                       onCheckedChange={(checked) => onSelectAllPage(Boolean(checked), pageIds)}
                       aria-label="Select all poles on this page"
                     />
@@ -808,7 +808,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
                   setRowsPerPage(Number(e.target.value));
                   setCurrentPage(1);
                 }}
-                className="h-full pl-2.5 pr-7 bg-transparent text-xs font-medium text-foreground cursor-pointer outline-none appearance-none"
+                className="h-full pl-2.5 pr-7 bg-transparent text-xs font-medium text-foreground cursor-pointer outline-hidden appearance-none"
               >
                 <option value={10}>10</option>
                 <option value={25}>25</option>

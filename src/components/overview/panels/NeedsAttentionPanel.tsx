@@ -31,7 +31,7 @@ function Row({ row, selected }: { row: AttentionRow; selected: boolean }) {
       type="button"
       onClick={row.onOpen}
       aria-current={selected || undefined}
-      className={cn('flex w-full cursor-pointer items-center gap-3 rounded-lg border p-2.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', selected ? 'border-transparent bg-status-info-tint ring-1 ring-inset ring-primary' : 'border-border bg-card hover:border-border-strong')}
+      className={cn('flex w-full cursor-pointer items-center gap-3 rounded-lg border p-2.5 text-left text-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', selected ? 'border-transparent bg-status-info-tint ring-1 ring-inset ring-primary' : 'border-border bg-card hover:border-border-strong')}
     >
       <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-md', row.iconClass)}>
         <Icon className="size-4" />
@@ -120,7 +120,7 @@ export const NeedsAttentionPanel: React.FC<{ onClose: () => void }> = ({ onClose
               setTab(item.key);
             }}
             className={cn(
-              'relative flex min-h-9 cursor-pointer items-center gap-1.5 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+              'relative flex min-h-9 cursor-pointer items-center gap-1.5 px-2 text-xs font-semibold focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
               tab === item.key ? 'text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary' : 'text-muted-foreground hover:text-foreground',
             )}
           >

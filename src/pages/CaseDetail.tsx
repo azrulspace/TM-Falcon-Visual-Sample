@@ -177,7 +177,7 @@ export default function CaseDetail() {
             id={`case-tabpanel-${activeTab}`}
             aria-labelledby={`case-tab-${activeTab}`}
             tabIndex={0}
-            className={cn("space-y-6 w-full focus-visible:outline-none", !isPortrait && "md:col-span-7 xl:col-span-8")}
+            className={cn("space-y-6 w-full focus-visible:outline-hidden", !isPortrait && "md:col-span-7 xl:col-span-8")}
           >
             {/* Overview Tab */}
             {activeTab === 'overview' && (

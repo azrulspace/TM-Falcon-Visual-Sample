@@ -20,7 +20,7 @@ type Row = FeatureState & { id: string };
 function CountLink({ value, to, label }: { value: number; to: string; label: string }) {
   if (!value) return <span className="font-mono tabular-nums text-muted-foreground">0</span>;
   return (
-    <Link to={to} aria-label={label} onClick={(event) => event.stopPropagation()} className="rounded font-mono tabular-nums text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+    <Link to={to} aria-label={label} onClick={(event) => event.stopPropagation()} className="rounded font-mono tabular-nums text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
       {formatNumber(value)}
     </Link>
   );

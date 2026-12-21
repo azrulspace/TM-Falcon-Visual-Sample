@@ -658,7 +658,7 @@ export const DeviceMapCanvas: React.FC<DeviceMapCanvasProps> = ({
 
       {/* Attribution */}
       <div className="absolute bottom-1.5 right-2 z-10 pointer-events-none">
-        <span className="text-[9px] font-medium bg-card text-muted-foreground border border-border px-1.5 py-0.5 rounded shadow-sm">
+        <span className="text-[9px] font-medium bg-card text-muted-foreground border border-border px-1.5 py-0.5 rounded shadow-xs">
           Maxar Technologies, OpenStreetMap contributors | TM FALCON (Internal Use Only)
         </span>
       </div>

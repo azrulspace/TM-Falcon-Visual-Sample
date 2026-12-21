@@ -141,7 +141,7 @@ export const CameraStrip: React.FC<CameraStripProps> = ({
                     handleNext();
                   }
                 }}
-                className={`group flex-shrink-0 w-52 rounded-xl border text-left p-2.5 transition-all cursor-pointer select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
+                className={`group flex-shrink-0 w-52 rounded-xl border text-left p-2.5 transition-all cursor-pointer select-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary ${
                   isSelected
                     ? 'border-primary bg-primary/5 ring-1 ring-primary shadow-xs'
                     : isStreaming

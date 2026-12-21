@@ -27,7 +27,7 @@ export function DesignReferencesPage({ reference, description }: { reference?: s
     <div className="flex flex-col gap-4">
       <nav aria-label="Design references" className="print-hidden flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Link to={HOME} className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+          <Link to={HOME} className="rounded transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
             Design references
           </Link>
           <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
@@ -37,7 +37,7 @@ export function DesignReferencesPage({ reference, description }: { reference?: s
         </span>
         <span className="flex items-center gap-1">
           {DESIGNS.filter((item) => item.id !== open.id).map((item) => (
-            <Link key={item.id} to={`${HOME}/${item.id}`} className="flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+            <Link key={item.id} to={`${HOME}/${item.id}`} className="flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
               {item.title}
               <ChevronRight className="size-3.5" aria-hidden="true" />
             </Link>
@@ -63,7 +63,7 @@ function DesignIndex({ description }: { description: string }) {
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {DESIGNS.map((item) => (
           <li key={item.id}>
-            <Link to={`${HOME}/${item.id}`} className={cn(BENTO_SHELL, 'group h-full transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary')}>
+            <Link to={`${HOME}/${item.id}`} className={cn(BENTO_SHELL, 'group h-full transition-colors hover:border-border-strong focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary')}>
               <span className={BENTO_HEAD}>
                 <span className="flex min-w-0 flex-col">
                   <span className="text-sm font-semibold text-foreground">{item.title}</span>

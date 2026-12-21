@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff} from 'lucide-react';import { useAppContext } from '../contexts/AppContext';
-import * as Dialog from '@radix-ui/react-dialog';
+import { Dialog } from '@base-ui/react/dialog';
 import { useToast } from '../contexts/ToastContext';
 import { Logo } from '../components/Logo';
 import { landingPathFor } from '@/features/field/rules';
@@ -73,7 +73,7 @@ export default function SignIn() {
               <label className="text-sm font-medium text-foreground" htmlFor="email">Email <span className="text-destructive">*</span></label>
               <div className="relative h-11 w-full flex items-center">
                 <Mail className="absolute left-3.5 w-5 h-5 text-muted-foreground" />
-                <input id="email" className={`w-full h-full pl-10 pr-4 rounded-[10px] border ${error && !email ? 'border-destructive focus:ring-destructive' : 'border-input focus:ring-ring focus:border-ring'} bg-background text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 transition-shadow`} type="email" placeholder="name@falcon.example" value={email} onChange={e => {setEmail(e.target.value); setError(false);}} />
+                <input id="email" className={`w-full h-full pl-10 pr-4 rounded-[10px] border ${error && !email ? 'border-destructive focus:ring-destructive' : 'border-input focus:ring-ring focus:border-ring'} bg-background text-base text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 transition-shadow`} type="email" placeholder="name@falcon.example" value={email} onChange={e => {setEmail(e.target.value); setError(false);}} />
               </div>
               {error && !email && <p className="text-xs text-destructive">Enter your email address.</p>}
             </div>
@@ -82,7 +82,7 @@ export default function SignIn() {
               <label className="text-sm font-medium text-foreground" htmlFor="password">Password <span className="text-destructive">*</span></label>
               <div className="relative h-11 w-full flex items-center">
                 <Lock className="absolute left-3.5 w-5 h-5 text-muted-foreground" />
-                <input id="password" className={`w-full h-full pl-10 pr-12 rounded-[10px] border ${error && !password ? 'border-destructive focus:ring-destructive' : 'border-input focus:ring-ring focus:border-ring'} bg-background text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 transition-shadow`} type={showPassword ? "text" : "password"} placeholder="Enter password" value={password} onChange={e => {setPassword(e.target.value); setError(false);}} />
+                <input id="password" className={`w-full h-full pl-10 pr-12 rounded-[10px] border ${error && !password ? 'border-destructive focus:ring-destructive' : 'border-input focus:ring-ring focus:border-ring'} bg-background text-base text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 transition-shadow`} type={showPassword ? "text" : "password"} placeholder="Enter password" value={password} onChange={e => {setPassword(e.target.value); setError(false);}} />
                 <button type="button" className="absolute right-3.5 text-muted-foreground hover:text-foreground" onClick={() => setShowPassword(!showPassword)}>
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
@@ -97,7 +97,7 @@ export default function SignIn() {
             )}
 
             <div className="flex flex-col gap-4 mt-2">
-              <button type="submit" className="w-full h-11 rounded-[10px] bg-primary hover:bg-brand-solid-hover text-primary-foreground font-medium shadow-sm transition-all flex items-center justify-center" disabled={loading}>
+              <button type="submit" className="w-full h-11 rounded-[10px] bg-primary hover:bg-brand-solid-hover text-primary-foreground font-medium shadow-xs transition-all flex items-center justify-center" disabled={loading}>
                 {loading ? <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2"></span> : null}
                 {loading ? 'Signing in...' : 'Sign in'}
               </button>
@@ -109,29 +109,23 @@ export default function SignIn() {
               </div>
 
               <Dialog.Root>
-                <Dialog.Trigger asChild>
-                  <button type="button" className="w-full h-11 rounded-[10px] bg-card hover:bg-muted text-foreground font-medium border border-border shadow-sm transition-all flex items-center justify-center">Revoke Access</button>
-                </Dialog.Trigger>
+                <Dialog.Trigger render={<button type="button" className="w-full h-11 rounded-[10px] bg-card hover:bg-muted text-foreground font-medium border border-border shadow-xs transition-all flex items-center justify-center">Revoke Access</button>} />
                 <Dialog.Portal>
-                  <Dialog.Overlay className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 animate-in fade-in-0 duration-200" />
-                  <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-popover p-6 rounded-2xl shadow-xl z-50 w-full max-w-md border border-border">
+                  <Dialog.Backdrop className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 animate-in fade-in-0 duration-200" />
+                  <Dialog.Popup className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-popover p-6 rounded-2xl shadow-xl z-50 w-full max-w-md border border-border">
                     <Dialog.Title className="text-lg font-semibold mb-4 text-foreground">Revoke Access</Dialog.Title>
                       <div className="flex flex-col gap-1.5 mb-6">
                         <label className="text-sm font-medium text-foreground">Email</label>
                         <div className="relative h-11 w-full flex items-center">
                           <Mail className="absolute left-3.5 w-5 h-5 text-muted-foreground" />
-                          <input className="w-full h-full pl-10 pr-4 rounded-[10px] border border-input bg-background text-base text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring transition-shadow" type="email" placeholder="name@falcon.example" value={recoverEmail} onChange={e => setRecoverEmail(e.target.value)} />
+                          <input className="w-full h-full pl-10 pr-4 rounded-[10px] border border-input bg-background text-base text-foreground focus:outline-hidden focus:ring-2 focus:ring-ring focus:border-ring transition-shadow" type="email" placeholder="name@falcon.example" value={recoverEmail} onChange={e => setRecoverEmail(e.target.value)} />
                         </div>
                       </div>
                       <div className="flex justify-end gap-3">
-                        <Dialog.Close asChild>
-                          <button className="h-10 px-4 rounded-[10px] border border-border text-foreground font-medium hover:bg-muted transition-colors">Cancel</button>
-                        </Dialog.Close>
-                        <Dialog.Close asChild>
-                          <button className="h-10 px-4 rounded-[10px] bg-primary text-primary-foreground font-medium hover:bg-brand-solid-hover transition-colors" onClick={() => addToast('info', 'Sample only. No email was sent.')}>Send recovery link</button>
-                        </Dialog.Close>
+                        <Dialog.Close render={<button className="h-10 px-4 rounded-[10px] border border-border text-foreground font-medium hover:bg-muted transition-colors">Cancel</button>} />
+                        <Dialog.Close render={<button className="h-10 px-4 rounded-[10px] bg-primary text-primary-foreground font-medium hover:bg-brand-solid-hover transition-colors" onClick={() => addToast('info', 'Sample only. No email was sent.')}>Send recovery link</button>} />
                       </div>
-                    </Dialog.Content>
+                    </Dialog.Popup>
                   </Dialog.Portal>
                 </Dialog.Root>
             </div>

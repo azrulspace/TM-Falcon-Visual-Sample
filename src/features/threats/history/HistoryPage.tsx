@@ -219,7 +219,7 @@ function Places({ summary, onFilter }: { summary: TicketSummary; onFilter: (filt
           <span key={step.label} className="flex items-center gap-1.5">
             {index > 0 && <ChevronRight aria-hidden="true" className="size-3 text-muted-foreground" />}
             {step.go ? (
-              <button type="button" onClick={step.go} className="rounded text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+              <button type="button" onClick={step.go} className="rounded text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
                 {step.label}
               </button>
             ) : (

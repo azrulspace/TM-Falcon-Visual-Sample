@@ -441,7 +441,7 @@ export const CaseVerificationTab: React.FC<CaseVerificationTabProps> = ({ caseDa
                     onChange={(e) => setNotes(e.target.value)}
                     disabled={isClosed}
                     placeholder="Enter telemetry validation observations or dispatch recommendations..."
-                    className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y"
+                    className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y"
                   />
                 </div>
               </div>

@@ -249,7 +249,7 @@ export function ModelCanvas({ label, parts, view, span, onView, onReset, canvasR
       onPointerMove={onView && onPointerMove}
       onPointerUp={() => (drag.current = null)}
       onPointerCancel={() => (drag.current = null)}
-      className={cn('block w-full', onView && 'cursor-grab touch-pan-y active:cursor-grabbing focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', className)}
+      className={cn('block w-full', onView && 'cursor-grab touch-pan-y active:cursor-grabbing focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', className)}
     />
   );
 }

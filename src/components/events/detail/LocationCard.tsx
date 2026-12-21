@@ -334,7 +334,7 @@ export const LocationCard: React.FC<LocationCardProps> = ({
               type="button"
               onClick={handleZoomIn}
               className={cn(
-                'rounded-lg bg-popover hover:bg-muted text-foreground flex items-center justify-center border border-border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                'rounded-lg bg-popover hover:bg-muted text-foreground flex items-center justify-center border border-border transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary',
                 isTablet ? 'size-11' : 'size-8'
               )}
               title="Zoom in"
@@ -346,7 +346,7 @@ export const LocationCard: React.FC<LocationCardProps> = ({
               type="button"
               onClick={handleZoomOut}
               className={cn(
-                'rounded-lg bg-popover hover:bg-muted text-foreground flex items-center justify-center border border-border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                'rounded-lg bg-popover hover:bg-muted text-foreground flex items-center justify-center border border-border transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary',
                 isTablet ? 'size-11' : 'size-8'
               )}
               title="Zoom out"
@@ -358,7 +358,7 @@ export const LocationCard: React.FC<LocationCardProps> = ({
               type="button"
               onClick={handleResetView}
               className={cn(
-                'rounded-lg bg-popover hover:bg-muted text-foreground flex items-center justify-center border border-border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                'rounded-lg bg-popover hover:bg-muted text-foreground flex items-center justify-center border border-border transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary',
                 isTablet ? 'size-11' : 'size-8'
               )}
               title="Center on event"

@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 export function CardSelect<T extends string>({ label, value, onChange, options, className }: { /** Read out by screen readers, for example "Period of the chart". */ label: string; value: T; onChange: (value: T) => void; options: ReadonlyArray<{ value: T; label: string }>; className?: string }) {
   const { isTablet } = useUiMode();
   return (
-    <Select value={value} onValueChange={(next) => onChange(next as T)}>
+    <Select items={options} value={value} onValueChange={(next) => next !== null && onChange(next)}>
       <SelectTrigger aria-label={label} className={cn('w-auto gap-2 whitespace-nowrap rounded-lg font-medium text-foreground', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs', className)}>
         <SelectValue />
       </SelectTrigger>
