@@ -38,6 +38,7 @@ import type { EventDetailViewModel } from '@/types/eventDetail';
 import { effectivePriority } from '@/data/eventSelectors';
 import { RiskBadgeWithAi } from '@/components/common/RiskBadgeWithAi';
 import { ThreatChip } from '@/features/threats/ThreatChip';
+import { eventListOrigin } from '@/features/threats/eventOrigin';
 import { Breadcrumbs } from '@/features/assets/RegisterShell';
 
 export interface EventDetailHeaderProps {
@@ -46,7 +47,9 @@ export interface EventDetailHeaderProps {
   riskEvent?: FalconEvent | null;
   /** Opens the acknowledge dialog. Left out for roles without events.acknowledge, so the control is hidden. */
   onAcknowledge?: () => void;
-  onOpenCreateCase: () => void;
+  /** Left out for threats that do not work with cases, so the button is hidden. */
+  onOpenCreateCase?: () => void;
+  /** The raw data the camera sent. Given to administrators only. */
   onOpenVendorData?: () => void;
   onWatchLive?: () => void;
   updatedNotice?: { time: string; changes: string[] } | null;
@@ -72,6 +75,8 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
     queryParams.get('source') === 'overview' ||
     sessionStorage.getItem('falcon_last_source') === 'overview';
 
+  const origin = eventListOrigin(sessionStorage.getItem('last_inbox_url'));
+
   const handleBack = () => {
     const proceed = () => {
       if (isFromOverview) {
@@ -81,12 +86,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
         );
         navigate(`/overview?selected=${event.id}`);
       } else {
-        const stored = sessionStorage.getItem('last_inbox_url');
-        if (stored && stored.startsWith('/events')) {
-          navigate(stored);
-        } else {
-          navigate('/events');
-        }
+        navigate(origin.to);
       }
     };
     proceed();
@@ -113,7 +113,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
 
   // Staging event data fields (R9: shared sentence-case source label)
   const priority = (riskEvent && effectivePriority(riskEvent)) || event.priority || 'Low';
-  const source = formatEventSourceLabel(event.source);
+  const source = riskEvent?.origin === 'manual' ? 'Manual' : riskEvent?.origin === 'camera' ? 'Camera' : formatEventSourceLabel(event.source);
   const status = (event as EventDetailViewModel).status || (event as FalconEvent).state || 'New';
   const isReviewed =
     Boolean(vm.isReviewed) || status === 'Reviewed' || status === 'Acknowledged' || status === 'Resolved';
@@ -181,7 +181,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
     <div className="flex flex-col gap-3 pb-3 border-b border-border select-none">
       {/* 1. Breadcrumb on the left, the way back on the right */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
-        <Breadcrumbs root={false} items={[{ label: 'Event inbox', to: '/events' }, { label: formatId(event.id) }]} />
+        <Breadcrumbs root={false} items={[...origin.crumbs, { label: formatId(event.id) }]} />
         <button
           type="button"
           onClick={handleBack}
@@ -191,7 +191,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
           )}
         >
           <ArrowLeft className={isTablet ? 'size-4' : 'size-3.5'} strokeWidth={1.5} />
-          <span>{isFromOverview ? 'Back to Overview' : 'Back to Event inbox'}</span>
+          <span>{isFromOverview ? 'Back to Overview' : `Back to ${origin.label}`}</span>
         </button>
       </div>
 
@@ -265,6 +265,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
           )}
 
           {/* Primary Action: Create case (sole primary button on page) */}
+          {onOpenCreateCase && (
           <Button
             size="sm"
             onClick={onOpenCreateCase}
@@ -278,6 +279,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
             <Briefcase className="size-4 stroke-[1.5]" />
             <span>Create case</span>
           </Button>
+          )}
 
           {/* Secondary Action: Watch live (disabled with accessible reason when offline) */}
           <Tooltip>
@@ -357,7 +359,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
                   className={cn('cursor-pointer gap-2.5', isTablet && 'h-11 text-sm')}
                 >
                   <Code2 className="size-4 text-muted-foreground stroke-[1.5]" />
-                  <span>View raw payload</span>
+                  <span>Technical data</span>
                 </DropdownMenuItem>
               )}
 

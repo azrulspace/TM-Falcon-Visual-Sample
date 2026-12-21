@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { MapPin, Wrench } from 'lucide-react';
+import { BentoCard } from '@/components/common/Bento';
 import { DiscardChangesDialog } from '@/components/common/DiscardChangesDialog';
 import { SelectInput, TextAreaField, TextField } from '@/components/common/FormFields';
 import { ResponsiveDialogContent } from '@/components/common/ResponsiveDialogContent';
@@ -21,7 +23,7 @@ import type { Cable, PassiveProtection, ProtectionInput } from './types';
 const DRAWN = ['FCBL', PROTECTION_CABLE_CODE];
 
 /** Add and edit form of a passive protection record, with the span picker map. */
-export function ProtectionForm({ record, start, submitLabel, onSubmit, onCancel }: { record?: PassiveProtection; /** Values a new record begins with, for example the place of a request. */ start?: Partial<Pick<PassiveProtection, 'siteId' | 'cableId' | 'lat' | 'lng' | 'installedAt'>>; submitLabel: string; onSubmit: (input: ProtectionInput) => Promise<void>; onCancel: () => void }) {
+export function ProtectionForm({ record, start, submitLabel, details, changed = false, ready, onSubmit, onCancel }: { record?: PassiveProtection; /** Values a new record begins with, for example the place of a request. */ start?: Partial<Pick<PassiveProtection, 'siteId' | 'cableId' | 'lat' | 'lng' | 'installedAt'>>; submitLabel: string; /** More cards of a new record. They turn the form into two columns with a fixed action bar. */ details?: ReactNode; /** Something in `details` was filled in, so leaving asks first. */ changed?: boolean; /** Called on submit. False keeps the form open because `details` has an error. */ ready?: (input: ProtectionInput) => boolean; onSubmit: (input: ProtectionInput) => Promise<void>; onCancel: () => void }) {
   const snapshot = useAssetsSnapshot();
   const { sites, getSite } = useSites();
   const { categories, getCategory } = useCategories();
@@ -107,7 +109,8 @@ export function ProtectionForm({ record, start, submitLabel, onSubmit, onCancel 
   const submit = async (event?: React.FormEvent) => {
     event?.preventDefault();
     setSubmitted(true);
-    if (Object.keys(errors).length || saving) return;
+    const complete = ready?.(input) ?? true;
+    if (Object.keys(errors).length || !complete || saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -119,9 +122,7 @@ export function ProtectionForm({ record, start, submitLabel, onSubmit, onCancel 
     }
   };
 
-  return (
-    <form noValidate onSubmit={submit} className="space-y-4 rounded-xl border border-border bg-card p-4 text-xs shadow-xs">
-      <SelectInput label="Protection type" value={values.typeCode} onChange={(typeCode) => set({ typeCode })} options={categoriesOf(categories, PROTECTION_TYPE_CODES).map((item) => ({ value: item.code, label: item.name }))} />
+  const siteField = (
       <SelectInput
         label="Site"
         value={values.siteId}
@@ -129,35 +130,95 @@ export function ProtectionForm({ record, start, submitLabel, onSubmit, onCancel 
         hint="Moves the map to the site and loads its cables."
         options={sites.map((entry) => ({ value: entry.id, label: entry.name }))}
       />
-      <fieldset className="space-y-2">
-        <legend className="mb-1.5 font-semibold text-foreground">Cable span</legend>
-        <LineMap label="Cable spans of the site" lines={lines} fitKey={values.siteId} focus={focus} marker={marker} onPickLine={pick} className="h-96" />
+  );
+  const spanField = (
+    <TextField label="Or type the span code" value={spanText} onChange={typeSpan} hint={spans.length ? undefined : 'This site has no cables.'} />
+  );
+  const chosenSpan = (
         <p role="status" className="font-mono text-foreground">
           {cable ? [cable.categoryCode, spanName(cable), formatLength(spanLength)].join(' · ') : 'No span chosen'}
         </p>
-        <p className="text-muted-foreground">Click the Distribution Cable (FDCBL) span where the protection is.</p>
-        <TextField label="Or type the span code" value={spanText} onChange={typeSpan} hint={spans.length ? undefined : 'This site has no cables.'} />
-        {submitted && errors.span && (
+  );
+  const spanError = submitted && errors.span && (
           <p role="alert" className="text-destructive">
             {errors.span}
           </p>
-        )}
-      </fieldset>
+  );
+  const typeField = <SelectInput label="Protection type" value={values.typeCode} onChange={(typeCode) => set({ typeCode })} options={categoriesOf(categories, PROTECTION_TYPE_CODES).map((item) => ({ value: item.code, label: item.name }))} />;
+  const measures = (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextField label="Length (m)" value={values.length} onChange={(length) => set({ length })} inputMode="decimal" hint="Centred on the point you clicked." error={show('length', errors.lengthM)} />
         <TextField label="Installation date" type="date" max={todayMYT(getServerNow())} value={values.installedAt} onChange={(installedAt) => set({ installedAt })} error={show('installedAt', errors.installedAt)} />
       </div>
-      <TextAreaField label="Note" value={values.note} onChange={(note) => set({ note })} counter={`${values.note.length} of ${ASSET_CFG.noteMaxLength}`} error={errors.note} />
-      <p className="text-muted-foreground">Position on the span is approximate. Confirm on site.</p>
-      <SaveErrorNotice error={error && { ...error, conflict: error.conflict && Boolean(record) }} onRetry={() => void submit()} />
-      <div className="flex items-center gap-2 border-t border-border pt-3.5">
+  );
+  const noteField = <TextAreaField label="Note" value={values.note} onChange={(note) => set({ note })} counter={`${values.note.length} of ${ASSET_CFG.noteMaxLength}`} error={errors.note} />;
+  const saveNotice = <SaveErrorNotice error={error && { ...error, conflict: error.conflict && Boolean(record) }} onRetry={() => void submit()} />;
+  const submitButton = (
         <Button type="submit" disabled={saving || (Boolean(record) && !dirty)} className="h-9 px-4 text-xs font-semibold">
           {saving ? 'Saving' : submitLabel}
         </Button>
-        <Button type="button" variant="outline" className="h-9 px-3.5 text-xs" disabled={saving} onClick={() => (dirty ? setDiscard(true) : onCancel())}>
+  );
+  const cancelButton = (
+        <Button type="button" variant="outline" className="h-9 px-3.5 text-xs" disabled={saving} onClick={() => (dirty || changed ? setDiscard(true) : onCancel())}>
           Cancel
         </Button>
+  );
+  const missing = [!values.cableId && 'cable span', !values.length.trim() && 'length', !values.installedAt && 'installation date'].filter(Boolean).join(', ');
+
+  return (
+    <form noValidate onSubmit={submit} className={details ? 'flex flex-col gap-5 text-xs' : 'space-y-4 rounded-xl border border-border bg-card p-4 text-xs shadow-xs'}>
+      {details ? (
+        <>
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+            <BentoCard title="Where it was installed" icon={MapPin} description="The map starts on the nearest cable to the event. Click another span if it is not the right one.">
+              <LineMap label="Cable spans of the site" lines={lines} fitKey={values.siteId} focus={focus} marker={marker} onPickLine={pick} className="h-80 xl:h-[26rem]" />
+              <div className="rounded-lg bg-muted px-3 py-2.5">
+                <p className="text-muted-foreground">Chosen span</p>
+                {chosenSpan}
+              </div>
+              {spanError}
+              {spanField}
+            </BentoCard>
+            <div className="flex min-w-0 flex-col gap-5">
+              <BentoCard title="What was installed" icon={Wrench} description="Site and event come from the request.">
+                {typeField}
+                {measures}
+                {noteField}
+              </BentoCard>
+              {details}
+            </div>
+          </div>
+          {saveNotice}
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+            <p role="status" className="text-muted-foreground">{missing ? `Still needed: ${missing}` : 'Ready to record'}</p>
+            <div className="flex items-center gap-2">
+              {cancelButton}
+              {submitButton}
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+      {typeField}
+      {siteField}
+      <fieldset className="space-y-2">
+        <legend className="mb-1.5 font-semibold text-foreground">Cable span</legend>
+        <LineMap label="Cable spans of the site" lines={lines} fitKey={values.siteId} focus={focus} marker={marker} onPickLine={pick} className="h-96" />
+        {chosenSpan}
+        <p className="text-muted-foreground">Click the Distribution Cable (FDCBL) span where the protection is.</p>
+        {spanField}
+        {spanError}
+      </fieldset>
+      {measures}
+      {noteField}
+      <p className="text-muted-foreground">Position on the span is approximate. Confirm on site.</p>
+      {saveNotice}
+      <div className="flex items-center gap-2 border-t border-border pt-3.5">
+        {submitButton}
+        {cancelButton}
       </div>
+        </>
+      )}
       <DiscardChangesDialog open={discard} onOpenChange={setDiscard} onDiscard={onCancel} subject="protection" />
       <Dialog open={pendingSite !== null} onOpenChange={(open) => !open && setPendingSite(null)}>
         <ResponsiveDialogContent>

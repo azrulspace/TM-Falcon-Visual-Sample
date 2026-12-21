@@ -14,14 +14,15 @@ import { EventTagsCard } from '@/features/tags/event/EventTagsCard';
 import { tagsPreview } from '@/features/tags/store';
 import { LightboxModal } from '@/components/events/dialogs/LightboxModal';
 import { CreateCaseDialog } from '@/components/events/dialogs/CreateCaseDialog';
-import { VendorDataDialog } from '@/components/events/dialogs/VendorDataDialog';
 import { KeyboardShortcutsDialog } from '@/components/events/dialogs/KeyboardShortcutsDialog';
 import { findEventByRouteId } from '@/data/events';
 import { AccessDenied } from '@/components/common/AccessDenied';
 import { ManualEvidenceCard } from '@/features/manualEvents/ManualEvidenceCard';
 import { EventPreventiveCard } from '@/features/preventive/EventPreventiveCard';
 import { EventZoneCard } from '@/features/threats/EventZoneCard';
-import { canThreat } from '@/features/threats/rules';
+import { canThreat, usesCases } from '@/features/threats/rules';
+import { eventListOrigin } from '@/features/threats/eventOrigin';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useEvents } from '@/contexts/EventsContext';
 import { useAppContext } from '@/contexts/AppContext';
 import { useEventDetail } from '@/hooks/useEventDetail';
@@ -70,6 +71,12 @@ export default function EventDetail() {
   // A manual event (TFV 358): no device, no AI assessment, uploaded evidence, a creator.
   const isManual = rawEvent?.origin === 'manual';
   const manualFacts = isManual && rawEvent ? { createdBy: rawEvent.createdBy ?? '', createdAt: rawEvent.createdAt ?? '' } : null;
+
+  // Animal and rodent events lead to a protection request, not to a case.
+  const withCases = usesCases(rawEvent?.threatId);
+  const role = getRoleFromAccountLabel(accountLabel);
+  // What the camera system sent. Only an administrator looks into it.
+  const canSeeTechnicalData = !isManual && (role === 'Admin' || role === 'System');
 
   // Dialog states
   const [createCaseOpen, setCreateCaseOpen] = useState(false);
@@ -225,7 +232,7 @@ export default function EventDetail() {
         return;
       }
 
-      if (e.key === 'c' || e.key === 'C') {
+      if (withCases && (e.key === 'c' || e.key === 'C')) {
         e.preventDefault();
         setCreateCaseOpen(true);
         return;
@@ -244,6 +251,7 @@ export default function EventDetail() {
     handleNext,
     handlePrev,
     canAck,
+    withCases,
   ]);
 
   // Direct record access follows the threat permission too (TFV 357 review, roles and permissions).
@@ -268,11 +276,11 @@ export default function EventDetail() {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => navigate('/events')}
+          onClick={() => navigate(eventListOrigin(sessionStorage.getItem('last_inbox_url')).to)}
           className="border-border text-xs gap-1.5 cursor-pointer h-9 px-4"
         >
           <ArrowLeft className="size-4 stroke-[1.5]" />
-          <span>Back to Event inbox</span>
+          <span>Back to the list</span>
         </Button>
       </div>
     );
@@ -290,7 +298,6 @@ export default function EventDetail() {
     ? `${formatEventDate(rawEvent.captured)} MYT`
     : '—';
   const channelLabel = vm?.evidence.cameraChannel || rawDeviceId || '—';
-  const ruleLabel = vm?.detectionRule || rawEvent?.detection || '—';
   const frames =
     vm?.evidence.snapshots && vm.evidence.snapshots.length > 0
       ? vm.evidence.snapshots
@@ -333,8 +340,8 @@ export default function EventDetail() {
           event={event}
           riskEvent={rawEvent}
           onAcknowledge={canAck ? () => setAckOpen(true) : undefined}
-          onOpenCreateCase={handleOpenCreateCase}
-          onOpenVendorData={() => setVendorDataOpen(true)}
+          onOpenCreateCase={withCases ? handleOpenCreateCase : undefined}
+          onOpenVendorData={canSeeTechnicalData ? () => setVendorDataOpen(true) : undefined}
           onWatchLive={handleWatchLive}
           updatedNotice={updatedNotice}
         />
@@ -381,7 +388,7 @@ export default function EventDetail() {
                 snapshots={frames}
                 capturedTimeMYT={capturedMYT}
                 channelName={channelLabel}
-                detectionRule={ruleLabel}
+                detectionRule=""
                 deviceIsOnline={isDeviceOnline}
                 deviceSupportsVideo={true}
                 hasPermission={true}
@@ -417,7 +424,7 @@ export default function EventDetail() {
               <KeyFactsCard
                 manual={manualFacts}
                 event={event}
-                onOpenCreateCase={() => setCreateCaseOpen(true)}
+                onOpenCreateCase={withCases ? () => setCreateCaseOpen(true) : undefined}
                 />
               <LocationCard event={event} defaultCollapsed={isPortrait} />
               <EventZoneCard key={`zone-${event.id}`} place={rawEvent?.location} />
@@ -429,8 +436,6 @@ export default function EventDetail() {
             <div className="xl:hidden">
               <AlertHistoryCard event={event} />
             </div>
-
-            {!isManual && <VendorDataCard event={event} sourceEvent={rawEvent} />}
           </div>
 
           {/* Right rail (>=1280px): starts at the same top edge as the left column */}
@@ -440,7 +445,7 @@ export default function EventDetail() {
             <KeyFactsCard
               manual={manualFacts}
               event={event}
-              onOpenCreateCase={() => setCreateCaseOpen(true)}
+              onOpenCreateCase={withCases ? () => setCreateCaseOpen(true) : undefined}
             />
             {/* Tags describe what the event shows, apart from the risk assessment. */}
             {hasRail && tagsCard}
@@ -457,6 +462,7 @@ export default function EventDetail() {
           isPortrait ? 'flex' : 'flex md:hidden'
         } p-3 bg-card border-t border-border items-center justify-between gap-3`}
       >
+        {withCases ? (
         <Button
           size="sm"
           onClick={() => setCreateCaseOpen(true)}
@@ -467,6 +473,14 @@ export default function EventDetail() {
           <Briefcase className="size-4 stroke-[1.5]" />
           <span>Create case</span>
         </Button>
+        ) : (
+          canAck &&
+          rawEvent?.state === 'New' && (
+            <Button size="sm" onClick={() => setAckOpen(true)} className={`flex-1 font-semibold ${isTablet ? 'h-11 text-sm' : 'h-9 text-xs'}`}>
+              Acknowledge
+            </Button>
+          )
+        )}
 
         <Button
           variant="outline"
@@ -489,11 +503,15 @@ export default function EventDetail() {
         event={event as unknown as Parameters<typeof CreateCaseDialog>[0]['event']}
       />
 
-      <VendorDataDialog
-        open={vendorDataOpen}
-        onOpenChange={setVendorDataOpen}
-        event={event as unknown as Parameters<typeof VendorDataDialog>[0]['event']}
-      />
+      <Dialog open={vendorDataOpen} onOpenChange={setVendorDataOpen}>
+        <DialogContent className="max-h-[80vh] overflow-y-auto border border-border bg-card p-5 sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-semibold text-foreground">Technical data</DialogTitle>
+            <DialogDescription className="text-xs">What the camera system sent for {formatId(event.id)}, exactly as received. For administrators only.</DialogDescription>
+          </DialogHeader>
+          <VendorDataCard event={event} sourceEvent={rawEvent} />
+        </DialogContent>
+      </Dialog>
 
       <KeyboardShortcutsDialog
         open={shortcutsOpen}

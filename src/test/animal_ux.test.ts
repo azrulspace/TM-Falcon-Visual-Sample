@@ -71,7 +71,7 @@ test('schedule: an approved request past its date is overdue', () => {
 });
 
 test('links between the deterrent pages name a page that exists', () => {
-  for (const name of ['ProtectedCablesPage', 'RollerInventoryPage', 'EffectivenessPage'])
+  for (const name of ['RollerInventoryPage', 'EffectivenessPage'])
     for (const [, section, page] of readFileSync(`src/features/deterrent/${name}.tsx`, 'utf8').matchAll(/threatPath\(\s*["']animal["'],\s*["'](\w+)["'],\s*["'](\w+)["']/g)) assert.ok(threatPage('animal', section, page), `${name}: ${section}/${page}`);
 });
 

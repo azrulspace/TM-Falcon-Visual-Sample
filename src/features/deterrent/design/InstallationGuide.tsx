@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Printer } from 'lucide-react';
+import { Boxes, Download, FileDown, ListChecks, PackageCheck, Play, ShieldCheck, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { TableCard } from '@/features/threats/tabs/TableCard';
@@ -16,7 +16,7 @@ import { STOPPER_VIEW } from './StopperDesign';
 
 const SECTIONS = [
   ['layout', 'Layout'],
-  ['assembly', 'Assembly animations'],
+  ['assembly', 'Assembly'],
   ['parts', 'Parts list'],
   ['preparation', 'Preparation'],
   ['steps', 'Installation steps'],
@@ -101,36 +101,41 @@ export function InstallationGuide() {
   };
 
   return (
-    <div className="flex max-w-5xl flex-col gap-4">
-      <DesignHead label="Installation guide" title="How to prepare and install the rollers">
-        <p>Use this guide to install 15 rollers and two stoppers. Both designs have been tested. Prepare the parts on a workbench and test them on a sample of the actual cable before installation. Use metal cable ties to hold the parts together, with one stopper at each end of the row of rollers.</p>
+    <div className="flex flex-col gap-4">
+      <DesignHead
+        title="Installation guide"
+        badge="Both designs tested"
+        actions={<Button type="button" size="sm" onClick={() => window.print()} className={control}><FileDown className="size-3.5" strokeWidth={1.5} />Export guide as PDF</Button>}
+      >
+        For one row of 15 rollers with a stopper at each end. Prepare and test the parts on a workbench first, on a sample of the actual cable.
       </DesignHead>
-      <ul aria-label="Kit" className="flex flex-wrap gap-2 text-xs font-medium text-foreground">
-        {['Roller', 'Stopper', '15 rollers · 2 stoppers · Metal cable ties'].map((label) => <li key={label} className="rounded-md border border-border bg-muted px-2 py-0.5">{label}</li>)}
-      </ul>
 
-      <nav aria-label="Guide sections" className="print-hidden sticky top-0 z-20 flex flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1.5 shadow-xs">
-        {SECTIONS.map(([id, label]) => (
-          <Button key={id} type="button" variant="ghost" size="sm" aria-current={section === id ? 'true' : undefined} onClick={() => open(id)} className={cn(control, section === id ? 'bg-segment-active font-semibold text-foreground' : 'text-muted-foreground')}>{label}</Button>
-        ))}
-        <Button type="button" variant="outline" size="sm" onClick={() => window.print()} className={cn(control, 'ml-auto')}><Printer className="size-3.5" strokeWidth={1.5} />Print / Save PDF</Button>
-      </nav>
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[13rem_minmax(0,1fr)]">
+        <nav aria-label="Guide sections" className="print-hidden sticky top-0 z-20 flex gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1.5 no-scrollbar xl:top-4 xl:flex-col">
+          {SECTIONS.map(([id, label], index) => (
+            <button key={id} type="button" aria-current={section === id ? 'true' : undefined} onClick={() => open(id)} className={cn('flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 text-left font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', control, section === id ? 'bg-segment-active font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground')}>
+              <span aria-hidden="true" className="font-mono tabular-nums text-muted-foreground">{index + 1}</span>
+              {label}
+            </button>
+          ))}
+        </nav>
 
+        <div className="flex min-w-0 flex-col gap-4">
       <Warning title="Check the cable size before printing.">The roller is set to a 60 mm diameter, 200 mm length, 1.6 mm wall thickness, end design B, a 20 mm cable opening and drainage holes turned on. Check these settings against your cable. The stopper assumes a flat cable of 5.2 × 2 mm. Measure your cable and check that the 20 mm opening leaves space around it at both ends and at the middle support. For flat cable, also measure diagonally from one corner to the opposite corner.</Warning>
 
-      <DesignCard id="guide-layout" title="01 · How the parts fit together">
+      <DesignCard id="guide-layout" icon={Boxes} title="1. How the parts fit together">
         <p>Each roller has two shell halves, five connector keys and two metal cable ties. Each stopper has two brackets, two rubber pads and one metal cable tie. Use one stopper at each end, whether you install one roller or a continuous row of rollers. Each separate row needs its own pair of stoppers.</p>
         <InstallationScene />
         <p>The row of rollers starts just after the pole attachment, with the first stopper nearest the pole. Choose Roller close-up to see all 15 rollers and both stoppers.</p>
         <p><strong className="font-semibold">Layout:</strong> the cable passes through all 15 rollers. A stopper grips the cable at each end of the row. Point the L-shaped legs of both stoppers toward the rollers. Start the row just after the cable attachment on the pole, with the first stopper nearest the pole. Leave enough space between the parts and the pole attachment for the rollers to turn freely. The cable continues to the house attachment, then down the wall.</p>
         <Fine>This 3D view uses the tested roller and stopper models. The pole, house, cable curve, gaps and part positions are examples. They do not show a measured site or predict how the cable carries weight. The 15 roller bodies are each 200 mm long, giving a total of 3,000 mm before gaps and stoppers. Check the available length, gaps, cable fit and tie tightening method at the site. The metal ties shown are examples.</Fine>
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          <Link className={LINK} to="/threats/animal/deterrent/design/roller">Open the roller design &amp; 3D print files</Link>
-          <Link className={LINK} to="/threats/animal/deterrent/design/stopper">Open the stopper design &amp; 3D print files</Link>
+          <Link className={LINK} to="/threats/animal/deterrent/design/roller">Open the roller design and CAD files</Link>
+          <Link className={LINK} to="/threats/animal/deterrent/design/stopper">Open the stopper design and CAD files</Link>
         </div>
       </DesignCard>
 
-      <DesignCard id="guide-assembly" title="Assembly animations · roller & stopper">
+      <DesignCard id="guide-assembly" icon={Play} title="2. Assemble the roller and stopper">
         <p>Watch how to assemble each part. Choose Play to watch all steps, or use Previous and Next to move one step at a time. The animations use the tested 3D models and show the actual part shapes. The metal ties are examples. Check their fit and tightening method on the actual parts.</p>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <AssemblyAnimation title="Roller" note="Repeat for all 15 rollers · 2 metal ties each" caption="Actual CAD · Ø60 × 200 mm · 1.6 mm wall · 20 mm opening" steps={ROLLER_STEPS} legend={[['violet', 'Shell half A'], ['blue', 'Shell half B'], ['amber', '5 keys'], ['metal', 'Metal ties']]} build={rollerAssembly} view={ROLLER_VIEW} span={[265, 200]} />
@@ -139,7 +144,7 @@ export function InstallationGuide() {
         <Fine>The roller animation shows how to build one roller. Repeat these steps for all 15 rollers. The stopper animation shows the left end. Turn the other stopper to face the opposite way at the right end, so both sets of L-shaped legs point toward the rollers. Choose Play to start an animation.</Fine>
       </DesignCard>
 
-      <DesignCard id="guide-parts" title="02 · Items to prepare">
+      <DesignCard id="guide-parts" icon={PackageCheck} title="3. Items to prepare">
         <p>For this installation, prepare 15 rollers, 2 end stoppers and metal cable ties. The quantities below do not include spares. Bring extra ties for testing and replacing any that need to be removed. The 15 roller bodies total 3,000 mm in length. Allow extra space for gaps between rollers, gaps at both ends and the stoppers.</p>
         <div className="overflow-hidden rounded-lg border border-border">
           <TableCard framed={false} label="Items to prepare" minWidth="min-w-[720px]" heads={[{ label: 'Item' }, { label: 'Quantity' }, { label: 'Size and preparation' }]}>
@@ -159,7 +164,7 @@ export function InstallationGuide() {
         </div>
       </DesignCard>
 
-      <DesignCard id="guide-preparation" title="03 · Before you install">
+      <DesignCard id="guide-preparation" icon={ListChecks} title="4. Before you install">
         <ul className="flex flex-col gap-3">
           {BEFORE.map(([lead, text]) => (
             <Tick key={lead} id={lead} on={ticked.has(lead)} onChange={tick}><strong className="font-semibold">{lead}</strong> <span className="text-muted-foreground">{text}</span></Tick>
@@ -167,8 +172,8 @@ export function InstallationGuide() {
         </ul>
       </DesignCard>
 
-      <DesignCard id="guide-steps" title="04 · Installation steps">
-        <ol className="flex flex-col gap-4">
+      <DesignCard id="guide-steps" icon={Wrench} title="5. Installation steps">
+        <ol className="flex max-w-4xl flex-col gap-4">
           {STEPS.map(([title, ...text], index) => (
             <li key={title} className="flex gap-3">
               <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-primary font-mono text-xs font-semibold text-brand">{index + 1}</span>
@@ -181,7 +186,7 @@ export function InstallationGuide() {
         </ol>
       </DesignCard>
 
-      <DesignCard id="guide-checks" title="05 · Final checks and handover">
+      <DesignCard id="guide-checks" icon={ShieldCheck} title="6. Final checks and handover">
         <ul className="flex flex-col gap-3">
           {FINAL_CHECKS.map((text) => <Tick key={text} id={text} on={ticked.has(text)} onChange={tick}>{text}</Tick>)}
         </ul>
@@ -193,6 +198,8 @@ export function InstallationGuide() {
       </DesignCard>
 
       <Fine>This guide is based on the tested roller and stopper models and their assembly notes. The design does not set a required on-site test load, stopper gap or tie tension. Agree on these with the responsible installation owner after testing with the actual cable. The "tested" label does not give measured results for grip, wear, strength or outdoor lifespan.</Fine>
+        </div>
+      </div>
     </div>
   );
 }

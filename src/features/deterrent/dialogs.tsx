@@ -1,20 +1,23 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SelectInput, TextAreaField, TextField } from '@/components/common/FormFields';
 import { ResponsiveDialogContent } from '@/components/common/ResponsiveDialogContent';
+import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { SearchSelect } from '@/components/common/SearchSelect';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/contexts/ToastContext';
-import type { FalconEvent } from '@/data/events';
+import { EvidencePicker } from '@/features/manualEvents/EvidencePicker';
+import type { EvidenceFile } from '@/features/manualEvents/types';
 import { calendarDate } from '@/features/threats/calendarDate';
 import { formatEventDate, getServerNow } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { ConditionBadge, InspectionStatusBadge } from './badges';
-import { DETERRENT_CFG, DETERRENT_MESSAGES, OBSERVATION_LABELS } from './config';
+import { DETERRENT_CFG, DETERRENT_MESSAGES } from './config';
+import { comparedChecks, IMPACT_CFG, statusOfCheck } from './impact';
 import { DeterrentError } from './localAdapter';
 import { localMinute, rollerName, validateDecision, validateInspection, validateObservation, validateResult } from './rules';
 import { deterrentApi, useDeterrent } from './store';
-import type { InspectionDecision, ObservationStatus, RollerCondition, RollerInspection, RollerRow } from './types';
+import type { InspectionDecision, RollerCondition, RollerInspection, RollerRow } from './types';
 
 const counter = (text: string) => `${text.length} / ${DETERRENT_CFG.textMaxLength}`;
 
@@ -242,96 +245,102 @@ export function InspectionDialog({ inspection, onClose, roller, canReview, canIn
   );
 }
 
-/** A native file field with its rule under the label. Only the file name is kept in the prototype. */
-function FileField({ label, hint, accept, types, maxBytes, message, onChange }: { label: string; hint: string; accept: string; types: readonly string[]; maxBytes: number; message: string; onChange: (name: string | null, error: boolean) => void }) {
-  const id = useId();
-  const [error, setError] = useState(false);
+const PHASES = [
+  { value: 'after' as const, label: 'After installation' },
+  { value: 'before' as const, label: 'Before installation' },
+];
+const MINUTES = IMPACT_CFG.minutes.map((minutes) => ({ value: String(minutes), label: minutes < 60 ? `${minutes} minutes` : minutes === 60 ? '1 hour' : `${minutes / 60} hours` }));
+
+/** What a person counts in one check. Shared by the check dialog and the record installation form. */
+export interface CheckCounts {
+  minutes: string;
+  animals: string;
+  damage: string;
+}
+export const EMPTY_COUNTS: CheckCounts = { minutes: '60', animals: '', damage: '' };
+export const countsOf = (counts: CheckCounts) => ({ minutes: Number(counts.minutes), animals: counts.animals.trim() ? Number(counts.animals) : null, damage: counts.damage.trim() ? Number(counts.damage) : 0 });
+
+/** Watching time, animals that crossed and new damage. */
+export function CheckFields({ value, onChange, errors }: { value: CheckCounts; onChange: (value: CheckCounts) => void; errors: Partial<Record<'minutes' | 'animals' | 'damage', string>> }) {
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block font-semibold text-foreground">
-        {label}
-      </label>
-      <input
-        id={id}
-        type="file"
-        accept={accept}
-        aria-describedby={`${id}-hint`}
-        aria-invalid={error}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          const invalid = Boolean(file && (!types.includes(file.type) || file.size > maxBytes));
-          setError(invalid);
-          onChange(file && !invalid ? file.name : null, invalid);
-        }}
-        className={cn(
-          'block w-full cursor-pointer rounded-md border bg-background text-xs text-muted-foreground file:mr-3 file:h-9 file:cursor-pointer file:border-0 file:border-r file:border-solid file:border-border file:bg-muted file:px-3 file:text-xs file:font-medium file:text-foreground focus:outline-none focus:ring-2 focus:ring-primary',
-          error ? 'border-destructive' : 'border-input',
-        )}
-      />
-      <p id={`${id}-hint`} className={error ? 'text-destructive' : 'text-muted-foreground'} role={error ? 'alert' : undefined}>
-        {error ? message : hint}
-      </p>
+    <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-3">
+      <SelectInput label="Watched for" value={value.minutes} onChange={(minutes) => onChange({ ...value, minutes })} options={MINUTES} error={errors.minutes} />
+      <TextField label="Animals that crossed" inputMode="numeric" placeholder="0" value={value.animals} onChange={(animals) => onChange({ ...value, animals })} error={errors.animals} />
+      <TextField label="New damage found" inputMode="numeric" placeholder="0" value={value.damage} onChange={(damage) => onChange({ ...value, damage })} error={errors.damage} />
     </div>
   );
 }
 
-const OBSERVATION_OPTIONS = (Object.keys(OBSERVATION_LABELS) as ObservationStatus[]).map((value) => ({ value, label: OBSERVATION_LABELS[value] }));
-
-/** Record what was seen at a roller. The person who records it decides whether the protection works. */
-export function ObservationDialog({ open, onOpenChange, rollers, rollerKey, events }: { open: boolean; onOpenChange: (open: boolean) => void; rollers: RollerRow[]; rollerKey: string | null; events: FalconEvent[] }) {
+/**
+ * Record an effectiveness check: how many animals crossed while a person watched, before or after the
+ * installation. The result is worked out from the numbers, so nobody has to judge it.
+ */
+export function CheckDialog({ open, onOpenChange, rollers, rollerKey, startPhase = 'after' }: { open: boolean; onOpenChange: (open: boolean) => void; rollers: RollerRow[]; rollerKey: string | null; startPhase?: 'before' | 'after' }) {
   const { addToast } = useToast();
+  const { observations } = useDeterrent();
   const [key, setKey] = useState('');
-  const [eventId, setEventId] = useState('');
+  const [phase, setPhase] = useState<'before' | 'after'>('after');
   const [observedAt, setObservedAt] = useState('');
-  const [animals, setAnimals] = useState('');
-  const [status, setStatus] = useState<ObservationStatus | null>(null);
+  const [counts, setCounts] = useState(EMPTY_COUNTS);
   const [note, setNote] = useState('');
-  const [image, setImage] = useState<{ name: string | null; invalid: boolean }>({ name: null, invalid: false });
-  const [video, setVideo] = useState<{ name: string | null; invalid: boolean }>({ name: null, invalid: false });
+  const [photo, setPhoto] = useState<EvidenceFile | null>(null);
   const { submitted, saving, error, run } = useSave(open);
+  const roller = rollers.find((row) => row.key === key);
   useEffect(() => {
     if (!open) return;
     setKey(rollerKey ?? '');
-    setEventId('');
-    setObservedAt(localMinute(getServerNow()));
-    setAnimals('');
-    setStatus(null);
+    setPhase(startPhase);
+    setObservedAt(startPhase === 'before' ? '' : localMinute(getServerNow()));
+    setCounts(EMPTY_COUNTS);
     setNote('');
-    setImage({ name: null, invalid: false });
-    setVideo({ name: null, invalid: false });
-  }, [open, rollerKey]);
-  const eventOptions = useMemo(() => events.map((event) => ({ value: event.id, label: `${event.id} · ${event.type}`, detail: formatEventDate(event.captured) })), [events]);
-  const input = { rollerKey: key, status, observedAt, animals: animals.trim() ? Number(animals) : null, sourceEventId: eventId, note, imageName: image.name, videoName: video.name };
+    setPhoto(null);
+  }, [open, rollerKey, startPhase]);
+  const { before } = comparedChecks(observations.filter((item) => item.rollerKey === key));
+  const numbers = countsOf(counts);
+  const input = {
+    rollerKey: key,
+    phase,
+    ...numbers,
+    status: statusOfCheck({ phase, ...numbers, animals: numbers.animals ?? 0 }, before),
+    observedAt,
+    sourceEventId: '',
+    note,
+    imageName: photo?.name ?? null,
+    videoName: null,
+    photo: photo?.url ?? null,
+  };
   const errors = validateObservation(input, localMinute(getServerNow()));
+  // The day must be on the right side of the installation, or the comparison would be wrong.
+  const day = observedAt.slice(0, 10);
+  const wrongSide = roller && day ? (phase === 'before' ? day > roller.installedAt : day < roller.installedAt) : false;
+  const dateError = wrongSide ? `This roller was installed on ${calendarDate(roller!.installedAt)}. Choose a day ${phase === 'before' ? 'up to' : 'from'} that date.` : submitted ? errors.observedAt : undefined;
+  const photoError = photo && !photo.url ? DETERRENT_MESSAGES.imageInvalid : undefined;
   return (
     <RecordDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Record observation"
-      description="Record what you saw. You decide whether the protection works."
+      title="Record a check"
+      description="Watch the cable for a while and count the animals that cross it."
       error={error}
       saving={saving}
-      submitLabel="Record observation"
+      submitLabel="Save check"
       onSubmit={() =>
-        void run(!Object.keys(errors).length && !image.invalid && !video.invalid, async () => {
-          const saved = await deterrentApi.recordObservation(input);
-          addToast('success', `Recorded ${saved.id}.`);
+        void run(!Object.keys(errors).length && !wrongSide && !photoError, async () => {
+          await deterrentApi.recordObservation(input);
+          addToast('success', `Saved the ${phase} check of ${roller?.code ?? 'the roller'}.`);
           onOpenChange(false);
         })
       }
     >
       <RollerField rollers={rollers} value={key} onChange={setKey} error={submitted ? errors.rollerKey : undefined} />
-      <SearchSelect label="Event" value={eventId} onChange={setEventId} options={eventOptions} placeholder="Search by event code or type" emptyText="No event matches." error={submitted ? errors.sourceEventId : undefined} />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <TextField label="Observed at" type="datetime-local" max={localMinute(getServerNow())} value={observedAt} onChange={setObservedAt} error={submitted ? errors.observedAt : undefined} />
-        <TextField label="Animals seen" inputMode="numeric" placeholder="0" value={animals} onChange={setAnimals} error={submitted ? errors.animals : undefined} />
+      <div className="flex flex-col gap-1.5">
+        <span id="check-phase" className="font-semibold text-foreground">When was it?</span>
+        <SegmentedRadio labelledBy="check-phase" options={PHASES} value={phase} onChange={setPhase} className="w-fit" />
       </div>
-      <Choices legend="Status" value={status} onChange={setStatus} options={OBSERVATION_OPTIONS} error={submitted ? errors.status : undefined} />
-      <TextAreaField label="What did you see?" value={note} onChange={setNote} counter={counter(note)} error={submitted ? errors.note : undefined} />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <FileField label="Image (optional)" hint="JPEG or PNG, up to 10 MB." accept="image/jpeg,image/png" types={['image/jpeg', 'image/png']} maxBytes={DETERRENT_CFG.imageMaxBytes} message={DETERRENT_MESSAGES.imageInvalid} onChange={(name, invalid) => setImage({ name, invalid })} />
-        <FileField label="Video (optional)" hint="MP4 or MOV, up to 100 MB." accept="video/mp4,video/quicktime" types={['video/mp4', 'video/quicktime']} maxBytes={DETERRENT_CFG.videoMaxBytes} message={DETERRENT_MESSAGES.videoInvalid} onChange={(name, invalid) => setVideo({ name, invalid })} />
-      </div>
+      <TextField label="Date and time" type="datetime-local" max={localMinute(getServerNow())} value={observedAt} onChange={setObservedAt} error={dateError} />
+      <CheckFields value={counts} onChange={setCounts} errors={submitted ? errors : { damage: errors.damage }} />
+      <TextAreaField label="Note (optional)" value={note} onChange={setNote} rows={2} counter={counter(note)} error={errors.note} />
+      <EvidencePicker kind="photo" maxEdge={1024} value={photo} onChange={setPhoto} error={photoError} />
     </RecordDialog>
   );
 }

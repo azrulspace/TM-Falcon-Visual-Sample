@@ -1,9 +1,10 @@
 import type { LucideIcon } from 'lucide-react';
-import { ArrowDown, ArrowUp, ArrowUpDown, SearchX } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, MoreHorizontal, SearchX } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { BentoCard, InfoTip } from '@/components/common/Bento';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 import { PINNED, TD_ACTION, TH } from './table';
@@ -46,7 +47,7 @@ function SortButton({ head, sort }: { head: TableHead; sort: TableSort }) {
 /** Head row of a threat table, shared by the framed and unframed tables. */
 export function TableHeadRow({ heads, sort }: { heads: readonly TableHead[]; sort?: TableSort }) {
   return (
-    <thead className="border-b border-border bg-muted">
+    <thead className="border-b border-border-strong bg-accent">
       <tr>
         {heads.map((head) => {
           const sortable = Boolean(sort && head.sortKey);
@@ -57,7 +58,7 @@ export function TableHeadRow({ heads, sort }: { heads: readonly TableHead[]; sor
               key={head.label}
               scope="col"
               aria-sort={!sortable ? undefined : !active ? 'none' : sort!.state!.direction === 'asc' ? 'ascending' : 'descending'}
-              className={cn(TH, head.align === 'right' && 'text-right', head.action && `${PINNED} w-px bg-muted`, head.className)}
+              className={cn(TH, head.align === 'right' && 'text-right', head.action && `${PINNED} w-px bg-accent`, head.className)}
             >
               {head.hidden ? (
                 <span className="sr-only">{head.label}</span>
@@ -195,5 +196,50 @@ export function RowAction({ label, name, icon: Icon, to, onClick, quiet = false 
     >
       {body}
     </Button>
+  );
+}
+
+export interface RowMenuItem {
+  label: string;
+  icon: LucideIcon;
+  to?: string;
+  onClick?: () => void;
+  /** Why the action cannot be used now. It shows under the label, since a disabled item has no tooltip. */
+  disabledReason?: string;
+}
+
+/**
+ * The three dot menu of a row, for rows with two or more actions. A row with one action keeps a
+ * visible button (`RowAction`). `name` completes the label for screen readers.
+ */
+export function RowMenu({ name, items }: { name: string; items: readonly RowMenuItem[] }) {
+  const { isTablet } = useUiMode();
+  const navigate = useNavigate();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <button
+            type="button"
+            aria-label={`Actions for ${name}`}
+            onClick={(event) => event.stopPropagation()}
+            className={cn('flex items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary data-[popup-open]:bg-accent data-[popup-open]:text-foreground', isTablet ? 'size-11' : 'size-8')}
+          />
+        }
+      >
+        <MoreHorizontal aria-hidden="true" className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60 border border-border" onClick={(event) => event.stopPropagation()}>
+        {items.map(({ label, icon: Icon, to, onClick, disabledReason }) => (
+          <DropdownMenuItem key={label} disabled={Boolean(disabledReason)} onClick={() => (to ? navigate(to) : onClick?.())} className={cn('cursor-pointer items-start gap-2.5 px-2 text-xs', isTablet ? 'min-h-11 py-3 text-sm' : 'py-2')}>
+            <Icon aria-hidden="true" className="mt-0.5 size-3.5 text-muted-foreground" strokeWidth={1.5} />
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span>{label}</span>
+              {disabledReason && <span className="text-xs text-muted-foreground">{disabledReason}</span>}
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

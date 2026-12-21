@@ -326,9 +326,6 @@
    "tokenOpacity": 2,
    "fontSize": 1
   },
-  "src/components/common/FormFields.tsx": {
-   "tokenOpacity": 1
-  },
   "src/components/common/InlineNote.tsx": {
    "tailwindPalette": 6,
    "darkVariant": 2
@@ -363,9 +360,6 @@
    "tokenOpacity": 1,
    "fontSize": 1
   },
-  "src/components/common/filterChip.ts": {
-   "tokenOpacity": 1
-  },
   "src/components/events/BulkActionBar.tsx": {
    "tailwindPalette": 12,
    "darkVariant": 2
@@ -376,12 +370,6 @@
    "darkVariant": 1,
    "fontSize": 4,
    "glass": 3
-  },
-  "src/components/events/EventTableView.tsx": {
-   "tailwindPalette": 13,
-   "tokenOpacity": 16,
-   "fontSize": 15,
-   "glass": 2
   },
   "src/components/events/EventsTools.tsx": {
    "tokenOpacity": 3
@@ -695,10 +683,6 @@
   "src/pages/EventDetail.tsx": {
    "tailwindPalette": 7,
    "tokenOpacity": 1
-  },
-  "src/pages/Events.tsx": {
-   "tokenOpacity": 3,
-   "fontSize": 2
   },
   "src/pages/LiveViewPage.tsx": {
    "tailwindPalette": 10,

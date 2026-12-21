@@ -8,16 +8,16 @@ import { EMPTY_VALUE } from '@/lib/utils';
 import { ObservationBadge } from './badges';
 import type { CrossingObservation, RollerRow } from './types';
 
-/** The recorded crossing observations, newest first, with the empty line staging shows. */
-export function ObservationTable({ observations, rollers, framed, emptyMessage = 'No crossing observations recorded yet.', emptyAction }: { observations: CrossingObservation[]; rollers: RollerRow[]; framed: boolean; emptyMessage?: string; /** What to do when the table is empty. */ emptyAction?: ReactNode }) {
+/** The recorded effectiveness checks, newest first, with the empty line staging shows. */
+export function ObservationTable({ observations, rollers, framed, emptyMessage = 'No effectiveness checks recorded yet.', emptyAction }: { observations: CrossingObservation[]; rollers: RollerRow[]; framed: boolean; emptyMessage?: string; /** What to do when the table is empty. */ emptyAction?: ReactNode }) {
   const byKey = new Map(rollers.map((row) => [row.key, row]));
   const rows = [...observations].sort((a, b) => b.observedAt.localeCompare(a.observedAt));
   return (
     <TableCard
-      label="Crossing observations"
+      label="Effectiveness checks"
       framed={framed}
       minWidth="min-w-[960px]"
-      heads={[{ label: 'Observed' }, { label: 'Result' }, { label: 'Roller' }, { label: 'Cable span' }, { label: 'Animals', align: 'right' }, { label: 'Event' }, { label: 'Note' }, { label: 'By' }]}
+      heads={[{ label: 'Date' }, { label: 'Result' }, { label: 'Roller' }, { label: 'Cable span' }, { label: 'Animals', align: 'right' }, { label: 'Event' }, { label: 'Note' }, { label: 'By' }]}
     >
       {!rows.length && (
         <tr>
@@ -35,7 +35,7 @@ export function ObservationTable({ observations, rollers, framed, emptyMessage =
           <tr key={item.id} className={ROW_STATIC}>
             <td className={`${TD} text-foreground`}>{formatEventDate(item.observedAt)}</td>
             <td className={TD}>
-              <ObservationBadge status={item.status} />
+              {item.phase === 'before' ? <span className="text-muted-foreground">Before installation</span> : <ObservationBadge status={item.status} />}
             </td>
             <td className={TD}>
               {roller ? (

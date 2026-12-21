@@ -1,22 +1,14 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ClipboardList,
   Eye,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   MoreHorizontal,
   Tags,
   Check,
   Briefcase,
-  ExternalLink,
-  ChevronLeft,
   ChevronRight,
-  ChevronDown,
-  Camera,
   Film,
-  Activity,
   Copy,
   Radio,
   MapPin,
@@ -24,7 +16,6 @@ import {
   Tag,
 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,6 +26,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { PinnedScroll, pinProps, type PinnedColumns } from '@/components/common/PinnedScroll';
 import { useAppContext } from '@/contexts/AppContext';
+import { usesCases } from '@/features/threats/rules';
 import { getEventRowPermissions, getRoleFromAccountLabel } from '@/lib/permissions';
 import { AcknowledgeDialog } from '@/features/eventRisk/AcknowledgeDialog';
 import { EventRiskLevel } from '@/features/eventRisk/EventRiskLevel';
@@ -45,14 +37,15 @@ import { EventTagsDialog } from '@/features/tags/event/EventTagsCard';
 import { useCan } from '@/features/tags/hooks';
 import { tagsApi, tagsPreview } from '@/features/tags/store';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { PlainHeader, SortHeader, TablePagination } from '@/components/common/TableParts';
 import { DeviceChip } from '@/components/common/DeviceChip';
 import { AssetChip } from '@/components/common/AssetChip';
 import { RelativeTime } from '@/components/common/RelativeTime';
 import { useEvents } from '@/contexts/EventsContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useUiMode } from '@/hooks/useUiMode';
-import { formatEventSourceLabel } from '@/lib/eventSourceLabels';
 import { cn, EMPTY_VALUE, formatId } from '@/lib/utils';
+import { formatTimelineWindowStart, getCapturedInstant } from '@/lib/dateTime';
 import { threatById } from '@/features/threats/rules';
 import type { FalconEvent } from '@/data/events';
 export interface ColumnVisibility {
@@ -77,7 +70,7 @@ export const defaultColumnVisibility: ColumnVisibility = {
   device: true,
   asset: false,
   priority: true,
-  status: false,
+  status: true,
   case: true,
   source: false,
   actions: true,
@@ -111,50 +104,73 @@ export interface EventTableViewProps extends Partial<PinnedColumns> {
   onStartWorkflow?: (id: string) => void;
 }
 
-interface SortHeaderProps {
-  label: string;
-  sortKey: string;
-  className?: string;
-  sortConfig: { key: string; direction: 'asc' | 'desc' };
-  onSort: (key: string) => void;
-  pinned?: ReturnType<typeof pinProps>;
+const HEAD_CELL = 'px-3';
+const CELL = 'px-3 py-2';
+const ID_LINK = 'rounded font-mono text-xs font-semibold text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary';
+const MENU_ICON = 'size-3.5 text-muted-foreground';
+
+const eventPath = (event: FalconEvent) => `/events/${event.uuid ?? event.id}`;
+
+/** The street of an event, without the site name that every row shares. */
+const placeOf = (event: FalconEvent) => event.location?.label?.split(',')[0] ?? EMPTY_VALUE;
+/** Where an event came from, in the words of an operator. */
+const sourceOf = (event: FalconEvent) => (event.origin === 'manual' ? 'Reported by a person' : 'Camera');
+
+/** Snapshot of an event. It opens the large view, by mouse or keyboard. */
+function EventThumbnail({ event, onOpen }: { event: FalconEvent; onOpen?: (event: FalconEvent) => void }) {
+  const frame = 'relative h-12 w-20 shrink-0 overflow-hidden rounded-md border border-border bg-muted';
+  if (!event.snapshots[0]) {
+    return (
+      <span className={cn(frame, 'flex items-center justify-center text-muted-foreground')} role="img" aria-label="No photo">
+        <ClipboardList className="size-4" strokeWidth={1.5} />
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-label={`Open snapshot of ${event.id}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen?.(event);
+      }}
+      className={cn(frame, 'cursor-zoom-in transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary')}
+    >
+      <img src={event.snapshots[0]} alt="" className="h-full w-full object-cover" loading="lazy" />
+      {(event as { clipStatus?: string }).clipStatus === 'ready' && (
+        <span title="Recorded clip available" className="absolute bottom-0.5 right-0.5 rounded border border-border bg-card p-0.5 text-status-online">
+          <Film className="size-2.5" />
+        </span>
+      )}
+    </button>
+  );
 }
 
-const SortHeader: React.FC<SortHeaderProps> = ({
-  label,
-  sortKey,
-  className,
-  sortConfig,
-  onSort,
-  pinned,
-}) => {
-  const isActive = sortConfig.key === sortKey;
+/** Marks an event that a person reported. Camera events, the normal case, carry no mark. */
+function ManualMark({ event }: { event: FalconEvent }) {
+  if (event.origin !== 'manual') return null;
+  return <span className="shrink-0 rounded border border-status-info-border bg-status-info-tint px-1 font-sans text-xs font-medium text-status-info">{event.source === 'Field report' ? 'Field report' : 'Manual'}</span>;
+}
+
+function CaseChip({ caseId }: { caseId: string }) {
   return (
-    <th
-      {...pinned}
-      aria-sort={isActive ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
-      onClick={() => onSort(sortKey)}
-      className={cn(
-        'text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-3 select-none cursor-pointer hover:bg-muted/40 transition-colors',
-        isActive && 'text-foreground font-bold',
-        className
-      )}
-    >
-      <div className="flex items-center gap-1.5">
-        <span>{label}</span>
-        {isActive ? (
-          sortConfig.direction === 'asc' ? (
-            <ArrowUp className="size-3 text-primary" />
-          ) : (
-            <ArrowDown className="size-3 text-primary" />
-          )
-        ) : (
-          <ArrowUpDown className="size-3 text-muted-foreground/50 opacity-0 group-hover:opacity-100 transition-opacity" />
-        )}
-      </div>
-    </th>
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+      <Briefcase className="size-3 text-muted-foreground" strokeWidth={1.5} />
+      {caseId}
+    </span>
   );
-};
+}
+
+/** "21 Dec, 12:30 pm" under the relative time, when the exact time is known. */
+function CapturedCell({ captured }: { captured: string }) {
+  const instant = getCapturedInstant(captured);
+  return (
+    <span className="flex flex-col gap-0.5 leading-tight">
+      <RelativeTime date={captured} className="text-foreground" />
+      {instant?.exact && <span className="font-mono text-xs tabular-nums text-muted-foreground">{formatTimelineWindowStart(instant.date)}</span>}
+    </span>
+  );
+}
 
 export const EventTableView: React.FC<EventTableViewProps> = ({
   events,
@@ -202,22 +218,21 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
   const canTag = useCan('events.tag') && tagsApi.available;
   const [tagEventId, setTagEventId] = useState<string | null>(null);
   const showTagsColumn = tagsPreview && columns.tags !== false;
-  // The Tags column takes the room of the separate Asset column, so that column starts on wider screens
+  // The Tags column takes the room of the separate Asset column, so that column starts on wider screens.
   const assetColumnFrom = showTagsColumn
     ? { show: 'min-[1600px]:table-cell', merged: 'min-[1600px]:hidden block' }
     : { show: '2xl:table-cell', merged: '2xl:hidden block' };
 
-  const rowHeightClass = isTablet ? 'h-16' : density === 'comfortable' ? 'h-20' : 'h-11';
+  const rowHeightClass = isTablet ? 'h-16' : density === 'comfortable' ? 'h-16' : 'h-11';
   const rowButton = cn(
     'inline-flex shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
     isTablet ? 'size-11' : 'size-7',
   );
   const rowIcon = isTablet ? 'size-5' : 'size-4';
 
-  // Pagination calculation
-  const totalEvents = events.length;
-  const totalRows = totalEvents;
-  const totalPages = Math.ceil(totalRows / rowsPerPage) || 1;
+  // Sized so that everything up to Device fits at 1440 px without scrolling sideways.
+  const eventWidth = showThreat ? 'w-[292px] min-w-[292px] max-w-[292px]' : 'w-[308px] min-w-[308px] max-w-[308px]';
+  const sorting = { sortKey: sortConfig.key, direction: sortConfig.direction, onSort };
   const startIndex = (currentPage - 1) * rowsPerPage;
   const paginatedEvents = events.slice(startIndex, startIndex + rowsPerPage);
 
@@ -226,15 +241,13 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
   const isSomePageSelected = pageIds.some((id) => selectedIds.has(id)) && !isAllPageSelected;
 
   return (
-    <div className="flex flex-col rounded-xl border border-border bg-card shadow-xs overflow-hidden select-none">
+    <div className="flex flex-col rounded-xl border border-border bg-card shadow-xs overflow-hidden">
       {/* Scrollable Table Container with Sticky Header (Desktop >= 1024px & Tablet Landscape) */}
       <PinnedScroll label="Events table, scrolls sideways" {...pins} className={cn("min-h-[340px] max-h-[calc(100vh-320px)] overflow-y-auto", isTabletPortrait ? "hidden" : "hidden lg:block")}>
-        {/* Without the Case column (threat pages) the table is narrower and Risk gets the room for "(AI: High)". */}
-        <table className={cn('pin_table w-full table-fixed text-left text-xs', columns.case && !isTablet ? 'min-w-[1472px]' : 'min-w-[1382px]')}>
+        <table className={cn('pin_table pin_table_strong w-full table-fixed text-left text-xs', columns.case ? 'min-w-[1436px]' : 'min-w-[1326px]')}>
           {/* Sticky Header */}
-          <thead className="sticky top-0 bg-card z-20 shadow-xs">
+          <thead className="sticky top-0 z-20 bg-accent">
             <tr>
-              {/* Checkbox column (40px desktop, 56px tablet for 44px touch area) */}
               <th {...pin('select')} className={cn("text-center", isTablet ? "w-14 min-w-14 py-1.5 px-1" : "w-12 min-w-12 py-2.5 px-2")}>
                 <div
                   className={cn("flex items-center justify-center cursor-pointer", isTablet ? "size-11" : "size-8")}
@@ -251,102 +264,21 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                 </div>
               </th>
 
-              {/* Event (280px) */}
-              {columns.event && (
-                <SortHeader
-                  label="Event"
-                  sortKey="id"
-                  className="w-[300px] min-w-[300px] max-w-[300px]"
-                  pinned={pin('event')}
-                  sortConfig={sortConfig}
-                  onSort={onSort}
-                />
-              )}
-
-              {/* Captured (140px) */}
-              {columns.captured && (
-                <SortHeader
-                  label="Captured"
-                  sortKey="captured"
-                  className="w-[120px]"
-                  sortConfig={sortConfig}
-                  onSort={onSort}
-                />
-              )}
-
-              {/* Type / Activity (200px) */}
-              {columns.type && (
-                <SortHeader
-                  label="Type / Activity"
-                  sortKey="type"
-                  className="w-[260px]"
-                  sortConfig={sortConfig}
-                  onSort={onSort}
-                />
-              )}
-
-              {/* Tags: fixed width, so adding a tag never moves the other columns */}
-              {showTagsColumn && (
-                <SortHeader
-                  label="Tags"
-                  sortKey="tags"
-                  className="w-[200px] min-w-[200px]"
-                  sortConfig={sortConfig}
-                  onSort={onSort}
-                />
-              )}
-
-              {/* Device & Asset combined in tablet mode (160px) or separate Device (120px) */}
-              {columns.device && (
-                <th scope="col" className="text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-4 w-[140px]">
-                  {isTablet && columns.asset ? 'Device & Asset' : 'Device'}
-                </th>
-              )}
-
-              {/* Asset (120px) - hidden on tablet mode and screens below 1440px */}
-              {columns.asset && !isTablet && (
-                <th scope="col" className={cn('text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-4 w-[120px] hidden', assetColumnFrom.show)}>
-                  Asset
-                </th>
-              )}
-
-              {/* Priority (110px) */}
-              {columns.priority && (
-                <th scope="col" className={cn('text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-4', columns.case ? 'w-[110px]' : 'w-[150px]')}>
-                  Risk
-                </th>
-              )}
-
-              {/* Status (130px) */}
-              {columns.status && (
-                <SortHeader
-                  label="Status"
-                  sortKey="status"
-                  className="w-[130px]"
-                  sortConfig={sortConfig}
-                  onSort={onSort}
-                />
-              )}
-
-              {/* Case (110px) - hidden on tablet (moves into row menu or chip under Status) */}
-              {columns.case && !isTablet && (
-                <th className="text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-4 w-[130px]">
-                  Case
-                </th>
-              )}
-
-              {/* Optional Source column */}
-              {columns.source && !isTablet && (
-                <th className="text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-4 w-[120px]">
-                  Source
-                </th>
-              )}
-
-              {/* Actions (96px) */}
+              {columns.event && <SortHeader label="Event" field="id" {...sorting} cell={pin('event')} className={cn(HEAD_CELL, eventWidth)} />}
+              {columns.captured && <SortHeader label="Captured" field="captured" {...sorting} className={cn(HEAD_CELL, 'w-[142px]')} />}
+              {columns.type && <SortHeader label="Activity" field="type" {...sorting} className={cn(HEAD_CELL, showThreat ? 'w-[196px]' : 'w-[180px]')} />}
+              {columns.status && <SortHeader label="Status" field="status" {...sorting} className={cn(HEAD_CELL, 'w-[128px]')} />}
+              {columns.priority && <PlainHeader className={cn(HEAD_CELL, 'w-[148px]')}>Risk</PlainHeader>}
+              {/* Fixed width, so adding a tag never moves the other columns. */}
+              {showTagsColumn && <SortHeader label="Tags" field="tags" {...sorting} className={cn(HEAD_CELL, 'w-[180px] min-w-[180px]')} />}
+              {columns.device && <PlainHeader className={cn(HEAD_CELL, 'w-[136px]')}>{isTablet && columns.asset ? 'Device and asset' : 'Device'}</PlainHeader>}
+              {columns.asset && !isTablet && <PlainHeader className={cn(HEAD_CELL, 'hidden w-[120px]', assetColumnFrom.show)}>Asset</PlainHeader>}
+              {columns.case && !isTablet && <PlainHeader className={cn(HEAD_CELL, 'w-[110px]')}>Case</PlainHeader>}
+              {columns.source && !isTablet && <PlainHeader className={cn(HEAD_CELL, 'w-[120px]')}>Source</PlainHeader>}
               {columns.actions && (
-                <th scope="col" {...pin('actions')} className={cn('text-right text-[11px] font-semibold text-muted-foreground uppercase tracking-wider py-2.5 px-1.5', isTablet ? 'w-[148px] min-w-[148px]' : 'w-16 min-w-16')}>
-                  Actions
-                </th>
+                <PlainHeader cell={pin('actions')} className="w-14 min-w-14 px-1.5">
+                  <span className="sr-only">Actions</span>
+                </PlainHeader>
               )}
             </tr>
           </thead>
@@ -360,14 +292,13 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                 <tr
                   key={event.id}
                   onClick={() => onRowClick(event)}
-                  onDoubleClick={() => navigate(`/events/${event.uuid ?? event.id}`)}
                   data-row={isSelected ? 'selected' : undefined}
-                  className={cn('group transition-colors cursor-pointer', rowHeightClass)}
+                  className={cn('cursor-pointer', rowHeightClass)}
                 >
                   {/* Selection Checkbox & 2px accent indicator bar */}
                   <td
                     {...pin('select')}
-                    className={cn("text-center", isTablet ? "py-1 px-1.5" : "py-2 px-4")}
+                    className={cn("text-center", isTablet ? "py-1 px-1" : "py-2 px-2")}
                     onClick={(e) => e.stopPropagation()}
                   >
                     {/* 2px accent bar for selected row */}
@@ -386,105 +317,84 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                     </div>
                   </td>
 
-                  {/* Event: 56x40 Thumbnail + Mono ID link + type icon (280px) */}
                   {columns.event && (
-                    <td {...pin('event')} className="py-2 px-4 w-[300px] min-w-[300px] max-w-[300px]">
+                    <td {...pin('event')} className={cn(CELL, eventWidth)}>
                       <div className="flex items-center gap-3">
-                        {/* 56 by 40 snapshot thumbnail with radius 6 (click opens lightbox preview) */}
-                        <div
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (event.snapshots[0]) onOpenLightbox?.(event);
-                          }}
-                          className="w-16 h-11 rounded-[6px] overflow-hidden bg-muted border border-border shrink-0 relative group-hover:border-primary/50 transition-colors cursor-zoom-in"
-                          title="Click snapshot to preview in lightbox"
-                        >
-                          {event.snapshots[0] ? (
-                            <img src={event.snapshots[0]} alt={event.id} className="w-full h-full object-cover" loading="lazy" />
-                          ) : (
-                            <span className="flex h-full w-full items-center justify-center text-muted-foreground" aria-label="No photo">
-                              <ClipboardList className="size-4" strokeWidth={1.5} />
-                            </span>
-                          )}
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
-                          {(event as any).clipStatus === 'ready' && (
-                            <div className="media_surface absolute bottom-1 right-1 bg-black/75 backdrop-blur-xs p-0.5 rounded text-emerald-400 border border-emerald-500/30" title="Recorded clip available">
-                              <Film className="size-2.5 fill-emerald-400/20" />
-                            </div>
-                          )}
-                        </div>
-
-                        {/* ID in mono as link & type icon */}
-                        <div className="flex flex-1 flex-col min-w-0">
+                        <EventThumbnail event={event} onOpen={onOpenLightbox} />
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <div className="flex items-center gap-1.5">
-                            <span
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                navigate(`/events/${event.uuid ?? event.id}`);
-                              }}
-                              className="font-mono text-xs font-semibold text-primary hover:underline cursor-pointer"
-                              title={`Open ${event.id}`}
-                            >
+                            <Link to={eventPath(event)} onClick={(e) => e.stopPropagation()} className={ID_LINK}>
                               {formatId(event.id)}
-                            </span>
-                            {event.origin === 'manual' ? (
-                              <span className="rounded border border-primary/40 bg-primary/10 px-1 text-[10px] font-semibold text-primary">{event.source === 'Field report' ? 'Field report' : 'Manual'}</span>
-                            ) : (
-                              <Camera className="size-3 text-muted-foreground shrink-0 opacity-70" />
-                            )}
+                            </Link>
+                            <ManualMark event={event} />
                           </div>
-                          <span className="text-[11px] text-muted-foreground truncate">{event.detection}</span>
+                          <span className="truncate text-xs text-muted-foreground" title={placeOf(event)}>
+                            {placeOf(event)}
+                          </span>
                         </div>
                       </div>
                     </td>
                   )}
 
-                  {/* Captured Relative Time (140px) */}
                   {columns.captured && (
-                    <td className="py-2 px-4 whitespace-nowrap text-muted-foreground">
-                      <RelativeTime date={event.captured} />
+                    <td className={cn(CELL, 'whitespace-nowrap')}>
+                      <CapturedCell captured={event.captured} />
                     </td>
                   )}
 
-                  {/* Type / Activity with muted source underneath (200px) */}
                   {columns.type && (
-                    <td className="py-2 px-4">
-                      <div className="flex flex-col leading-tight">
-                        <span className="font-medium text-foreground truncate">{event.type}</span>
-                        <span className="text-[11px] text-muted-foreground/80 flex items-center gap-1 mt-0.5">
-                          <Activity className="size-2.5" />
-                          <span>{formatEventSourceLabel(event.source)}</span>
-                          {showThreat && event.threatId && <span className="truncate">· {threatById(event.threatId).name}</span>}
+                    <td className={CELL}>
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span className="truncate font-medium text-foreground" title={event.type}>
+                          {event.type}
+                        </span>
+                        <span className="truncate text-muted-foreground">
+                          {sourceOf(event)}
+                          {showThreat && event.threatId && ` · ${threatById(event.threatId).name}`}
                         </span>
                       </div>
                     </td>
                   )}
 
+                  {/* Neutral, so the risk level is the only colour in the row. */}
+                  {columns.status && (
+                    <td className={CELL}>
+                      <div className="flex flex-col items-start gap-1">
+                        <StatusBadge status={event.state} size="sm" tone="neutral" className={event.state === 'New' ? undefined : 'text-muted-foreground'} />
+                        {isTablet && columns.case && event.caseId && <CaseChip caseId={event.caseId} />}
+                      </div>
+                    </td>
+                  )}
+
+                  {columns.priority && (
+                    <td className={CELL}>
+                      <EventRiskLevel event={event} showSummary empty="placeholder" className="flex-wrap gap-y-0.5" />
+                    </td>
+                  )}
+
                   {showTagsColumn && (
-                    <td className="py-2 px-4 w-[200px] min-w-[200px] max-w-[200px]">
-                      <div className="flex items-center gap-1.5">
+                    <td className={cn(CELL, 'w-[180px] min-w-[180px] max-w-[180px]')}>
+                      <div className="flex items-center gap-1">
                         <EventTagCell eventId={event.id} className={showThreat ? 'w-full' : 'w-auto min-w-0'} />
                         {!showThreat && canTag && (
-                          <Button
-                            variant="outline"
-                            size="icon"
+                          <button
+                            type="button"
                             aria-label={`Edit tags of ${event.id}`}
                             onClick={(e) => {
                               e.stopPropagation();
                               setTagEventId(event.id);
                             }}
-                            className={cn('shrink-0', isTablet ? 'size-11' : 'size-7')}
+                            className={rowButton}
                           >
-                            <Tag className="size-3.5" />
-                          </Button>
+                            <Tag className="size-3.5" strokeWidth={1.5} />
+                          </button>
                         )}
                       </div>
                     </td>
                   )}
 
-                  {/* Device (120px) - with merged Asset chip on tablet & below 1440px */}
                   {columns.device && (
-                    <td className="py-2 px-4 whitespace-nowrap">
+                    <td className={cn(CELL, 'whitespace-nowrap')}>
                       <div className="flex flex-col gap-1">
                         <DeviceChip deviceId={event.device} status={event.deviceStatus} showDot={showThreat} showConflict={showThreat} className="self-start" />
                         {columns.asset && (
@@ -496,63 +406,26 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                     </td>
                   )}
 
-                  {/* Asset (120px) - hidden on tablet mode and below 1440px */}
                   {columns.asset && !isTablet && (
-                    <td className={cn('py-2 px-4 hidden', assetColumnFrom.show)}>
+                    <td className={cn(CELL, 'hidden', assetColumnFrom.show)}>
                       <AssetChip assetId={event.asset} type={event.assetType} />
                     </td>
                   )}
 
-                  {/* Priority (110px) */}
-                  {columns.priority && (
-                    <td className="py-2 px-4">
-                      <EventRiskLevel event={event} showSummary empty="placeholder" />
-                    </td>
-                  )}
-
-                  {/* Status (130px) - with Case chip under status on tablet mode */}
-                  {columns.status && (
-                    <td className="py-2 px-4">
-                      <div className="flex flex-col gap-1 items-start">
-                        <StatusBadge status={event.state} size="sm" />
-                        {isTablet && event.caseId && (
-                          <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border">
-                            <Briefcase className="size-2.5 text-muted-foreground" />
-                            <span>{event.caseId}</span>
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                  )}
-
-                  {/* Case (110px) - hidden on tablet mode */}
                   {columns.case && !isTablet && (
-                    <td className="py-2 px-4 whitespace-nowrap">
-                      {event.caseId ? (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono text-[11px] text-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border">
-                          <Briefcase className="size-2.5 text-muted-foreground" />
-                          <span>{event.caseId}</span>
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground font-mono text-xs">{EMPTY_VALUE}</span>
-                      )}
+                    <td className={cn(CELL, 'whitespace-nowrap')}>
+                      {event.caseId ? <CaseChip caseId={event.caseId} /> : <span className="font-mono text-xs text-muted-foreground">{EMPTY_VALUE}</span>}
                     </td>
                   )}
 
-                  {/* Optional Source */}
-                  {columns.source && !isTablet && (
-                    <td className="py-2 px-4 text-xs text-muted-foreground">
-                      {event.source}
-                    </td>
-                  )}
+                  {columns.source && !isTablet && <td className={cn(CELL, 'text-muted-foreground')}>{event.source}</td>}
 
                   {/* Actions: open, add tags and the other row actions */}
                   {columns.actions && (
                     <td
                       {...pin('actions')}
-                      className="py-2 px-1.5 text-right whitespace-nowrap"
+                      className="whitespace-nowrap px-1.5 py-2"
                       onClick={(e) => e.stopPropagation()}
-                      onDoubleClick={(e) => e.stopPropagation()}
                       onKeyDown={(e) => e.stopPropagation()}
                     >
                       <div className="flex items-center justify-center">
@@ -560,7 +433,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                           <Tooltip>
                             <TooltipTrigger
                               render={
-                                <button type="button" aria-label={`Open ${event.id}`} className={rowButton} onClick={() => navigate(`/events/${event.uuid ?? event.id}`)}>
+                                <button type="button" aria-label={`Open ${event.id}`} className={rowButton} onClick={() => navigate(eventPath(event))}>
                                   <ChevronRight className={rowIcon} />
                                 </button>
                               }
@@ -586,12 +459,12 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               <TooltipContent className="text-xs">More actions</TooltipContent>
                             </Tooltip>
                             <DropdownMenuContent align="end" className="w-52 bg-popover border border-border text-xs z-50">
-                            <DropdownMenuItem onClick={() => navigate(`/events/${event.uuid ?? event.id}`)} className="cursor-pointer gap-2">
-                              <ChevronRight className="size-3.5 text-muted-foreground" />
+                            <DropdownMenuItem onClick={() => navigate(eventPath(event))} className="cursor-pointer gap-2">
+                              <ChevronRight className={MENU_ICON} />
                               <span>View event</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => navigate(`/events/${event.uuid ?? event.id}?review=1`)} className="cursor-pointer gap-2">
-                              <Eye className="size-3.5 text-muted-foreground" />
+                              <Eye className={MENU_ICON} />
                               <span>Review</span>
                             </DropdownMenuItem>
                             {canAck && (
@@ -606,18 +479,18 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                                 )}
                                 title={event.state !== 'New' ? 'Event already acknowledged' : 'Acknowledge event'}
                               >
-                                <Check className="size-3.5 text-emerald-500" />
+                                <Check className={MENU_ICON} />
                                 <span>Acknowledge</span>
                               </DropdownMenuItem>
                             )}
 
                             {onStartWorkflow && (
                               <DropdownMenuItem onClick={() => onStartWorkflow(event.id)} className="cursor-pointer gap-2">
-                                <ListChecks className="size-3.5 text-muted-foreground" />
+                                <ListChecks className={MENU_ICON} />
                                 <span>Start workflow</span>
                               </DropdownMenuItem>
                             )}
-                            {!hideCreateCase && (
+                            {!hideCreateCase && usesCases(event.threatId) && (
                             <DropdownMenuItem
                               disabled={!!event.caseId}
                               onClick={() => {
@@ -629,14 +502,14 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               )}
                               title={event.caseId ? `Case ${event.caseId} already created` : 'Create operational case'}
                             >
-                              <Briefcase className="size-3.5 text-amber-500" />
+                              <Briefcase className={MENU_ICON} />
                               <span>Create case</span>
                             </DropdownMenuItem>
                             )}
 
                             {canTag && (
                               <DropdownMenuItem onClick={() => setTagEventId(event.id)} className="cursor-pointer gap-2">
-                                <Tags className="size-3.5 text-muted-foreground" />
+                                <Tags className={MENU_ICON} />
                                 <span>Add tags</span>
                               </DropdownMenuItem>
                             )}
@@ -645,7 +518,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               onClick={() => handleCopyLink(event.id)}
                               className="cursor-pointer gap-2"
                             >
-                              <Copy className="size-3.5 text-muted-foreground" />
+                              <Copy className={MENU_ICON} />
                               <span>Copy link</span>
                             </DropdownMenuItem>
 
@@ -659,7 +532,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               }}
                               className="cursor-pointer gap-2"
                             >
-                              <Film className="size-3.5 text-primary" />
+                              <Film className={MENU_ICON} />
                               <span>Request clip</span>
                             </DropdownMenuItem>
 
@@ -670,12 +543,12 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                                 onClick={() => navigate(`/assets/inventory/devices/${formatId(event.device)}`)}
                                 className="cursor-pointer gap-2"
                               >
-                                <Radio className="size-3.5 text-blue-500" />
+                                <Radio className={MENU_ICON} />
                                 <span>Open device</span>
                               </DropdownMenuItem>
                             ) : (
                               <DropdownMenuItem disabled className="opacity-50 cursor-not-allowed gap-2" title="No device associated">
-                                <Radio className="size-3.5 text-muted-foreground" />
+                                <Radio className={MENU_ICON} />
                                 <span>Open device</span>
                               </DropdownMenuItem>
                             )}
@@ -685,12 +558,12 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                                 onClick={() => navigate(`/overview?asset=${event.asset}`)}
                                 className="cursor-pointer gap-2"
                               >
-                                <MapPin className="size-3.5 text-violet-500" />
+                                <MapPin className={MENU_ICON} />
                                 <span>Open asset</span>
                               </DropdownMenuItem>
                             ) : (
                               <DropdownMenuItem disabled className="opacity-50 cursor-not-allowed gap-2" title="No asset associated">
-                                <MapPin className="size-3.5 text-muted-foreground" />
+                                <MapPin className={MENU_ICON} />
                                 <span>Open asset</span>
                               </DropdownMenuItem>
                             )}
@@ -718,7 +591,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
               onClick={() => onRowClick(event)}
               className={cn(
                 'p-3 flex items-start gap-2.5 transition-colors cursor-pointer relative min-h-[72px]',
-                isSelected ? 'bg-primary/10 hover:bg-primary/15' : 'hover:bg-muted/40'
+                isSelected ? 'bg-muted' : 'hover:bg-muted'
               )}
             >
               {/* 2px accent bar for selected item */}
@@ -739,51 +612,20 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                 />
               </div>
 
-              {/* Snapshot thumbnail */}
-              <div
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (event.snapshots[0]) onOpenLightbox?.(event);
-                }}
-                className="w-16 h-11 rounded-[6px] overflow-hidden bg-slate-900 border border-border/80 shrink-0 relative cursor-zoom-in"
-                title="Click snapshot to preview in lightbox"
-              >
-                {event.snapshots[0] ? (
-                  <img src={event.snapshots[0]} alt={event.id} className="w-full h-full object-cover" loading="lazy" />
-                ) : (
-                  <span className="flex h-full w-full items-center justify-center text-muted-foreground" aria-label="No photo">
-                    <ClipboardList className="size-4" strokeWidth={1.5} />
-                  </span>
-                )}
-                {(event as any).clipStatus === 'ready' && (
-                  <div className="media_surface absolute bottom-1 right-1 bg-black/75 backdrop-blur-xs p-0.5 rounded text-emerald-400 border border-emerald-500/30" title="Recorded clip available">
-                    <Film className="size-2.5 fill-emerald-400/20" />
-                  </div>
-                )}
-              </div>
+              <EventThumbnail event={event} onOpen={onOpenLightbox} />
 
               {/* Details */}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    <span
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`/events/${event.uuid ?? event.id}`);
-                      }}
-                      className="font-mono text-xs font-semibold text-primary hover:underline"
-                    >
+                    <Link to={eventPath(event)} onClick={(e) => e.stopPropagation()} className={ID_LINK}>
                       {formatId(event.id)}
-                    </span>
-                    {event.origin === 'manual' ? (
-                              <span className="rounded border border-primary/40 bg-primary/10 px-1 text-[10px] font-semibold text-primary">{event.source === 'Field report' ? 'Field report' : 'Manual'}</span>
-                            ) : (
-                              <Camera className="size-3 text-muted-foreground shrink-0 opacity-70" />
-                            )}
+                    </Link>
+                    <ManualMark event={event} />
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                    <span className="whitespace-nowrap">
                       <RelativeTime date={event.captured} />
                     </span>
 
@@ -801,10 +643,10 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                         } />
                         <DropdownMenuContent align="end" className="w-52 bg-popover border border-border text-xs z-50">
                           <DropdownMenuItem
-                            onClick={() => navigate(`/events/${event.uuid ?? event.id}`)}
+                            onClick={() => navigate(eventPath(event))}
                             className="cursor-pointer gap-2 min-h-[48px]"
                           >
-                            <ExternalLink className="size-3.5 text-primary" />
+                            <ChevronRight className={MENU_ICON} />
                             <span>Open event</span>
                           </DropdownMenuItem>
 
@@ -819,11 +661,12 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                                 event.state === 'New' ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
                               )}
                             >
-                              <Check className="size-3.5 text-emerald-500" />
+                              <Check className={MENU_ICON} />
                               <span>Acknowledge</span>
                             </DropdownMenuItem>
                           )}
 
+                          {!hideCreateCase && usesCases(event.threatId) && (
                           <DropdownMenuItem
                             disabled={!!event.caseId}
                             onClick={() => {
@@ -834,13 +677,14 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               !event.caseId ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
                             )}
                           >
-                            <Briefcase className="size-3.5 text-amber-500" />
+                            <Briefcase className={MENU_ICON} />
                             <span>Create case</span>
                           </DropdownMenuItem>
+                          )}
 
                           {canTag && (
                             <DropdownMenuItem onClick={() => setTagEventId(event.id)} className="cursor-pointer gap-2 min-h-[48px]">
-                              <Tags className="size-3.5 text-muted-foreground" />
+                              <Tags className={MENU_ICON} />
                               <span>Add tags</span>
                             </DropdownMenuItem>
                           )}
@@ -850,7 +694,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               onClick={() => navigate(`/cases/${event.caseId}`)}
                               className="cursor-pointer gap-2 min-h-[48px]"
                             >
-                              <Briefcase className="size-3.5 text-primary" />
+                              <Briefcase className={MENU_ICON} />
                               <span>Open case ({event.caseId})</span>
                             </DropdownMenuItem>
                           )}
@@ -859,7 +703,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                             onClick={() => handleCopyLink(event.id)}
                             className="cursor-pointer gap-2 min-h-[48px]"
                           >
-                            <Copy className="size-3.5 text-muted-foreground" />
+                            <Copy className={MENU_ICON} />
                             <span>Copy link</span>
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -875,15 +719,10 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
 
                 <div className="flex items-center gap-1.5 flex-wrap mt-2">
                   <EventRiskLevel event={event} />
-                  <StatusBadge status={event.state} size="sm" />
-                  {event.caseId && (
-                    <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border">
-                      <Briefcase className="size-2.5 text-muted-foreground" />
-                      <span>{event.caseId}</span>
-                    </span>
-                  )}
-                  <DeviceChip deviceId={event.device} status={event.deviceStatus} />
-                  <AssetChip assetId={event.asset} type={event.assetType} />
+                  <StatusBadge status={event.state} size="sm" tone="neutral" />
+                  {event.caseId && <CaseChip caseId={event.caseId} />}
+                  {event.device && <DeviceChip deviceId={event.device} status={event.deviceStatus} />}
+                  {event.asset && <AssetChip assetId={event.asset} type={event.assetType} />}
                 </div>
               </div>
             </div>
@@ -891,98 +730,18 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
         })}
       </div>
 
-      {/* Pagination Footer */}
-      {isTabletPortrait ? (
-        <div className="p-3.5 border-t border-border flex items-center justify-between gap-3 bg-card shrink-0">
-          <div className="text-xs text-muted-foreground">
-            Showing <span className="font-semibold text-foreground tabular-nums">{(currentPage - 1) * rowsPerPage + 1}</span> - <span className="font-semibold text-foreground tabular-nums">{Math.min(currentPage * rowsPerPage, totalEvents)}</span> of <span className="font-semibold text-foreground tabular-nums">{totalEvents}</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="h-[44px] px-3.5 border-border text-xs gap-1.5 cursor-pointer font-medium"
-              title="Previous page"
-            >
-              <ChevronLeft className="size-4" />
-              <span>Prev</span>
-            </Button>
-            <span className="text-xs font-semibold px-2 tabular-nums">
-              {currentPage} / {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={currentPage === totalPages || totalPages === 0}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="h-[44px] px-3.5 border-border text-xs gap-1.5 cursor-pointer font-medium"
-              title="Next page"
-            >
-              <span>Next</span>
-              <ChevronRight className="size-4" />
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="p-3 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 bg-card shrink-0">
-          <div className="text-xs text-muted-foreground">
-            Showing <span className="font-semibold text-foreground tabular-nums">{(currentPage - 1) * rowsPerPage + 1}–{Math.min(currentPage * rowsPerPage, totalEvents)}</span> of{' '}
-            <span className="font-semibold text-foreground tabular-nums">{totalEvents}</span> events
-          </div>
-
-          <div className="flex items-center gap-6">
-            {/* Rows per page selector */}
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>Rows per page</span>
-              <div className="relative h-7 bg-muted/60 border border-border rounded-md flex items-center hover:bg-muted transition-colors">
-                <select
-                  className="h-full pl-2 pr-6 bg-transparent font-medium text-foreground cursor-pointer outline-none appearance-none text-xs"
-                  value={rowsPerPage}
-                  onChange={(e) => {
-                    setRowsPerPage(Number(e.target.value));
-                    setCurrentPage(1);
-                  }}
-                >
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
-                <ChevronDown className="absolute right-1.5 size-3 text-muted-foreground pointer-events-none" />
-              </div>
-            </div>
-
-            {/* Page controls */}
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className={cn("border-border", isTablet ? "h-[44px] w-[44px] p-0" : "size-7 p-0")}
-                title="Previous page"
-              >
-                <ChevronLeft className="size-3.5" />
-              </Button>
-              <span className="text-xs font-semibold px-2 tabular-nums">
-                Page {currentPage} of {totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={currentPage === totalPages || totalPages === 0}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className={cn("border-border", isTablet ? "h-[44px] w-[44px] p-0" : "size-7 p-0")}
-                title="Next page"
-              >
-                <ChevronRight className="size-3.5" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <TablePagination
+        range
+        page={currentPage}
+        pageSize={rowsPerPage}
+        total={events.length}
+        noun={['event', 'events']}
+        onPage={setCurrentPage}
+        onPageSize={(size) => {
+          setRowsPerPage(size);
+          setCurrentPage(1);
+        }}
+      />
 
       <EventTagsDialog eventId={tagEventId} onClose={() => setTagEventId(null)} />
       <AcknowledgeDialog event={allEvents.find((item) => item.id === ackEventId) ?? null} onClose={() => setAckEventId(null)} />

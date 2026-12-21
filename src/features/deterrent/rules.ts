@@ -50,12 +50,14 @@ export const inspectionsOf = (inspections: RollerInspection[], rollerKey: string
 
 /** The newest observation status of a roller, or null when nothing was observed. */
 export function observationStatus(doc: Pick<DeterrentDocument, 'observations' | 'rollerStatus'>, rollerKey: string): ObservationStatus | null {
-  const latest = doc.observations.filter((item) => item.rollerKey === rollerKey).sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0];
+  const latest = doc.observations.filter((item) => item.rollerKey === rollerKey && item.phase !== 'before').sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0];
   return latest?.status ?? doc.rollerStatus[rollerKey] ?? null;
 }
 
 /** Counts of recorded observations. The rate leaves out the ones still under observation. */
-export function crossingSummary(observations: Pick<CrossingObservation, 'status'>[]) {
+export function crossingSummary(all: Pick<CrossingObservation, 'status' | 'phase'>[]) {
+  // A check from before the installation says nothing about the roller.
+  const observations = all.filter((item) => item.phase !== 'before');
   const count = (status: ObservationStatus) => observations.filter((item) => item.status === status).length;
   const [successful, unsuccessful] = [count('successful'), count('unsuccessful')];
   const decided = successful + unsuccessful;
@@ -119,14 +121,18 @@ export function validateResult(input: InspectionResultInput, today: string): Err
   });
 }
 
-export function validateObservation(input: NewObservationInput, now: string): Errors<'rollerKey' | 'sourceEventId' | 'observedAt' | 'animals' | 'status' | 'note'> {
+export function validateObservation(input: NewObservationInput, now: string): Errors<'rollerKey' | 'sourceEventId' | 'observedAt' | 'animals' | 'status' | 'note' | 'minutes' | 'damage'> {
+  // A check is made at the cable by a person, so no event has to lead to it and the note is optional.
+  const check = input.phase !== undefined;
   return withMessages({
     rollerKey: input.rollerKey ? undefined : DETERRENT_MESSAGES.rollerRequired,
-    sourceEventId: input.sourceEventId || input.fromField ? undefined : DETERRENT_MESSAGES.eventRequired,
+    sourceEventId: input.sourceEventId || input.fromField || check ? undefined : DETERRENT_MESSAGES.eventRequired,
     observedAt: checkDate(input.observedAt, now),
     animals: input.animals === null || !Number.isInteger(input.animals) || input.animals < 0 ? DETERRENT_MESSAGES.animalsRequired : undefined,
     status: input.status ? undefined : DETERRENT_MESSAGES.statusRequired,
-    note: checkText(input.note, DETERRENT_MESSAGES.observedRequired),
+    note: check && !input.note.trim() ? undefined : checkText(input.note, DETERRENT_MESSAGES.observedRequired),
+    minutes: check && !input.minutes ? DETERRENT_MESSAGES.minutesRequired : undefined,
+    damage: input.damage !== undefined && (!Number.isInteger(input.damage) || input.damage < 0) ? DETERRENT_MESSAGES.damageInvalid : undefined,
   });
 }
 
@@ -137,9 +143,9 @@ export const localMinute = (now: Date) => new Date(now.getTime() + 8 * 3_600_000
  * Success rate per cable span: the observations of the rollers on each span, counted the same way
  * as the page total. Spans with rollers but no observation are listed with no rate. Highest count first.
  */
-export function successBySpan(observations: Pick<CrossingObservation, 'status' | 'rollerKey'>[], rows: Pick<RollerRow, 'key' | 'span' | 'cableCode' | 'cableId'>[]) {
+export function successBySpan(observations: Pick<CrossingObservation, 'status' | 'phase' | 'rollerKey'>[], rows: Pick<RollerRow, 'key' | 'span' | 'cableCode' | 'cableId'>[]) {
   const spanOf = new Map(rows.map((row) => [row.key, `${row.cableId ?? row.cableCode}|${row.span}`]));
-  const groups = new Map<string, { span: string; cableCode: string; cableId: string | null; rollers: number; observations: Pick<CrossingObservation, 'status'>[] }>();
+  const groups = new Map<string, { span: string; cableCode: string; cableId: string | null; rollers: number; observations: Pick<CrossingObservation, 'status' | 'phase'>[] }>();
   for (const row of rows) {
     const key = spanOf.get(row.key)!;
     const group = groups.get(key) ?? { span: row.span, cableCode: row.cableCode, cableId: row.cableId, rollers: 0, observations: [] };

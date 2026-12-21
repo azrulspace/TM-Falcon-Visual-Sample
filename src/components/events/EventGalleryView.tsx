@@ -1,3 +1,4 @@
+import { usesCases } from '@/features/threats/rules';
 import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
 import { EventTagsDialog } from '@/features/tags/event/EventTagsCard';
 import { useCan } from '@/features/tags/hooks';
@@ -233,7 +234,7 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
                       <span>Workflow</span>
                     </Button>
                   )}
-                  {!hideCreateCase && (
+                  {!hideCreateCase && usesCases(evt.threatId) && (
                                     <Button
                     variant="outline"
                     size="sm"

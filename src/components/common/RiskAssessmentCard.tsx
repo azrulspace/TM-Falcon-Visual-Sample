@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ChevronDown, History, Info, Sparkles } from 'lucide-react';
+import React from 'react';
+import { History, Info, Sparkles } from 'lucide-react';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -26,24 +26,13 @@ export interface RiskAssessmentCardProps {
   className?: string;
 }
 
-function Cell({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1 border-b border-border pb-3">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-mono text-xs text-foreground break-all">{children}</dd>
-    </div>
-  );
-}
-
 /**
- * Risk assessment of an event (SCRUM 438, TFV 342): level badge, summary, the probability bar and the
- * models, with the acknowledge note at the foot. It is read only: the level is set once, in the
- * acknowledge dialog. Used on the event page and the case page. No AI record and no acknowledged
+ * Risk assessment of an event (SCRUM 438, TFV 342): level badge, summary, the probability bar, with the acknowledge note at the foot. It is read only: the level is set once, in the
+ * acknowledge dialog. The model names are left out: they do not help an operator decide. Used on the event page and the case page. No AI record and no acknowledged
  * level: nothing renders.
  */
 export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({ event, canAcknowledge = false, onAcknowledge, onOpenHistory, historyTriggerRef, className }) => {
   const { isTablet } = useUiMode();
-  const [modelsOpen, setModelsOpen] = useState(true);
   const model = aiSectionModel(event.ai);
   const ack = event.riskAck;
   const aiLevel = aiLevelOf(event);
@@ -54,7 +43,6 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({ event, c
   const differs = ackWithLevel && showsAiBeside(aiLevel, ack);
   const beforeAcknowledge = event.state === 'New' && !ack;
   const probabilities = event.ai?.probabilities ? { Low: event.ai.probabilities.Low, Medium: event.ai.probabilities.Medium, High: event.ai.probabilities.High } : null;
-  const modelRows = model?.rows.filter((row) => row.label === 'Risk model' || row.label === 'Summary model') ?? [];
   const confidence = model?.rows.find((row) => row.label === 'Confidence')?.value;
 
   const note = beforeAcknowledge ? (
@@ -134,23 +122,6 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({ event, c
               </div>
               {model.summary ? <p className="text-sm leading-relaxed text-foreground whitespace-normal break-words">{model.summary}</p> : model.note && <p className="text-xs text-muted-foreground">{model.note}</p>}
               {probabilities && <RiskProbabilityBar probabilities={probabilities} minVisiblePx={3} tooltipText={formatProbabilities(event.ai!.probabilities!)} />}
-              {modelRows.length > 0 && (
-                <div className="border-t border-border pt-3">
-                  <button type="button" aria-expanded={modelsOpen} onClick={() => setModelsOpen((open) => !open)} className="flex h-9 w-full items-center justify-between text-left text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xs">
-                    Model details
-                    <ChevronDown className={cn('size-4 transition-transform', modelsOpen && 'rotate-180')} strokeWidth={1.5} />
-                  </button>
-                  {modelsOpen && (
-                    <dl className="mt-2 grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
-                      {modelRows.map((row) => (
-                        <Cell key={row.label} label={row.label}>
-                          {row.value}
-                        </Cell>
-                      ))}
-                    </dl>
-                  )}
-                </div>
-              )}
             </>
           )}
         </div>

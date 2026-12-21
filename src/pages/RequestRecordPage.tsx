@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Check, SearchX, Wrench, X, CalendarCheck, FileText } from 'lucide-react';
+import { CalendarCheck, Check, Cylinder, FileText, GitCompareArrows, SearchX, Wrench, X } from 'lucide-react';
 import { AccessDenied } from '@/components/common/AccessDenied';
 import { RecordHeader } from '@/components/common/RecordHeader';
 import { TableEmpty } from '@/components/common/TableParts';
@@ -12,7 +12,8 @@ import { DetailCard } from '@/features/assets/RecordPage';
 import { PlaceCard } from '@/features/deterrent/PlaceCard';
 import { DecisionDialog } from '@/features/preventive/DecisionDialog';
 import { EventReference, PersonLine } from '@/features/preventive/EventReference';
-import { ANIMAL_HOME, recordInstallationPath, REQUESTS_PATH } from '@/features/preventive/paths';
+import { ANIMAL_HOME, impactPath, recordInstallationPath, REQUESTS_PATH, SCHEDULE_PATH } from '@/features/preventive/paths';
+import { RequestProgress } from '@/features/preventive/RequestProgress';
 import { availableActions } from '@/features/preventive/rules';
 import { StageBadge } from '@/features/preventive/StageBadge';
 import { usePreventive } from '@/features/preventive/store';
@@ -82,22 +83,49 @@ export default function RequestRecordPage() {
 
   const actions = availableActions(role, request);
   const items = decisionItems(request);
+  const roller = request.record?.rollerCode;
+  // One place for the next step, so the page never leaves the user looking for what to do.
+  const step =
+    request.stage === 'Requested'
+      ? {
+          next: actions.length ? 'approve the request and set the date, or reject it with a reason.' : 'an Operator or an Admin approves the request.',
+          action: actions.length > 0 && (
+            <>
+              {actions.includes('reject') && <ActionButton variant="outline" label="Reject" icon={X} onClick={() => setDecision('reject')} />}
+              {actions.includes('approve') && <ActionButton label="Approve" icon={Check} onClick={() => setDecision('approve')} />}
+            </>
+          ),
+        }
+      : request.stage === 'Approved'
+        ? {
+            next: `install the rollers on ${calendarDate(request.plannedFor!)}${request.assignedTeam ? ` with ${request.assignedTeam}` : ''}, then record the installation.`,
+            action: (
+              <>
+                <ActionButton variant="outline" label="See schedule" icon={CalendarCheck} onClick={() => navigate(SCHEDULE_PATH)} />
+                {actions.includes('record') && <ActionButton label="Record installation" icon={Wrench} onClick={() => navigate(recordInstallationPath(request.id))} />}
+              </>
+            ),
+          }
+        : request.stage === 'Completed' && roller
+          ? {
+              next: 'count the animals again after 7 days to see if the rollers work.',
+              action: (
+                <>
+                  <ActionButton variant="outline" label="See roller" icon={Cylinder} onClick={() => navigate(rollerPath(request.record!.protectionId))} />
+                  <ActionButton label="See before and after" icon={GitCompareArrows} onClick={() => navigate(impactPath(roller))} />
+                </>
+              ),
+            }
+          : { next: 'nothing. Send a new request if the place still needs protection.' };
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-5 pb-8 animate-in fade-in duration-200">
       <RecordHeader
         title={request.id}
         crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Preventive', to: '/threats/animal/preventive' }, { label: 'Installation requests', to: REQUESTS_PATH }, { label: request.id }]}
         badges={<StageBadge stage={request.stage} />}
-        actions={
-          actions.length > 0 && (
-            <>
-              {actions.includes('reject') && <ActionButton variant="outline" label="Reject" icon={X} onClick={() => setDecision('reject')} />}
-              {actions.includes('approve') && <ActionButton label="Approve" icon={Check} onClick={() => setDecision('approve')} />}
-              {actions.includes('record') && <ActionButton label="Record installation" icon={Wrench} onClick={() => navigate(recordInstallationPath(request.id))} />}
-            </>
-          )
-        }
       />
+
+      <RequestProgress request={request} {...step} />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <DetailCard

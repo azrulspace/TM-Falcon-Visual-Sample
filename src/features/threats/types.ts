@@ -12,8 +12,6 @@ export type ThreatPageId =
   | 'hotspots'
   | 'predictive'
   | 'inventory'
-  | 'installations'
-  | 'cables'
   | 'effectiveness'
   | 'design'
   | 'methods'

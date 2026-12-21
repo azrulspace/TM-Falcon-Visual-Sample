@@ -557,6 +557,16 @@ html.theme_light .text-border {
   --pin_hover: var(--muted);
 }
 
+/* A head row that stands apart from the rows, as in the event table. */
+.pin_table.pin_table_strong {
+  --pin_head: var(--accent);
+  --pin_hover: var(--muted);
+}
+
+.pin_table.pin_table_strong thead tr > * {
+  border-bottom-color: var(--border-strong);
+}
+
 .pin_table thead tr > *,
 .pin_table tbody tr:not(:last-child) > * {
   border-bottom: 1px solid var(--border);

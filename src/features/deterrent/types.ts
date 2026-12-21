@@ -52,7 +52,19 @@ export interface RollerInspection {
 /** The person who records an observation decides whether the protection works. */
 export type ObservationStatus = 'under_observation' | 'successful' | 'unsuccessful';
 
-export interface CrossingObservation {
+/** What an effectiveness check adds to an observation, so the time before and after can be compared. */
+interface CheckDetails {
+  /** Before the rollers went on, or after. Left out on older records, which count as after. */
+  phase?: 'before' | 'after';
+  /** How long the person watched the cable. */
+  minutes?: number;
+  /** New bite marks or cuts found on the cable. */
+  damage?: number;
+  /** A resized photo, kept in this browser. */
+  photo?: string | null;
+}
+
+export interface CrossingObservation extends CheckDetails {
   id: string;
   rollerKey: string;
   status: ObservationStatus;
@@ -91,7 +103,7 @@ export interface InspectionResultInput {
   findings: string;
 }
 
-export interface NewObservationInput {
+export interface NewObservationInput extends CheckDetails {
   rollerKey: string;
   status: ObservationStatus | null;
   /** Local date and time of the form, year month day T hour minute, in MYT. */

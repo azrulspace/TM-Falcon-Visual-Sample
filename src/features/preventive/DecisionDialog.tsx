@@ -4,6 +4,7 @@ import { ResponsiveDialogContent } from '@/components/common/ResponsiveDialogCon
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/contexts/ToastContext';
+import { calendarDate } from '@/features/threats/calendarDate';
 import { FIELD_TEAMS } from '@/features/field/rules';
 import { getServerNow } from '@/lib/dateTime';
 import { PREVENTIVE_CFG, PREVENTIVE_MESSAGES } from './config';
@@ -41,7 +42,7 @@ export function DecisionDialog({ requestId, action, onClose }: { requestId: stri
     setError(null);
     try {
       await preventiveApi.actOnRequest(requestId, shown, approve ? { date, team } : { reason });
-      addToast('success', approve ? `Approved ${requestId} for ${date}, ${team}.` : `Rejected ${requestId}.`);
+      addToast('success', approve ? `Approved ${requestId} for ${calendarDate(date)} with ${team}.` : `Rejected ${requestId}.`);
       onClose();
     } catch (caught) {
       setError(caught instanceof PreventiveError ? caught.message : 'Could not save the decision. Try again.');

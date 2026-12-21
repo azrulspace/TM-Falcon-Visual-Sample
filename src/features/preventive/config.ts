@@ -19,6 +19,7 @@ export const PREVENTIVE_MESSAGES = {
   reasonTooLong: `A reason can have up to ${PREVENTIVE_CFG.reasonMaxLength} characters.`,
   rejectReasonRequired: 'Write why the request is rejected.',
   dateRequired: 'Choose the installation date.',
+  photoInvalid: 'This photo cannot be read. Choose a JPEG or PNG image.',
   recordRequired: 'Add the protection before completing the request.',
   dateInPast: 'The installation date cannot be in the past.',
   titleRequired: 'Write what needs to be done.',

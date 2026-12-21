@@ -20,7 +20,8 @@ export interface KeyFactsCardProps {
   /** Set for a manual event: who created it and when. */
   manual?: { createdBy: string; createdAt: string } | null;
   event: FalconEvent | EventDetailViewModel;
-  onOpenCreateCase: () => void;
+  /** Left out for threats that do not work with cases. */
+  onOpenCreateCase?: () => void;
 }
 
 const ANALYSTS = [
@@ -132,6 +133,7 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
         )}
 
         {/* Case (plain text + link, NEVER a primary button) */}
+        {(event.caseId || onOpenCreateCase) && (
         <div className="flex items-center justify-between gap-3 min-h-[44px] py-2 border-b border-border">
           <span className="text-xs text-muted-foreground font-normal shrink-0">Case</span>
           {event.caseId ? (
@@ -155,6 +157,7 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
             </div>
           )}
         </div>
+        )}
 
         {/* Captured Timestamp */}
         <div className="flex items-center justify-between gap-3 min-h-[44px] py-2 border-b border-border last:border-b-0">
@@ -173,7 +176,7 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
         {/* Ingested Timestamp */}
         {ingestedFormatted && (
           <div className="flex items-center justify-between gap-3 min-h-[44px] py-2 border-b border-border last:border-b-0">
-            <span className="text-xs text-muted-foreground font-normal shrink-0">{manual ? 'Reported' : 'Ingested'}</span>
+            <span className="text-xs text-muted-foreground font-normal shrink-0">{manual ? 'Reported' : 'Received'}</span>
             <div className="flex flex-wrap items-center justify-end gap-1.5 text-right font-sans">
               <span className="text-xs font-medium text-foreground tabular-nums">
                 {ingestedFormatted}

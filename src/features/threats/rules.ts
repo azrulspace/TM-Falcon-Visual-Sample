@@ -102,6 +102,9 @@ export const threatPath = (threatId: ThreatId, section: ThreatSection, page?: st
 export const preventiveStart = (threatId: ThreatId): 'requests' | 'workflow' | null =>
   threatPage(threatId, 'preventive', 'requests') ? 'requests' : threatPage(threatId, 'preventive', 'workflow') ? 'workflow' : null;
 
+/** Whether work on an event of this threat continues in a case. Animal and rodent events lead to a protection request instead. */
+export const usesCases = (threatId: ThreatId | null | undefined) => threatId !== 'animal';
+
 /** Whether a threat tracks its preventive work on a board (Event to workflow). */
 export const hasWorkflow = (threatId: ThreatId) => Boolean(threatPage(threatId, 'preventive', 'workflow'));
 

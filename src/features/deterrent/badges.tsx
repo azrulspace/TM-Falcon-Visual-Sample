@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils';
 import { OBSERVATION_LABELS } from './config';
+import { RESULT_LABELS, type ImpactResult } from './impact';
 import type { InspectionStatus, ObservationStatus, RollerCondition } from './types';
 
 const PILL = 'inline-flex h-6 items-center whitespace-nowrap rounded-[6px] border px-2 text-xs font-medium';
@@ -28,4 +29,16 @@ export function InspectionStatusBadge({ status }: { status: InspectionStatus }) 
 export function ObservationBadge({ status }: { status: ObservationStatus | null }) {
   if (!status) return <span className="text-muted-foreground">Not observed</span>;
   return <span className={cn(PILL, OBSERVATION[status])}>{OBSERVATION_LABELS[status]}</span>;
+}
+
+const RESULT: Record<ImpactResult, string> = { working: GOOD, partly: WARNING, not_working: BAD, waiting: INFO, no_before: 'border-border bg-muted text-muted-foreground' };
+
+/** What the checks before and after an installation say about it. */
+export function ImpactBadge({ result }: { result: ImpactResult }) {
+  return <span className={cn(PILL, RESULT[result])}>{RESULT_LABELS[result]}</span>;
+}
+
+/** Marks values that no person recorded. */
+export function SampleBadge() {
+  return <span className={cn(PILL, 'border-dashed border-border-strong text-muted-foreground')}>Sample</span>;
 }

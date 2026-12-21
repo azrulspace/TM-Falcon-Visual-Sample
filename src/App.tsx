@@ -64,6 +64,7 @@ import Predictive from './pages/Predictive';
 import ProtectionFormPage from './pages/ProtectionFormPage';
 import ProtectionRegister from './pages/ProtectionRegister';
 import RecordInstallationPage from './pages/RecordInstallationPage';
+import InstallationImpactPage from './pages/InstallationImpactPage';
 import RequestRecordPage from './pages/RequestRecordPage';
 import Risk from './pages/Risk';
 import RollerRecordPage from './pages/RollerRecordPage';
@@ -147,6 +148,7 @@ export default function App() {
                       <Route path="/threats" element={<Navigate to="/overview" replace />} />
                       <Route path="/threats/:threatId" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
                       <Route path="/threats/:threatId/:section" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
+                      <Route path="/threats/animal/deterrent/effectiveness/:rollerCode" element={<ProtectedRoute><InstallationImpactPage /></ProtectedRoute>} />
                       <Route path="/threats/animal/preventive/requests/:requestId" element={<ProtectedRoute><RequestRecordPage /></ProtectedRoute>} />
                       <Route path="/threats/animal/preventive/requests/:requestId/record" element={<ProtectedRoute><RecordInstallationPage /></ProtectedRoute>} />
                       <Route path="/threats/:threatId/:section/:page/:reference" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />

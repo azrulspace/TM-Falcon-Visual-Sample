@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  ArrowRight,
+  Check,
   ChevronRight,
-  ClipboardCheck,
   ClipboardList,
+  Cylinder,
+  GitCompareArrows,
   Plus,
   Workflow,
   Wrench,
@@ -24,11 +25,12 @@ import {
   ActionCell,
   CODE_LINK,
   NoMatchRow,
-  RowAction,
+  RowMenu,
   TableCard,
   TableToolbar,
 } from "@/features/threats/tabs/TableCard";
 import { useRollers } from "@/features/deterrent/store";
+import { rollerPath } from "@/features/assets/paths";
 import { useAssetsSnapshot } from "@/features/assets/hooks";
 import { useTableView } from "@/features/threats/tabs/usePage";
 import { ThreatEmptyState } from "@/features/threats/ThreatEmptyState";
@@ -39,7 +41,8 @@ import type { UserRole } from "@/lib/permissions";
 import { cn, EMPTY_VALUE } from "@/lib/utils";
 import { PREVENTIVE_CFG, PREVENTIVE_MESSAGES, REQUEST_SOURCE_LABEL, STEP_SHORT } from "./config";
 import { NewRequestDialog } from "./NewRequestDialog";
-import { recordInstallationPath, requestPath } from "./paths";
+import { DecisionDialog } from "./DecisionDialog";
+import { impactPath, recordInstallationPath, requestPath } from "./paths";
 import { availableActions } from "./rules";
 import { StageBadge } from "./StageBadge";
 import { preventiveApi } from "./store";
@@ -98,22 +101,25 @@ export function RequestsPage({
       date: (item) => item.plannedFor,
     },
   });
-  /** The one thing this role can do next with a request, or just open it. */
-  const nextStep = (item: InstallationRequest) => {
+  const [decision, setDecision] = useState<{ id: string; action: "approve" | "reject" } | null>(null);
+  /** What the request waits for, under its step. */
+  const waitsFor = (item: InstallationRequest) =>
+    item.stage === "Requested" ? "Waiting for approval" : item.stage === "Approved" ? "Waiting for installation" : item.stage === "Completed" ? (item.record?.rollerCode ?? "Installed") : "Closed";
+  /** Everything this role can do with a request now. */
+  const rowMenu = (item: InstallationRequest) => {
     const actions = availableActions(role, item);
-    if (actions.includes("approve"))
-      return {
-        label: "Review",
-        icon: ClipboardCheck,
-        to: requestPath(item.id),
-      };
-    if (actions.includes("record"))
-      return {
-        label: "Record installation",
-        icon: Wrench,
-        to: recordInstallationPath(item.id),
-      };
-    return { label: "Open", icon: ArrowRight, to: requestPath(item.id) };
+    return [
+      { label: "See request", icon: ClipboardList, to: requestPath(item.id) },
+      ...(actions.includes("approve") ? [{ label: "Approve", icon: Check, onClick: () => setDecision({ id: item.id, action: "approve" }) }] : []),
+      ...(actions.includes("reject") ? [{ label: "Reject", icon: X, onClick: () => setDecision({ id: item.id, action: "reject" }) }] : []),
+      ...(actions.includes("record") ? [{ label: "Record installation", icon: Wrench, to: recordInstallationPath(item.id) }] : []),
+      ...(item.record
+        ? [
+            { label: "See roller", icon: Cylinder, to: rollerPath(item.record.protectionId) },
+            { label: "See before and after", icon: GitCompareArrows, to: impactPath(item.record.rollerCode) },
+          ]
+        : []),
+    ];
   };
   const setStage = (value: string | null) => {
     const next = new URLSearchParams(params);
@@ -270,9 +276,9 @@ export function RequestsPage({
         <TableCard
           title={stage ? `Requests at ${stage.toLowerCase()}` : "All requests"}
           icon={ClipboardList}
-          description="Open a row for the request. The button is the next step your role can take."
+          description="Open a row to see the request and its next step."
           label="Installation requests"
-          minWidth="min-w-[1280px]"
+          minWidth="min-w-[1000px]"
           toolbar={
             <TableToolbar count={`${footer.total} of ${shown.length} requests`}>
               <SearchField
@@ -285,19 +291,10 @@ export function RequestsPage({
           }
           sort={sort}
           heads={[
-            { label: "Request", sortKey: "request", first: "desc" },
-            {
-              label: "Cable span",
-              info: "The field app names the span with the request. Otherwise the span is chosen when the installation is recorded.",
-            },
-            { label: "Reason" },
-            { label: "Event" },
-            {
-              label: "Source",
-              info: "Field report, AI priority site or Map for requests from the field app. Requests from the web have none.",
-            },
-            { label: "Requested by" },
-            { label: "Step" },
+            { label: "Request", sortKey: "request", first: "desc", className: "w-[14%]" },
+            { label: "Why and where", className: "w-[30%]" },
+            { label: "Event", className: "w-[16%]" },
+            { label: "Step", className: "w-[20%]" },
             { label: "Installation date", sortKey: "date", first: "desc" },
             { label: "Actions", hidden: true, action: true },
           ]}
@@ -307,7 +304,7 @@ export function RequestsPage({
         >
           {!rows.length && (
             <NoMatchRow
-              columns={9}
+              columns={6}
               message={`No request matches "${query}".`}
               onClear={() => search("")}
             />
@@ -319,65 +316,68 @@ export function RequestsPage({
               onClick={() => navigate(requestPath(item.id))}
             >
               <td className={TD}>
-                <Link
-                  to={requestPath(item.id)}
-                  onClick={(event) => event.stopPropagation()}
-                  className={`${CODE_LINK} font-mono`}
-                >
-                  {item.id}
-                </Link>
+                <span className="flex flex-col items-start">
+                  <Link
+                    to={requestPath(item.id)}
+                    onClick={(event) => event.stopPropagation()}
+                    className={`${CODE_LINK} font-mono`}
+                  >
+                    {item.id}
+                  </Link>
+                  <span className="text-muted-foreground">by {item.requestedBy}</span>
+                </span>
               </td>
-              <td
-                className={cn(
-                  TD,
-                  spanOf(item) ? "text-foreground" : "text-muted-foreground",
-                )}
-              >
-                {spanOf(item) ?? "Set at installation"}
-              </td>
-              <td
-                className={cn(TD, "max-w-64 truncate text-foreground")}
-                title={item.reason}
-              >
-                {item.reason}
-              </td>
-              <td className={TD}>
-                <Link
-                  to={`/events/${events.find((event) => event.id === item.event.id)?.uuid ?? item.event.id}`}
-                  onClick={(event) => event.stopPropagation()}
-                  className={`${CODE_LINK} font-mono`}
-                >
-                  {item.event.id}
-                </Link>
+              <td className={cn(TD, "max-w-80")}>
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-foreground" title={item.reason}>
+                    {item.reason}
+                  </span>
+                  <span className="truncate text-muted-foreground">
+                    {spanOf(item) ? `Cable span ${spanOf(item)}` : "Cable span set at installation"}
+                  </span>
+                </span>
               </td>
               <td className={TD}>
-                {item.source ? (
-                  <span className="inline-flex h-6 items-center rounded-[6px] border border-border bg-muted px-2 text-xs font-medium text-foreground">
-                    {REQUEST_SOURCE_LABEL[item.source]}
+                <span className="flex flex-col items-start">
+                  <Link
+                    to={`/events/${events.find((event) => event.id === item.event.id)?.uuid ?? item.event.id}`}
+                    onClick={(event) => event.stopPropagation()}
+                    className={`${CODE_LINK} font-mono`}
+                  >
+                    {item.event.id}
+                  </Link>
+                  {item.source && (
+                    <span className="text-muted-foreground">
+                      {REQUEST_SOURCE_LABEL[item.source]}
+                    </span>
+                  )}
+                </span>
+              </td>
+              <td className={TD}>
+                <span className="flex items-center gap-2">
+                  <StageBadge stage={item.stage} />
+                  <span className="text-muted-foreground">{waitsFor(item)}</span>
+                </span>
+              </td>
+              <td className={`${TD} text-foreground`}>
+                {item.plannedFor ? (
+                  <span className="flex flex-col">
+                    {calendarDate(item.plannedFor)}
+                    {item.assignedTeam && <span className="text-muted-foreground">{item.assignedTeam}</span>}
                   </span>
                 ) : (
                   <span className="text-muted-foreground">{EMPTY_VALUE}</span>
                 )}
               </td>
-              <td className={`${TD} text-foreground`}>{item.requestedBy}</td>
-              <td className={TD}>
-                <StageBadge stage={item.stage} />
-              </td>
-              <td className={`${TD} text-foreground`}>
-                {item.plannedFor ? (
-                  calendarDate(item.plannedFor)
-                ) : (
-                  <span className="text-muted-foreground">{EMPTY_VALUE}</span>
-                )}
-              </td>
               <ActionCell>
-                <RowAction {...nextStep(item)} name={item.id} />
+                <RowMenu name={item.id} items={rowMenu(item)} />
               </ActionCell>
             </tr>
           ))}
         </TableCard>
       )}
 
+      <DecisionDialog requestId={decision?.id ?? ""} action={decision?.action ?? null} onClose={() => setDecision(null)} />
       <NewRequestDialog
         open={newOpen}
         onOpenChange={(next) => {

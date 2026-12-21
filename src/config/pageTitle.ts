@@ -35,6 +35,7 @@ export function pageTitle(path: string, { section, name }: TitleLookup): PageTit
   const record = (title: string | undefined, edit = false): PageTitle => ({ title: title ? (edit ? `Edit ${title}` : title) : section, record: true });
 
   if (root === 'threats' && fourth === 'requests' && fifth) return record(sixth === 'record' ? `Record installation for ${fifth}` : fifth);
+  if (root === 'threats' && fourth === 'effectiveness' && fifth) return record(`Before and after ${fifth}`);
   if (root === 'events') return second ? record(name('event', second) ?? second) : { title: 'Event inbox', record: false };
   if (root === 'cases') return second ? record(second) : { title: 'Cases', record: false };
   if (root === 'cables' && second) return record(name('cable', second));

@@ -8,26 +8,24 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAppContext } from '@/contexts/AppContext';
-import { useEvents } from '@/contexts/EventsContext';
 import { ASSET_MESSAGES } from '@/features/assets/config';
 import { useAssetsLoad, useCategories, useProtection, useSiteLabel } from '@/features/assets/hooks';
 import { segmentClass } from '@/features/assets/ListControls';
 import { DetailCard, NotSet } from '@/features/assets/RecordPage';
 import { formatLength } from '@/features/assets/rules';
 import type { PassiveProtection } from '@/features/assets/types';
-import { ConditionBadge, InspectionStatusBadge, ObservationBadge } from '@/features/deterrent/badges';
-import { InspectionDialog, ObservationDialog, RequestInspectionDialog } from '@/features/deterrent/dialogs';
+import { ConditionBadge, ImpactBadge, InspectionStatusBadge } from '@/features/deterrent/badges';
+import { CheckDialog, InspectionDialog, RequestInspectionDialog } from '@/features/deterrent/dialogs';
 import { ObservationTable } from '@/features/deterrent/ObservationTable';
 import { PlaceCard } from '@/features/deterrent/PlaceCard';
 import { deterrentBlocked } from '@/features/deterrent/RollerInventoryPage';
-import { inspectionsOf, latestInspection, observationStatus } from '@/features/deterrent/rules';
-import { useDeterrent, useRollers } from '@/features/deterrent/store';
+import { inspectionsOf, latestInspection, openInspection } from '@/features/deterrent/rules';
+import { useDeterrent, useImpact, useRollers } from '@/features/deterrent/store';
 import { EventReference, PersonLine } from '@/features/preventive/EventReference';
-import { ANIMAL_HOME, INVENTORY_PATH, requestPath } from '@/features/preventive/paths';
+import { ANIMAL_HOME, impactPath, INVENTORY_PATH, requestPath } from '@/features/preventive/paths';
 import { usePreventive } from '@/features/preventive/store';
 import { useFieldInspections } from '@/features/field/hooks';
 import { checklistSummary, fieldChecklistOf, type FieldInspection } from '@/features/field/inspections';
-import { eventsOfThreat } from '@/features/threats/analytics';
 import { ActionButton } from '@/features/threats/ActionButton';
 import { calendarDate } from '@/features/threats/calendarDate';
 import { THREAT_MESSAGES } from '@/features/threats/config';
@@ -86,7 +84,6 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
   const { accountLabel } = useAppContext();
   const role = getRoleFromAccountLabel(accountLabel);
   const { isTablet } = useUiMode();
-  const { events } = useEvents();
   const site = useSiteLabel();
   const { getCategory } = useCategories();
   const rollers = useRollers();
@@ -100,7 +97,14 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
   const observations = doc.observations.filter((item) => item.rollerKey === record.id);
   const { rows, footer } = usePage(inspections);
   const condition = <ConditionBadge condition={latestInspection(doc.inspections, record.id)?.condition ?? null} />;
-  const observed = <ObservationBadge status={observationStatus(doc, record.id)} />;
+  const impact = useImpact().find((row) => row.roller.key === record.id);
+  const observed = impact && (
+    <Link to={impactPath(record.code)} className="inline-flex items-center gap-2 rounded text-xs text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+      <ImpactBadge result={impact.result} />
+      {impact.sample ? 'See before and after (sample)' : 'See before and after'}
+    </Link>
+  );
+  const waiting = openInspection(doc.inspections, record.id);
   const blocked = record.deleted ? 'This protection is deleted.' : deterrentBlocked(role);
   const tab = params.get('tab') === 'observations' ? 'observations' : 'inspections';
   const type = getCategory(record.typeCode)?.name ?? record.typeCode;
@@ -111,7 +115,7 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
     { label: 'Length', value: formatLength(record.lengthM) },
     { label: 'Installation date', value: calendarDate(record.installedAt) },
     { label: 'Condition', value: condition },
-    { label: 'Observation', value: observed, wide: true },
+    { label: 'Effectiveness', value: observed, wide: true },
     { label: 'Note', value: record.note || <NotSet />, wide: true },
     { label: 'Added', value: formatEventDate(record.addedAt ?? record.updatedAt) },
     { label: 'Last updated', value: formatEventDate(record.updatedAt) },
@@ -121,7 +125,7 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
     <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-5 pb-8 animate-in fade-in duration-200">
       <RecordHeader
         title={record.code}
-        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Deterrent', to: '/threats/animal/deterrent' }, { label: 'Roller inventory', to: INVENTORY_PATH }, { label: record.code }]}
+        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Deterrent', to: '/threats/animal/deterrent' }, { label: 'Rollers and cables', to: INVENTORY_PATH }, { label: record.code }]}
         badges={
           <span className="flex flex-wrap items-center gap-2 text-sm">
             {condition}
@@ -130,8 +134,12 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
         }
         actions={
           <>
-            <ActionButton variant="outline" label="Request inspection" icon={ClipboardCheck} disabledReason={blocked} onClick={() => setDialog('inspection')} />
-            <ActionButton variant="outline" label="Record observation" icon={Eye} disabledReason={blocked} onClick={() => setDialog('observation')} />
+            {waiting ? (
+              <ActionButton variant="outline" label="Open current inspection" icon={ClipboardCheck} onClick={() => setOpenId(waiting.id)} />
+            ) : (
+              <ActionButton variant="outline" label="Request inspection" icon={ClipboardCheck} disabledReason={blocked} onClick={() => setDialog('inspection')} />
+            )}
+            <ActionButton variant="outline" label="Record a check" icon={Eye} disabledReason={blocked} onClick={() => setDialog('observation')} />
           </>
         }
       />
@@ -165,7 +173,7 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
             Inspections ({inspections.length})
           </TabsTrigger>
           <TabsTrigger value="observations" className={cn(segmentClass, isTablet && 'px-4 text-sm')}>
-            Observations ({observations.length})
+            Effectiveness checks ({observations.length})
           </TabsTrigger>
         </TabsList>
         <TabsContent value="inspections">
@@ -214,7 +222,7 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
       {roller && (
         <>
           <RequestInspectionDialog open={dialog === 'inspection'} onOpenChange={(open) => !open && setDialog(null)} rollers={rollers} rollerKey={record.id} />
-          <ObservationDialog open={dialog === 'observation'} onOpenChange={(open) => !open && setDialog(null)} rollers={rollers} rollerKey={record.id} events={eventsOfThreat(events, 'animal')} />
+          <CheckDialog open={dialog === 'observation'} onOpenChange={(open) => !open && setDialog(null)} rollers={rollers} rollerKey={record.id} />
           <InspectionDialog
             inspection={inspections.find((item) => item.id === openId) ?? null}
             onClose={() => setOpenId(null)}
@@ -281,7 +289,7 @@ export default function RollerRecordPage() {
         title={ASSET_MESSAGES.protectionNotFound}
         action={
           <Button variant="outline" size="sm" className="h-8 px-3 text-xs" onClick={() => navigate(INVENTORY_PATH)}>
-            Back to Roller inventory
+            Back to Rollers and cables
           </Button>
         }
       />

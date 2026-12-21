@@ -47,10 +47,8 @@ const PAGE: Record<string, ThreatPageDefinition> = {
   history: { id: 'history', label: 'History and patterns', description: 'Past incidents and peak hours.', requires: 'analytics.view' },
   hotspots: { id: 'hotspots', label: 'Hotspots', description: 'Places where animal events repeat.', requires: 'analytics.view' },
   predictive: { id: 'predictive', label: 'Predictive', description: 'How many fault tickets to expect, and where to look first.', requires: 'analytics.view' },
-  inventory: { id: 'inventory', label: 'Roller inventory', description: 'Every installed roller and its latest inspected condition.', requires: 'deterrent.view' },
-  installations: { id: 'installations', label: 'Installation records', description: 'Rollers installed on the cables, with their installation details.', requires: 'deterrent.view' },
-  cables: { id: 'cables', label: 'Protected cables', description: 'Cable spans that carry rollers, and what is still planned on them.', requires: 'deterrent.view' },
-  effectiveness: { id: 'effectiveness', label: 'Effectiveness', description: 'Whether animals still cross at the rollers.', requires: 'deterrent.view' },
+  inventory: { id: 'inventory', label: 'Rollers and cables', description: 'Every installed roller, the cable it protects and its condition.', requires: 'deterrent.view' },
+  effectiveness: { id: 'effectiveness', label: 'Effectiveness', description: 'Animals crossing before and after each installation.', requires: 'deterrent.view' },
   design: { id: 'design', label: 'Design references', description: 'The protection designs used against animals and rodents, with their 3D models and specs.', requires: 'deterrent.view' },
   methods: { id: 'methods', label: 'Deterrent methods', description: 'The deterrents in place for this threat.', requires: 'deterrent.view' },
   requests: { id: 'requests', label: 'Installation requests', description: 'Roller installation requests, from the field team request to the completed installation.', requires: 'preventive.view' },
@@ -66,7 +64,7 @@ const PAGE: Record<string, ThreatPageDefinition> = {
 export const THREAT_STRUCTURE: Readonly<Record<ThreatId, readonly ThreatSectionDefinition[]>> = {
   animal: [
     { id: 'analysis', label: 'Analysis', description: 'Understand monkey activity and behaviour.', pages: [PAGE.history, PAGE.hotspots, PAGE.predictive, { ...PAGE.events, label: 'Events' }, PAGE.live] },
-    { id: 'deterrent', label: 'Deterrent', description: 'Manage physical protection and evaluate its effectiveness.', pages: [PAGE.cables, PAGE.installations, PAGE.inventory, PAGE.effectiveness, PAGE.design] },
+    { id: 'deterrent', label: 'Deterrent', description: 'Manage physical protection and evaluate its effectiveness.', pages: [PAGE.inventory, PAGE.effectiveness, PAGE.design] },
     {
       id: 'preventive',
       label: 'Preventive',

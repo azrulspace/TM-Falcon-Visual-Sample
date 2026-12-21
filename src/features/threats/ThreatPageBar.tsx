@@ -1,17 +1,33 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
 
 /** The name of the open threat page, set by ThreatPage so every page bar can show it. */
 export const ThreatPageTitle = createContext<string | null>(null);
 
+/** Router state of a link that leaves a section: the page to go back to. */
+export interface CameFrom {
+  from: { label: string; to: string };
+}
+
 /**
  * The first row of every threat page: the page name, what it shows and its live meta on the left,
- * the page actions on the right. One row, one rhythm, so every page starts the same way.
+ * the page actions on the right. A page opened from another section starts with the way back. One row, one rhythm, so every page starts the same way.
  */
 export function ThreatPageBar({ description, meta, actions }: { description: string; meta?: ReactNode; actions?: ReactNode }) {
   const title = useContext(ThreatPageTitle);
+  const { state } = useLocation();
+  // Read once: a filter replaces the address and would drop the way back.
+  const [from] = useState(() => (state as Partial<CameFrom> | null)?.from);
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="flex min-w-0 flex-col gap-1">
+        {from && (
+          <Link to={from.to} className="mb-1 inline-flex min-h-6 w-fit items-center gap-1.5 rounded text-xs font-medium text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+            <ArrowLeft aria-hidden="true" className="size-3.5" />
+            Back to {from.label}
+          </Link>
+        )}
         {title && <h2 className="text-sm font-semibold text-foreground">{title}</h2>}
         <p className="max-w-3xl text-xs text-muted-foreground" aria-live="polite">
           {description}

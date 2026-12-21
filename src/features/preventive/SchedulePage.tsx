@@ -12,12 +12,12 @@ import { ROW_STATIC, TD } from '@/features/threats/tabs/table';
 import { ActionCell, CODE_LINK, NoMatchRow, TableCard, TableToolbar } from '@/features/threats/tabs/TableCard';
 import { useTableView } from '@/features/threats/tabs/usePage';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
-import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
+import { ThreatPageBar, type CameFrom } from '@/features/threats/ThreatPageBar';
 import type { UserRole } from '@/lib/permissions';
 import { getServerNow } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { PREVENTIVE_MESSAGES } from './config';
-import { recordInstallationPath, requestPath } from './paths';
+import { recordInstallationPath, requestPath, SCHEDULE_PATH } from './paths';
 import { canTakeAction, dueState, scheduledRequests, todayMyt } from './rules';
 import { ScheduleCalendar } from './ScheduleCalendar';
 import type { InstallationRequest } from './types';
@@ -118,7 +118,7 @@ export function SchedulePage({ requests, role, description }: { requests: Instal
                       ariaLabel={`Record installation for ${item.id}`}
                       icon={Wrench}
                       disabledReason={canTakeAction(role, item, 'record') ? undefined : PREVENTIVE_MESSAGES.forbidden}
-                      onClick={() => navigate(recordInstallationPath(item.id))}
+                      onClick={() => navigate(recordInstallationPath(item.id), { state: { from: { label: 'Schedule', to: SCHEDULE_PATH } } satisfies CameFrom })}
                     />
                 </ActionCell>
               </tr>

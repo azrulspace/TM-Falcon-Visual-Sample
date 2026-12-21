@@ -20,10 +20,10 @@ const SHORTCUTS = [
   { key: '/', description: 'Focus search input from anywhere' },
   { key: 'J / ↓', description: 'Navigate to next event in list' },
   { key: 'K / ↑', description: 'Navigate to previous event in list' },
-  { key: 'Enter', description: 'Open full Event detail dossier' },
+  { key: 'Enter', description: 'Open the event' },
   { key: 'Esc', description: 'Close Peek panel or open dialogs' },
   { key: 'E', description: 'Quick-acknowledge active event' },
-  { key: 'C', description: 'Open Create Case dialog for active event' },
+  { key: 'C', description: 'Create a case from the active event (not for animal and rodent)' },
   { key: 'X', description: 'Toggle row selection for bulk actions' },
   { key: '1 / 2 / 3', description: 'Switch between Table, Grouped, and Gallery views' },
 ];

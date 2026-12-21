@@ -45,6 +45,7 @@ export interface EvidenceViewerProps {
   windowStartTimeMYT?: string;
   windowEndTimeMYT?: string;
   channelName?: string;
+  /** The camera rule. An empty text hides it, for readers who do not need it. */
   detectionRule?: string;
   className?: string;
   compact?: boolean;
@@ -607,9 +608,11 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
           <span className="px-2 py-0.5 rounded-md bg-muted text-xs font-mono text-muted-foreground border border-border">
             {channelName}
           </span>
-          <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-muted text-xs font-mono text-muted-foreground border border-border truncate max-w-[200px]">
-            {detectionRule}
-          </span>
+          {detectionRule && (
+            <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-muted text-xs font-mono text-muted-foreground border border-border truncate max-w-[200px]">
+              {detectionRule}
+            </span>
+          )}
           {isPreviewAsset && (
             <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/30 text-xs font-sans font-medium flex items-center gap-1">
               <Sparkles className="size-3" />

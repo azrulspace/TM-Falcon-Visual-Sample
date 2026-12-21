@@ -356,7 +356,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
             className="mt-6 min-h-[44px] px-4 py-2.5 rounded-xl border border-border bg-card shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs"
           >
             <div className="flex items-center gap-2.5">
-              <div className="size-6 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <div className="size-6 rounded-md bg-muted text-foreground flex items-center justify-center shrink-0">
                 <History className="size-3.5" />
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -366,7 +366,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
                       Events for pole <span className="font-mono">{scopedPoleId}</span>:{' '}
                       {filteredEvents.length} events
                     </span>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       (Includes events directly on this pole, mounted devices, and connected cable spans)
                     </span>
                   </>
@@ -375,7 +375,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
                     <span className="font-semibold text-foreground">
                       Alert history for {contextScopeLabel}: {filteredEvents.length} events captured before {formatId(contextFromEventId || 'EVT-0258')}
                     </span>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       (Counts are scoped to this {filters.device ? 'device' : 'span'})
                     </span>
                   </>
@@ -450,9 +450,9 @@ export function EventInbox({ threatId }: EventInboxProps) {
               <>
               <UnknownTagsNotice show={urlTags.ignored.length > 0} />
               {anyTag && (
-                <span className="inline-flex h-7 w-fit items-center gap-1 rounded-full border border-primary bg-primary/10 pl-2.5 pr-1.5 text-xs font-medium text-primary">
+                <span className="inline-flex h-7 w-fit items-center gap-1 rounded-full border border-ring bg-segment-active pl-2.5 pr-1.5 text-xs font-medium text-foreground">
                   Has any tag
-                  <button type="button" aria-label="Remove has any tag filter" onClick={() => setFilters((f) => ({ ...f, tags: undefined }))} className="flex size-4 items-center justify-center rounded-full hover:bg-primary/15">
+                  <button type="button" aria-label="Remove has any tag filter" onClick={() => setFilters((f) => ({ ...f, tags: undefined }))} className="flex size-4 items-center justify-center rounded-full hover:bg-muted">
                     <X className="size-3" />
                   </button>
                 </span>

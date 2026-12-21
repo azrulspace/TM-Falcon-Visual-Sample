@@ -38,6 +38,8 @@ export const DETERRENT_MESSAGES = {
   animalsRequired: 'Enter how many animals you saw, 0 or more.',
   eventRequired: 'Choose the event you saw.',
   statusRequired: 'Choose whether the protection works.',
+  minutesRequired: 'Choose how long you watched.',
+  damageInvalid: 'Enter a whole number, 0 or more.',
   observedRequired: 'Write what you saw.',
   imageInvalid: 'Choose a JPEG or PNG image, up to 10 MB.',
   videoInvalid: 'Choose an MP4 or MOV video, up to 100 MB.',

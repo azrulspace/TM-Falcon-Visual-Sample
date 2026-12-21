@@ -56,7 +56,7 @@ function RecordForm({ request }: { request: InstallationRequest }) {
         setQueued(true);
         return;
       }
-      addToast('success', `Recorded ${request.id}: ${result.result.rollerCodes.join(', ')}. The span is now in Protected cables.`);
+      addToast('success', `Recorded ${request.id}: ${result.result.rollerCodes.join(', ')}. The span is now in Rollers and cables.`);
       navigate(FIELD_PATHS.span(spanId), { replace: true });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The installation was not saved. Try again.');
@@ -79,7 +79,7 @@ function RecordForm({ request }: { request: InstallationRequest }) {
         </p>
         <p className="text-xs text-muted-foreground">
           Scheduled <span className="font-mono tabular-nums">{request.plannedFor}</span>
-          {request.assignedTeam ? ` · ${request.assignedTeam}` : ''}. Saving this form completes the request and adds the rollers to Protected cables.
+          {request.assignedTeam ? ` · ${request.assignedTeam}` : ''}. Saving this form completes the request and adds the rollers to Rollers and cables.
         </p>
       </FieldCard>
       {queued && <QueuedNotice what="This installation" />}

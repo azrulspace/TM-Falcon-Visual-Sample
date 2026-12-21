@@ -7,10 +7,13 @@ import { useAppContext } from '@/contexts/AppContext';
 import { useAssetsSnapshot } from '@/features/assets/store';
 import { preventivePreview, usePreventive } from '@/features/preventive/store';
 import { createBrowserTextStorage } from '@/lib/jsonStorage';
+import { getServerNow } from '@/lib/dateTime';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { DETERRENT_CFG } from './config';
 import { createLocalDeterrentApi, readOnlyDeterrentApi } from './localAdapter';
-import { rollerRows } from './rules';
+import { impactRows } from './impact';
+import { SAMPLE_CHECKS } from './impactSamples';
+import { localMinute, rollerRows } from './rules';
 import { buildDeterrentSeed } from './seed';
 
 export const deterrentApi = preventivePreview
@@ -35,4 +38,12 @@ export function useRollers() {
   const { protections, cables } = useAssetsSnapshot();
   const { requests } = usePreventive();
   return useMemo(() => rollerRows(protections, cables, requests.filter((item) => item.threatId === 'animal')), [protections, cables, requests]);
+}
+
+/** The before and after comparison of every installed roller. Sample checks fill the gaps in preview only. */
+export function useImpact() {
+  const rollers = useRollers();
+  const { observations } = useDeterrent();
+  const today = localMinute(getServerNow()).slice(0, 10);
+  return useMemo(() => impactRows(rollers, observations, deterrentApi.available ? SAMPLE_CHECKS : [], today), [rollers, observations, today]);
 }

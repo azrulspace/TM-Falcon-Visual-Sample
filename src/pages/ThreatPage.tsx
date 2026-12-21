@@ -16,7 +16,6 @@ import { canCreateManualEvent } from '@/features/manualEvents/rules';
 import { manualEventsStore } from '@/features/manualEvents/store';
 import { DesignReferencesPage } from '@/features/deterrent/DesignReferencesPage';
 import { EffectivenessPage } from '@/features/deterrent/EffectivenessPage';
-import { ProtectedCablesPage } from '@/features/deterrent/ProtectedCablesPage';
 import { RollerInventoryPage } from '@/features/deterrent/RollerInventoryPage';
 import { RequestsPage } from '@/features/preventive/RequestsPage';
 import { SchedulePage } from '@/features/preventive/SchedulePage';
@@ -36,7 +35,6 @@ import { ThreatPageSteps, type ThreatStep } from '@/features/threats/ThreatPageS
 import { ThreatPageHeader, type ThreatSummaryCell } from '@/features/threats/ThreatPageHeader';
 import { HistoryPage } from '@/features/threats/history/HistoryPage';
 import { HotspotsPage } from '@/features/threats/hotspots/HotspotsPage';
-import { InstallationRecordsTab } from '@/features/threats/tabs/InstallationRecordsTab';
 import type { ThreatId, ThreatSection } from '@/features/threats/types';
 
 /** The three sections of every threat page, in order (developer meeting, Dec 2026). */
@@ -54,8 +52,11 @@ const LEGACY: Record<string, [string, string]> = {
   devices: ['analysis', 'live'],
   configuration: ['analysis', 'history'],
   assets: ['analysis', 'history'],
-  protections: ['deterrent', 'installations'],
+  protections: ['deterrent', 'inventory'],
 };
+
+/** Pages that were joined into Rollers and cables (Dec 2026). Their old addresses still open. */
+const JOINED: Record<string, string> = { installations: '', cables: '?view=cables' };
 
 /**
  * Threat page (structure agreed with the developers, Dec 2026): Analysis, Deterrent and
@@ -96,6 +97,7 @@ export default function ThreatPage() {
   const current = threatSection(id, section);
   if (!current) return <Navigate to={threatPath(id, sections[0].id, firstPage(role, id, sections[0]).id)} replace />;
   const currentPage = threatPage(id, current.id, page);
+  if (!currentPage && page && page in JOINED && threatPage(id, 'deterrent', 'inventory')) return <Navigate to={`${threatPath(id, 'deterrent', 'inventory')}${JOINED[page]}`} replace />;
   if (!currentPage) return <Navigate to={threatPath(id, current.id, firstPage(role, id, current).id)} replace />;
 
   const allowed = canOpenPage(role, id, currentPage);
@@ -192,7 +194,7 @@ export default function ThreatPage() {
               meta={`${threatEvents.length} ${threatEvents.length === 1 ? 'event' : 'events'}.`}
               actions={
                 canCreate && (
-                  <Button size="sm" onClick={() => navigate('/events/new')} className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
+                  <Button size="sm" onClick={() => navigate(`/events/new?threat=${id}`)} className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
                     <Plus className={isTablet ? 'size-4' : 'size-3.5'} />
                     Create event
                   </Button>
@@ -208,17 +210,13 @@ export default function ThreatPage() {
         ) : currentPage.id === 'predictive' ? (
           <ThreatPredictivePage threat={threat} description={currentPage.description} />
         ) : currentPage.id === 'inventory' ? (
-          <RollerInventoryPage threat={threat} role={role} description={currentPage.description} />
-        ) : currentPage.id === 'cables' ? (
-          <ProtectedCablesPage description={currentPage.description} />
+          <RollerInventoryPage role={role} description={currentPage.description} />
         ) : currentPage.id === 'effectiveness' ? (
-          <EffectivenessPage events={threatEvents} role={role} description={currentPage.description} />
+          <EffectivenessPage role={role} description={currentPage.description} />
         ) : currentPage.id === 'design' ? (
           <DesignReferencesPage reference={reference} description={currentPage.description} />
         ) : currentPage.id === 'schedule' ? (
           <SchedulePage requests={requests} role={role} description={currentPage.description} />
-        ) : currentPage.id === 'installations' ? (
-          <InstallationRecordsTab threat={threat} description={currentPage.description} />
         ) : currentPage.id === 'methods' ? (
           <DeterrentMethodsPage threat={threat} description={currentPage.description} />
         ) : currentPage.id === 'requests' ? (

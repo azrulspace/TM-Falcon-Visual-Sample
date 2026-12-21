@@ -541,11 +541,13 @@ Read records by the threat on the record (`eventsOfThreat`), never by a UI filte
 | --- | --- |
 | `ThreatChip`, `ThreatIcon` | The threat of a record, and the one icon per threat. |
 | `ThreatPageHeader` | Threat page header: full breadcrumb (threat, section, page, each a link back), name, description and the "At a glance" metrics strip. |
-| `ThreatPageBar`, `ThreatPageTitle` | First row of every threat page: page title (from the `ThreatPageTitle` context), description and live meta on the left, page actions on the right. |
+| `ThreatPageBar`, `ThreatPageTitle` | First row of every threat page: page title (from the `ThreatPageTitle` context), description and live meta on the left, page actions on the right. A link that leaves a section passes `CameFrom` router state, and the bar then starts with "Back to X". |
 | `ThreatPageSteps` | Previous and next page cards at the foot of a threat page, across sections. |
 | `ThreatEmptyState` | Empty or locked page. |
-| `HistoryPage`, `HotspotsPage`, `LiveCameraPage`, `DeterrentMethodsPage`, `InstallationRecordsTab` | Threat pages. |
+| `HistoryPage`, `HotspotsPage`, `LiveCameraPage`, `DeterrentMethodsPage` | Threat pages. |
 | `TableCard`, `TableHeadRow`, `CODE_LINK`, `usePage` (`tabs/`) | Table frame of the threat pages (pass `title` and `icon` for the bento frame), the head row with column info tips, the record code link, and paging. |
+| `RowMenu` (`tabs/TableCard`) | The three dot menu of a row with two or more actions. A row with one action keeps a visible `RowAction` or `ActionButton`. A disabled item says why under its label. |
+| `usesCases` (`rules.ts`), `eventListOrigin` (`eventOrigin.ts`) | Animal events have no cases, so hide case actions with `usesCases`. `eventListOrigin` gives the list an event was opened from, for breadcrumbs and Back. |
 | `useTableView`, `TableToolbar`, `NoMatchRow`, `ActionCell`, `RowAction` (`tabs/`) | Search, sort and paging of a threat table in one hook (rules in `tableRules.ts`), the row above the table, the "no match" row, and the row actions as visible buttons in a pinned column. Every threat table has a visible action, never hover alone. |
 | `history/TimeCharts.tsx`, `history/series.ts` | Tickets by month, week or day, by hour and by weekday, each with a dropdown. Finer splits are sample data outside AAR and TPG, and the card says so. |
 | `history/SectionNav.tsx` | Sticky bar with the parts of a long page and the filter in use. |
@@ -568,35 +570,39 @@ the staging records of 17 Dec 2026.
 
 | Component | Use for |
 | --- | --- |
+| `RequestProgress` | Steps of one request (requested, approved, installed, checked) with the next step and its button. |
 | `RequestsPage`, `NewRequestDialog`, `DecisionDialog` | The request list, a new request, and approve or reject. |
 | `pages/RequestRecordPage.tsx`, `pages/RecordInstallationPage.tsx` | One request, and the form that records its installation. |
 | `SchedulePage` | Installation dates of the approved requests. |
 | `WorkflowPage` | The To do, In progress, Done board, with Start workflow. |
-| `EventPreventiveCard` | Preventive work of one event on the event page. |
+| `EventPreventiveCard` | Installation requests or workflow items of one event on the event page, with the action to start one. |
 | `StageBadge`, `EventReference`, `PersonLine` | Stage pill, the event a request came from, and a name with its time. |
 
 ### 7.4f Rollers: `src/features/deterrent/`
 
-Roller inspections and crossing observations. Rollers come from the asset register (`useRollers()`); read records
+Roller inspections and crossing observations (shown as effectiveness checks). Rollers come from the asset register (`useRollers()`); read records
 with `useDeterrent()`, write through `deterrentApi`. An inspection goes Requested, Confirmed (or Returned, Rejected),
 Completed; the last completed one gives the roller its condition.
 
 | Component | Use for |
 | --- | --- |
-| `badges.tsx`, `dialogs.tsx` | Condition, inspection and observation pills; the inspection and observation forms. |
+| `badges.tsx`, `dialogs.tsx` | Condition, inspection and result pills; the inspection forms, `CheckDialog` (a count before or after) and `CheckFields`. |
 | `PlaceCard` | Map card of a roller or request with the rollers near it. |
-| `ProtectedCablesPage`, `RollerInventoryPage`, `EffectivenessPage`, `DesignReferencesPage` | Deterrent pages. |
+| `RollerInventoryPage`, `EffectivenessPage`, `DesignReferencesPage` | Deterrent pages. `RollerInventoryPage` is "Rollers and cables": the one list of what is installed, by roller or by cable (`?view=cables`). The old addresses `cables` and `installations` open it. |
+| `impact.ts`, `impactSamples.ts`, `useImpact()` | Before and after of an installation: crossings per hour, change, result and next check (pure). Sample checks are marked and leave once a real one exists. |
+| `ImpactBars`, `pages/InstallationImpactPage.tsx` | Before and after as two bars; the comparison page of one roller (`impactPath`). |
+| `design/stl.ts` | Writes a viewer model as an STL file. It is the viewing model, not the final print file, and the page must say so. |
 | `pages/RollerRecordPage.tsx` | One roller: details, inspections, observations and place. |
 | `design/ModelCanvas` | **The only 3D viewer.** Small WebGL canvas, colours from the tokens, drag, arrow keys and zoom. Do not add a 3D library. |
 | `design/mesh.ts`, `design/models.ts` | Mesh builders, and the roller, stopper and pole to house models (pure). |
-| `design/AssemblyAnimation`, `design/parts.tsx` | Step by step 3D animation; cards, rows, sliders and zoom control of the design pages. |
+| `design/AssemblyAnimation`, `design/parts.tsx` | Step by step 3D animation; `DesignHead`, `DesignStage`, `KeyFigures`, `ModelFiles`, cards, rows, sliders and zoom control of the design pages. |
 
 ### 7.4e Manual events: `src/features/manualEvents/` (TFV 358)
 
 `EventsContext.createManualEvent` saves a manual event (origin manual, no device, no AI) with its tags and
 optional acknowledgement. Rules: `canCreateManualEvent`, `validateManualEvent`, `findPossibleDuplicates`,
-`buildManualEvent`. Page: `pages/CreateEvent.tsx` at `/events/new`. The activity is the first 100 characters of the description. `EvidencePicker` and
-`ManualEvidenceCard` handle the photo and video. `LineMap` takes `onPickPoint` and `onMoveMarker` for a draggable pin.
+`buildManualEvent`. Page: `pages/CreateEvent.tsx` at `/events/new`. The activity is the first 100 characters of the description. `EvidencePicker` (choose or drop a file)
+and `ManualEvidenceCard` handle the photo and video. The form is three bento cards (where, what, evidence) with one action bar. `LineMap` takes `onPickPoint` and `onMoveMarker` for a draggable pin.
 
 ### 7.4g Predictive: `src/features/predictive/`
 
