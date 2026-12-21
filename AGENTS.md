@@ -86,7 +86,7 @@ backend. Backend gaps are shown truthfully in the UI ("Not available yet", "Prev
 | Build | Vite 8, alias `@/` → `src/` |
 | Routing | `react-router-dom` v7 (`BrowserRouter` in `main.tsx`, routes in `App.tsx`) |
 | Styling | Tailwind CSS **v4** (`@tailwindcss/vite`, configured in CSS, no `tailwind.config`) + CSS variables (shadcn-style tokens), `tw-animate-css`, `shadcn/tailwind.css` |
-| Primitives | `@base-ui/react` (Button, Badge, Dialog, Sheet, Popover, Tooltip, Tabs, Menu, Combobox) and `@radix-ui/*` (Checkbox, Select, Switch, Collapsible) |
+| Primitives | `@base-ui/react` only (Button, Badge, Dialog, Sheet, Popover, Tooltip, Tabs, Menu, Combobox, Checkbox, Select, Switch, Collapsible) |
 | Variants | `class-variance-authority` (`cva`) + `cn()` |
 | Icons | `lucide-react` only |
 | Maps | `maplibre-gl` (main), `mapbox-gl` (Overview, needs `VITE_MAPBOX_TOKEN`) |
@@ -119,7 +119,7 @@ src/
   main.tsx              Entry. Imports index.css, which loads the files in styles/ into the low `legacy` layer, then Tailwind
   App.tsx               Provider stack + all <Route>s (protected routes wrap <AppShell>)
   components/
-    ui/                 Low-level primitives (shadcn-style, base-ui/radix). Shared by everything.
+    ui/                 Low-level primitives (shadcn, base-ui). Shared by everything.
     common/             Cross-module domain widgets (badges, chips, relative time, notes)
     AppShell.tsx        Sidebar, header, site picker, theme toggle, global search, <main>
     <module>/           Module components: assets/, asset-maps/, cases/, events/, evidence/,
@@ -425,13 +425,13 @@ markup (§8). If you would otherwise build the same generic piece a second time,
 | `Dialog*` (`Dialog`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose`) | base-ui | `DialogContent` props `showCloseButton`, `flatOverlay`, `finalFocus`. Default width is `sm:max-w-sm`, so pass `sm:max-w-lg` and similar. |
 | `Sheet*` | base-ui Dialog | `side`: `right` (default, 420px), `left`, `top`, `bottom`. Used for history drawers, filters on tablet, and bottom sheets. |
 | `Popover*` | base-ui | `PopoverContent` props `align`, `side`, `sideOffset`. Default width `w-72`. |
-| `Tooltip`, `TooltipTrigger`, `TooltipContent`, `TooltipProvider` | base-ui | The provider is already in `App.tsx`. |
+| `Tooltip`, `TooltipTrigger`, `TooltipContent`, `TooltipProvider` | base-ui | The provider is already in `App.tsx`. `TooltipContent arrow={false}` for a popover-styled label (sidebar rail). |
 | `DropdownMenu*` (Item, CheckboxItem, RadioGroup/Item, Sub, Label, Separator, Shortcut) | base-ui Menu | Row actions, view menus, sort menus. |
 | `Tabs`, `TabsList` (`variant`: `default` or `line`), `TabsTrigger`, `TabsContent` | base-ui | Many pages hand-roll `role="tablist"` buttons instead (§8). Either is fine; match the module. |
 | `Command*` | cmdk | Command palette and searchable lists (`GlobalSearchCommand`). |
-| `Checkbox` | Radix | `checked`, `onCheckedChange`. |
-| `Select*` | Radix | Use for styled selects. Native `<select>` is acceptable in dense footers (rows per page). |
-| `Switch`, `Collapsible*`, `Skeleton` | Radix / plain | `Skeleton` = `animate-pulse rounded-md bg-muted/60`. |
+| `Checkbox` | base-ui | `checked`, `indeterminate`, `onCheckedChange(checked: boolean)`. Style states with `data-checked:` / `data-indeterminate:`. |
+| `Select*` | base-ui | Pass `items` (`{ value, label }[]`) to `Select`, or the trigger shows the raw value. `onValueChange` can send `null`. Native `<select>` is acceptable in dense footers (rows per page). |
+| `Switch`, `Collapsible*`, `Skeleton` | base-ui / plain | An open collapsible trigger has `data-panel-open` (`group-data-panel-open:rotate-180`). `Skeleton` = `animate-pulse rounded-md bg-muted/60`. |
 
 **base-ui composition uses the `render` prop, not `asChild`:**
 
@@ -440,8 +440,7 @@ markup (§8). If you would otherwise build the same generic piece a second time,
 <TooltipTrigger render={<span className="inline-flex">…</span>} />
 ```
 
-`asChild` only works on the Radix primitives. `AppShell` uses `@radix-ui/react-tooltip`
-directly, which is legacy; new code uses `@/components/ui/tooltip`.
+There are no Radix primitives left, so `asChild` works nowhere. Do not add `@radix-ui/*` back.
 
 ### 7.2 Shared domain components: `src/components/common/`
 

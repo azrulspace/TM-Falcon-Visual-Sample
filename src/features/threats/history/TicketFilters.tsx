@@ -100,7 +100,7 @@ export function TicketFilters({ filter, onChange }: { filter: TicketFilter; onCh
         <label htmlFor="tickets-state" className="text-foreground">
           State
         </label>
-        <Select value={filter.state ?? ALL} onValueChange={(value) => onChange({ ...filter, state: value === ALL ? null : value, exchange: null })}>
+        <Select items={[{ value: ALL, label: 'All of Malaysia' }, ...TICKET_STATES.map((state) => ({ value: state.id, label: state.name }))]} value={filter.state ?? ALL} onValueChange={(value) => onChange({ ...filter, state: value === ALL || value === null ? null : value, exchange: null })}>
           <SelectTrigger id="tickets-state" className={cn('bg-background', isTablet ? 'h-11 text-sm' : 'h-8 text-xs')}>
             <SelectValue />
           </SelectTrigger>

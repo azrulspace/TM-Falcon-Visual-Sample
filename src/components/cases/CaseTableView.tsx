@@ -236,7 +236,7 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
                     onClick={(e) => e.stopPropagation()}
                   >
                     <Checkbox
-                      checked={isAllPageSelected ? true : isSomePageSelected ? 'indeterminate' : false}
+                      checked={isAllPageSelected} indeterminate={!isAllPageSelected && isSomePageSelected}
                       onCheckedChange={(checked) => onSelectAllPage(!!checked, pageIds)}
                       aria-label="Select all cases on page"
                     />

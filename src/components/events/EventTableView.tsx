@@ -244,7 +244,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                   }}
                 >
                   <Checkbox
-                    checked={isAllPageSelected ? true : isSomePageSelected ? 'indeterminate' : false}
+                    checked={isAllPageSelected} indeterminate={!isAllPageSelected && isSomePageSelected}
                     aria-label="Select all rows on page"
                     className="size-4 pointer-events-none"
                   />

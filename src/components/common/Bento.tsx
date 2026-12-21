@@ -312,7 +312,7 @@ export function Details({ title, children, defaultOpen = false, className }: { t
     <Collapsible defaultOpen={defaultOpen} className={cn('rounded-lg border border-border bg-card', className)}>
       <CollapsibleTrigger className={cn('group flex w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-xs font-medium text-foreground transition-colors hover:bg-muted', isTablet ? 'min-h-11' : 'min-h-9', FOCUS)}>
         {title}
-        <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
+        <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-data-panel-open:rotate-180" />
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="flex flex-col gap-2 border-t border-border px-3 py-3 text-xs text-muted-foreground">{children}</div>

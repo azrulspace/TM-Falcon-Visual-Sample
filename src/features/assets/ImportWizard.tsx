@@ -160,7 +160,7 @@ export function ImportWizard({ files, onRemove, onClose }: { files: ChosenZip[];
               {review.rejected > 0 && (
                 <Collapsible className="border-t border-border">
                   <CollapsibleTrigger className="group flex w-full items-center gap-1.5 px-3 py-2 text-left text-link outline-hidden hover:underline focus-visible:ring-1 focus-visible:ring-primary">
-                    <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" />
+                    <ChevronDown className="size-3.5 transition-transform group-data-panel-open:rotate-180" />
                     Show rejected rows ({review.rejected})
                   </CollapsibleTrigger>
                   <CollapsibleContent className="overflow-x-auto border-t border-border">

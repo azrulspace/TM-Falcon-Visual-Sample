@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff} from 'lucide-react';import { useAppContext } from '../contexts/AppContext';
-import * as Dialog from '@radix-ui/react-dialog';
+import { Dialog } from '@base-ui/react/dialog';
 import { useToast } from '../contexts/ToastContext';
 import { Logo } from '../components/Logo';
 import { landingPathFor } from '@/features/field/rules';
@@ -109,12 +109,10 @@ export default function SignIn() {
               </div>
 
               <Dialog.Root>
-                <Dialog.Trigger asChild>
-                  <button type="button" className="w-full h-11 rounded-[10px] bg-card hover:bg-muted text-foreground font-medium border border-border shadow-xs transition-all flex items-center justify-center">Revoke Access</button>
-                </Dialog.Trigger>
+                <Dialog.Trigger render={<button type="button" className="w-full h-11 rounded-[10px] bg-card hover:bg-muted text-foreground font-medium border border-border shadow-xs transition-all flex items-center justify-center">Revoke Access</button>} />
                 <Dialog.Portal>
-                  <Dialog.Overlay className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 animate-in fade-in-0 duration-200" />
-                  <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-popover p-6 rounded-2xl shadow-xl z-50 w-full max-w-md border border-border">
+                  <Dialog.Backdrop className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 animate-in fade-in-0 duration-200" />
+                  <Dialog.Popup className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-popover p-6 rounded-2xl shadow-xl z-50 w-full max-w-md border border-border">
                     <Dialog.Title className="text-lg font-semibold mb-4 text-foreground">Revoke Access</Dialog.Title>
                       <div className="flex flex-col gap-1.5 mb-6">
                         <label className="text-sm font-medium text-foreground">Email</label>
@@ -124,14 +122,10 @@ export default function SignIn() {
                         </div>
                       </div>
                       <div className="flex justify-end gap-3">
-                        <Dialog.Close asChild>
-                          <button className="h-10 px-4 rounded-[10px] border border-border text-foreground font-medium hover:bg-muted transition-colors">Cancel</button>
-                        </Dialog.Close>
-                        <Dialog.Close asChild>
-                          <button className="h-10 px-4 rounded-[10px] bg-primary text-primary-foreground font-medium hover:bg-brand-solid-hover transition-colors" onClick={() => addToast('info', 'Sample only. No email was sent.')}>Send recovery link</button>
-                        </Dialog.Close>
+                        <Dialog.Close render={<button className="h-10 px-4 rounded-[10px] border border-border text-foreground font-medium hover:bg-muted transition-colors">Cancel</button>} />
+                        <Dialog.Close render={<button className="h-10 px-4 rounded-[10px] bg-primary text-primary-foreground font-medium hover:bg-brand-solid-hover transition-colors" onClick={() => addToast('info', 'Sample only. No email was sent.')}>Send recovery link</button>} />
                       </div>
-                    </Dialog.Content>
+                    </Dialog.Popup>
                   </Dialog.Portal>
                 </Dialog.Root>
             </div>
