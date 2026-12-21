@@ -18,7 +18,7 @@ function ScheduleRow({ request, spanLabel, today }: { request: InstallationReque
   const due = request.stage === 'Approved' && request.plannedFor! <= today;
   const to = request.stage === 'Approved' ? FIELD_PATHS.record(request.id) : FIELD_PATHS.request(request.id);
   return (
-    <Link to={to} className="flex min-h-16 items-center gap-3 px-3 py-2.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary">
+    <Link to={to} className="flex min-h-16 items-center gap-3 px-3 py-2.5 hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary">
       <span
         className={cn(
           'flex size-11 shrink-0 flex-col items-center justify-center rounded-lg border text-xs',

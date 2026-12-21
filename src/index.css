@@ -1,3 +1,15 @@
+/*
+ * The older style files sit in their own layer under Tailwind's, as they loaded before Tailwind in v3.
+ * Unlayered CSS would beat every utility, so `.app_card` padding would win over `p-0`.
+ */
+@layer legacy, theme, base, components, utilities;
+@import "./styles/primitives.css" layer(legacy);
+@import "./styles/tokens.css" layer(legacy);
+@import "./styles/app_tokens.css" layer(legacy);
+@import "./styles/palette.css" layer(legacy);
+@import "./styles/utilities.css" layer(legacy);
+@import "./styles/components.css" layer(legacy);
+@import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource/inter/400.css";
@@ -8,9 +20,320 @@
 @import "@fontsource/geist-mono/500.css";
 @import "@fontsource/geist-mono/600.css";
 @import "@fontsource/geist-mono/700.css";
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+
+/*
+ * Tailwind theme: which class reads which token. The token values live in primitives.css and in the
+ * two theme blocks below. src/test/design_tokens.test.ts checks that every colour token has a class.
+ *
+ * Per-utility names (--background-color-*, --text-color-*, --border-color-*, --ring-color-*) win
+ * over --color-* for that one utility. They keep the prototype's known gap (AGENTS.md §0):
+ * text-primary is the text colour and border-primary the border colour, while bg-primary,
+ * fill-primary and ring-primary are the action blue.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* All in px: v4 sorts mixed units wrongly, and xl:flex would beat 2xl:hidden. */
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1440px;
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /*
+   * Fixed line heights, as in Tailwind v3. The v4 defaults are ratios, which children with their own
+   * size (text-[11px] inside text-xs) inherit and shrink by.
+   */
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+}
+
+@theme inline {
+  /* Every utility (bg, text, border, ring, fill, stroke, divide, outline...) */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-canvas: var(--canvas);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-bright: var(--surface-bright);
+  --color-border-strong: var(--border-strong);
+  --color-neutral-void: var(--neutral-void);
+  --color-neutral-carbon: var(--neutral-carbon);
+  --color-neutral-obsidian: var(--neutral-obsidian);
+  --color-neutral-onyx: var(--neutral-onyx);
+  --color-neutral-graphite: var(--neutral-graphite);
+  --color-neutral-iron: var(--neutral-iron);
+  --color-neutral-smoke: var(--neutral-smoke);
+  --color-neutral-steel: var(--neutral-steel);
+  --color-neutral-ash: var(--neutral-ash);
+  --color-neutral-fog: var(--neutral-fog);
+  --color-neutral-mist: var(--neutral-mist);
+  --color-neutral-bone: var(--neutral-bone);
+  --color-neutral-paper: var(--neutral-paper);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-category-purple: var(--category-purple);
+  --color-category-blue: var(--category-blue);
+  --color-category-teal: var(--category-teal);
+  --color-category-aqua: var(--category-aqua);
+  --color-category-orange: var(--category-orange);
+  --color-category-amber: var(--category-amber);
+  --color-category-slate: var(--category-slate);
+  --color-category-green: var(--category-green);
+  --color-category-red: var(--category-red);
+  --color-icon-default: var(--icon-default);
+  --color-icon-inactive: var(--icon-inactive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-status-success: var(--status-online);
+  --color-status-online: var(--status-online);
+  --color-status-online-tint: var(--status-online-tint);
+  --color-status-online-border: var(--status-online-border);
+  --color-status-offline: var(--status-offline);
+  --color-status-offline-tint: var(--status-offline-tint);
+  --color-status-offline-border: var(--status-offline-border);
+  --color-status-stale: var(--status-stale);
+  --color-status-stale-tint: var(--status-stale-tint);
+  --color-status-stale-border: var(--status-stale-border);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-tint: var(--status-warning-tint);
+  --color-status-warning-border: var(--status-warning-border);
+  --color-status-info: var(--status-info);
+  --color-status-info-tint: var(--status-info-tint);
+  --color-status-info-border: var(--status-info-border);
+  --color-severity-critical: var(--severity-critical);
+  --color-severity-critical-tint: var(--severity-critical-tint);
+  --color-severity-high: var(--severity-high);
+  --color-severity-high-tint: var(--severity-high-tint);
+  --color-severity-medium: var(--severity-medium);
+  --color-severity-medium-tint: var(--severity-medium-tint);
+  --color-severity-low: var(--severity-low);
+  --color-severity-low-tint: var(--severity-low-tint);
+
+  /* bg-* only */
+  --background-color-brand-primary: var(--bg_brand_primary);
+  --background-color-brand-secondary: var(--bg_brand_secondary);
+  --background-color-brand-solid: var(--bg_brand_solid);
+  --background-color-brand-solid-hover: var(--bg_brand_solid_hover);
+  --background-color-disabled: var(--bg_disabled);
+  --background-color-elevated: var(--bg_elevated);
+  --background-color-error-primary: var(--bg_error_primary);
+  --background-color-error-solid: var(--bg_error_solid);
+  --background-color-info-primary: var(--bg_info_primary);
+  --background-color-info-solid: var(--bg_info_solid);
+  --background-color-overlay: var(--bg_overlay);
+  --background-color-primary: var(--primary);
+  --background-color-quaternary: var(--bg_quaternary);
+  --background-color-secondary: var(--secondary);
+  --background-color-success-primary: var(--bg_success_primary);
+  --background-color-success-solid: var(--bg_success_solid);
+  --background-color-tertiary: var(--bg_tertiary);
+  --background-color-warning-primary: var(--bg_warning_primary);
+  --background-color-warning-solid: var(--bg_warning_solid);
+  --background-color-segment-active: var(--segment-active);
+  --background-color-navbar: var(--navbar);
+  --background-color-sidebar: var(--sidebar);
+  --background-color-sidebar-hover: var(--sidebar-accent);
+  --background-color-sidebar-active: var(--sidebar-accent);
+  --background-color-sidebar-ring: var(--sidebar-ring);
+  --background-color-auth-panel: var(--bg_auth_panel);
+  --background-color-neutral-solid: var(--bg_neutral_solid);
+  --background-color-selected: var(--bg_selected);
+
+  /* text-* only */
+  --text-color-brand: var(--text_brand);
+  --text-color-brand-secondary: var(--text_brand_secondary);
+  --text-color-disabled: var(--disabled);
+  --text-color-error: var(--text_error);
+  --text-color-info: var(--text_info);
+  --text-color-placeholder: var(--placeholder);
+  --text-color-primary: var(--foreground);
+  --text-color-quaternary: var(--text_quaternary);
+  --text-color-secondary: var(--text_secondary);
+  --text-color-secondary-foreground: var(--secondary-foreground);
+  --text-color-foreground-high: var(--foreground-high);
+  --text-color-heading: var(--heading);
+  --text-color-text-muted: var(--text-muted);
+  --text-color-text-tertiary: var(--text-tertiary);
+  --text-color-success: var(--text_success);
+  --text-color-tertiary: var(--muted-foreground);
+  --text-color-warning: var(--text_warning);
+  --text-color-white: var(--text_white);
+  --text-color-sidebar: var(--sidebar-foreground);
+  --text-color-sidebar-muted: var(--sidebar-foreground);
+  --text-color-sidebar-label: var(--sidebar-foreground);
+  --text-color-sidebar-active: var(--sidebar-accent-foreground);
+  --text-color-link: var(--link);
+  --text-color-link-hover: var(--text_link_hover);
+  --text-color-icon-brand: var(--icon_brand);
+
+  /* Palette text that follows the theme (values in palette.css) */
+  --text-color-amber-200: rgb(var(--ink-amber-200));
+  --text-color-amber-300: rgb(var(--ink-amber-300));
+  --text-color-amber-400: rgb(var(--ink-amber-400));
+  --text-color-amber-500: rgb(var(--ink-amber-500));
+  --text-color-amber-600: rgb(var(--ink-amber-600));
+  --text-color-yellow-300: rgb(var(--ink-yellow-300));
+  --text-color-yellow-400: rgb(var(--ink-yellow-400));
+  --text-color-yellow-500: rgb(var(--ink-yellow-500));
+  --text-color-yellow-600: rgb(var(--ink-yellow-600));
+  --text-color-orange-300: rgb(var(--ink-orange-300));
+  --text-color-orange-400: rgb(var(--ink-orange-400));
+  --text-color-orange-500: rgb(var(--ink-orange-500));
+  --text-color-orange-600: rgb(var(--ink-orange-600));
+  --text-color-red-300: rgb(var(--ink-red-300));
+  --text-color-red-400: rgb(var(--ink-red-400));
+  --text-color-red-500: rgb(var(--ink-red-500));
+  --text-color-red-600: rgb(var(--ink-red-600));
+  --text-color-rose-300: rgb(var(--ink-rose-300));
+  --text-color-rose-400: rgb(var(--ink-rose-400));
+  --text-color-rose-500: rgb(var(--ink-rose-500));
+  --text-color-rose-600: rgb(var(--ink-rose-600));
+  --text-color-pink-300: rgb(var(--ink-pink-300));
+  --text-color-pink-400: rgb(var(--ink-pink-400));
+  --text-color-pink-500: rgb(var(--ink-pink-500));
+  --text-color-pink-600: rgb(var(--ink-pink-600));
+  --text-color-purple-300: rgb(var(--ink-purple-300));
+  --text-color-purple-400: rgb(var(--ink-purple-400));
+  --text-color-purple-500: rgb(var(--ink-purple-500));
+  --text-color-purple-600: rgb(var(--ink-purple-600));
+  --text-color-violet-300: rgb(var(--ink-violet-300));
+  --text-color-violet-400: rgb(var(--ink-violet-400));
+  --text-color-violet-500: rgb(var(--ink-violet-500));
+  --text-color-violet-600: rgb(var(--ink-violet-600));
+  --text-color-indigo-300: rgb(var(--ink-indigo-300));
+  --text-color-indigo-400: rgb(var(--ink-indigo-400));
+  --text-color-indigo-500: rgb(var(--ink-indigo-500));
+  --text-color-blue-300: rgb(var(--ink-blue-300));
+  --text-color-blue-400: rgb(var(--ink-blue-400));
+  --text-color-blue-500: rgb(var(--ink-blue-500));
+  --text-color-blue-600: rgb(var(--ink-blue-600));
+  --text-color-sky-300: rgb(var(--ink-sky-300));
+  --text-color-sky-400: rgb(var(--ink-sky-400));
+  --text-color-sky-500: rgb(var(--ink-sky-500));
+  --text-color-sky-600: rgb(var(--ink-sky-600));
+  --text-color-cyan-300: rgb(var(--ink-cyan-300));
+  --text-color-cyan-400: rgb(var(--ink-cyan-400));
+  --text-color-cyan-500: rgb(var(--ink-cyan-500));
+  --text-color-cyan-600: rgb(var(--ink-cyan-600));
+  --text-color-teal-300: rgb(var(--ink-teal-300));
+  --text-color-teal-400: rgb(var(--ink-teal-400));
+  --text-color-teal-500: rgb(var(--ink-teal-500));
+  --text-color-teal-600: rgb(var(--ink-teal-600));
+  --text-color-emerald-300: rgb(var(--ink-emerald-300));
+  --text-color-emerald-400: rgb(var(--ink-emerald-400));
+  --text-color-emerald-500: rgb(var(--ink-emerald-500));
+  --text-color-emerald-600: rgb(var(--ink-emerald-600));
+  --text-color-green-300: rgb(var(--ink-green-300));
+  --text-color-green-400: rgb(var(--ink-green-400));
+  --text-color-green-500: rgb(var(--ink-green-500));
+  --text-color-green-600: rgb(var(--ink-green-600));
+  --text-color-slate-300: rgb(var(--ink-slate-300));
+  --text-color-slate-400: rgb(var(--ink-slate-400));
+  --text-color-zinc-300: rgb(var(--ink-zinc-300));
+  --text-color-zinc-400: rgb(var(--ink-zinc-400));
+
+  /* border-* only */
+  --border-color-brand: var(--border_brand);
+  --border-color-brand-solid: var(--border_brand_solid);
+  --border-color-control: var(--border_control);
+  --border-color-control-hover: var(--border_control_hover);
+  --border-color-disabled: var(--border_disabled);
+  --border-color-error: var(--border_error);
+  --border-color-error-solid: var(--border_error_solid);
+  --border-color-hover: var(--border_hover);
+  --border-color-info: var(--border_info);
+  --border-color-primary: var(--border);
+  --border-color-secondary: var(--border);
+  --border-color-success: var(--border_success);
+  --border-color-success-solid: var(--border_success_solid);
+  --border-color-tertiary: var(--border);
+  --border-color-warning: var(--border_warning);
+  --border-color-warning-solid: var(--border_warning_solid);
+  --border-color-divider: var(--divider);
+  --border-color-separator: var(--separator);
+  --border-color-sidebar: var(--sidebar-border);
+
+  /* ring-* only */
+  --ring-color-brand: var(--ring);
+  --default-ring-color: var(--ring);
+
+  --radius-lg: var(--radius-panel);
+  --radius-md: var(--radius-control);
+  --radius-sm: calc(var(--radius-control) - 2px);
+
+  --shadow-xs: var(--shadow_xs);
+}
+
+/* rounded-panel and rounded-control: the token names are taken by the values themselves. */
+@utility rounded-panel {
+  border-radius: var(--radius-panel);
+}
+@utility rounded-control {
+  border-radius: var(--radius-control);
+}
+
+/*
+ * Type scale, the same list as the Figma text styles: `type-16` is "Body 1/16". Size and unitless
+ * line height only, so weight and family stay with font-* classes. These are not `text-16`, because
+ * cn() reads that as a text colour and drops the real one.
+ */
+@utility type-64 { font-size: 4rem; line-height: 1.2; }
+@utility type-56 { font-size: 3.5rem; line-height: 1.2; }
+@utility type-48 { font-size: 3rem; line-height: 1.25; }
+@utility type-40 { font-size: 2.5rem; line-height: 1.25; }
+@utility type-32 { font-size: 2rem; line-height: 1.3; }
+@utility type-28 { font-size: 1.75rem; line-height: 1.35; }
+@utility type-24 { font-size: 1.5rem; line-height: 1.35; }
+@utility type-20 { font-size: 1.25rem; line-height: 1.4; }
+@utility type-18 { font-size: 1.125rem; line-height: 1.45; }
+@utility type-16 { font-size: 1rem; line-height: 1.5; }
+@utility type-14 { font-size: 0.875rem; line-height: 1.45; }
+@utility type-12 { font-size: 0.75rem; line-height: 1.35; }
+@utility type-10 { font-size: 0.625rem; line-height: 1.3; }
+@utility type-8 { font-size: 0.5rem; line-height: 1.25; }
+
+/* Tailwind v4 dropped these v3 preflight defaults. Kept so screens look as they did. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+}
 
 @layer utilities {
   .theme_light {

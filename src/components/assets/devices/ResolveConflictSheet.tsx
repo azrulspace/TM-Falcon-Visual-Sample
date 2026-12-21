@@ -293,7 +293,7 @@ export const ResolveConflictSheet: React.FC<ResolveConflictSheetProps> = ({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Explain why this mapping is being updated (minimum 5 characters)..."
-              className="w-full rounded-lg border border-input bg-background p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className="w-full rounded-lg border border-input bg-background p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/50"
             />
           </div>
 

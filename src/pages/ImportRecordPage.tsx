@@ -110,7 +110,7 @@ export default function ImportRecordPage() {
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-4 pb-16">
       <Breadcrumbs items={[{ label: 'Assets', to: '/assets' }, { label: 'Import', to: LIST }, { label: job ? formatEventDate(job.at) : 'Detail' }]} />
-      <Link to={LIST} className="inline-flex items-center gap-1.5 rounded text-xs font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+      <Link to={LIST} className="inline-flex items-center gap-1.5 rounded text-xs font-medium text-link hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
         <ArrowLeft className="size-3.5" />
         Imports
       </Link>

@@ -35,7 +35,7 @@ function SyncBadge() {
       onClick={() => void syncNow()}
       disabled={!online || syncing}
       aria-label={online ? `${label}. Send now` : `${label}. ${FIELD_MESSAGES.offline}`}
-      className="flex h-11 shrink-0 items-center gap-1.5 rounded-md px-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+      className="flex h-11 shrink-0 items-center gap-1.5 rounded-md px-1 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
     >
       <span className="inline-flex items-center gap-1 rounded-[6px] border border-status-warning-border bg-status-warning-tint px-1.5 py-0.5 text-xs font-medium text-status-warning">
         {syncing ? <RefreshCw className="size-3 shrink-0 animate-spin" strokeWidth={1.5} /> : <CloudOff className="size-3 shrink-0" strokeWidth={1.5} />}
@@ -60,7 +60,7 @@ function FieldAccountMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Account menu"
-        className="flex h-11 shrink-0 cursor-pointer select-none items-center gap-1 rounded-md px-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+        className="flex h-11 shrink-0 cursor-pointer select-none items-center gap-1 rounded-md px-1 hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
       >
         <span className="flex size-8 items-center justify-center rounded-full bg-accent text-xs font-semibold text-foreground">{initial}</span>
         <ChevronDown className="size-3 text-muted-foreground" />
@@ -107,7 +107,7 @@ function NavItem({ tab, active, rail }: { tab: (typeof FIELD_TABS)[number]; acti
   const Icon = TAB_ICON[tab.id];
   if (tab.id === 'create') {
     return (
-      <Link to={tab.to} aria-current={active ? 'page' : undefined} className={cn('flex flex-col items-center justify-center gap-0.5 focus-visible:outline-none', rail ? 'py-2' : 'py-1.5')}>
+      <Link to={tab.to} aria-current={active ? 'page' : undefined} className={cn('flex flex-col items-center justify-center gap-0.5 focus-visible:outline-hidden', rail ? 'py-2' : 'py-1.5')}>
         <span className={cn('flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs', active && 'ring-2 ring-ring')}>
           <Icon className="size-5" strokeWidth={2} />
         </span>
@@ -120,7 +120,7 @@ function NavItem({ tab, active, rail }: { tab: (typeof FIELD_TABS)[number]; acti
       to={tab.to}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+        'flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg py-1.5 text-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
         rail && 'min-h-16 w-full',
         active ? 'font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground',
         rail && active && 'bg-muted',
@@ -167,7 +167,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
                   type="button"
                   onClick={() => navigate(screen.back!)}
                   aria-label="Back"
-                  className="flex size-11 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
                 >
                   <ArrowLeft className="size-5" strokeWidth={1.5} />
                 </button>

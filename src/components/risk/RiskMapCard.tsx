@@ -592,21 +592,21 @@ export const RiskMapCard: React.FC<RiskMapCardProps> = ({
                 </span>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="w-5 h-1.5 rounded-full bg-[#f97316] shadow-sm" />
+                    <div className="w-5 h-1.5 rounded-full bg-[#f97316] shadow-xs" />
                     <span>High</span>
                   </div>
                   <span className="text-[10px] text-muted-foreground">Urgent</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="w-5 h-1.5 rounded-full bg-[#f59e0b] shadow-sm" />
+                    <div className="w-5 h-1.5 rounded-full bg-[#f59e0b] shadow-xs" />
                     <span>Medium</span>
                   </div>
                   <span className="text-[10px] text-muted-foreground">Scheduled</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="w-5 h-1.5 rounded-full bg-[#38bdf8] shadow-sm" />
+                    <div className="w-5 h-1.5 rounded-full bg-[#38bdf8] shadow-xs" />
                     <span>Low</span>
                   </div>
                   <span className="text-[10px] text-muted-foreground">Routine</span>

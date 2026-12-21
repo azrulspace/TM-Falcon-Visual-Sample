@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { useAsset, useAssetPermissions } from './hooks';
 import { assetPath } from './paths';
 
-const link = 'rounded font-mono font-medium text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary';
+const link = 'rounded font-mono font-medium text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
 
 /**
  * A mention of an asset on another page: its code linking to the asset detail, or "Deleted asset"

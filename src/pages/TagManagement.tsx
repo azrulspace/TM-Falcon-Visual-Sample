@@ -89,7 +89,7 @@ export default function TagManagement() {
       aria-controls={`tag-panel-${value}`}
       onClick={() => setParams(value === 'history' ? { tab: 'history' } : {}, { replace: true })}
       className={cn(
-        'flex cursor-pointer items-center whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+        'flex cursor-pointer items-center whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
         isTablet ? 'h-11 px-3.5 text-sm' : 'h-8 px-3 text-xs',
         tab === value ? 'bg-segment-active font-semibold text-foreground shadow-xs' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
       )}

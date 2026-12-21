@@ -56,7 +56,7 @@ function TagCell({ items, subject, className }: { items: ResolvedLink<EventTagLi
               type="button"
               data-tag-cell={subject}
               aria-label={`${plural(items.length, 'tag')} on ${subject}: ${items.map(({ tag }) => (tag.status === 'Inactive' ? `${tag.name} inactive` : tag.name)).join(', ')}. Show all.`}
-              className="flex h-7 w-full min-w-0 cursor-pointer items-center gap-1 overflow-hidden rounded-md text-left outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary"
+              className="flex h-7 w-full min-w-0 cursor-pointer items-center gap-1 overflow-hidden rounded-md text-left outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary"
             />
           }
           onFocus={(event) => {

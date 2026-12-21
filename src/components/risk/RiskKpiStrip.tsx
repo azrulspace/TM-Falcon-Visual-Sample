@@ -155,7 +155,7 @@ export const RiskKpiStrip: React.FC<RiskKpiStripProps> = ({
             type="button"
             onClick={() => onSelectKpi(isActive ? null : cell.key)}
             className={cn(
-              'flex flex-col justify-center px-4 h-full text-left transition-all cursor-pointer group shrink-0 min-w-[160px] lg:min-w-0 lg:shrink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+              'flex flex-col justify-center px-4 h-full text-left transition-all cursor-pointer group shrink-0 min-w-[160px] lg:min-w-0 lg:shrink focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
               isActive ? cell.activeClass : 'hover:bg-muted/40',
               isTablet && 'min-h-[44px]'
             )}

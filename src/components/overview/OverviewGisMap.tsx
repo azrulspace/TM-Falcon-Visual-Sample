@@ -121,7 +121,7 @@ function getNetworkData() {
 /** The element of one marker: a 44 px hit box around a round mark, in the tone of its record. */
 function createMarkerElement(marker: OverviewMarker): HTMLDivElement {
   const hit = document.createElement('div');
-  hit.className = 'falcon-marker-hit group rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+  hit.className = 'falcon-marker-hit group rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary';
   hit.dataset.markerId = marker.id;
   hit.setAttribute('role', 'button');
   hit.setAttribute('tabindex', '0');

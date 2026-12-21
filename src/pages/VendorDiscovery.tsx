@@ -142,7 +142,7 @@ export default function VendorDiscovery() {
             aria-label="Filter vendor library"
             value={selectedLibrary}
             onChange={(e) => setSelectedLibrary(e.target.value)}
-            className="h-8 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className="h-8 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/50"
           >
             <option value="ALL">All libraries</option>
             {availableLibraries.map((lib) => (
@@ -344,7 +344,7 @@ export default function VendorDiscovery() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search serial, vendor name, model..."
-            className="w-full h-8 rounded-lg border border-input bg-card pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full h-8 rounded-lg border border-input bg-card pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
           />
           {search && (
             <button

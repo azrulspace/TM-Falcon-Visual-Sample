@@ -137,7 +137,7 @@ export default function FieldSpan() {
                 inputMode="numeric"
                 value={animals}
                 onChange={(event) => setAnimals(event.target.value.replace(/\D/g, ''))}
-                className="h-11 w-28 rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className="h-11 w-28 rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
               />
             </FieldGroup>
             <FieldGroup label="Note" htmlFor="observation-note" error={submitted ? problems.note : undefined}>
@@ -147,7 +147,7 @@ export default function FieldSpan() {
                 value={note}
                 placeholder="Example: a monkey stopped at the roller and climbed down."
                 onChange={(event) => setNote(event.target.value)}
-                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
               />
             </FieldGroup>
             <Button type="submit" disabled={saving} className="h-11 w-full text-sm font-semibold">

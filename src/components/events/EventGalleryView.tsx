@@ -148,7 +148,7 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
                   <Checkbox
                     checked={isSelected}
                     aria-label={`Select event ${formatId(evt.id)}`}
-                    className="border-white/70 data-[state=checked]:bg-primary data-[state=checked]:border-primary pointer-events-none"
+                    className="border-white/70 data-checked:bg-primary data-checked:border-primary pointer-events-none"
                   />
                 </div>
               </div>

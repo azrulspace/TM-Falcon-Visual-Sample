@@ -46,7 +46,7 @@ function InsightCard({ insight }: { insight: AiInsight }) {
       <p className="text-xs text-muted-foreground">{insight.reason}</p>
       <Link
         to={insightLink(insight)}
-        className="flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+        className="flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
       >
         {kind.action}
         <ChevronRight className="size-4" />
@@ -74,14 +74,14 @@ export default function FieldHome() {
           <div className="grid grid-cols-2 gap-3">
             <Link
               to={FIELD_PATHS.create}
-              className="flex min-h-24 flex-col justify-between gap-2 rounded-xl bg-primary p-3 text-primary-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-24 flex-col justify-between gap-2 rounded-xl bg-primary p-3 text-primary-foreground shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Plus className="size-5" strokeWidth={2} />
               <span className="text-sm font-semibold">Create event</span>
             </Link>
             <Link
               to={FIELD_PATHS.newRequest}
-              className="flex min-h-24 flex-col justify-between gap-2 rounded-xl border border-border bg-card p-3 text-foreground shadow-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+              className="flex min-h-24 flex-col justify-between gap-2 rounded-xl border border-border bg-card p-3 text-foreground shadow-xs hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
             >
               <Send className="size-5" strokeWidth={1.5} />
               <span className="text-sm font-semibold">Request roller</span>
@@ -105,7 +105,7 @@ export default function FieldHome() {
             action={
               <Link
                 to={FIELD_PATHS.tasks}
-                className="flex h-11 items-center gap-1 rounded-md px-2 text-xs font-medium text-link hover:text-link-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                className="flex h-11 items-center gap-1 rounded-md px-2 text-xs font-medium text-link hover:text-link-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
               >
                 All tasks
                 <ChevronRight className="size-3.5" />

@@ -10,7 +10,7 @@ export function Breadcrumbs({ items, root = true }: { items: Array<{ label: stri
   return (
     <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
       {root && (
-        <Link to="/overview" className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+        <Link to="/overview" className="rounded transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
           Falcon
         </Link>
       )}
@@ -18,7 +18,7 @@ export function Breadcrumbs({ items, root = true }: { items: Array<{ label: stri
         <span key={item.label} className="flex items-center gap-1.5">
           {(root || index > 0) && <ChevronRight className="size-3" aria-hidden="true" />}
           {item.to ? (
-            <Link to={item.to} className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+            <Link to={item.to} className="rounded transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
               {item.label}
             </Link>
           ) : (

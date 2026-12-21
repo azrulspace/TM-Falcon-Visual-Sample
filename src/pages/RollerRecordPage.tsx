@@ -99,7 +99,7 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
   const condition = <ConditionBadge condition={latestInspection(doc.inspections, record.id)?.condition ?? null} />;
   const impact = useImpact().find((row) => row.roller.key === record.id);
   const observed = impact && (
-    <Link to={impactPath(record.code)} className="inline-flex items-center gap-2 rounded text-xs text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+    <Link to={impactPath(record.code)} className="inline-flex items-center gap-2 rounded text-xs text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
       <ImpactBadge result={impact.result} />
       {impact.sample ? 'See before and after (sample)' : 'See before and after'}
     </Link>

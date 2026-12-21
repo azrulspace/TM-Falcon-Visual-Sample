@@ -51,7 +51,7 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({ event, c
       {canAcknowledge && onAcknowledge && (
         <>
           {' '}
-          <button type="button" onClick={onAcknowledge} className="font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xs">
+          <button type="button" onClick={onAcknowledge} className="font-semibold text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary rounded-xs">
             Acknowledge
           </button>
         </>

@@ -84,7 +84,7 @@ export const VendorDataCard: React.FC<VendorDataCardProps> = ({ event, sourceEve
         onClick={toggle}
         data-testid="vendor-data-toggle"
         aria-expanded={open}
-        className="flex h-12 w-full cursor-pointer items-center justify-between px-4 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+        className="flex h-12 w-full cursor-pointer items-center justify-between px-4 text-left transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
       >
         <span className="flex items-center gap-2">
           <Database className="size-4 text-primary shrink-0" strokeWidth={1.5} />

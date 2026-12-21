@@ -156,7 +156,7 @@ export function NewRequestDialog({
                     placeholder="Search events"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    className={cn('w-full rounded-md border border-input bg-background pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary', isTablet ? 'h-11 text-sm' : 'h-9')}
+                    className={cn('w-full rounded-md border border-input bg-background pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary', isTablet ? 'h-11 text-sm' : 'h-9')}
                   />
                 </div>
                 <div role="radiogroup" aria-label="Events" className="flex max-h-56 min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-px md:max-h-none">
@@ -168,7 +168,7 @@ export function NewRequestDialog({
                       aria-checked={event.id === eventId}
                       onClick={() => setEventId(event.id)}
                       className={cn(
-                        'flex shrink-0 flex-col gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                        'flex shrink-0 flex-col gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
                         event.id === eventId ? 'border-ring bg-muted' : 'border-border',
                       )}
                     >

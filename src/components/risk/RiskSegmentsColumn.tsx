@@ -89,7 +89,7 @@ export const RiskSegmentsColumn: React.FC<RiskSegmentsColumnProps> = ({
       tabIndex={0}
       onKeyDown={handleKeyDown}
       className={cn(
-        'app_card p-0 flex flex-col h-full overflow-hidden focus:outline-none select-none bg-card border border-border shadow-xs',
+        'app_card p-0 flex flex-col h-full overflow-hidden focus:outline-hidden select-none bg-card border border-border shadow-xs',
         className
       )}
       aria-label="Segments to inspect list"
@@ -126,7 +126,7 @@ export const RiskSegmentsColumn: React.FC<RiskSegmentsColumnProps> = ({
       {/* 2. List Body */}
       <div
         ref={listContainerRef}
-        className="flex-1 overflow-y-auto divide-y divide-border/60 focus:outline-none no-scrollbar"
+        className="flex-1 overflow-y-auto divide-y divide-border/60 focus:outline-hidden no-scrollbar"
       >
         {isLoading ? (
           // Loading Skeletons

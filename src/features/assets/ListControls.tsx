@@ -61,7 +61,7 @@ export function SearchField({ label, value, onChange }: { label: string; value: 
             onChange('');
             ref.current?.focus();
           }}
-          className="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+          className="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
         >
           <X className="size-3.5" />
         </button>

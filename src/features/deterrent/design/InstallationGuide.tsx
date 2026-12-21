@@ -23,7 +23,7 @@ const SECTIONS = [
   ['checks', 'Final checks'],
 ] as const;
 
-const LINK = 'rounded text-link hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary';
+const LINK = 'rounded text-link hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
 
 /** Position from 0 to 1 of a movement that runs between two steps. */
 const between = (position: number, from: number, to: number) => Math.min(1, Math.max(0, (position - from) / (to - from)));
@@ -113,7 +113,7 @@ export function InstallationGuide() {
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[13rem_minmax(0,1fr)]">
         <nav aria-label="Guide sections" className="print-hidden sticky top-0 z-20 flex gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1.5 no-scrollbar xl:top-4 xl:flex-col">
           {SECTIONS.map(([id, label], index) => (
-            <button key={id} type="button" aria-current={section === id ? 'true' : undefined} onClick={() => open(id)} className={cn('flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 text-left font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', control, section === id ? 'bg-segment-active font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground')}>
+            <button key={id} type="button" aria-current={section === id ? 'true' : undefined} onClick={() => open(id)} className={cn('flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 text-left font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', control, section === id ? 'bg-segment-active font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground')}>
               <span aria-hidden="true" className="font-mono tabular-nums text-muted-foreground">{index + 1}</span>
               {label}
             </button>

@@ -237,7 +237,7 @@ export default function CreateEvent() {
       {!manualEventsStore.available && <InlineNote variant="neutral">{MANUAL_EVENT_MESSAGES.notAvailable}</InlineNote>}
 
       {submitted && Object.keys(errors).length > 0 && (
-        <div ref={alertRef} tabIndex={-1} role="alert" className="flex items-start gap-2 rounded-lg border border-status-offline-border bg-status-offline-tint px-3 py-2.5 text-xs text-destructive focus:outline-none">
+        <div ref={alertRef} tabIndex={-1} role="alert" className="flex items-start gap-2 rounded-lg border border-status-offline-border bg-status-offline-tint px-3 py-2.5 text-xs text-destructive focus:outline-hidden">
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           <div>
             <p className="font-semibold">Save is blocked. Fix these fields:</p>

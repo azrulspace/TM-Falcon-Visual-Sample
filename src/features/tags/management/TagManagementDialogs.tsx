@@ -57,7 +57,7 @@ function SaveError({ state }: { state: SaveState }) {
   );
 }
 
-const inputClass = 'h-9 w-full rounded-md border bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40';
+const inputClass = 'h-9 w-full rounded-md border bg-background px-3 text-xs text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40';
 
 /** Create and rename share one field with the same rules and messages. */
 function NameForm({
@@ -314,7 +314,7 @@ function DeleteForm({ tagId, onClose, onSwitch }: { tagId: string; onClose: () =
               {inUseMessage(tag.name, events)}{' '}
               <button
                 type="button"
-                className="cursor-pointer rounded text-link underline hover:text-link-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                className="cursor-pointer rounded text-link underline hover:text-link-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
                 onClick={() => {
                   onClose();
                   openTagEvents(tag.id, () => document.getElementById(`tag-actions-${tag.id}`));

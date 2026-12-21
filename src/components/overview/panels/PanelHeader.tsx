@@ -8,7 +8,7 @@ export function PanelHeader({ title, badge, badgeClass, children, onClose }: { t
       <h2 className="text-sm font-semibold text-foreground">{title}</h2>
       <span className={`rounded-full px-1.5 font-mono text-xs font-bold tabular-nums ${badgeClass}`}>{badge}</span>
       {children}
-      <button type="button" onClick={onClose} aria-label={`Collapse ${title}`} className="ml-auto cursor-pointer rounded-md p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+      <button type="button" onClick={onClose} aria-label={`Collapse ${title}`} className="ml-auto cursor-pointer rounded-md p-1 text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
         <ChevronUp className="size-4" />
       </button>
     </div>

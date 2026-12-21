@@ -60,7 +60,7 @@ export function ValueColumns({ label, items, className, barClass, unit = '', onP
             <Column
               key={item.key}
               {...(onPick && { type: 'button' as const, onClick: () => onPick(item), 'aria-label': `${item.title}, ${item.value.toLocaleString('en-US')}${unit}${item.light ? ', not complete' : ''}. ${pickHint ?? ''}` })}
-              className={cn('group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-t-md transition-colors hover:bg-muted', onPick && 'cursor-pointer focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', startsGroup(index) && 'ml-1.5 border-l border-dashed border-border-strong pl-1.5')}
+              className={cn('group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-t-md transition-colors hover:bg-muted', onPick && 'cursor-pointer focus-visible:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', startsGroup(index) && 'ml-1.5 border-l border-dashed border-border-strong pl-1.5')}
             >
               <span role="tooltip" className={cn('pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-lg border border-border bg-popover px-2 py-1 text-left text-xs font-medium text-popover-foreground shadow-xs group-hover:block group-focus-visible:block', index < items.length * 0.1 ? 'left-0' : index >= items.length * 0.9 && 'right-0')}>
                 {item.title} · {item.value.toLocaleString('en-US')}

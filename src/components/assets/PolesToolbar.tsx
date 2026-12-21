@@ -323,7 +323,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
                 setFilters((prev) => ({ ...prev, statusTab: 'active' }));
               }}
               className={cn(
-                'flex items-center rounded-md font-medium transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                'flex items-center rounded-md font-medium transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
                 isTablet ? 'h-[44px] px-3.5 text-sm gap-2' : 'h-8 px-3 text-xs gap-1.5',
                 filters.statusTab === 'active'
                   ? 'bg-segment-active text-foreground font-semibold shadow-xs'
@@ -355,7 +355,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
                 }));
               }}
               className={cn(
-                'flex items-center rounded-md font-medium transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                'flex items-center rounded-md font-medium transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
                 isTablet ? 'h-[44px] px-3.5 text-sm gap-2' : 'h-8 px-3 text-xs gap-1.5',
                 filters.statusTab === 'deleted'
                   ? 'bg-segment-active text-foreground font-semibold shadow-xs'
@@ -438,7 +438,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
               placeholder="Search identifier or name"
               aria-label="Search identifier or name"
               className={cn(
-                'w-full pr-7 bg-card border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-xs transition-colors',
+                'w-full pr-7 bg-card border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary shadow-xs transition-colors',
                 isTablet ? 'h-[44px] pl-9 text-sm' : 'h-8 pl-8 text-xs'
               )}
             />
@@ -521,7 +521,7 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
                           type="text"
                           value={editingViewName}
                           onChange={(e) => setEditingViewName(e.target.value)}
-                          className="h-6 px-1.5 text-xs bg-card border border-input rounded flex-1 outline-none"
+                          className="h-6 px-1.5 text-xs bg-card border border-input rounded flex-1 outline-hidden"
                           autoFocus
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {

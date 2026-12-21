@@ -99,7 +99,7 @@ export const AssignPopover: React.FC<AssignPopoverProps> = ({
             value={query}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)}
             placeholder="Search team or person..."
-            className="w-full h-8 pl-8 pr-3 text-xs bg-muted/40 border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full h-8 pl-8 pr-3 text-xs bg-muted/40 border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
             autoFocus
           />
         </div>

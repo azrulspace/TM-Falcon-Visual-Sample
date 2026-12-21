@@ -53,7 +53,7 @@ function ZoneItem({ rank, tone, label, mono, total, lines, active, onSelect }: {
       type="button"
       aria-pressed={active}
       onClick={onSelect}
-      className={cn('relative flex w-full gap-3 px-4 py-3 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', active && 'bg-muted')}
+      className={cn('relative flex w-full gap-3 px-4 py-3 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', active && 'bg-muted')}
     >
       {active && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-primary" />}
       <span className="w-4 shrink-0 tabular-nums text-muted-foreground">{rank}</span>
@@ -196,7 +196,7 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
               aria-pressed={on}
               onClick={() => toggle(level.id)}
               className={cn(
-                'flex items-center gap-1.5 rounded-lg border font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                'flex items-center gap-1.5 rounded-lg border font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
                 isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs',
                 on ? 'border-border-strong bg-segment-active text-foreground' : 'border-transparent text-muted-foreground hover:bg-muted hover:text-foreground',
               )}

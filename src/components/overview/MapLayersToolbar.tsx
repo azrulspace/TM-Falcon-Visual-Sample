@@ -82,7 +82,7 @@ function ToolbarButton({ label, icon: Icon, active, onClick, isTablet, ...aria }
             onClick={onClick}
             aria-label={label}
             className={cn(
-              'flex shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+              'flex shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
               isTablet ? 'size-11' : 'size-8',
               active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )}
@@ -105,7 +105,7 @@ function ToolbarPanel({ title, maxHeight, onClose, children, testId }: { title: 
     <div role="dialog" aria-label={title} data-testid={testId} style={{ zIndex: OVERVIEW_Z_INDEX.mapControlsPanel, maxHeight }} className="absolute bottom-full left-0 mb-2.5 flex w-64 flex-col overflow-hidden rounded-xl border border-border bg-popover text-xs">
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-border px-3.5">
         <span className="font-semibold text-foreground">{title}</span>
-        <button type="button" onClick={onClose} aria-label={`Close ${title.toLowerCase()}`} className="cursor-pointer rounded-md p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+        <button type="button" onClick={onClose} aria-label={`Close ${title.toLowerCase()}`} className="cursor-pointer rounded-md p-1 text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
           <X className="size-3.5" />
         </button>
       </div>
@@ -211,7 +211,7 @@ export const MapLayersToolbar: React.FC<MapLayersToolbarProps> = ({ stagingMapLa
                   onClick={() => onMapStyleChange(style.key)}
                   aria-pressed={mapStyle === style.key}
                   className={cn(
-                    'cursor-pointer rounded-md font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                    'cursor-pointer rounded-md font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
                     isTablet ? 'h-11' : 'h-8',
                     mapStyle === style.key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}

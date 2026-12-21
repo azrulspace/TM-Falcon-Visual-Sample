@@ -288,7 +288,7 @@ export const DevicesToolbar: React.FC<DevicesToolbarProps> = ({
               onChange={(e) => setFilters((p) => ({ ...p, search: e.target.value }))}
               placeholder="Search ID, name, model, serial... (/)"
               className={cn(
-                'w-full rounded-lg border border-input bg-card pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary',
+                'w-full rounded-lg border border-input bg-card pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary',
                 isTablet ? 'h-10 text-sm' : 'h-8'
               )}
               aria-label="Search devices"

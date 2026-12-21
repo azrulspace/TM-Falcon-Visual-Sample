@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
  * way (an info popover and a details disclosure). Token classes only.
  */
 
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary';
+const FOCUS = 'focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
 
 /** A small (i) button that opens a popover with the longer explanation. Works with touch and keyboard. */
 export function InfoTip({ label, children, className, side = 'bottom' }: { label: string; children: ReactNode; className?: string; side?: 'top' | 'bottom' | 'left' | 'right' }) {
@@ -203,7 +203,7 @@ export function MetricStrip({ title, description, icon, tone, info, action, sour
           );
           const cell = cn('group flex min-w-0 flex-col gap-2 border-border p-4', index > 0 && 'border-t sm:border-t-0', index % 2 === 1 && 'sm:border-l', index >= 2 && 'sm:border-t lg:border-t-0', index > 0 && 'lg:border-l');
           return item.to ? (
-            <Link key={item.key} to={item.to} className={cn(cell, 'transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary')}>
+            <Link key={item.key} to={item.to} className={cn(cell, 'transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary')}>
               {body}
             </Link>
           ) : (
@@ -260,7 +260,7 @@ export function StatTile({ label, value, hint, info, infoLabel, icon: Icon, tone
   const frame = cn(
     'group relative flex min-w-0 flex-col gap-1.5 text-left',
     variant === 'card' ? 'rounded-xl border border-border bg-card p-4 shadow-xs' : variant === 'raised' ? 'rounded-lg bg-card p-3.5' : 'rounded-lg bg-muted p-3.5',
-    to && 'transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+    to && 'transition-colors hover:border-border-strong focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
     className,
   );
   const body = (
@@ -312,7 +312,7 @@ export function Details({ title, children, defaultOpen = false, className }: { t
     <Collapsible defaultOpen={defaultOpen} className={cn('rounded-lg border border-border bg-card', className)}>
       <CollapsibleTrigger className={cn('group flex w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-xs font-medium text-foreground transition-colors hover:bg-muted', isTablet ? 'min-h-11' : 'min-h-9', FOCUS)}>
         {title}
-        <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
+        <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-data-panel-open:rotate-180" />
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="flex flex-col gap-2 border-t border-border px-3 py-3 text-xs text-muted-foreground">{children}</div>

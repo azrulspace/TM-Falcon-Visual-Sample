@@ -214,7 +214,7 @@ export default function FieldCreateEvent() {
                   placeholder="Search pole, FDP or FDC code"
                   value={poleSearch}
                   onChange={(event) => setPoleSearch(event.target.value)}
-                  className="h-11 w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="h-11 w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
                 />
               </div>
               <div role="radiogroup" aria-label="Pole" className="divide-y divide-border overflow-hidden rounded-lg border border-border">
@@ -227,7 +227,7 @@ export default function FieldCreateEvent() {
                       role="radio"
                       aria-checked={active}
                       onClick={() => setPlace({ lat: item.lat, lng: item.lng, source: 'pole', label: item.id })}
-                      className={cn('flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', active && 'bg-muted')}
+                      className={cn('flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', active && 'bg-muted')}
                     >
                       <MapPin className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
                       <span className="min-w-0 flex-1 truncate font-mono text-sm text-foreground">{item.id}</span>
@@ -272,7 +272,7 @@ export default function FieldCreateEvent() {
             value={note}
             onChange={(event) => setNote(event.target.value)}
             placeholder="What did you see on site?"
-            className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
           />
           <p className="text-right font-mono text-xs tabular-nums text-muted-foreground">{`${note.length} / ${FIELD_CFG.noteMaxLength}`}</p>
         </FieldGroup>

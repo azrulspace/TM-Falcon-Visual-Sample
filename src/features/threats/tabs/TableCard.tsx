@@ -36,7 +36,7 @@ function SortButton({ head, sort }: { head: TableHead; sort: TableSort }) {
     <button
       type="button"
       onClick={() => sort.onSort(head.sortKey!, head.first ?? (head.align === 'right' ? 'desc' : 'asc'))}
-      className={cn('inline-flex items-center gap-1 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', isTablet && 'min-h-11', active && 'font-semibold text-foreground')}
+      className={cn('inline-flex items-center gap-1 rounded hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', isTablet && 'min-h-11', active && 'font-semibold text-foreground')}
     >
       {head.label}
       <Arrow aria-hidden="true" className="size-3 shrink-0" />
@@ -123,7 +123,7 @@ export function TableCard({ label, heads, minWidth, sort, footer, children, fram
 }
 
 /** Link style of a record code inside a threat table. */
-export const CODE_LINK = 'rounded font-semibold text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary';
+export const CODE_LINK = 'rounded font-semibold text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
 
 /** The row above a table: search and filters on the left, the number of rows they leave on the right. */
 export function TableToolbar({ children, count }: { children: ReactNode; count?: ReactNode }) {
@@ -223,7 +223,7 @@ export function RowMenu({ name, items }: { name: string; items: readonly RowMenu
             type="button"
             aria-label={`Actions for ${name}`}
             onClick={(event) => event.stopPropagation()}
-            className={cn('flex items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary data-[popup-open]:bg-accent data-[popup-open]:text-foreground', isTablet ? 'size-11' : 'size-8')}
+            className={cn('flex items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary data-[popup-open]:bg-accent data-[popup-open]:text-foreground', isTablet ? 'size-11' : 'size-8')}
           />
         }
       >

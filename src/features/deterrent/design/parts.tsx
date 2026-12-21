@@ -70,7 +70,7 @@ export function ModelFiles({ files }: { files: ReadonlyArray<{ label: string; de
                 downloadStl(file.mesh(), file.name);
                 addToast('success', `Downloaded ${file.name}.stl.`);
               }}
-              className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary"
+              className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary"
             >
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="font-medium text-foreground">{file.label}</span>
@@ -169,7 +169,7 @@ export function Legend({ items }: { items: ReadonlyArray<readonly [material: Mat
   );
 }
 
-const RANGE = 'h-1 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary';
+const RANGE = 'h-1 cursor-pointer accent-primary focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
 
 /** A labelled slider from 0 to 100. */
 export function SliderField({ id, label, value, onChange }: { id: string; label: string; value: number; onChange: (value: number) => void }) {

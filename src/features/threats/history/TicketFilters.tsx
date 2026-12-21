@@ -44,7 +44,7 @@ function ExchangePicker({ id, filter, onPick }: { id: string; filter: TicketFilt
             <button
               id={id}
               type="button"
-              className={cn('flex w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', height, picked ? 'pr-9 text-foreground' : 'text-muted-foreground')}
+              className={cn('flex w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', height, picked ? 'pr-9 text-foreground' : 'text-muted-foreground')}
             />
           }
         >
@@ -80,7 +80,7 @@ function ExchangePicker({ id, filter, onPick }: { id: string; filter: TicketFilt
           type="button"
           aria-label="Clear the exchange"
           onClick={() => onPick(null)}
-          className={cn('absolute inset-y-0 right-0 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary', isTablet ? 'w-11' : 'w-8')}
+          className={cn('absolute inset-y-0 right-0 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', isTablet ? 'w-11' : 'w-8')}
         >
           <X className="size-3.5" />
         </button>
@@ -100,7 +100,7 @@ export function TicketFilters({ filter, onChange }: { filter: TicketFilter; onCh
         <label htmlFor="tickets-state" className="text-foreground">
           State
         </label>
-        <Select value={filter.state ?? ALL} onValueChange={(value) => onChange({ ...filter, state: value === ALL ? null : value, exchange: null })}>
+        <Select items={[{ value: ALL, label: 'All of Malaysia' }, ...TICKET_STATES.map((state) => ({ value: state.id, label: state.name }))]} value={filter.state ?? ALL} onValueChange={(value) => onChange({ ...filter, state: value === ALL || value === null ? null : value, exchange: null })}>
           <SelectTrigger id="tickets-state" className={cn('bg-background', isTablet ? 'h-11 text-sm' : 'h-8 text-xs')}>
             <SelectValue />
           </SelectTrigger>

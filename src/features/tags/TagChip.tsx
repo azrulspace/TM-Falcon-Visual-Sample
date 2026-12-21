@@ -57,7 +57,7 @@ export function TagChip({
               ref={trigger}
               type="button"
               aria-label={`${tag.name}${tag.status === 'Inactive' ? ', inactive' : ''}. Show tag details.`}
-              className={cn('inline-flex h-full min-w-0 items-center gap-1 rounded-full pl-2 outline-none focus-visible:ring-1 focus-visible:ring-primary', onRemove ? 'pr-1' : 'pr-2')}
+              className={cn('inline-flex h-full min-w-0 items-center gap-1 rounded-full pl-2 outline-hidden focus-visible:ring-1 focus-visible:ring-primary', onRemove ? 'pr-1' : 'pr-2')}
             />
           }
         >
@@ -113,7 +113,7 @@ export function TagChip({
           disabled={saving}
           aria-label={`Remove tag ${tag.name}`}
           className={cn(
-            'mr-0.5 inline-flex size-5 items-center justify-center rounded-full text-muted-foreground opacity-0 outline-none transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-primary group-hover/chip:opacity-100 group-focus-within/chip:opacity-100 [@media(pointer:coarse)]:opacity-100',
+            'mr-0.5 inline-flex size-5 items-center justify-center rounded-full text-muted-foreground opacity-0 outline-hidden transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-primary group-hover/chip:opacity-100 group-focus-within/chip:opacity-100 [@media(pointer:coarse)]:opacity-100',
             isTablet && 'size-11 opacity-100',
           )}
         >

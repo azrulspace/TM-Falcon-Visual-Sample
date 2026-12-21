@@ -359,7 +359,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
               onChange={(e) => setRootCause(e.target.value)}
               disabled={isClosed}
               placeholder="State the verified physical or environmental root cause..."
-              className="w-full h-8 px-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"
+              className="w-full h-8 px-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60"
             />
           </div>
 
@@ -381,7 +381,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
               onChange={(e) => setResolutionNotes(e.target.value)}
               disabled={isClosed}
               placeholder="Summary of repair actions taken, cable telemetry restored, and validation performed..."
-              className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y leading-relaxed"
+              className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y leading-relaxed"
             />
           </div>
 
@@ -418,7 +418,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
                 <select
                   value={closedBy}
                   onChange={(e) => setClosedBy(e.target.value)}
-                  className="w-full h-8 px-2 rounded-lg border border-input bg-card text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                  className="w-full h-8 px-2 rounded-lg border border-input bg-card text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary cursor-pointer"
                 >
                   {AUTHORIZED_AUTHORITIES.map((opt) => (
                     <option key={opt.id} value={opt.name}>
@@ -523,7 +523,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="closure-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-150"
         >
           <div className="w-full max-w-md rounded-xl border border-border bg-card shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150 text-xs">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-muted/20">

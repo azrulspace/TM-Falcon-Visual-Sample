@@ -139,7 +139,7 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
           {event.caseId ? (
             <Link
               to={`/cases/${encodeURIComponent(event.caseId)}`}
-              className="font-mono text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded-xs"
+              className="font-mono text-xs font-semibold text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary rounded-xs"
             >
               {formatId(event.caseId)}
             </Link>
@@ -150,7 +150,7 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
               <button
                 type="button"
                 onClick={onOpenCreateCase}
-                className="h-6 inline-flex items-center text-primary hover:underline font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded-xs"
+                className="h-6 inline-flex items-center text-primary hover:underline font-medium cursor-pointer focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary rounded-xs"
               >
                 Create case
               </button>
@@ -220,7 +220,7 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
                         placeholder="Search analyst..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none w-full"
+                        className="bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden w-full"
                       />
                     </div>
                     <div className="flex flex-col gap-0.5 max-h-48 overflow-y-auto">

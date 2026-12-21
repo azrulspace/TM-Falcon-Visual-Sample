@@ -44,7 +44,7 @@ export default function FieldRequestDetail() {
       </FieldCard>
 
       {canRecord && (
-        <Link to={FIELD_PATHS.record(request.id)} className="flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-primary-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Link to={FIELD_PATHS.record(request.id)} className="flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-primary-foreground shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
           <Hammer className="size-4" />
           Record installation
         </Link>

@@ -132,7 +132,7 @@ export function BacktestChart({ tests, selected, onPick }: { tests: readonly Tes
                 aria-label={`${monthLabel(item.month)}: predicted ${item.low} to ${item.high}, average ${average(item.mean)}. ${item.tickets} came, ${item.inside ? 'inside' : 'outside'} the range.`}
                 title={`${monthLabel(item.month)}: predicted ${item.low} to ${item.high}, ${item.tickets} came`}
                 onClick={() => onPick(active ? null : item.month)}
-                className={cn('flex min-w-0 flex-1 flex-col rounded-md pb-1 pt-2.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', active && 'bg-muted ring-1 ring-inset ring-primary')}
+                className={cn('flex min-w-0 flex-1 flex-col rounded-md pb-1 pt-2.5 transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', active && 'bg-muted ring-1 ring-inset ring-primary')}
               >
                 <span aria-hidden="true" className="block w-full border-b border-border pb-1.5">
                   <span className="relative mx-auto block h-36 w-6">

@@ -75,7 +75,7 @@ export function EvidencePicker({ kind, label, maxEdge, value, error, onChange }:
             void pick(event.dataTransfer.files[0]);
           }}
           className={cn(
-            'flex w-full cursor-pointer items-center gap-3 rounded-lg border border-dashed p-3 text-left transition-colors hover:border-border-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+            'flex w-full cursor-pointer items-center gap-3 rounded-lg border border-dashed p-3 text-left transition-colors hover:border-border-strong hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
             error ? 'border-destructive' : dragging ? 'border-ring bg-muted' : 'border-input bg-background',
           )}
         >

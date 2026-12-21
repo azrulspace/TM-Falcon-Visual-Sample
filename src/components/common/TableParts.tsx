@@ -31,7 +31,7 @@ export function SortHeader<K extends string>({
         type="button"
         onClick={() => onSort(field)}
         className={cn(
-          'group inline-flex items-center gap-1.5 rounded text-xs font-semibold uppercase tracking-wider text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-primary',
+          'group inline-flex items-center gap-1.5 rounded text-xs font-semibold uppercase tracking-wider text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-1 focus-visible:ring-primary',
           active && 'text-foreground',
         )}
       >
@@ -111,7 +111,7 @@ export function TablePagination({
             <select
               value={pageSize}
               onChange={(event) => onPageSize(Number(event.target.value))}
-              className="h-full cursor-pointer appearance-none bg-transparent pl-2.5 pr-7 text-xs font-medium text-foreground outline-none"
+              className="h-full cursor-pointer appearance-none bg-transparent pl-2.5 pr-7 text-xs font-medium text-foreground outline-hidden"
             >
               {PAGE_SIZES.map((size) => (
                 <option key={size} value={size}>
@@ -185,4 +185,4 @@ export function TableEmpty({ icon, title, action }: { icon: ReactNode; title: st
 }
 
 export const tableFieldClass =
-  'h-8 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground shadow-xs focus:outline-none focus:ring-1 focus:ring-primary';
+  'h-8 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground shadow-xs focus:outline-hidden focus:ring-1 focus:ring-primary';

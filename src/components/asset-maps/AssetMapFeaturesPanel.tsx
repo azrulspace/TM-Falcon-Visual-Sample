@@ -393,7 +393,7 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
             onChange={(e) => setRawInput(e.target.value)}
             placeholder="Search features"
             aria-label="Search features"
-            className="w-full h-8 pl-8 pr-7 text-xs rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-sans"
+            className="w-full h-8 pl-8 pr-7 text-xs rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary font-sans"
           />
           {rawInput && (
             <button
@@ -575,7 +575,7 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
               onKeyDown={handleListKeyDown}
               role="listbox"
               aria-label="Features list"
-              className="flex-1 min-h-0 overflow-y-auto focus:outline-none"
+              className="flex-1 min-h-0 overflow-y-auto focus:outline-hidden"
             >
               <div
                 style={{
@@ -659,7 +659,7 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
                         onClick={() => onSelectFeature(feature)}
                         onMouseEnter={() => onHoverFeature(feature.id)}
                         onMouseLeave={() => onHoverFeature(null)}
-                        className={`w-full h-11 px-3 border-b border-border flex items-center justify-between gap-2 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                        className={`w-full h-11 px-3 border-b border-border flex items-center justify-between gap-2 text-left transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
                           isSelected
                             ? 'bg-muted ring-2 ring-inset ring-primary text-foreground'
                             : isHovered || isKbFocused

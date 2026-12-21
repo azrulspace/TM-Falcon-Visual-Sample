@@ -23,7 +23,7 @@ export function ThreatPageBar({ description, meta, actions }: { description: str
     <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="flex min-w-0 flex-col gap-1">
         {from && (
-          <Link to={from.to} className="mb-1 inline-flex min-h-6 w-fit items-center gap-1.5 rounded text-xs font-medium text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+          <Link to={from.to} className="mb-1 inline-flex min-h-6 w-fit items-center gap-1.5 rounded text-xs font-medium text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
             <ArrowLeft aria-hidden="true" className="size-3.5" />
             Back to {from.label}
           </Link>

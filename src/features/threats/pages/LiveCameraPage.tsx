@@ -141,7 +141,7 @@ export function LiveCameraPage({
                     {event ? (
                       <Link
                         to={`/events/${event.uuid ?? event.id}`}
-                        className="flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 transition-colors hover:bg-segment-active focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                        className="flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 transition-colors hover:bg-segment-active focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
                       >
                         <span className="min-w-0">
                           <span className="block font-mono font-semibold text-link">

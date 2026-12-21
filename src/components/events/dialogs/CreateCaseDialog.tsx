@@ -79,7 +79,7 @@ export const CreateCaseDialog: React.FC<CreateCaseDialogProps> = ({
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="h-9 px-3 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="h-9 px-3 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-hidden focus:ring-2 focus:ring-primary/40"
               />
             </div>
 
@@ -90,7 +90,7 @@ export const CreateCaseDialog: React.FC<CreateCaseDialogProps> = ({
                 <select
                   value={priority}
                   onChange={(e) => setPriority(e.target.value as any)}
-                  className="h-9 px-2.5 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className="h-9 px-2.5 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-hidden focus:ring-2 focus:ring-primary/40"
                 >
                   <option value="Critical">Critical (P1)</option>
                   <option value="High">High (P2)</option>
@@ -104,7 +104,7 @@ export const CreateCaseDialog: React.FC<CreateCaseDialogProps> = ({
                 <select
                   value={assignee}
                   onChange={(e) => setAssignee(e.target.value)}
-                  className="h-9 px-2.5 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className="h-9 px-2.5 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-hidden focus:ring-2 focus:ring-primary/40"
                 >
                   <option value="Haris Danial">Haris Danial (Field Lead)</option>
                   <option value="Farah Zulkifli">Farah Zulkifli (Patrol Team)</option>
@@ -130,7 +130,7 @@ export const CreateCaseDialog: React.FC<CreateCaseDialogProps> = ({
                 rows={3}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="p-2.5 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
+                className="p-2.5 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-hidden focus:ring-2 focus:ring-primary/40 resize-none"
               />
             </div>
           </div>

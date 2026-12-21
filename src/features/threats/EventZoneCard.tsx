@@ -48,7 +48,7 @@ export function EventZoneCard({ place }: { place: { lat: number; lng: number } |
       </div>
       {zone.notes.map((note) => <p key={note} className="text-muted-foreground">{note}</p>)}
       <div className="flex flex-wrap items-center gap-2">
-        <Select value={cabinet} onValueChange={setCabinet}>
+        <Select items={zone.cabinets.map(({ code, metres }) => ({ value: code, label: `${code} · ${metres} m` }))} value={cabinet} onValueChange={(next) => next !== null && setCabinet(next)}>
           <SelectTrigger aria-label="Cabinet" className={cn('min-w-40 flex-1', control)}><SelectValue /></SelectTrigger>
           <SelectContent>
             {zone.cabinets.map(({ code, metres }) => <SelectItem key={code} value={code} className="text-xs">{code} · {metres} m</SelectItem>)}

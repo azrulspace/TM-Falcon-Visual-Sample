@@ -55,7 +55,7 @@ function EventRow({ event }: { event: FalconEvent }) {
       onKeyDown={(key) => {
         if (key.key === 'Enter' && key.target === key.currentTarget) openEvent();
       }}
-      className="flex min-h-[84px] cursor-pointer items-center gap-3 px-2 py-2 outline-none transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary"
+      className="flex min-h-[84px] cursor-pointer items-center gap-3 px-2 py-2 outline-hidden transition-colors hover:bg-muted focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary"
     >
       <div className="h-10 w-14 shrink-0 overflow-hidden rounded-[6px] border border-border bg-muted max-sm:hidden">
         {event.snapshots[0] && <img src={event.snapshots[0]} alt="" loading="lazy" className="size-full object-cover" />}

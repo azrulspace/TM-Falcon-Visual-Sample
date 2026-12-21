@@ -106,7 +106,7 @@ export interface EventTableViewProps extends Partial<PinnedColumns> {
 
 const HEAD_CELL = 'px-3';
 const CELL = 'px-3 py-2';
-const ID_LINK = 'rounded font-mono text-xs font-semibold text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary';
+const ID_LINK = 'rounded font-mono text-xs font-semibold text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
 const MENU_ICON = 'size-3.5 text-muted-foreground';
 
 const eventPath = (event: FalconEvent) => `/events/${event.uuid ?? event.id}`;
@@ -134,7 +134,7 @@ function EventThumbnail({ event, onOpen }: { event: FalconEvent; onOpen?: (event
         e.stopPropagation();
         onOpen?.(event);
       }}
-      className={cn(frame, 'cursor-zoom-in transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary')}
+      className={cn(frame, 'cursor-zoom-in transition-colors hover:border-border-strong focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary')}
     >
       <img src={event.snapshots[0]} alt="" className="h-full w-full object-cover" loading="lazy" />
       {(event as { clipStatus?: string }).clipStatus === 'ready' && (
@@ -225,7 +225,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
 
   const rowHeightClass = isTablet ? 'h-16' : density === 'comfortable' ? 'h-16' : 'h-11';
   const rowButton = cn(
-    'inline-flex shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+    'inline-flex shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
     isTablet ? 'size-11' : 'size-7',
   );
   const rowIcon = isTablet ? 'size-5' : 'size-4';
@@ -257,7 +257,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                   }}
                 >
                   <Checkbox
-                    checked={isAllPageSelected ? true : isSomePageSelected ? 'indeterminate' : false}
+                    checked={isAllPageSelected} indeterminate={!isAllPageSelected && isSomePageSelected}
                     aria-label="Select all rows on page"
                     className="size-4 pointer-events-none"
                   />
@@ -635,7 +635,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                         <DropdownMenuTrigger render={
                           <button
                             type="button"
-                            className="size-11 -mr-2 -my-2 rounded flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none"
+                            className="size-11 -mr-2 -my-2 rounded flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-hidden"
                             aria-label="More actions"
                           >
                             <MoreHorizontal className="size-4" />

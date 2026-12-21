@@ -16,7 +16,7 @@ import {
   Pause,
   Play,
 } from 'lucide-react';
-import * as Tooltip from '@radix-ui/react-tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 import { useAppContext } from '../contexts/AppContext';
 import { useUiMode } from '@/hooks/useUiMode';
@@ -339,7 +339,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
   }, [activeFlyoutItem]);
 
   return (
-    <Tooltip.Provider delayDuration={150}>
+    <TooltipProvider delay={150}>
       <div className="flex h-[100dvh] max-h-[100dvh] min-h-[100dvh] w-full overflow-hidden bg-background text-foreground print:block print:h-auto print:max-h-none print:overflow-visible">
           {/* Left Sidebar: 80px fixed labeled rail in tablet landscape, hidden in portrait, 60/264px desktop. The TM mark tops it. */}
           {!isTabletPortrait && (
@@ -351,7 +351,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               <Link
                 to="/overview"
                 aria-label="Falcon overview"
-                className={`flex h-[60px] shrink-0 items-center border-b border-sidebar text-sidebar focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary ${sidebarMinimized || isTabletLandscape ? 'justify-center' : 'px-5'}`}
+                className={`flex h-[60px] shrink-0 items-center border-b border-sidebar text-sidebar focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary ${sidebarMinimized || isTabletLandscape ? 'justify-center' : 'px-5'}`}
               >
                 <Logo className="h-5 w-auto" markOnly mono />
               </Link>
@@ -413,85 +413,86 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
 
                       return (
                         <div key={item.id} className="flex flex-col">
-                          <Tooltip.Root>
-                            <Tooltip.Trigger asChild>
-                              <div
-                                className={`flex items-center gap-2.5 h-10 px-2.5 rounded-lg cursor-pointer text-xs font-medium transition-all relative ${
-                                  sidebarMinimized ? 'justify-center' : 'justify-between'
-                                } ${
-                                  isLeafActive
-                                    ? 'bg-sidebar-active text-sidebar-active font-semibold'
-                                    : 'text-sidebar hover:bg-sidebar-hover hover:text-sidebar-active'
-                                } focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary`}
-                                onClick={() => {
-                                  if (hasChildren && !sidebarMinimized) {
-                                    toggleGroup(item.id);
-                                  } else {
-                                    navigate(item.route);
-                                  }
-                                }}
-                                onMouseEnter={(e) => {
-                                  if (sidebarMinimized) handleRailMouseEnter(item, e);
-                                }}
-                                tabIndex={0}
-                                role="link"
-                                aria-current={isLeafActive ? 'page' : undefined}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    if (hasChildren && !sidebarMinimized) toggleGroup(item.id);
-                                    else navigate(item.route);
-                                  } else if (e.key === 'ArrowRight' && sidebarMinimized && hasChildren) {
-                                    handleRailMouseEnter(item, e as any);
-                                  }
-                                }}
-                              >
-                                {/* Active blue accent bar on left edge */}
-                                {isLeafActive && (
-                                  <div className="absolute left-0 top-1 bottom-1 w-0.5 bg-sidebar-ring rounded-full" />
-                                )}
-                                <item.icon className="size-5 shrink-0" strokeWidth={1.5} />
-                                {!sidebarMinimized && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
-
-                                {!sidebarMinimized && (
-                                  <div className="flex items-center gap-1.5 shrink-0">
-                                    {item.badge !== undefined && (
-                                      <span
-                                        className="min-w-5 rounded-full bg-primary px-1.5 text-center font-mono text-xs font-semibold tabular-nums text-primary-foreground"
-                                        aria-label={`${item.badge} not acknowledged`}
-                                      >
-                                        {item.badge}
-                                      </span>
-                                    )}
-                                    {hasChildren && (
-                                      <ChevronDown
-                                        className={`size-3 text-sidebar transition-transform duration-150 ${
-                                          isExpanded ? 'rotate-0' : '-rotate-90'
-                                        }`}
-                                      />
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            </Tooltip.Trigger>
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <div
+                                  className={`flex items-center gap-2.5 h-10 px-2.5 rounded-lg cursor-pointer text-xs font-medium transition-all relative ${
+                                    sidebarMinimized ? 'justify-center' : 'justify-between'
+                                  } ${
+                                    isLeafActive
+                                      ? 'bg-sidebar-active text-sidebar-active font-semibold'
+                                      : 'text-sidebar hover:bg-sidebar-hover hover:text-sidebar-active'
+                                  } focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary`}
+                                  onClick={() => {
+                                    if (hasChildren && !sidebarMinimized) {
+                                      toggleGroup(item.id);
+                                    } else {
+                                      navigate(item.route);
+                                    }
+                                  }}
+                                  onMouseEnter={(e) => {
+                                    if (sidebarMinimized) handleRailMouseEnter(item, e);
+                                  }}
+                                  tabIndex={0}
+                                  role="link"
+                                  aria-current={isLeafActive ? 'page' : undefined}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      if (hasChildren && !sidebarMinimized) toggleGroup(item.id);
+                                      else navigate(item.route);
+                                    } else if (e.key === 'ArrowRight' && sidebarMinimized && hasChildren) {
+                                      handleRailMouseEnter(item, e as any);
+                                    }
+                                  }}
+                                >
+                                  {/* Active blue accent bar on left edge */}
+                                  {isLeafActive && (
+                                    <div className="absolute left-0 top-1 bottom-1 w-0.5 bg-sidebar-ring rounded-full" />
+                                  )}
+                                  <item.icon className="size-5 shrink-0" strokeWidth={1.5} />
+                                  {!sidebarMinimized && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
+  
+                                  {!sidebarMinimized && (
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      {item.badge !== undefined && (
+                                        <span
+                                          className="min-w-5 rounded-full bg-primary px-1.5 text-center font-mono text-xs font-semibold tabular-nums text-primary-foreground"
+                                          aria-label={`${item.badge} not acknowledged`}
+                                        >
+                                          {item.badge}
+                                        </span>
+                                      )}
+                                      {hasChildren && (
+                                        <ChevronDown
+                                          className={`size-3 text-sidebar transition-transform duration-150 ${
+                                            isExpanded ? 'rotate-0' : '-rotate-90'
+                                          }`}
+                                        />
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              }
+                            />
 
                             {/* Rail tooltip on collapsed state. The flyout already shows the name. */}
                             {sidebarMinimized && activeFlyoutItem?.item.id !== item.id && (
-                              <Tooltip.Portal>
-                                <Tooltip.Content
-                                  side="right"
-                                  sideOffset={14}
-                                  className={RAIL_TOOLTIP}
-                                >
-                                  <span>{item.label}</span>
-                                  {item.badge !== undefined && (
-                                    <span className="ml-1.5 px-1 rounded bg-accent font-mono text-xs text-foreground">
-                                      {item.badge}
-                                    </span>
-                                  )}
-                                </Tooltip.Content>
-                              </Tooltip.Portal>
+                              <TooltipContent
+                                arrow={false}
+                                side="right"
+                                sideOffset={14}
+                                className={RAIL_TOOLTIP}
+                              >
+                                <span>{item.label}</span>
+                                {item.badge !== undefined && (
+                                  <span className="ml-1.5 px-1 rounded bg-accent font-mono text-xs text-foreground">
+                                    {item.badge}
+                                  </span>
+                                )}
+                              </TooltipContent>
                             )}
-                          </Tooltip.Root>
+                          </Tooltip>
 
                           {/* Expanded Children Tree (Up to 3 levels) */}
                           {!sidebarMinimized && hasChildren && isExpanded && (
@@ -646,35 +647,36 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                     <span className="text-xs leading-tight text-center mt-0.5">Log out</span>
                   </div>
                 ) : (
-                  <Tooltip.Root>
-                    <Tooltip.Trigger asChild>
-                      <div
-                        className={`flex items-center gap-2.5 px-2.5 h-10 rounded-lg cursor-pointer text-xs font-medium transition-all text-sidebar hover:text-sidebar-active hover:bg-sidebar-hover ${
-                          sidebarMinimized ? 'justify-center' : ''
-                        }`}
-                        onClick={handleLogout}
-                        tabIndex={0}
-                        role="button"
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') handleLogout();
-                        }}
-                      >
-                        <LogOut className="size-5 shrink-0" strokeWidth={1.5} />
-                        {!sidebarMinimized && <span className="truncate">Log out</span>}
-                      </div>
-                    </Tooltip.Trigger>
-                    {sidebarMinimized && (
-                      <Tooltip.Portal>
-                        <Tooltip.Content
-                          side="right"
-                          sideOffset={14}
-                          className={RAIL_TOOLTIP}
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <div
+                          className={`flex items-center gap-2.5 px-2.5 h-10 rounded-lg cursor-pointer text-xs font-medium transition-all text-sidebar hover:text-sidebar-active hover:bg-sidebar-hover ${
+                            sidebarMinimized ? 'justify-center' : ''
+                          }`}
+                          onClick={handleLogout}
+                          tabIndex={0}
+                          role="button"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleLogout();
+                          }}
                         >
-                          <span>Log out</span>
-                        </Tooltip.Content>
-                      </Tooltip.Portal>
+                          <LogOut className="size-5 shrink-0" strokeWidth={1.5} />
+                          {!sidebarMinimized && <span className="truncate">Log out</span>}
+                        </div>
+                      }
+                    />
+                    {sidebarMinimized && (
+                      <TooltipContent
+                        arrow={false}
+                        side="right"
+                        sideOffset={14}
+                        className={RAIL_TOOLTIP}
+                      >
+                        <span>Log out</span>
+                      </TooltipContent>
                     )}
-                  </Tooltip.Root>
+                  </Tooltip>
                 )}
               </div>
             </aside>
@@ -687,23 +689,23 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
           className="print-hidden flex h-[60px] shrink-0 select-none items-center justify-between gap-4 border-b border-border bg-card px-4 sm:px-6"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <button
-                  type="button"
-                  onClick={() => (isTabletPortrait || viewportWidth < 1024 ? setMobileNavOpen(true) : handleToggleSidebar())}
-                  className={`flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${isTablet ? 'size-11' : 'size-8'}`}
-                  aria-label="Toggle sidebar"
-                >
-                  <PanelLeft className="size-4" strokeWidth={1.5} />
-                </button>
-              </Tooltip.Trigger>
-              <Tooltip.Portal>
-                <Tooltip.Content side="bottom" sideOffset={6} className={RAIL_TOOLTIP}>
-                  Toggle sidebar
-                </Tooltip.Content>
-              </Tooltip.Portal>
-            </Tooltip.Root>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    onClick={() => (isTabletPortrait || viewportWidth < 1024 ? setMobileNavOpen(true) : handleToggleSidebar())}
+                    className={`flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary ${isTablet ? 'size-11' : 'size-8'}`}
+                    aria-label="Toggle sidebar"
+                  >
+                    <PanelLeft className="size-4" strokeWidth={1.5} />
+                  </button>
+                }
+              />
+              <TooltipContent arrow={false} side="bottom" sideOffset={6} className={RAIL_TOOLTIP}>
+                Toggle sidebar
+              </TooltipContent>
+            </Tooltip>
             <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
             <p className="truncate text-sm font-semibold text-foreground">{header.title}</p>
           </div>
@@ -713,7 +715,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               <>
             <DropdownMenu>
               <DropdownMenuTrigger
-                className="flex h-9 min-w-0 cursor-pointer select-none items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                className="flex h-9 min-w-0 cursor-pointer select-none items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
                 aria-label={`Select site, ${selectedSite}`}
               >
                 <MapPin className="size-3.5 text-muted-foreground shrink-0" />
@@ -746,7 +748,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
             {/* Account menu: search, live data, appearance, display mode, prototype tools and log out. */}
             <DropdownMenu>
               <DropdownMenuTrigger
-                className="flex items-center gap-2 p-1 rounded-md hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary cursor-pointer select-none"
+                className="flex items-center gap-2 p-1 rounded-md hover:bg-muted transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary cursor-pointer select-none"
                 aria-label={`User account menu, role ${roleName}`}
               >
                 <div className="size-8 rounded-full bg-accent text-foreground flex items-center justify-center text-xs font-semibold">
@@ -1090,7 +1092,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                   <React.Fragment key={crumb + idx}>
                     <ChevronRight className="size-3 text-muted-foreground" />
                     {crumb === 'Sites' && idx < breadcrumbs.length - 1 ? (
-                      <Link to="/settings/sites" className="rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary transition-colors">
+                      <Link to="/settings/sites" className="rounded hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary transition-colors">
                         {crumb}
                       </Link>
                     ) : (
@@ -1115,6 +1117,6 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
           </main>
         </div>
       </div>
-    </Tooltip.Provider>
+    </TooltipProvider>
   );
 };

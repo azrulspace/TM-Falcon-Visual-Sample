@@ -25,7 +25,7 @@ function CountCell({ site, stat }: { site: Site; stat: keyof SiteStats }) {
     <Link
       to={`${target.path}?siteId=${encodeURIComponent(site.id)}`}
       aria-label={`${formatCount(value)} ${target.label} on ${site.name}. Open the filtered list.`}
-      className="rounded font-mono tabular-nums text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+      className="rounded font-mono tabular-nums text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
     >
       {formatCount(value)}
     </Link>
@@ -95,7 +95,7 @@ export function SitesTable({ sites, sortKey, direction, onSort, highlightId, can
                         ) : (
                           <Link
                             to={`/settings/sites/${encodeURIComponent(site.id)}/edit`}
-                            className="rounded text-sm font-semibold text-link hover:text-link-hover hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                            className="rounded text-sm font-semibold text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
                           >
                             {site.name}
                           </Link>

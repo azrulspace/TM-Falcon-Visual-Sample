@@ -103,7 +103,7 @@ export function AssemblyAnimation({ title, note, caption, steps, legend, build, 
             aria-current={index === step ? 'step' : undefined}
             onClick={() => go(index)}
             className={cn(
-              'rounded-md border font-mono font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+              'rounded-md border font-mono font-medium tabular-nums transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
               isTablet ? 'size-11 text-sm' : 'size-7 text-xs',
               index === step ? 'border-transparent bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground',
             )}

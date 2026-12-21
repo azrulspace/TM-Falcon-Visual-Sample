@@ -51,7 +51,7 @@ export default function Predictive() {
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <span>Threats</span>
           <ChevronRight className="size-3" />
-          <Link to={threatPath(threat.id, 'analysis', 'predictive')} className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+          <Link to={threatPath(threat.id, 'analysis', 'predictive')} className="rounded transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
             {threat.name}
           </Link>
           <ChevronRight className="size-3" />
@@ -79,7 +79,7 @@ export default function Predictive() {
           <>
             <HorizonSwitch value={state.horizon} onChange={(horizon) => change({ horizon })} />
             <span className="flex items-center gap-1">
-              <Select value={state.from === null ? TODAY : String(state.from)} onValueChange={(value) => change({ from: value === TODAY ? null : Number(value) })}>
+              <Select items={[{ value: TODAY, label: 'Predict from today\'s data' }, ...PAST_MONTHS.map((month) => ({ value: String(month), label: `Predict from 1 ${monthLabel(month)}` }))]} value={state.from === null ? TODAY : String(state.from)} onValueChange={(value) => change({ from: value === TODAY || value === null ? null : Number(value) })}>
                 <SelectTrigger aria-label="Predict from" className={cn('w-56 bg-background', isTablet ? 'h-11 text-sm' : 'h-8 text-xs')}>
                   <SelectValue />
                 </SelectTrigger>

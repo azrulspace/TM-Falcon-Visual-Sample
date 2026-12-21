@@ -147,7 +147,7 @@ export const CaseActivityTab: React.FC<CaseActivityTabProps> = ({ activities = [
             <select
               value={selectedType}
               onChange={(e) => setSelectedType(e.target.value)}
-              className="h-7 text-xs bg-card border border-input rounded-md px-2 text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+              className="h-7 text-xs bg-card border border-input rounded-md px-2 text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary cursor-pointer"
               aria-label="Filter activities by type"
             >
               <option value="all">All types</option>
@@ -166,7 +166,7 @@ export const CaseActivityTab: React.FC<CaseActivityTabProps> = ({ activities = [
               <select
                 value={selectedActor}
                 onChange={(e) => setSelectedActor(e.target.value)}
-                className="h-7 text-xs bg-card border border-input rounded-md px-2 text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer max-w-[150px] truncate"
+                className="h-7 text-xs bg-card border border-input rounded-md px-2 text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary cursor-pointer max-w-[150px] truncate"
                 aria-label="Filter activities by actor"
               >
                 <option value="all">All actors</option>

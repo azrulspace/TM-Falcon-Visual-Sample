@@ -186,7 +186,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
           type="button"
           onClick={handleBack}
           className={cn(
-            'flex cursor-pointer items-center gap-1.5 rounded-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+            'flex cursor-pointer items-center gap-1.5 rounded-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary',
             isTablet ? 'min-h-11' : 'min-h-8'
           )}
         >
@@ -255,7 +255,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
               data-testid="header-acknowledge-btn"
               className={cn(
                 isTablet ? 'h-11 px-4 text-sm gap-2' : 'h-9 px-3.5 text-xs gap-1.5',
-                'border-border hover:bg-muted text-foreground font-medium rounded-lg cursor-pointer disabled:opacity-60 disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2'
+                'border-border hover:bg-muted text-foreground font-medium rounded-lg cursor-pointer disabled:opacity-60 disabled:cursor-default focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2'
               )}
               title={isReviewed ? 'This event is acknowledged. Its risk level cannot change.' : 'Acknowledge and set the risk level (E)'}
             >
@@ -272,7 +272,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
             data-testid="header-create-case-btn"
             className={cn(
               isTablet ? 'h-11 px-4 text-sm gap-2' : 'h-9 px-4 text-xs gap-1.5',
-              'bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2'
+              'bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-lg cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2'
             )}
             title="Create operational case (C)"
           >
@@ -294,7 +294,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
                     data-testid="header-watch-live-btn"
                     className={cn(
                       isTablet ? 'h-11 px-4 text-sm gap-2' : 'h-9 px-3.5 text-xs gap-1.5',
-                      'border-border hover:bg-muted text-foreground font-medium rounded-lg disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2'
+                      'border-border hover:bg-muted text-foreground font-medium rounded-lg disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2'
                     )}
                     aria-description={!isDeviceOnline ? offlineReason : undefined}
                   >
@@ -317,7 +317,7 @@ export const EventDetailHeader: React.FC<EventDetailHeaderProps> = ({
                   type="button"
                   className={cn(
                     isTablet ? 'size-11' : 'size-9',
-                    'rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground border border-border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2'
+                    'rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground border border-border cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2'
                   )}
                   aria-label="More actions"
                 >
