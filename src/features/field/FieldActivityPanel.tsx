@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, ClipboardCheck, Hammer, ScanEye, Settings2, Sparkles } from 'lucide-react';
+import { ChevronRight, ClipboardCheck, Hammer, ScanEye, Settings2, TriangleAlert } from 'lucide-react';
 import { PanelHeader } from '@/components/overview/panels/PanelHeader';
 import { requestPath, SCHEDULE_PATH } from '@/features/preventive/paths';
 import { cn } from '@/lib/utils';
+import { AREA_LEVEL_LABEL } from './config';
 import { useAiInsights, useFieldSettings, useSession, useTasks } from './hooks';
 import { fieldActivity } from './rules';
 import { canEditFieldSettings } from './settings';
@@ -12,13 +13,12 @@ import type { Task } from './types';
 
 const ICON = { installation: Hammer, inspection: ClipboardCheck, verify_event: ScanEye } as const;
 const ROWS = 5;
-const KIND_LABEL = { high_risk_zone: 'High risk zone', priority_site: 'Priority site' } as const;
 
 const taskTarget = (task: Task) => (task.type === 'installation' ? requestPath(task.sourceId) : task.type === 'verify_event' ? `/events/${task.sourceId}` : '/threats/animal/deterrent');
 
 /**
  * Overview panel of the field teams: tasks running, scheduled and done, read from the same records
- * the field app writes, and the AI assist streets of the forecast.
+ * the field app writes, and the AI risk areas the teams are asked to check.
  */
 export function FieldActivityPanel({ onClose }: { onClose: () => void }) {
   const tasks = useTasks(null);
@@ -72,8 +72,8 @@ export function FieldActivityPanel({ onClose }: { onClose: () => void }) {
         <div className="space-y-2 border-t border-border pt-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-1.5 font-semibold text-foreground">
-              <Sparkles className="size-3.5" strokeWidth={1.5} />
-              AI assist
+              <TriangleAlert className="size-3.5" strokeWidth={1.5} />
+              AI risk areas
             </h3>
             {canEditFieldSettings(role) && (
               <button
@@ -90,7 +90,7 @@ export function FieldActivityPanel({ onClose }: { onClose: () => void }) {
             {insights.map((insight) => (
               <li key={insight.street} className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-foreground">{insight.street}</span>
-                <span className="shrink-0 text-muted-foreground">{KIND_LABEL[insight.kind]}</span>
+                <span className="shrink-0 text-muted-foreground">{AREA_LEVEL_LABEL[insight.kind]}</span>
                 <span className="w-9 shrink-0 text-right font-mono font-semibold tabular-nums text-foreground">{`${insight.chanceYearPct}%`}</span>
               </li>
             ))}

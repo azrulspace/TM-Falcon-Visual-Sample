@@ -48,22 +48,32 @@ record('F1 switch to Field lands on /field', page.url().endsWith('/field'));
 record('F2 banner shows while viewed as Field', await page.getByText('viewed as Admin').isVisible());
 await page.setViewportSize({ width: 390, height: 844 });
 
-// F4 to F9: AI priority site, request, approve with team and date, record installation, observation.
-await page.getByRole('link', { name: 'Request roller' }).nth(1).click();
+// F4 to F9: check an AI risk area, report it, request a roller from the event, approve with team and
+// date, record the installation, record an observation.
+await page.getByRole('link', { name: /^Jalan Balam/ }).first().click();
 await settle();
-await page.getByRole('radiogroup', { name: 'Event' }).getByRole('radio').first().click();
-await page.getByRole('radiogroup', { name: 'Cable span' }).getByRole('radio').first().click();
+await page.getByRole('link', { name: 'Report what you found' }).click();
+await settle(1500);
+await page.getByRole('button', { name: 'Send event' }).click();
+record('F4 a report without evidence is not sent', await page.getByText('Add a photo or a video.').first().isVisible());
+await page.getByLabel('Choose from gallery').setInputFiles(photo);
+await page.getByRole('radio', { name: /^Medium/ }).click();
+await page.getByRole('button', { name: 'Send event' }).click();
+await settle(2000);
+await page.getByRole('link', { name: 'Request a roller for this place' }).click();
+await settle(1500);
+await page.getByRole('button', { name: 'Animals cross on this cable' }).click();
 await page.getByRole('button', { name: 'Send request' }).click();
 await settle(1500);
-const requestId = decodeURIComponent(page.url().split('/').pop());
-record('F4 AI priority site request sent', /^PPR-\d+$/.test(requestId), requestId);
+const requestId = (await page.locator('main').innerText()).match(/PPR-\d+/)?.[0] ?? '';
+record('F4 roller request sent from the event', /^PPR-\d+$/.test(requestId), requestId);
 await page.getByRole('button', { name: 'Back to Admin' }).click();
 await settle();
 record('F3 back to Admin without a reload', page.url().endsWith('/overview') && (await page.evaluate(() => window.__falconLoaded === true)));
 await page.setViewportSize({ width: 1440, height: 900 });
 await page.goto(`${base}/threats/animal/preventive/requests`);
 await settle(1800);
-record('F5 request table shows the source chip', await page.getByText('AI priority site').first().isVisible());
+record('F5 request table shows the source chip', await page.getByText('AI risk area').first().isVisible());
 await page.screenshot({ path: `${out}/admin_requests.png` });
 await page.goto(`${base}/threats/animal/preventive/requests/${requestId}`);
 await settle(1500);
@@ -85,32 +95,35 @@ record('F6 Overview shows Field activity', await page.getByRole('heading', { nam
 await page.screenshot({ path: `${out}/admin_overview_field_activity.png` });
 await switchTo('^Field Team');
 await page.setViewportSize({ width: 390, height: 844 });
-await page.goto(`${base}/field/schedule/${requestId}/record`);
+await page.goto(`${base}/field/tasks/TSK-INS-${requestId}/install`);
 await settle(1500);
 const files = page.locator('input[type=file]');
 await files.nth(0).setInputFiles(photo);
 await files.nth(1).setInputFiles(photo);
-await page.getByLabel('Add a roller').click();
-await page.getByLabel('Protected length (m)').fill('6');
+await page.getByLabel('One roller more').click();
+await page.getByLabel('Metres covered by rollers').fill('6');
 await settle(500);
 await page.getByRole('button', { name: 'Save installation' }).click();
 await settle(3000);
-record('F7 installation recorded and span opened', page.url().includes('/field/spans/'));
-await page.getByRole('radio', { name: 'Successful', exact: true }).click();
-await page.getByLabel('Note').fill('The monkey stopped at the roller and climbed down.');
+record('F7 installation recorded', await page.getByText('Installation saved').isVisible());
+await page.goto(`${base}/field/create/observation`);
+await settle(1500);
+await page.getByRole('radiogroup', { name: 'Roller' }).getByRole('radio').first().click();
+await page.getByRole('radiogroup', { name: 'Does the roller work?' }).getByRole('radio').first().click();
+await page.getByLabel('What did you see?').fill('The monkey stopped at the roller and climbed down.');
 await page.getByRole('button', { name: 'Save observation' }).click();
 await settle(1500);
-record('F8 observation saved', await page.getByText(/Saved observation OBS-\d+/).isVisible());
+record('F8 observation saved', await page.getByText('Observation saved').isVisible());
 
 // F9: a Field report from a chosen pole shows in the inbox.
-await page.goto(`${base}/field/create`);
+await page.goto(`${base}/field/create/event`);
 await settle(2500);
-await page.locator('input[type=file]').first().setInputFiles(photo);
+await page.getByLabel('Choose from gallery').setInputFiles(photo);
 await page.getByRole('button', { name: 'Choose a pole' }).click().catch(() => {});
 await page.getByRole('radiogroup', { name: 'Pole' }).getByRole('radio').first().click();
 await page.getByRole('radio', { name: 'Animal and rodent' }).click();
-await page.getByRole('radio', { name: 'High', exact: true }).click();
-await page.getByLabel('Note').fill('Monkey on the cable near the pole.');
+await page.getByRole('radio', { name: /^High/ }).click();
+await page.getByLabel('Note (optional)').fill('Monkey on the cable near the pole.');
 await page.getByRole('button', { name: 'Send event' }).click();
 await settle(2000);
 await page.getByRole('button', { name: 'Back to Admin' }).click();
@@ -139,9 +152,9 @@ await switchTo('^Field Team');
 for (const theme of ['dark', 'light']) {
   for (const width of [360, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
-    for (const [name, path] of [['home', '/field'], ['tasks', '/field/tasks'], ['create', '/field/create'], ['request', '/field/requests/new?source=ai_priority_site&street=Jalan%20Merbuk'], ['schedule', '/field/schedule']]) {
+    for (const [name, path] of [['home', '/field'], ['tasks', '/field/tasks'], ['map', '/field/map'], ['activity', '/field/activity'], ['event', '/field/create/event'], ['request', '/field/create/roller?street=Jalan%20Merbuk']]) {
       await page.goto(`${base}${path}${path.includes('?') ? '&' : '?'}theme=${theme}`);
-      await settle(name === 'home' || name === 'tasks' || name === 'schedule' ? 900 : 1600);
+      await settle(['home', 'tasks', 'activity'].includes(name) ? 900 : 1600);
       await page.screenshot({ path: `${out}/${name}_${width}_${theme}.png` });
     }
   }

@@ -75,7 +75,7 @@ test('the session store keeps the role across reloads, survives bad storage and 
   assert.equal(createSessionStore(createMemoryTextStorage('k', '{"viewAsRole":"System"}')).getSnapshot().viewAsRole, null);
 });
 
-test('AI assist reads the forecast: Jalan Balam 41% is a high risk zone, Merbuk 39% and Kampung Medan 38% are priority sites', () => {
+test('the AI risk areas read the forecast: Jalan Balam 41% is high, Merbuk 39% and Kampung Medan 38% are medium', () => {
   const insights = aiInsights(PREDICTIONS.animal!.streets);
   assert.deepEqual(
     insights.map((item) => [item.kind, item.street, item.chanceYearPct]),
@@ -85,8 +85,9 @@ test('AI assist reads the forecast: Jalan Balam 41% is a high risk zone, Merbuk 
       ['priority_site', 'Jalan Kampung Medan', 38],
     ],
   );
-  assert.match(insights[0].reason, /25\.4 km/);
-  assert.deepEqual(insights[0].spanIds, []);
+  // No cable length, which is not known, and no chance, which the Field role may not see.
+  for (const item of insights) assert.doesNotMatch(item.reason, /km|%/);
+  assert.match(insights[0].reason, new RegExp(insights[0].cabinets[0]));
 });
 
 test('tasks come from the records: PPR-0002 and PPR-0006 are scheduled installations, nothing is invented', () => {
@@ -104,15 +105,21 @@ test('tasks come from the records: PPR-0002 and PPR-0006 are scheduled installat
   const other = doc.requests.map((item) => (item.id === 'PPR-0006' ? { ...item, assignedTeam: 'Field Team Beta' } : item));
   const mine = deriveTasks({ requests: other, inspections: [], fieldInspections: [], events: [], rollerCable: new Map(), today: TODAY }, 'Field Team Alpha');
   assert.ok(!mine.some((task) => task.sourceId === 'PPR-0006'));
+  // Work without a team waits with the Operator. Only the Admin panel lists it, and the reports to verify.
+  const loose = doc.requests.map((item) => ({ ...item, assignedTeam: undefined }));
+  const report = { id: 'EVT-1200', source: 'Field report', state: 'New', captured: NOW.toISOString(), type: 'Monkey' };
+  const sources = { requests: loose, inspections: [], fieldInspections: [], events: [report], rollerCable: new Map(), today: TODAY };
+  assert.equal(deriveTasks(sources, 'Field Team Alpha').length, 0);
+  assert.ok(deriveTasks(sources).some((task) => task.type === 'verify_event'));
   const activity = fieldActivity(tasks);
   assert.deepEqual([activity.running.length, activity.scheduled.length, activity.done.length], [2, 0, 4]);
 });
 
-test('a Field report needs a photo, a place, an allowed threat and a level; the field app forms check their fields', () => {
-  const draft = { photo: 'data:image/jpeg;base64,x', lat: 2.92, lng: 101.46, threatId: 'animal', level: 'Medium', note: '' };
+test('a Field report needs a photo or a video, a place, an allowed threat and a level; the field app forms check their fields', () => {
+  const draft = { hasEvidence: true, lat: 2.92, lng: 101.46, threatId: 'animal', level: 'Medium', note: '' };
   assert.deepEqual(validateFieldEvent(draft, ['animal', 'theft']), {});
-  assert.deepEqual(Object.keys(validateFieldEvent({ ...draft, photo: null, lat: null, threatId: 'construction', level: null }, ['animal', 'theft'])).sort(), ['level', 'location', 'photo', 'threat']);
-  assert.deepEqual(Object.keys(validateFieldRequest({ eventId: null, spanId: null, reason: '  ' })).sort(), ['event', 'reason', 'span']);
+  assert.deepEqual(Object.keys(validateFieldEvent({ ...draft, hasEvidence: false, lat: null, threatId: 'construction', level: null }, ['animal', 'theft'])).sort(), ['evidence', 'level', 'location', 'threat']);
+  assert.deepEqual(Object.keys(validateFieldRequest({ eventId: null, reason: '  ' })).sort(), ['event', 'reason']);
   assert.equal(validateInspectionItems([{ label: 'a', result: 'pass', photo: null }, { label: 'b', result: null, photo: null }]), 'Mark every item Pass or Issue.');
   assert.equal(validateInspectionItems([{ label: 'a', result: 'issue', photo: null }]), 'An Issue item needs a photo.');
   assert.equal(validateInspectionItems([{ label: 'a', result: 'issue', photo: 'p' }]), undefined);
@@ -132,9 +139,16 @@ test('Field may send a Field report but not the web manual event; it shows in th
   const store = createManualEventsStore(undefined, () => NOW);
   const input = { siteId: 'site-tpg', lat: 2.92364, lng: 101.46714, tagIds: ['tag_monkey'], happenedAt: NOW.toISOString(), reportedAt: NOW.toISOString(), description: 'Monyet di kabel FD4', level: 'Medium' as const, acknowledge: false, photo: null, video: null };
   assert.throws(() => store.create(input, { name: 'Field', role: 'Field' }, { seq: 1200, uuid: 'u1' }));
-  const record = store.create({ ...input, reportSource: 'field_report' }, { name: 'Admin', role: 'Field' }, { seq: 1200, uuid: 'u1' });
+  // Evidence is required: a photo, a video from any phone, or both.
+  const video = { name: 'a.mov', type: 'video/quicktime', size: 1000, url: 'blob:x' };
+  const report = { ...input, reportSource: 'field_report' as const };
+  assert.throws(() => store.create(report, { name: 'Field', role: 'Field' }, { seq: 1200, uuid: 'u1' }), /Add a photo or a video/);
+  assert.throws(() => store.create({ ...report, video: { ...video, type: 'video/webm' } }, { name: 'Field', role: 'Field' }, { seq: 1200, uuid: 'u1' }), /MP4 or MOV/);
+  const record = store.create({ ...report, video }, { name: 'Admin', role: 'Field' }, { seq: 1200, uuid: 'u1' });
   const event = buildManualEvent(record);
   assert.equal(event.source, 'Field report');
+  // The line the app adds about the AI risk area stays out of the title.
+  assert.equal(buildManualEvent({ ...record, description: 'Animal and rodent\nChecked the AI risk area Jalan Balam.' }).type, 'Animal and rodent');
   assert.equal(event.threatId, 'animal');
   assert.match(event.timeline![0].text, /as Field/);
   assert.equal(filterEvents([event], { origin: 'field', now: NOW }).length, 1);

@@ -3,7 +3,7 @@ import type { Cable, PassiveProtection } from '../assets/types.ts';
 import { haversineDistanceMeters } from '../../lib/geo.ts';
 import type { InstallationRequest } from '../preventive/types.ts';
 import { DETERRENT_CFG, DETERRENT_MESSAGES } from './config.ts';
-import type { CrossingObservation, DeterrentDocument, InspectionDecision, InspectionResultInput, NewInspectionInput, NewObservationInput, ObservationStatus, RollerInspection, RollerRow } from './types.ts';
+import type { CrossingObservation, DeterrentDocument, InspectionDecision, InspectionPlan, InspectionResultInput, NewInspectionInput, NewObservationInput, ObservationStatus, RollerInspection, RollerRow } from './types.ts';
 
 /** Every installed roller of the register in code order, with the request each one came from. */
 export function rollerRows(protections: PassiveProtection[], cables: Cable[], requests: Pick<InstallationRequest, 'id' | 'record'>[]): RollerRow[] {
@@ -112,6 +112,14 @@ export function validateInspection(input: NewInspectionInput, inspections: Rolle
 /** Returning or rejecting an inspection needs a reason; confirming does not. */
 export const validateDecision = (decision: InspectionDecision, note: string): string | undefined =>
   decision !== 'Confirmed' && !note.trim() ? DETERRENT_MESSAGES.noteRequired : note.length > DETERRENT_CFG.textMaxLength ? DETERRENT_MESSAGES.textTooLong : undefined;
+
+/** A confirmed inspection has a day, today or later, and a team. */
+export function validatePlan(plan: Partial<InspectionPlan> | undefined, today: string): Errors<'date' | 'team'> {
+  return withMessages({
+    date: !plan?.date ? DETERRENT_MESSAGES.planDateRequired : plan.date < today ? DETERRENT_MESSAGES.planDateInPast : undefined,
+    team: plan?.team?.trim() ? undefined : DETERRENT_MESSAGES.teamRequired,
+  });
+}
 
 export function validateResult(input: InspectionResultInput, today: string): Errors<'condition' | 'inspectedAt' | 'findings'> {
   return withMessages({

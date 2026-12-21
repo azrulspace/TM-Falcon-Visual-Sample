@@ -26,8 +26,8 @@ export interface RollerRow {
 }
 
 /**
- * An inspection is requested with a reason. A reviewer confirms that it needs maintenance, returns
- * it to the person who asked, or rejects it. A confirmed one is completed with its result.
+ * An inspection is requested with a reason. A reviewer confirms it with a date and a field team,
+ * returns it to the person who asked, or rejects it. A confirmed one is completed with its result.
  */
 export type InspectionStatus = 'Requested' | 'Confirmed' | 'Returned' | 'Rejected' | 'Completed';
 export type InspectionDecision = 'Confirmed' | 'Returned' | 'Rejected';
@@ -42,6 +42,9 @@ export interface RollerInspection {
   reviewedBy?: string;
   reviewedAt?: string;
   reviewNote?: string;
+  /** Set when it is confirmed: the planned day, year month day, and the team that goes. */
+  plannedFor?: string;
+  assignedTeam?: string;
   /** Calendar date, year month day. Null until the inspection is completed. */
   inspectedAt: string | null;
   inspectedBy: string | null;
@@ -95,6 +98,12 @@ export interface DeterrentDocument {
 export interface NewInspectionInput {
   rollerKey: string;
   reason: string;
+}
+
+/** When a confirmed inspection happens, and which field team does it. */
+export interface InspectionPlan {
+  date: string;
+  team: string;
 }
 
 export interface InspectionResultInput {

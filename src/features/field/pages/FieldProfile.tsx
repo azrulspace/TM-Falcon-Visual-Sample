@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CloudOff, LogOut, Moon, RefreshCw, Sun, Undo2, UserRound } from 'lucide-react';
+import { CloudOff, Check, ChevronDown, LogOut, Moon, RefreshCw, ShieldCheck, Sun, Undo2, UserRound } from 'lucide-react';
 import { InlineNote } from '@/components/common/InlineNote';
 import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useAppContext } from '@/contexts/AppContext';
 import { formatEventDate } from '@/lib/dateTime';
 import { applyTheme, currentTheme, type Theme } from '@/lib/theme';
+import { grantedAccess } from '../access';
 import { useFieldActions } from '../actions';
 import { FIELD_MESSAGES, ROLE_LABEL } from '../config';
 import { useSession } from '../hooks';
@@ -52,9 +54,9 @@ export default function FieldProfile() {
               options={FIELD_TEAMS.map((name) => ({ value: name, label: name }))}
               value={team ?? FIELD_TEAMS[0]}
               onChange={(next) => setViewAsRole('Field', next)}
-              className="h-11 w-full"
+              className="h-12 w-full"
             />
-            <p className="text-xs text-muted-foreground">Tasks, schedule and the Home summary follow the chosen team.</p>
+            <p className="text-xs text-muted-foreground">Tasks and the map follow the chosen team.</p>
           </div>
         )}
         {impersonating && actualUser && (
@@ -94,6 +96,34 @@ export default function FieldProfile() {
           Send now
         </Button>
       </FieldCard>
+
+      <section aria-label="What this role can do" className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+        <Collapsible>
+          <CollapsibleTrigger className="group flex min-h-14 w-full items-center gap-1.5 px-4 text-left text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary">
+            <ShieldCheck className="size-4" strokeWidth={1.5} />
+            <span className="flex-1">What this role can do</span>
+            <ChevronDown className="size-4 text-muted-foreground group-data-panel-open:rotate-180" />
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="space-y-4 border-t border-border p-4">
+              {grantedAccess().map((group) => (
+                <div key={group.name}>
+                  <p className="mb-1.5 text-xs text-muted-foreground">{group.name}</p>
+                  <ul className="space-y-1.5 text-sm text-foreground">
+                    {group.items.map((item) => (
+                      <li key={item.id} className="flex gap-2">
+                        <Check className="mt-0.5 size-4 shrink-0 text-status-online" strokeWidth={1.5} />
+                        {item.label}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              <p className="text-xs text-muted-foreground">An Admin sets this under Edit role in sysadmin.</p>
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      </section>
 
       <FieldCard title="Team roller stock">
         <InlineNote variant="neutral" compact>

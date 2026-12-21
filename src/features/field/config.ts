@@ -1,8 +1,11 @@
 /**
- * Rule values and user facing text of Field Team mode. The Field screens use the wording of the
- * execution prompt (Dec 2026); the Admin pages keep their English wording.
+ * Rule values and user facing text of Field Team mode. Flow and wording follow
+ * `docs/field-team/field_team_architecture.md`.
  */
 import type { SessionRole } from './types.ts';
+
+/** Sample field teams of the prototype, the same names the preventive workflow seed uses. */
+export const FIELD_TEAMS = ['Field Team Alpha', 'Field Team Beta'] as const;
 
 export const FIELD_CFG = {
   sessionKey: 'falcon_session',
@@ -14,10 +17,16 @@ export const FIELD_CFG = {
   checklist: ['Roller fully installed', 'Cable not damaged', 'Pole upright and stable', 'No new animal traces'] as const,
   checklistMaxItems: 8,
   checklistItemMaxLength: 60,
-  /** A forecast chance at or above this is a high risk zone; below it, a priority site. */
+  /** A forecast chance at or above this is a high risk area; below it, a medium one. */
   highRiskChance: 0.4,
-  /** How many forecast streets the AI assist shows. */
+  /** How many forecast streets show as AI risk areas. */
   insightCount: 3,
+  /** A point further than this from the site is not on the site. */
+  siteReachM: 5_000,
+  /** A cable further than this from a place is not the cable of that place. */
+  cableReachM: 500,
+  /** Events within this distance show as near a risk area. */
+  nearAreaM: 300,
   /** Longest side of a stored photo, in pixels. */
   photoMaxSide: 1280,
   reasonMaxLength: 1000,
@@ -37,27 +46,37 @@ export const ROLE_OPTIONS: ReadonlyArray<{ role: SessionRole; label: string; des
 
 export const ROLE_LABEL: Record<SessionRole, string> = { Admin: 'Admin', Operator: 'Operator', Field: 'Field Team' };
 
+/** The level a risk area shows. The enum keeps the names of the stored requests. */
+export const AREA_LEVEL_LABEL = { high_risk_zone: 'High risk', priority_site: 'Medium risk' } as const;
+
+/** What to look for in a risk area. A proposal to confirm with the TM field team. */
+export const AREA_CHECKS = ['Bitten, bare or hanging cable', 'Nests, droppings or animals on the cable', 'Branches that touch the cable', 'Rollers that moved, broke or are missing'] as const;
+
+/** Common reasons to ask for a roller, so nobody has to type them on site. */
+export const REASON_IDEAS = ['Animals cross on this cable', 'The cable has bite marks', 'Damage came back after a repair'] as const;
+
 export const FIELD_MESSAGES = {
   switchForbidden: 'This account cannot switch role.',
   switchNote: 'While another mode is on, a banner at the top of the screen has a button back to Admin.',
   backToAdmin: 'Back to Admin',
   pendingSync: 'Waiting to sync',
   offline: 'Offline. Actions are saved and sent automatically when online.',
-  photoRequired: 'Take an evidence photo.',
+  evidenceRequired: 'Add a photo or a video.',
   photoType: 'The photo must be a JPG or PNG file.',
-  locationRequired: 'Wait for GPS or choose the nearest pole.',
+  photoUnreadable: 'The photo could not be read. Take it again.',
+  locationRequired: 'Set the place on the map, or choose a pole.',
   threatRequired: 'Choose a threat type.',
   threatNotAllowed: 'Your role cannot report this threat.',
-  levelRequired: 'Choose a risk level.',
+  levelRequired: 'Choose how serious it is.',
   noteTooLong: 'A note can have up to 500 characters.',
-  eventRequired: 'Choose the event that shows the need for protection.',
-  spanRequired: 'Choose a cable span.',
+  eventRequired: 'Choose the event near the place.',
+  spanRequired: 'Choose the cable.',
   reasonRequired: 'Write why this place needs protection.',
   reasonTooLong: 'A reason can have up to 1000 characters.',
   itemsRequired: 'Mark every item Pass or Issue.',
   issuePhotoRequired: 'An Issue item needs a photo.',
   rollersRequired: 'Enter the number of rollers, 1 or more.',
-  lengthRequired: 'Enter the protected length in metres.',
+  lengthRequired: 'Enter how many metres the rollers cover.',
   photosRequired: 'Take a before and an after photo.',
   notAvailable: 'Not available yet: Field Team mode needs its service.',
   checklistEmpty: 'Every item needs text, and the checklist needs at least one item.',

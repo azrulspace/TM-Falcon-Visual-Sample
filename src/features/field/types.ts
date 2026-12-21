@@ -1,7 +1,7 @@
 /**
  * Field Team mode types. The records themselves live in the stores that already exist
  * (preventive, deterrent, assets, manual events); this module adds the session role, the derived
- * tasks, the AI assist cards and the offline queue.
+ * tasks, the AI risk areas and the offline queue.
  */
 import type { UserRole } from '../../lib/permissions.ts';
 
@@ -34,9 +34,12 @@ export interface Task {
   id: string;
   type: TaskType;
   title: string;
+  /** The code people say: the request or the roller. */
+  code: string;
+  /** Where the work is. Null when the roller is not in the register. */
+  place: { lat: number; lng: number } | null;
   /** Cable span id in the asset register, when the task is on one. */
   spanId: string | null;
-  poleId: string | null;
   /** Calendar date, year month day. */
   dueDate: string;
   status: TaskStatus;
@@ -47,14 +50,15 @@ export interface Task {
 
 export type AiInsightKind = 'high_risk_zone' | 'priority_site';
 
+/** A street of the forecast worth checking. High at or above the high risk line, medium below it. */
 export interface AiInsight {
   kind: AiInsightKind;
   street: string;
   /** Chance of at least one fault ticket in a year, 0 to 100. */
   chanceYearPct: number;
   reason: string;
-  /** Cable spans on the street. Empty when the forecast does not name them. */
-  spanIds: string[];
+  /** Cabinets the street passes, without the site prefix. */
+  cabinets: string[];
 }
 
 export type InspectionResult = 'pass' | 'issue';
@@ -71,7 +75,7 @@ export type RequestSource = 'field_report' | 'ai_priority_site' | 'map';
 /** A write made while offline, sent in order once the device is online again. */
 export interface QueuedAction {
   id: string;
-  kind: 'event' | 'request' | 'observation' | 'inspection' | 'installation';
+  kind: 'event' | 'request' | 'observation' | 'inspection' | 'installation' | 'inspection_request' | 'inspection_review';
   /** What the person sees in the queue. */
   label: string;
   payload: unknown;

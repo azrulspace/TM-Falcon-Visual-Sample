@@ -136,8 +136,8 @@ const SOURCES: ReadonlyArray<{ id: AiSource; label: string; description: string 
 ];
 
 /**
- * Admin settings of the AI assist: the forecast is always the base; event density and open requests
- * add their facts to the reason on each card. The order stays the forecast's until the weights are agreed.
+ * Admin settings of the AI risk areas: the forecast is always the base; event density and open requests
+ * add their facts to the reason of each area. The order stays the forecast's until the weights are agreed.
  */
 export function AiSourcesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { addToast } = useToast();
@@ -159,7 +159,7 @@ export function AiSourcesDialog({ open, onOpenChange }: { open: boolean; onOpenC
     try {
       await new Promise((resolve) => setTimeout(resolve, FIELD_CFG.simulatedLatencyMs));
       fieldSettingsStore.saveAiSources(sources, { name: actualUser?.name ?? role, role });
-      addToast('success', 'Saved the AI assist sources.');
+      addToast('success', 'Saved the AI risk area sources.');
       onOpenChange(false);
     } catch (caught) {
       setError(caught instanceof FieldError ? caught.message : 'Could not save the sources. Try again.');
@@ -172,8 +172,8 @@ export function AiSourcesDialog({ open, onOpenChange }: { open: boolean; onOpenC
     <Dialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent className="sm:max-w-lg">
         <DialogHeader className="border-b border-border pb-3">
-          <DialogTitle className="text-sm font-semibold text-foreground">AI assist sources</DialogTitle>
-          <DialogDescription className="text-xs">What the high risk zone and priority site cards of the field app explain themselves with.</DialogDescription>
+          <DialogTitle className="text-sm font-semibold text-foreground">AI risk area sources</DialogTitle>
+          <DialogDescription className="text-xs">The facts that explain why a street is an AI risk area. The field app shows the reason, never the chance.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3 text-xs">
           <SaveError message={error} />
@@ -181,7 +181,7 @@ export function AiSourcesDialog({ open, onOpenChange }: { open: boolean; onOpenC
             <li className="flex items-start gap-3 px-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-foreground">Forecast, Top 10 streets</p>
-                <p className="text-muted-foreground">Always on. Ranks the streets and splits high risk zones (40% or more) from priority sites.</p>
+                <p className="text-muted-foreground">Always on. Ranks the streets. High risk starts at a chance of 40%, the others are Medium risk.</p>
               </div>
               <Switch checked disabled aria-label="Forecast, always on" />
             </li>
@@ -196,7 +196,7 @@ export function AiSourcesDialog({ open, onOpenChange }: { open: boolean; onOpenC
             ))}
           </ul>
           <InlineNote variant="neutral" compact>
-            The weights of these sources are not agreed with the developers yet, so they add to the reason on each card and do not change the order.
+            The weights of these sources are not agreed with the developers yet, so they add to the reason and do not change the order.
           </InlineNote>
           <LastChange what="aiSources" />
         </div>

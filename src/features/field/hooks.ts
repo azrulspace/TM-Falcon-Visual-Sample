@@ -1,8 +1,8 @@
 /**
  * Field Team mode hooks. The session role comes from the app context, which reads `sessionStore`;
- * tasks and AI assist are derived from the stores that already exist.
+ * tasks, AI risk areas and what a person sent are derived from the stores that already exist.
  */
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useAppContext } from '@/contexts/AppContext';
 import { useEvents } from '@/contexts/EventsContext';
 import { useRollers, useDeterrent } from '@/features/deterrent/store';
@@ -12,11 +12,14 @@ import { usePreventive } from '@/features/preventive/store';
 import { DEFAULT_SITE_ID } from '@/features/sites/config';
 import { useSites } from '@/features/sites/hooks';
 import { getServerNow } from '@/lib/dateTime';
+import { haversineDistanceMeters } from '@/lib/geo';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { eventsOfThreat } from '@/features/threats/analytics';
 import { zoneTables } from '@/features/threats/hotspots/zones';
+import { FIELD_CFG } from './config';
 import { fieldInspectionStore } from './inspectionStore';
-import { aiInsights, deriveTasks, eventsByArea, openRequestsByStreet, teamOf } from './rules';
+import type { Point } from './place';
+import { aiInsights, deriveTasks, eventsByArea, openRequestsByStreet, sentBy, teamOf } from './rules';
 import { fieldSettingsStore } from './settingsStore';
 import { sessionStore } from './store';
 import type { SessionRole } from './types';
@@ -31,13 +34,13 @@ export function useSession() {
   return { actualUser, viewAsRole, role, impersonating, team: teamOf(actualUser, role, viewAsTeam ?? null), setViewAsRole, resetRole };
 }
 
-/** Field Team settings: the inspection checklist and the AI assist sources. */
+/** Field Team settings: the inspection checklist and the AI risk area sources. */
 export function useFieldSettings() {
   return useSyncExternalStore(fieldSettingsStore.subscribe, fieldSettingsStore.getSnapshot, fieldSettingsStore.getSnapshot);
 }
 
 /**
- * The AI assist cards of Animal and rodent (the only forecast with streets), with the facts of the
+ * The AI risk areas of Animal and rodent (the only forecast with streets), with the facts of the
  * sources an Admin turned on.
  */
 export function useAiInsights() {
@@ -53,7 +56,7 @@ export function useFieldInspections() {
   return useSyncExternalStore(fieldInspectionStore.subscribe, fieldInspectionStore.getSnapshot, fieldInspectionStore.getSnapshot);
 }
 
-/** Tasks of a team (all teams when null), derived from requests, inspections and Field reports. */
+/** Tasks of a team (all teams when null), derived from requests and inspections. */
 export function useTasks(team: string | null) {
   const { requests } = usePreventive();
   const { inspections } = useDeterrent();
@@ -69,7 +72,7 @@ export function useTasks(team: string | null) {
           inspections,
           fieldInspections: fieldInspections.records,
           events,
-          rollerCable: new Map(rollers.map((row) => [row.key, { cableId: row.cableId, code: row.code }])),
+          rollerCable: new Map(rollers.map((row) => [row.key, { cableId: row.cableId, code: row.code, lat: row.lat, lng: row.lng }])),
           today,
         },
         team,
@@ -83,4 +86,77 @@ export function useFieldSiteId() {
   const { selectedSite } = useAppContext();
   const { sites } = useSites();
   return sites.find((site) => site.name === selectedSite && !site.isSystem)?.id ?? DEFAULT_SITE_ID;
+}
+
+/** The rollers of the site the field app is on. */
+export function useSiteRollers() {
+  const siteId = useFieldSiteId();
+  const rollers = useRollers();
+  return useMemo(() => rollers.filter((row) => row.siteId === siteId), [rollers, siteId]);
+}
+
+/** Everything the person in use sent from this site, newest first, with where each one stands. */
+export function useSent() {
+  const { actualUser } = useSession();
+  const siteId = useFieldSiteId();
+  const { events } = useEvents();
+  const { requests } = usePreventive();
+  const { inspections, observations } = useDeterrent();
+  const rollers = useRollers();
+  const me = actualUser?.name ?? '';
+  return useMemo(
+    () => sentBy({ events, requests, inspections, observations, rollers: new Map(rollers.map((row) => [row.key, { code: row.code, cableId: row.cableId, siteId: row.siteId }])) }, { me, siteId }),
+    [events, requests, inspections, observations, rollers, me, siteId],
+  );
+}
+
+/** Inspection requests of the site that still need a date. The Field role may schedule them. */
+export function useInspectionsToSchedule() {
+  const { inspections } = useDeterrent();
+  const rollers = useSiteRollers();
+  return useMemo(
+    () => inspections.filter((item) => item.status === 'Requested').flatMap((inspection) => {
+      const roller = rollers.find((row) => row.key === inspection.rollerKey);
+      return roller ? [{ inspection, roller }] : [];
+    }),
+    [inspections, rollers],
+  );
+}
+
+export type PositionState = 'off' | 'locating' | 'found' | 'outside' | 'denied' | 'unavailable';
+
+/**
+ * The position of the phone. A position far from the site is reported as outside and not given, so
+ * a record never gets a place in another town. `auto` asks once when the screen opens.
+ */
+export function useMyPosition(auto: boolean) {
+  const siteId = useFieldSiteId();
+  const site = useSites().getSite(siteId);
+  const [state, setState] = useState<PositionState>('off');
+  const [position, setPosition] = useState<Point | null>(null);
+  const centreLat = site?.lat ?? null;
+  const centreLng = site?.lng ?? null;
+  const locate = useCallback(() => {
+    if (!('geolocation' in navigator)) {
+      setState('unavailable');
+      return;
+    }
+    setState('locating');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const point = { lat: coords.latitude, lng: coords.longitude };
+        const inside = centreLat === null || centreLng === null || haversineDistanceMeters(point, { lat: centreLat, lng: centreLng }) <= FIELD_CFG.siteReachM;
+        setPosition(inside ? point : null);
+        setState(inside ? 'found' : 'outside');
+      },
+      (failure) => setState(failure.code === failure.PERMISSION_DENIED ? 'denied' : 'unavailable'),
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 },
+    );
+  }, [centreLat, centreLng]);
+  useEffect(() => {
+    if (auto) locate();
+    // Asks for the place once when the screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return { state, position, locate, site: site ?? null };
 }

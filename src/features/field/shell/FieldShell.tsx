@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CalendarDays, ChevronDown, CloudOff, ClipboardList, Home, LogOut, Moon, Plus, RefreshCw, Send, Sun, UserRound } from 'lucide-react';
+import { ArrowLeft, ChevronDown, CloudOff, ClipboardList, History, Home, LogOut, MapIcon, Moon, Plus, RefreshCw, Sun, UserRound } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import {
   DropdownMenu,
@@ -16,13 +16,14 @@ import { applyTheme, currentTheme, type Theme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useFieldActions } from '../actions';
 import { FIELD_MESSAGES, ROLE_LABEL } from '../config';
+import { CreateSheet } from '../CreateOptions';
 import { useSession } from '../hooks';
 import { FIELD_PATHS, FIELD_TABS, fieldScreen, type FieldTab } from '../paths';
 import { isSessionRole } from '../rules';
 import { ImpersonationBanner } from './ImpersonationBanner';
 import { RoleSwitchMenu } from './RoleSwitchMenu';
 
-const TAB_ICON: Record<FieldTab, typeof Home> = { home: Home, tasks: ClipboardList, create: Plus, requests: Send, schedule: CalendarDays };
+const TAB_ICON: Record<FieldTab, typeof Home> = { home: Home, tasks: ClipboardList, create: Plus, map: MapIcon, activity: History };
 
 /** Offline state and the actions waiting in the queue. Pressing it sends them when online. */
 function SyncBadge() {
@@ -103,16 +104,16 @@ function FieldAccountMenu() {
 }
 
 /** One item of the field navigation: a bottom bar cell on a phone, a rail cell on a tablet. */
-function NavItem({ tab, active, rail }: { tab: (typeof FIELD_TABS)[number]; active: boolean; rail: boolean }) {
+function NavItem({ tab, active, rail, onCreate }: { tab: (typeof FIELD_TABS)[number]; active: boolean; rail: boolean; onCreate: () => void }) {
   const Icon = TAB_ICON[tab.id];
   if (tab.id === 'create') {
     return (
-      <Link to={tab.to} aria-current={active ? 'page' : undefined} className={cn('flex flex-col items-center justify-center gap-0.5 focus-visible:outline-hidden', rail ? 'py-2' : 'py-1.5')}>
-        <span className={cn('flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs', active && 'ring-2 ring-ring')}>
+      <button type="button" onClick={onCreate} aria-haspopup="dialog" className={cn('group flex cursor-pointer flex-col items-center justify-center gap-0.5 focus-visible:outline-hidden', rail ? 'py-2' : 'py-1.5')}>
+        <span className={cn('flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs group-focus-visible:ring-2 group-focus-visible:ring-ring', active && 'ring-2 ring-ring')}>
           <Icon className="size-5" strokeWidth={2} />
         </span>
         <span className={cn('text-xs', active ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{tab.label}</span>
-      </Link>
+      </button>
     );
   }
   return (
@@ -132,20 +133,30 @@ function NavItem({ tab, active, rail }: { tab: (typeof FIELD_TABS)[number]; acti
   );
 }
 
+const CONTENT_WIDTH = { list: 'md:max-w-5xl', detail: 'md:max-w-2xl', form: 'md:max-w-2xl', map: '' } as const;
+
 /**
  * Shell of the field app. Phone (below 768 px): one column at most 480 px wide, header on top and a
  * bottom bar of five items. Tablet (768 px and wider, portrait or landscape): the same five items in
- * a rail on the left and a wider content area, so lists and Home use two columns. The banner while
- * viewed as another role stays on top in both. Every target is at least 44 px.
+ * a rail on the left and a wider content area, so lists and Home use two columns. A form hides the
+ * bottom bar on a phone, because its own action bar sits there. The + opens the create menu. The
+ * banner while viewed as another role stays on top. Every target is at least 44 px.
  */
 export function FieldShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { selectedSite } = useAppContext();
   const { team } = useSession();
+  const [creating, setCreating] = useState(false);
+  const main = useRef<HTMLElement>(null);
   const screen = fieldScreen(location.pathname);
-  // Lists and Home use the tablet width; forms and detail screens stay at a readable width.
-  const wide = screen.back === null && screen.tab !== 'create';
+  // Every screen starts at its top; the scroll area itself stays mounted.
+  useEffect(() => {
+    main.current?.scrollTo({ top: 0 });
+  }, [location.pathname]);
+  // Back returns to the screen the person came from, and has a fixed target when a link opened this one.
+  const back = () => (location.key === 'default' ? navigate(screen.back!, { replace: true }) : navigate(-1));
+  const nav = (rail: boolean) => FIELD_TABS.map((tab) => <NavItem key={tab.id} tab={tab} active={screen.tab === tab.id} rail={rail} onCreate={() => setCreating(true)} />);
 
   return (
     <div className="flex h-[100dvh] w-full justify-center bg-muted text-foreground">
@@ -156,16 +167,14 @@ export function FieldShell({ children }: { children: ReactNode }) {
             <span className="mb-2 flex size-11 items-center justify-center text-foreground">
               <Logo className="h-5 w-auto" markOnly mono />
             </span>
-            {FIELD_TABS.map((tab) => (
-              <NavItem key={tab.id} tab={tab} active={screen.tab === tab.id} rail />
-            ))}
+            {nav(true)}
           </nav>
           <div className="flex min-w-0 flex-1 flex-col">
             <header className="flex h-16 shrink-0 items-center gap-1 border-b border-border bg-card px-2 md:px-4">
               {screen.back ? (
                 <button
                   type="button"
-                  onClick={() => navigate(screen.back!)}
+                  onClick={back}
                   aria-label="Back"
                   className="flex size-11 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
                 >
@@ -186,17 +195,24 @@ export function FieldShell({ children }: { children: ReactNode }) {
               <SyncBadge />
               <FieldAccountMenu />
             </header>
-            <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4 md:px-6 md:pt-5">
-              <div className={cn('mx-auto w-full', wide ? 'md:max-w-5xl' : 'md:max-w-2xl')}>{children}</div>
-            </main>
+            {screen.layout === 'map' ? (
+              <main ref={main} className="relative flex min-h-0 flex-1 flex-col">
+                {children}
+              </main>
+            ) : (
+              <main ref={main} className={cn('flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-4 md:px-6 md:pt-5', screen.layout !== 'form' && 'pb-6')}>
+                <div className={cn('mx-auto flex w-full flex-1 flex-col', CONTENT_WIDTH[screen.layout])}>{children}</div>
+              </main>
+            )}
           </div>
         </div>
-        <nav aria-label="Field Team navigation" className="grid shrink-0 grid-cols-5 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
-          {FIELD_TABS.map((tab) => (
-            <NavItem key={tab.id} tab={tab} active={screen.tab === tab.id} rail={false} />
-          ))}
-        </nav>
+        {screen.layout !== 'form' && (
+          <nav aria-label="Field Team navigation" className="grid shrink-0 grid-cols-5 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
+            {nav(false)}
+          </nav>
+        )}
       </div>
+      <CreateSheet open={creating} onOpenChange={setCreating} />
     </div>
   );
 }

@@ -4,11 +4,12 @@
  */
 import { createMemoryTextStorage, type TextStorage } from '../../lib/jsonStorage.ts';
 import type { UserRole } from '../../lib/permissions.ts';
+import { FIELD_TEAMS } from '../field/config.ts';
 import { canThreat } from '../threats/rules.ts';
 import type { ThreatFunction } from '../threats/types.ts';
 import { DETERRENT_CFG, DETERRENT_MESSAGES, INSTALLED_REASON } from './config.ts';
-import { localMinute, validateDecision, validateInspection, validateObservation, validateResult } from './rules.ts';
-import type { CrossingObservation, DeterrentDocument, InspectionDecision, InspectionResultInput, InspectionStatus, NewInspectionInput, NewObservationInput, RollerInspection } from './types.ts';
+import { localMinute, validateDecision, validateInspection, validateObservation, validatePlan, validateResult } from './rules.ts';
+import type { CrossingObservation, DeterrentDocument, InspectionDecision, InspectionPlan, InspectionResultInput, InspectionStatus, NewInspectionInput, NewObservationInput, RollerInspection } from './types.ts';
 
 export class DeterrentError extends Error {
   readonly code: 'forbidden' | 'validation' | 'wrong_status' | 'not_available';
@@ -25,8 +26,8 @@ export interface DeterrentApi {
   subscribe(listener: () => void): () => void;
   setActor(role: UserRole, name: string): void;
   requestInspection(input: NewInspectionInput): Promise<RollerInspection>;
-  /** Confirm, return or reject a requested inspection. */
-  reviewInspection(id: string, decision: InspectionDecision, note: string): Promise<RollerInspection>;
+  /** Confirm a requested inspection with its date and team, return it or reject it. */
+  reviewInspection(id: string, decision: InspectionDecision, note: string, plan?: InspectionPlan): Promise<RollerInspection>;
   /** Send a returned inspection again with a new reason. */
   resendInspection(id: string, reason: string): Promise<RollerInspection>;
   completeInspection(id: string, input: InspectionResultInput): Promise<RollerInspection>;
@@ -36,11 +37,16 @@ export interface DeterrentApi {
   resetToSeed(): void;
 }
 
+/** An inspection confirmed before a team was given goes to the first sample team. */
+const withTeam = (item: RollerInspection): RollerInspection => (item.status === 'Confirmed' && !item.assignedTeam ? { ...item, assignedTeam: FIELD_TEAMS[0] } : item);
+
 function parse(text: string | null): DeterrentDocument | null {
   if (!text) return null;
   try {
     const value = JSON.parse(text) as Partial<DeterrentDocument>;
-    return value.schemaVersion === DETERRENT_CFG.schemaVersion && Array.isArray(value.inspections) && Array.isArray(value.observations) && value.rollerStatus ? (value as DeterrentDocument) : null;
+    return value.schemaVersion === DETERRENT_CFG.schemaVersion && Array.isArray(value.inspections) && Array.isArray(value.observations) && value.rollerStatus
+      ? { ...(value as DeterrentDocument), inspections: value.inspections.map(withTeam) }
+      : null;
   } catch {
     return null;
   }
@@ -99,10 +105,10 @@ export function createLocalDeterrentApi(options: { seed: () => DeterrentDocument
       guard(validateInspection(input, doc.inspections));
       return addInspection({ rollerKey: input.rollerKey, status: 'Requested', reason: input.reason.trim(), inspectedAt: null, inspectedBy: null, condition: null, findings: '' });
     },
-    async reviewInspection(id, decision, note) {
+    async reviewInspection(id, decision, note, plan) {
       await wait();
-      guard({ note: validateDecision(decision, note) }, 'preventive.approve');
-      return changeInspection(id, 'Requested', { status: decision, reviewedBy: person(), reviewedAt: now().toISOString(), reviewNote: note.trim() });
+      guard({ note: validateDecision(decision, note), ...(decision === 'Confirmed' ? validatePlan(plan, localMinute(now()).slice(0, 10)) : {}) }, 'deterrent.schedule');
+      return changeInspection(id, 'Requested', { status: decision, reviewedBy: person(), reviewedAt: now().toISOString(), reviewNote: note.trim(), ...(decision === 'Confirmed' ? { plannedFor: plan!.date, assignedTeam: plan!.team } : {}) });
     },
     async resendInspection(id, reason) {
       await wait();

@@ -19,18 +19,27 @@ import { sitesPreview } from './features/sites/store';
 import { PreviewTagBootstrap } from './features/tags/PreviewTagBootstrap';
 import { tagsPreview } from './features/tags/store';
 import { FieldActionsProvider } from './features/field/actions';
+import { movedFieldPath } from './features/field/paths';
 import { canOpenAdministration, landingPathFor } from './features/field/rules';
 import { FieldShell } from './features/field/shell/FieldShell';
-import FieldCreateEvent from './features/field/pages/FieldCreateEvent';
+import FieldActivity from './features/field/pages/FieldActivity';
+import FieldArea from './features/field/pages/FieldArea';
+import FieldCreate from './features/field/pages/FieldCreate';
+import FieldEvent from './features/field/pages/FieldEvent';
+import FieldFinishedWork from './features/field/pages/FieldFinishedWork';
 import FieldHome from './features/field/pages/FieldHome';
 import FieldInspect from './features/field/pages/FieldInspect';
+import FieldInspectionRequest from './features/field/pages/FieldInspectionRequest';
+import FieldMap from './features/field/pages/FieldMap';
+import FieldNewEvent from './features/field/pages/FieldNewEvent';
+import FieldNewInspection from './features/field/pages/FieldNewInspection';
+import FieldNewObservation from './features/field/pages/FieldNewObservation';
 import FieldNewRequest from './features/field/pages/FieldNewRequest';
 import FieldProfile from './features/field/pages/FieldProfile';
 import FieldRecordInstallation from './features/field/pages/FieldRecordInstallation';
 import FieldRequestDetail from './features/field/pages/FieldRequestDetail';
-import FieldRequests from './features/field/pages/FieldRequests';
-import FieldSchedule from './features/field/pages/FieldSchedule';
 import FieldSpan from './features/field/pages/FieldSpan';
+import FieldTask from './features/field/pages/FieldTask';
 import FieldTasks from './features/field/pages/FieldTasks';
 import { AccessDenied } from './components/common/AccessDenied';
 import { getRoleFromAccountLabel } from './lib/permissions';
@@ -115,6 +124,12 @@ const FieldRoute = ({ children }: { children: React.ReactNode }) => {
 const MovedRoute = ({ to }: { to: string }) => {
   const location = useLocation();
   return <Navigate to={{ pathname: to, search: location.search }} replace />;
+};
+
+/** An address of the earlier field app: opens the same work in the new structure, or Home. */
+const MovedFieldRoute = () => {
+  const location = useLocation();
+  return <Navigate to={movedFieldPath(location.pathname, location.search) ?? '/field'} replace />;
 };
 
 const DefaultRedirect = () => {
@@ -218,16 +233,25 @@ export default function App() {
                       {/* Field Team mode: the mobile field app */}
                       <Route path="/field" element={<FieldRoute><FieldHome /></FieldRoute>} />
                       <Route path="/field/tasks" element={<FieldRoute><FieldTasks /></FieldRoute>} />
-                      <Route path="/field/profile" element={<FieldRoute><FieldProfile /></FieldRoute>} />
-                      <Route path="/field/create" element={<FieldRoute><FieldCreateEvent /></FieldRoute>} />
-                      <Route path="/field/requests" element={<FieldRoute><FieldRequests /></FieldRoute>} />
-                      <Route path="/field/requests/new" element={<FieldRoute><FieldNewRequest /></FieldRoute>} />
+                      <Route path="/field/tasks/:taskId" element={<FieldRoute><FieldTask /></FieldRoute>} />
+                      <Route path="/field/tasks/:taskId/install" element={<FieldRoute><FieldRecordInstallation /></FieldRoute>} />
+                      <Route path="/field/tasks/:taskId/inspect" element={<FieldRoute><FieldInspect /></FieldRoute>} />
+                      <Route path="/field/map" element={<FieldRoute><FieldMap /></FieldRoute>} />
+                      <Route path="/field/activity" element={<FieldRoute><FieldActivity /></FieldRoute>} />
+                      <Route path="/field/create" element={<FieldRoute><FieldCreate /></FieldRoute>} />
+                      <Route path="/field/create/event" element={<FieldRoute><FieldNewEvent /></FieldRoute>} />
+                      <Route path="/field/create/roller" element={<FieldRoute><FieldNewRequest /></FieldRoute>} />
+                      <Route path="/field/create/inspection" element={<FieldRoute><FieldNewInspection /></FieldRoute>} />
+                      <Route path="/field/create/observation" element={<FieldRoute><FieldNewObservation /></FieldRoute>} />
+                      <Route path="/field/create/work" element={<FieldRoute><FieldFinishedWork /></FieldRoute>} />
+                      <Route path="/field/areas/:street" element={<FieldRoute><FieldArea /></FieldRoute>} />
+                      <Route path="/field/events/:eventId" element={<FieldRoute><FieldEvent /></FieldRoute>} />
                       <Route path="/field/requests/:requestId" element={<FieldRoute><FieldRequestDetail /></FieldRoute>} />
-                      <Route path="/field/schedule" element={<FieldRoute><FieldSchedule /></FieldRoute>} />
-                      <Route path="/field/schedule/:requestId/record" element={<FieldRoute><FieldRecordInstallation /></FieldRoute>} />
-                      <Route path="/field/inspect/:taskId" element={<FieldRoute><FieldInspect /></FieldRoute>} />
+                      <Route path="/field/inspections/:inspectionId" element={<FieldRoute><FieldInspectionRequest /></FieldRoute>} />
                       <Route path="/field/spans/:cableId" element={<FieldRoute><FieldSpan /></FieldRoute>} />
-                      <Route path="/field/*" element={<Navigate to="/field" replace />} />
+                      <Route path="/field/profile" element={<FieldRoute><FieldProfile /></FieldRoute>} />
+                      <Route path="/field/requests/new" element={<MovedFieldRoute />} />
+                      <Route path="/field/*" element={<MovedFieldRoute />} />
 
                       <Route path="*" element={<ProtectedRoute><PlannedPage /></ProtectedRoute>} />
                     </Routes>

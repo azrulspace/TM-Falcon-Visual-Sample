@@ -26,6 +26,9 @@ export interface QueueStore {
   flush(handlers: QueueHandlers): Promise<{ sent: number; failed: number }>;
 }
 
+/** A video lives in this page only: its address means nothing after the app was closed. */
+const withoutPageAddress = (_key: string, value: unknown) => (typeof value === 'string' && value.startsWith('blob:') ? null : value);
+
 const EMPTY: QueueState = { items: [], syncing: false };
 
 function parse(text: string | null): QueuedAction[] {
@@ -47,7 +50,7 @@ export function createQueueStore(storage: TextStorage = createMemoryTextStorage(
     const items = patch.items ?? state.items;
     if (patch.items) {
       try {
-        storage.write(JSON.stringify({ version: FIELD_CFG.schemaVersion, items }));
+        storage.write(JSON.stringify({ version: FIELD_CFG.schemaVersion, items }, withoutPageAddress));
       } catch {
         // Storage is full or blocked: the queue still holds the action until this page closes.
       }

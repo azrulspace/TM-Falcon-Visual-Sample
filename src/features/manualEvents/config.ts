@@ -13,6 +13,8 @@ export const MANUAL_EVENT_CFG = {
   photoTypes: ['image/jpeg', 'image/png'] as readonly string[],
   photoMaxBytes: 10 * 1024 * 1024,
   videoTypes: ['video/mp4'] as readonly string[],
+  /** A phone records MOV on iOS, so a field report also takes it. */
+  fieldVideoTypes: ['video/mp4', 'video/quicktime'] as readonly string[],
   videoMaxBytes: 100 * 1024 * 1024,
   descriptionMaxLength: 500,
   /** The activity text shown in the inbox is the first part of the description. */
@@ -41,6 +43,8 @@ export const MANUAL_EVENT_MESSAGES = {
   photoType: 'The photo must be a JPG or PNG file.',
   photoSize: 'The photo can be up to 10 MB.',
   videoType: 'The video must be an MP4 file.',
+  fieldVideoType: 'The video must be an MP4 or MOV file.',
+  evidenceRequired: 'Add a photo or a video.',
   videoSize: 'The video can be up to 100 MB.',
   duplicateTitle: 'Possible duplicate',
 } as const;

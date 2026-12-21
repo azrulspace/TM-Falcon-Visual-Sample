@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import { CheckCircle2, TriangleAlert } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { useAppContext } from '@/contexts/AppContext';
-import { useToast } from '@/contexts/ToastContext';
 import { useDeterrent, useRollers } from '@/features/deterrent/store';
 import { todayMyt } from '@/features/preventive/rules';
 import { THREAT_TAG_IDS } from '@/features/threats/config';
@@ -11,8 +9,9 @@ import { getServerNow } from '@/lib/dateTime';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { useFieldActions } from '../actions';
 import { useFieldSettings, useFieldSiteId, useSession, useTasks } from '../hooks';
-import { ChipGroup, FieldAlert, FieldCard, PhotoCapture, QueuedNotice } from '../parts';
+import { ActionBar, ChipGroup, FieldAlert, FieldCard, PhotoCapture, PrimaryLink, SecondaryLink, SentScreen, SubmitButton } from '../parts';
 import { FIELD_PATHS } from '../paths';
+import { placeName } from '../place';
 import { validateInspectionItems } from '../rules';
 import type { InspectionItemInput, InspectionResult } from '../types';
 
@@ -22,13 +21,11 @@ const RESULTS: ReadonlyArray<{ value: InspectionResult; label: string; icon: Rea
 ];
 
 /**
- * Inspection of a roller: four items, each Pass or Issue with a photo. Every Issue creates a Field
+ * Inspection of a roller: the checklist an Admin set, each item Pass or Issue with a photo. Every Issue creates a Field
  * report event with its photo, so the operators see it in the Event inbox.
  */
 export default function FieldInspect() {
   const { taskId } = useParams();
-  const navigate = useNavigate();
-  const { addToast } = useToast();
   const { accountLabel, actor } = useAppContext();
   const role = getRoleFromAccountLabel(accountLabel);
   const { team } = useSession();
@@ -46,11 +43,27 @@ export default function FieldInspect() {
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [sent, setSent] = useState<{ eventIds: string[] | null } | null>(null);
   const problem = validateInspectionItems(items);
+  const left = items.filter((item) => !item.result).length;
   const issues = useMemo(() => items.filter((item) => item.result === 'issue').length, [items]);
 
-  if (!task) return <Navigate to={FIELD_PATHS.tasks} replace />;
+  if (sent)
+    return (
+      <SentScreen
+        queued={!sent.eventIds}
+        title="Inspection saved"
+        actions={
+          <>
+            {sent.eventIds?.[0] && <SecondaryLink to={FIELD_PATHS.event(sent.eventIds[0])}>View event</SecondaryLink>}
+            <PrimaryLink to={FIELD_PATHS.tasks}>Back to tasks</PrimaryLink>
+          </>
+        }
+      >
+        <p>{sent.eventIds?.length ? `The issues went to the Operator as ${sent.eventIds.join(', ')}.` : 'Every item passed. The roller is in good condition.'}</p>
+      </SentScreen>
+    );
+  if (!task || task.status === 'done') return <Navigate to={FIELD_PATHS.tasks} replace />;
   const set = (index: number, patch: Partial<InspectionItemInput>) => setItems((current) => current.map((item, at) => (at === index ? { ...item, ...patch } : item)));
 
   const submit = async () => {
@@ -91,12 +104,7 @@ export default function FieldInspect() {
         },
         `Inspection ${roller?.code ?? task.title}`,
       );
-      if (result.queued) {
-        setQueued(true);
-        return;
-      }
-      addToast('success', result.result.createdEventIds.length ? `Saved the inspection. Created ${result.result.createdEventIds.join(', ')} from the Issue items.` : 'Saved the inspection, all items Pass.');
-      navigate(FIELD_PATHS.tasks);
+      setSent({ eventIds: result.queued ? null : result.result.createdEventIds });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The inspection was not saved. Try again.');
     } finally {
@@ -106,28 +114,20 @@ export default function FieldInspect() {
 
   return (
     <form
-      className="space-y-4 animate-in fade-in duration-200"
+      noValidate
+      className="flex flex-1 flex-col gap-4 animate-in fade-in duration-200"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
-      <FieldCard>
-        <p className="text-sm font-semibold text-foreground">{task.title}</p>
-        <p className="text-xs text-muted-foreground">
-          {roller ? (
-            <>
-              Span <span className="font-mono">{roller.span}</span> · {roller.cableCode} · scheduled <span className="font-mono tabular-nums">{task.dueDate}</span>
-            </>
-          ) : (
-            <>Scheduled <span className="font-mono tabular-nums">{task.dueDate}</span></>
-          )}
+      <div>
+        <p className="text-sm text-muted-foreground">
+          <span className="font-mono text-foreground">{task.code}</span>
+          {placeName(task.place) ? ` · ${placeName(task.place)}` : ''}
         </p>
-        {inspection?.reason && <p className="mt-2 text-xs text-foreground">Reason: {inspection.reason}</p>}
-      </FieldCard>
-      {queued && <QueuedNotice what="This inspection" />}
-      {error && <FieldAlert>{error}</FieldAlert>}
-      {submitted && problem && <FieldAlert>{problem}</FieldAlert>}
+        {inspection?.reason && <p className="mt-1 text-sm text-foreground">{inspection.reason}</p>}
+      </div>
 
       {items.map((item, index) => (
         <FieldCard key={item.label}>
@@ -139,10 +139,13 @@ export default function FieldInspect() {
         </FieldCard>
       ))}
 
-      {issues > 0 && <p className="text-xs text-muted-foreground">{`${issues} Issue ${issues === 1 ? 'item becomes a Field report event with its photo' : 'items become Field report events with their photos'}.`}</p>}
-      <Button type="submit" disabled={saving} className="h-11 w-full text-sm font-semibold">
-        {saving ? 'Saving...' : 'Save inspection'}
-      </Button>
+      {submitted && problem && <FieldAlert>{problem}</FieldAlert>}
+      {error && <FieldAlert>{error}</FieldAlert>}
+      <ActionBar note={left ? `${left} of ${items.length} items left.` : issues ? `${issues} ${issues === 1 ? 'issue goes' : 'issues go'} to the Operator as an event with its photo.` : undefined}>
+        <SubmitButton saving={saving} savingLabel="Saving...">
+          Save inspection
+        </SubmitButton>
+      </ActionBar>
     </form>
   );
 }

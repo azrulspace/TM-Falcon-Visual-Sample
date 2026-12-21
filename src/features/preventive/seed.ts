@@ -1,9 +1,10 @@
 /**
  * Seed preventive work. The six protection requests are the ones staging lists (17 Dec 2026), with
- * its dates. The workflow items of Theft and vandalism stay relative to the load time.
+ * its dates. Staging gives no field team, so they go to the first sample team. The workflow items of Theft and vandalism stay relative to the load time.
  */
 import { SNAPSHOT_PLACES } from '../../data/stagingAnimalEvents.ts';
 import { protectionCode, seededId } from '../assets/mockData.ts';
+import { FIELD_TEAMS } from '../field/config.ts';
 import { PREVENTIVE_CFG } from './config.ts';
 import type { InstallationRequest, PreventiveDocument } from './types.ts';
 
@@ -36,6 +37,7 @@ function request(
     approvedBy: ADMIN,
     approvedAt: approved,
     plannedFor,
+    assignedTeam: FIELD_TEAMS[0],
     ...(installed ? { record: { rollerCode: protectionCode('ROL', installed.roller), protectionId: seededId('protection', installed.roller), recordedBy: ADMIN, recordedAt: installed.at } } : {}),
   };
 }

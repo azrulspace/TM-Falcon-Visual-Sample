@@ -28,6 +28,8 @@ export type ThreatFunction =
   | 'deterrent.manage'
   /** Request a roller inspection or record a crossing observation. */
   | 'deterrent.observe'
+  /** Set the date of a roller inspection, return it or reject it. */
+  | 'deterrent.schedule'
   | 'preventive.view'
   | 'preventive.request'
   | 'preventive.approve'

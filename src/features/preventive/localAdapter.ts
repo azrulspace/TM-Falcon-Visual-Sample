@@ -4,6 +4,7 @@
  */
 import { createMemoryTextStorage, type TextStorage } from '../../lib/jsonStorage.ts';
 import type { UserRole } from '../../lib/permissions.ts';
+import { FIELD_TEAMS } from '../field/config.ts';
 import { canThreat } from '../threats/rules.ts';
 import { PREVENTIVE_CFG, PREVENTIVE_MESSAGES } from './config.ts';
 import { REQUEST_TRANSITIONS, moveStage, nextId, todayMyt, validateNewRequest, validateSchedule, validateWorkflow } from './rules.ts';
@@ -44,11 +45,16 @@ export interface PreventiveApi {
 /** The role label without its sample mark, as the records show it. */
 const personName = (name: string) => name.replace(' (sample)', '');
 
+/** A request approved before a team was given goes to the first sample team. */
+const withTeam = (item: InstallationRequest): InstallationRequest => (item.plannedFor && !item.assignedTeam ? { ...item, assignedTeam: FIELD_TEAMS[0] } : item);
+
 function parse(text: string | null): PreventiveDocument | null {
   if (!text) return null;
   try {
     const value = JSON.parse(text) as Partial<PreventiveDocument>;
-    return value.schemaVersion === PREVENTIVE_CFG.schemaVersion && Array.isArray(value.requests) && Array.isArray(value.workflow) ? (value as PreventiveDocument) : null;
+    return value.schemaVersion === PREVENTIVE_CFG.schemaVersion && Array.isArray(value.requests) && Array.isArray(value.workflow)
+      ? { ...(value as PreventiveDocument), requests: value.requests.map(withTeam) }
+      : null;
   } catch {
     return null;
   }

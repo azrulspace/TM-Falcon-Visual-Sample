@@ -9,7 +9,7 @@ import { useEvents } from '@/contexts/EventsContext';
 import { useToast } from '@/contexts/ToastContext';
 import { assetsApi } from '@/features/assets/hooks';
 import { deterrentApi, useDeterrent } from '@/features/deterrent/store';
-import type { NewObservationInput } from '@/features/deterrent/types';
+import type { InspectionDecision, InspectionPlan, NewInspectionInput, NewObservationInput } from '@/features/deterrent/types';
 import type { ManualEventInput } from '@/features/manualEvents/types';
 import { preventiveApi, usePreventive } from '@/features/preventive/store';
 import type { NewRequestInput } from '@/features/preventive/types';
@@ -60,6 +60,18 @@ export interface InstallationPayload {
   inspected?: string[];
 }
 
+export interface ReviewPayload {
+  inspectionId: string;
+  decision: InspectionDecision;
+  note: string;
+  plan?: InspectionPlan;
+}
+
+export interface InspectionRequestPayload extends NewInspectionInput {
+  /** A returned request that is sent again with a new reason. */
+  againId?: string;
+}
+
 export type SubmitResult<T> = { queued: true } | { queued: false; result: T };
 
 interface FieldActionsValue {
@@ -69,6 +81,9 @@ interface FieldActionsValue {
   sendEvent(payload: EventPayload): Promise<SubmitResult<{ id: string }>>;
   sendRequest(input: NewRequestInput, label: string): Promise<SubmitResult<{ id: string }>>;
   sendObservation(input: NewObservationInput, label: string): Promise<SubmitResult<{ id: string }>>;
+  sendInspectionRequest(input: InspectionRequestPayload, label: string): Promise<SubmitResult<{ id: string }>>;
+  /** Set the date of an inspection request, return it or reject it. */
+  sendReview(payload: ReviewPayload, label: string): Promise<SubmitResult<{ id: string }>>;
   sendInspection(payload: InspectionPayload, label: string): Promise<SubmitResult<{ id: string; createdEventIds: string[] }>>;
   sendInstallation(payload: InstallationPayload, label: string): Promise<SubmitResult<{ rollerCodes: string[] }>>;
   syncNow(): Promise<void>;
@@ -153,6 +168,8 @@ export function FieldActionsProvider({ children }: { children: ReactNode }) {
       event: (payload: EventPayload) => createEvent(payload),
       request: async (input: NewRequestInput) => ({ id: (await preventiveApi.createRequest(input)).id }),
       observation: async (input: NewObservationInput) => ({ id: (await deterrentApi.recordObservation(input)).id }),
+      inspectionRequest: async ({ againId, ...input }: InspectionRequestPayload) => ({ id: (await (againId ? deterrentApi.resendInspection(againId, input.reason) : deterrentApi.requestInspection(input))).id }),
+      review: async (payload: ReviewPayload) => ({ id: (await deterrentApi.reviewInspection(payload.inspectionId, payload.decision, payload.note, payload.plan)).id }),
       inspection,
       installation,
     };
@@ -163,6 +180,8 @@ export function FieldActionsProvider({ children }: { children: ReactNode }) {
       event: (payload) => handlers.event(payload as EventPayload),
       request: (payload) => handlers.request(payload as NewRequestInput),
       observation: (payload) => handlers.observation(payload as NewObservationInput),
+      inspection_request: (payload) => handlers.inspectionRequest(payload as InspectionRequestPayload),
+      inspection_review: (payload) => handlers.review(payload as ReviewPayload),
       inspection: (payload, item) => handlers.inspection(payload as InspectionPayload, (next) => queueStore.update(item.id, next)),
       installation: (payload, item) => handlers.installation(payload as InstallationPayload, (next) => queueStore.update(item.id, next)),
     }),
@@ -217,6 +236,8 @@ export function FieldActionsProvider({ children }: { children: ReactNode }) {
       sendEvent: (payload) => run('event', `Event: ${payload.input.description.slice(0, 40)}`, payload, `event`, (p: EventPayload) => handlers.event(p)),
       sendRequest: (input, label) => run('request', label, input, `request`, (p: NewRequestInput) => handlers.request(p)),
       sendObservation: (input, label) => run('observation', label, input, `observation`, (p: NewObservationInput) => handlers.observation(p)),
+      sendInspectionRequest: (input, label) => run('inspection_request', label, input, `inspection_request`, (p: InspectionRequestPayload) => handlers.inspectionRequest(p)),
+      sendReview: (payload, label) => run('inspection_review', label, payload, `inspection_review:${payload.inspectionId}`, (p: ReviewPayload) => handlers.review(p)),
       sendInspection: (payload, label) => run('inspection', label, payload, `inspection:${payload.taskId}`, (p: InspectionPayload, save) => handlers.inspection(p, save as (next: InspectionPayload) => void)),
       sendInstallation: (payload, label) => run('installation', label, payload, `installation:${payload.requestId}`, (p: InstallationPayload, save) => handlers.installation(p, save as (next: InstallationPayload) => void)),
       syncNow,

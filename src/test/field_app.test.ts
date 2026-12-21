@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { FIELD_PATHS, fieldScreen, taskLink, trackerStep } from '../features/field/paths.ts';
-import { forecastStreet, streetPlace } from '../features/field/place.ts';
+import { FIELD_PATHS, FIELD_TABS, fieldScreen, movedFieldPath, sentLink, taskForm, trackerStep } from '../features/field/paths.ts';
+import { directionsUrl, forecastStreet, placeName, streetPlace } from '../features/field/place.ts';
 import { createQueueStore } from '../features/field/queue.ts';
 import { canOpenAdministration } from '../features/field/rules.ts';
 import { createLocalTagsAdapter } from '../features/tags/localAdapter.ts';
@@ -40,21 +40,49 @@ test('the offline queue sends in order, stops at a failure and keeps progress fo
   assert.equal(second.kind, 'installation');
 });
 
-test('field screens have a title, a tab and a way back on sub screens', () => {
-  assert.deepEqual(fieldScreen('/field'), { title: 'Field Team', tab: 'home', back: null });
-  assert.equal(fieldScreen('/field/requests/new').back, FIELD_PATHS.requests);
-  assert.equal(fieldScreen('/field/requests/PPR-0002').title, 'PPR-0002');
-  assert.equal(fieldScreen('/field/schedule/PPR-0002/record').title, 'Record installation');
-  assert.equal(fieldScreen('/field/inspect/TSK-INSP-INS-0001').tab, 'tasks');
-  assert.deepEqual([trackerStep(null), trackerStep('Requested'), trackerStep('Approved'), trackerStep('Completed'), trackerStep('Rejected')], [0, 1, 3, 4, 0]);
-  const task = (patch: Partial<Task>): Task => ({ id: 't', type: 'installation', title: '', spanId: null, poleId: null, dueDate: '2026-12-19', status: 'in_progress', assigneeTeam: null, sourceId: 'PPR-0002', ...patch });
-  assert.equal(taskLink(task({})), '/field/schedule/PPR-0002/record');
-  assert.equal(taskLink(task({ status: 'done' })), '/field/requests/PPR-0002');
-  assert.equal(taskLink(task({ type: 'inspection', id: 'TSK-INSP-INS-0003' })), '/field/inspect/TSK-INSP-INS-0003');
-  assert.equal(taskLink(task({ type: 'verify_event' })), null);
+test('the queue keeps a photo but not the page address of a video', () => {
+  const storage = createMemoryTextStorage('q');
+  createQueueStore(storage).enqueue('event', 'one', { photo: { url: 'data:image/jpeg;base64,x' }, video: { name: 'a.mov', url: 'blob:http://localhost/1' } });
+  assert.deepEqual(createQueueStore(storage).getSnapshot().items[0].payload, { photo: { url: 'data:image/jpeg;base64,x' }, video: { name: 'a.mov', url: null } });
 });
 
-test('an AI assist street gets the middle of its first drawn cabinet area as its place', () => {
+test('field screens have a title, a tab, a layout and a way back on sub screens', () => {
+  assert.deepEqual(FIELD_TABS.map((tab) => tab.id), ['home', 'tasks', 'create', 'map', 'activity']);
+  assert.deepEqual(fieldScreen('/field'), { title: 'Home', tab: 'home', back: null, layout: 'list' });
+  assert.equal(fieldScreen('/field/map').layout, 'map');
+  assert.deepEqual(fieldScreen('/field/create/event'), { title: 'Report an event', tab: 'create', back: '/field', layout: 'form' });
+  assert.equal(fieldScreen('/field/requests/PPR-0002').title, 'PPR-0002');
+  assert.equal(fieldScreen(FIELD_PATHS.install('PPR-0002')).title, 'Record installation');
+  assert.equal(fieldScreen(FIELD_PATHS.install('PPR-0002')).back, '/field/tasks/TSK-INS-PPR-0002');
+  assert.equal(fieldScreen(FIELD_PATHS.area('Jalan Balam')).title, 'Jalan Balam');
+  assert.deepEqual([trackerStep(null), trackerStep('Requested'), trackerStep('Approved'), trackerStep('Completed'), trackerStep('Rejected')], [0, 1, 3, 4, 0]);
+  const task = (patch: Partial<Task>): Task => ({ id: 't', type: 'installation', title: '', code: 'PPR-0002', place: null, spanId: null, dueDate: '2026-12-19', status: 'in_progress', assigneeTeam: null, sourceId: 'PPR-0002', ...patch });
+  assert.equal(taskForm(task({})), '/field/tasks/TSK-INS-PPR-0002/install');
+  assert.equal(taskForm(task({ status: 'done' })), null);
+  assert.equal(taskForm(task({ type: 'inspection', id: 'TSK-INSP-INS-0003' })), '/field/tasks/TSK-INSP-INS-0003/inspect');
+  assert.equal(taskForm(task({ type: 'verify_event' })), null);
+  assert.equal(sentLink({ target: { type: 'request', id: 'PPR-0007' } }), '/field/requests/PPR-0007');
+  assert.equal(sentLink({ target: null }), null);
+});
+
+test('addresses of the earlier field app open the same work', () => {
+  assert.equal(movedFieldPath('/field/requests'), '/field/activity?show=rollers');
+  assert.equal(movedFieldPath('/field/requests/new', '?event=EVT-0490'), '/field/create/roller?event=EVT-0490');
+  assert.equal(movedFieldPath('/field/schedule'), '/field/tasks?show=upcoming');
+  assert.equal(movedFieldPath('/field/schedule/PPR-0002/record'), '/field/tasks/TSK-INS-PPR-0002/install');
+  assert.equal(movedFieldPath('/field/inspect/TSK-INSP-INS-0003'), '/field/tasks/TSK-INSP-INS-0003/inspect');
+  assert.equal(movedFieldPath('/field/anything'), null);
+});
+
+test('every field route of the paths file exists in App', () => {
+  const app = readFileSync('src/App.tsx', 'utf8');
+  const patterns = [...app.matchAll(/path="(\/field[^"]*)"/g)].map((match) => match[1]).filter((path) => !path.endsWith('*'));
+  const matches = (path: string) => patterns.some((pattern) => new RegExp(`^${pattern.replace(/:\w+/g, '[^/]+')}$`).test(path.split('?')[0]));
+  const links = [FIELD_PATHS.home, FIELD_PATHS.tasks, FIELD_PATHS.task('T'), FIELD_PATHS.install('P'), FIELD_PATHS.inspect('T'), FIELD_PATHS.map, FIELD_PATHS.activity, FIELD_PATHS.create, FIELD_PATHS.newEvent(), FIELD_PATHS.newRequest(), FIELD_PATHS.newInspection(), FIELD_PATHS.newObservation(), FIELD_PATHS.finishedWork, FIELD_PATHS.area('Jalan Balam'), FIELD_PATHS.event('E'), FIELD_PATHS.request('P'), FIELD_PATHS.inspection('I'), FIELD_PATHS.span('c'), FIELD_PATHS.profile];
+  for (const link of links) assert.ok(matches(link), `${link} has a route`);
+});
+
+test('an AI risk area gets the middle of its first drawn cabinet area as its place', () => {
   const balam = forecastStreet('Jalan Balam');
   assert.equal(balam?.year, 0.41);
   const place = streetPlace(balam!.street);
@@ -62,6 +90,9 @@ test('an AI assist street gets the middle of its first drawn cabinet area as its
   assert.ok(place!.lat > 2.8 && place!.lat < 3.0 && place!.lng > 101.4 && place!.lng < 101.6);
   assert.equal(forecastStreet('Jalan Tiada'), null);
   assert.equal(streetPlace({ areas: ['TPG_NONE'] }), null);
+  assert.match(placeName(place)!, /C\d{3}/);
+  assert.equal(placeName({ lat: 3.2, lng: 101.7 }), null);
+  assert.equal(directionsUrl({ lat: 2.92, lng: 101.46 }), 'https://www.google.com/maps/dir/?api=1&destination=2.920000,101.460000');
 });
 
 test('Operator and Field do not see Administration; the routes close it to them', () => {

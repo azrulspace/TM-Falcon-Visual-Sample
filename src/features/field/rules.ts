@@ -1,17 +1,20 @@
 /**
- * Pure rules of Field Team mode: who may switch role, where a role lands, the AI assist cards,
- * the tasks derived from the records and the checks of the field forms. No React, testable.
+ * Pure rules of Field Team mode: who may switch role, where a role lands, the AI risk areas, the
+ * tasks derived from the records, what a person sent, and the checks of the field forms. No React.
  */
 import { accounts } from '../../data/accounts.ts';
 import { getRoleFromAccountLabel, type UserRole } from '../../lib/permissions.ts';
 import type { StreetFacts } from '../predictive/data.ts';
 import type { InstallationRequest } from '../preventive/types.ts';
 import { DEFAULT_SITE_ID } from '../sites/config.ts';
-import { FIELD_CFG, FIELD_MESSAGES } from './config.ts';
+import type { CrossingObservation, RollerInspection } from '../deterrent/types.ts';
+import { haversineDistanceMeters } from '../../lib/geo.ts';
+import { INSTALLED_REASON } from '../deterrent/config.ts';
+import { dueState } from '../preventive/rules.ts';
+import { FIELD_CFG, FIELD_MESSAGES, FIELD_TEAMS } from './config.ts';
 import type { AiInsight, FieldUser, InspectionItemInput, SessionRole, Task, TaskStatus } from './types.ts';
 
-/** Sample field teams of the prototype, the same names the preventive workflow seed uses. */
-export const FIELD_TEAMS = ['Field Team Alpha', 'Field Team Beta'] as const;
+export { FIELD_TEAMS };
 
 const personName = (label: string) => label.replace(/\s*\(sample\)\s*/i, '').trim();
 
@@ -66,14 +69,12 @@ export function teamOf(user: FieldUser | null, role: UserRole, viewAsTeam: strin
 /** Where a role starts after sign in or a switch. */
 export const landingPathFor = (role: UserRole) => (role === 'Field' ? FIELD_CFG.landing.Field : FIELD_CFG.landing.Admin);
 
-export const isFieldPath = (pathname: string) => pathname === '/field' || pathname.startsWith('/field/');
-
 /** Operator uses the Admin shell without Administration and Settings; Field has the field app only. */
 export const canOpenAdministration = (role: UserRole) => role !== 'Operator' && role !== 'Field';
 
 const pct = (value: number) => Math.round(value * 100);
 
-/** Facts the AI assist may add to a card, each from a source an Admin turned on. */
+/** Facts an Admin may add to an area, each from a source that is turned on. */
 export interface InsightFacts {
   /** Events of the threat in each cabinet area, by area code. Set when event density is on. */
   eventsByArea?: ReadonlyMap<string, number>;
@@ -82,14 +83,14 @@ export interface InsightFacts {
 }
 
 /**
- * The AI assist cards from the forecast top streets: a chance at or above the high risk line is a
- * high risk zone (make it an event), below it a priority site (request rollers). The reason is built
- * from the forecast's own figures, plus the event density and open requests when an Admin turned
- * those sources on. The order stays the forecast's: the weights of the other sources are not agreed.
+ * The AI risk areas: the top streets of the forecast, each with one purpose, to be checked on site.
+ * The reason names the cabinets, plus the event density and open requests when an Admin turned those
+ * sources on. It never gives a cable length, which is not known. The order stays the forecast's: the
+ * weights of the other sources are not agreed.
  */
 export function aiInsights(streets: ReadonlyArray<{ street: StreetFacts; year: number }>, count: number = FIELD_CFG.insightCount, facts: InsightFacts = {}): AiInsight[] {
-  return streets.slice(0, count).map(({ street, year }, index) => {
-    const areas = street.areas.map((code) => code.replace('TPG_', '')).join(', ');
+  return streets.slice(0, count).map(({ street, year }) => {
+    const cabinets = street.areas.map((code) => code.replace('TPG_', ''));
     const extra: string[] = [];
     if (facts.eventsByArea) {
       const events = street.areas.reduce((sum, code) => sum + (facts.eventsByArea!.get(code) ?? 0), 0);
@@ -103,8 +104,8 @@ export function aiInsights(streets: ReadonlyArray<{ street: StreetFacts; year: n
       kind: year >= FIELD_CFG.highRiskChance ? 'high_risk_zone' : 'priority_site',
       street: street.name,
       chanceYearPct: pct(year),
-      reason: [`Ranked ${index + 1} in the Top 10 streets forecast. ${street.cableKm} km of cable passes cabinets ${areas}${street.moreAreas ? ' and others' : ''}.`, ...extra].join(' '),
-      spanIds: [],
+      reason: [`Animals are likely to damage cable here. It passes cabinets ${cabinets.join(', ')}${street.moreAreas ? ' and others' : ''}.`, ...extra].join(' '),
+      cabinets,
     };
   });
 }
@@ -122,39 +123,28 @@ export function openRequestsByStreet(requests: ReadonlyArray<Pick<InstallationRe
   return counts;
 }
 
-/** Read only summary of one threat on one site for the field app: events waiting, high risk, open requests. */
-export function threatSiteSummary(
-  events: ReadonlyArray<{ threatId?: string; siteId?: string; state: string; highRisk: boolean }>,
-  requests: ReadonlyArray<Pick<InstallationRequest, 'threatId' | 'siteId' | 'stage'>>,
-  threatId: string,
-  siteId: string,
-) {
-  const own = events.filter((event) => event.threatId === threatId && (!event.siteId || event.siteId === siteId));
-  return {
-    pending: own.filter((event) => event.state === 'New').length,
-    highRisk: own.filter((event) => event.highRisk).length,
-    openRequests: requests.filter((request) => request.threatId === threatId && request.siteId === siteId && (request.stage === 'Requested' || request.stage === 'Approved')).length,
-  };
-}
-
 /** A task is active from its due date; before it, to do; done when its record is complete. */
 const statusByDate = (dueDate: string, today: string): TaskStatus => (dueDate <= today ? 'in_progress' : 'todo');
 
 export interface TaskSources {
-  requests: Pick<InstallationRequest, 'id' | 'stage' | 'plannedFor' | 'assignedTeam' | 'cableId' | 'record' | 'event' | 'threatId'>[];
-  inspections: Array<{ id: string; rollerKey: string; status: string; reviewedAt?: string; inspectedAt: string | null }>;
+  requests: Pick<InstallationRequest, 'id' | 'stage' | 'plannedFor' | 'assignedTeam' | 'cableId' | 'record' | 'event' | 'threatId' | 'lat' | 'lng'>[];
+  inspections: Pick<RollerInspection, 'id' | 'rollerKey' | 'status' | 'reviewedAt' | 'inspectedAt' | 'plannedFor' | 'assignedTeam'>[];
   /** Field inspections already saved, by task id. */
   fieldInspections: Array<{ taskId: string; at: string }>;
   events: Array<{ id: string; source?: string; state: string; captured?: string; createdAt?: string; type: string }>;
-  /** Cable span of each roller, by roller key. */
-  rollerCable: Map<string, { cableId: string | null; code: string }>;
+  /** The roller of each inspection, by roller key. */
+  rollerCable: Map<string, { cableId: string | null; code: string; lat?: number; lng?: number }>;
   today: string;
 }
 
+export const installationTaskId = (requestId: string) => `TSK-INS-${requestId}`;
+export const inspectionTaskId = (inspectionId: string) => `TSK-INSP-${inspectionId}`;
+
 /**
- * The tasks of the field teams, derived from the records: installation from approved requests,
- * inspection from confirmed roller inspections, verify event from Field reports not acknowledged.
- * A team sees its own tasks and the ones no team was given yet.
+ * The tasks of the field teams, derived from the records: installation from approved requests and
+ * inspection from scheduled roller inspections. A team gets only the work given to it; work without
+ * a team waits with the Operator. Without a team (the Admin panel) every task is listed, plus the
+ * Field reports an Operator still has to verify, which the Field role cannot do.
  */
 export function deriveTasks(sources: TaskSources, team: string | null = null): Task[] {
   const done = new Set(sources.fieldInspections.map((item) => item.taskId));
@@ -162,11 +152,12 @@ export function deriveTasks(sources: TaskSources, team: string | null = null): T
   for (const request of sources.requests) {
     if (request.threatId !== 'animal' || !request.plannedFor || (request.stage !== 'Approved' && request.stage !== 'Completed')) continue;
     tasks.push({
-      id: `TSK-INS-${request.id}`,
+      id: installationTaskId(request.id),
       type: 'installation',
       title: `Installation ${request.id}`,
+      code: request.id,
+      place: { lat: request.lat, lng: request.lng },
       spanId: request.cableId ?? null,
-      poleId: null,
       dueDate: request.plannedFor,
       status: request.stage === 'Completed' ? 'done' : statusByDate(request.plannedFor, sources.today),
       assigneeTeam: request.assignedTeam ?? null,
@@ -174,31 +165,33 @@ export function deriveTasks(sources: TaskSources, team: string | null = null): T
     });
   }
   for (const inspection of sources.inspections) {
-    if (inspection.status !== 'Confirmed' && !(inspection.status === 'Completed' && done.has(`TSK-INSP-${inspection.id}`))) continue;
-    const id = `TSK-INSP-${inspection.id}`;
+    const id = inspectionTaskId(inspection.id);
+    if (inspection.status !== 'Confirmed' && !(inspection.status === 'Completed' && done.has(id))) continue;
     const roller = sources.rollerCable.get(inspection.rollerKey);
-    const due = (inspection.reviewedAt ?? inspection.inspectedAt ?? sources.today).slice(0, 10);
+    const due = inspection.plannedFor ?? (inspection.reviewedAt ?? inspection.inspectedAt ?? sources.today).slice(0, 10);
     tasks.push({
       id,
       type: 'inspection',
       title: `Inspection ${roller?.code ?? inspection.rollerKey}`,
+      code: roller?.code ?? inspection.id,
+      place: roller?.lat !== undefined && roller.lng !== undefined ? { lat: roller.lat, lng: roller.lng } : null,
       spanId: roller?.cableId ?? null,
-      poleId: null,
       dueDate: due,
       status: done.has(id) ? 'done' : statusByDate(due, sources.today),
-      assigneeTeam: null,
+      assigneeTeam: inspection.assignedTeam ?? null,
       sourceId: inspection.id,
     });
   }
-  for (const event of sources.events) {
+  for (const event of team ? [] : sources.events) {
     if (event.source !== 'Field report') continue;
     const due = (event.createdAt ?? event.captured ?? sources.today).slice(0, 10);
     tasks.push({
       id: `TSK-EVT-${event.id}`,
       type: 'verify_event',
       title: `Verify ${event.id}`,
+      code: event.id,
+      place: null,
       spanId: null,
-      poleId: null,
       dueDate: due,
       status: event.state === 'New' ? statusByDate(due, sources.today) : 'done',
       assigneeTeam: null,
@@ -206,8 +199,8 @@ export function deriveTasks(sources: TaskSources, team: string | null = null): T
     });
   }
   return tasks
-    .filter((task) => !team || !task.assigneeTeam || task.assigneeTeam === team)
-    .sort((a, b) => order(a.status) - order(b.status) || a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id));
+    .filter((task) => !team || task.assigneeTeam === team)
+    .sort((a, b) => order(a.status) - order(b.status) || (a.status === 'done' ? b.dueDate.localeCompare(a.dueDate) : a.dueDate.localeCompare(b.dueDate)) || a.id.localeCompare(b.id));
 }
 
 const order = (status: TaskStatus) => ({ in_progress: 0, todo: 1, done: 2 })[status];
@@ -224,6 +217,15 @@ export function fieldActivity(tasks: Task[]) {
 /** The tasks of today: everything active, plus what is due today. */
 export const todayTasks = (tasks: Task[], today: string) => tasks.filter((task) => task.status === 'in_progress' || (task.status === 'todo' && task.dueDate === today));
 
+/** When a task is due, in words: "Today", "12 days late", "In 3 days". */
+export function dueText(task: Pick<Task, 'dueDate' | 'status'>, today: string): { text: string; tone: 'late' | 'today' | 'ahead' | 'done' } {
+  if (task.status === 'done') return { text: 'Done', tone: 'done' };
+  const { state, days } = dueState(task.dueDate, today);
+  const count = `${days} ${days === 1 ? 'day' : 'days'}`;
+  if (state === 'today') return { text: 'Today', tone: 'today' };
+  return state === 'overdue' ? { text: `${count} late`, tone: 'late' } : { text: days === 1 ? 'Tomorrow' : `In ${count}`, tone: 'ahead' };
+}
+
 /** Splits a protected length over rollers in tenths of a metre, so the parts add up exactly. */
 export function splitLength(totalM: number, count: number): number[] {
   if (count <= 0) return [];
@@ -236,7 +238,8 @@ type Errors<K extends string> = Partial<Record<K, string>>;
 const only = <K extends string>(errors: Record<K, string | undefined>) => Object.fromEntries(Object.entries(errors).filter(([, value]) => value)) as Errors<K>;
 
 export interface FieldEventDraft {
-  photo: string | null;
+  /** A photo, a video, or both. */
+  hasEvidence: boolean;
   lat: number | null;
   lng: number | null;
   threatId: string | null;
@@ -244,10 +247,10 @@ export interface FieldEventDraft {
   note: string;
 }
 
-/** Field report checks: a photo, a place (GPS or a chosen pole), the threat and the level. */
-export function validateFieldEvent(draft: FieldEventDraft, allowedThreats: readonly string[]): Errors<'photo' | 'location' | 'threat' | 'level' | 'note'> {
+/** Field report checks: evidence, a place (phone, pin or pole), the threat and how serious it is. */
+export function validateFieldEvent(draft: FieldEventDraft, allowedThreats: readonly string[]): Errors<'evidence' | 'location' | 'threat' | 'level' | 'note'> {
   return only({
-    photo: draft.photo ? undefined : FIELD_MESSAGES.photoRequired,
+    evidence: draft.hasEvidence ? undefined : FIELD_MESSAGES.evidenceRequired,
     location: draft.lat !== null && draft.lng !== null ? undefined : FIELD_MESSAGES.locationRequired,
     threat: !draft.threatId ? FIELD_MESSAGES.threatRequired : allowedThreats.includes(draft.threatId) ? undefined : FIELD_MESSAGES.threatNotAllowed,
     level: draft.level ? undefined : FIELD_MESSAGES.levelRequired,
@@ -255,11 +258,11 @@ export function validateFieldEvent(draft: FieldEventDraft, allowedThreats: reado
   });
 }
 
-export function validateFieldRequest(draft: { eventId: string | null; spanId: string | null; reason: string }): Errors<'event' | 'span' | 'reason'> {
+/** A roller request starts from an event and says why. The cable is chosen for the person when one is near. */
+export function validateFieldRequest(draft: { eventId: string | null; reason: string }): Errors<'event' | 'reason'> {
   const reason = draft.reason.trim();
   return only({
     event: draft.eventId ? undefined : FIELD_MESSAGES.eventRequired,
-    span: draft.spanId ? undefined : FIELD_MESSAGES.spanRequired,
     reason: !reason ? FIELD_MESSAGES.reasonRequired : reason.length > FIELD_CFG.reasonMaxLength ? FIELD_MESSAGES.reasonTooLong : undefined,
   });
 }
@@ -282,34 +285,112 @@ export function validateInstallation(draft: { spanId: string | null; rollerCount
   });
 }
 
-/** A calendar day some days after another, both year month day. */
-export function addDays(day: string, count: number): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + count);
-  return date.toISOString().slice(0, 10);
+export type SentKind = 'event' | 'roller' | 'check';
+export type SentTone = 'waiting' | 'planned' | 'done' | 'returned' | 'closed';
+
+/** One thing a person sent from the field, with where it stands now. */
+export interface SentItem {
+  id: string;
+  kind: SentKind;
+  title: string;
+  at: string;
+  status: string;
+  tone: SentTone;
+  /** True while someone else has to act. */
+  open: boolean;
+  target: { type: 'event' | 'request' | 'inspection' | 'span'; id: string } | null;
 }
 
-/**
- * The figures at the top of the field Home, for the person and the team in use: tasks of today, the
- * person's own roller requests still open, and the team's installations in the next seven days.
- */
-export function homeSummary(
-  tasks: Task[],
-  requests: ReadonlyArray<Pick<InstallationRequest, 'threatId' | 'siteId' | 'stage' | 'requestedBy' | 'plannedFor' | 'assignedTeam'>>,
-  input: { me: string; team: string | null; siteId: string; today: string },
-) {
-  const week = addDays(input.today, 7);
-  const site = requests.filter((request) => request.threatId === 'animal' && request.siteId === input.siteId);
-  return {
-    today: todayTasks(tasks, input.today).length,
-    myOpenRequests: site.filter((request) => request.requestedBy === input.me && (request.stage === 'Requested' || request.stage === 'Approved')).length,
-    nextWeek: site.filter(
-      (request) =>
-        request.stage === 'Approved' &&
-        Boolean(request.plannedFor) &&
-        request.plannedFor! >= input.today &&
-        request.plannedFor! <= week &&
-        (!input.team || !request.assignedTeam || request.assignedTeam === input.team),
-    ).length,
-  };
+export interface SentSources {
+  events: ReadonlyArray<{ id: string; type: string; state: string; source?: string; createdBy?: string; createdAt?: string; captured: string; siteId?: string }>;
+  requests: ReadonlyArray<Pick<InstallationRequest, 'id' | 'stage' | 'requestedBy' | 'requestedAt' | 'event' | 'siteId' | 'plannedFor'>>;
+  inspections: ReadonlyArray<Pick<RollerInspection, 'id' | 'rollerKey' | 'status' | 'requestedBy' | 'requestedAt' | 'plannedFor' | 'reason'>>;
+  observations: ReadonlyArray<Pick<CrossingObservation, 'id' | 'rollerKey' | 'by' | 'at'>>;
+  rollers: ReadonlyMap<string, { code: string; cableId: string | null; siteId?: string }>;
+}
+
+export const REQUEST_STATUS = {
+  Requested: ['Waiting for approval', 'waiting', true],
+  Approved: ['Scheduled', 'planned', true],
+  Completed: ['Installed', 'done', false],
+  Rejected: ['Rejected', 'closed', false],
+} as const;
+export const INSPECTION_STATUS = {
+  Requested: ['Needs a date', 'waiting', true],
+  Confirmed: ['Scheduled', 'planned', true],
+  Returned: ['Returned to you', 'returned', true],
+  Rejected: ['Rejected', 'closed', false],
+  Completed: ['Inspected', 'done', false],
+} as const;
+
+/** What became of an event a field person reported, in the words of someone who cannot review it. */
+export function eventStatus(state: string): { status: string; tone: SentTone; open: boolean } {
+  if (state === 'New') return { status: 'Waiting for review', tone: 'waiting', open: true };
+  if (state === 'Dismissed') return { status: 'Closed, no action', tone: 'closed', open: false };
+  return { status: state === 'Acknowledged' ? 'Reviewed' : state, tone: 'done', open: false };
+}
+
+/** Everything one person sent from this site, newest first. */
+export function sentBy(sources: SentSources, input: { me: string; siteId: string }): SentItem[] {
+  const items: SentItem[] = [];
+  for (const event of sources.events) {
+    if (event.source !== 'Field report' || event.createdBy !== input.me || (event.siteId && event.siteId !== input.siteId)) continue;
+    items.push({ id: event.id, kind: 'event', title: event.type, at: event.createdAt ?? event.captured, ...eventStatus(event.state), target: { type: 'event', id: event.id } });
+  }
+  for (const request of sources.requests) {
+    if (request.requestedBy !== input.me || request.siteId !== input.siteId) continue;
+    const [status, tone, open] = REQUEST_STATUS[request.stage];
+    items.push({ id: request.id, kind: 'roller', title: `Roller near ${request.event.id}`, at: request.requestedAt, status, tone, open, target: { type: 'request', id: request.id } });
+  }
+  for (const inspection of sources.inspections) {
+    const roller = sources.rollers.get(inspection.rollerKey);
+    // The record written with an installation is not something a person asked for.
+    if (inspection.requestedBy !== input.me || (roller?.siteId && roller.siteId !== input.siteId) || inspection.reason === INSTALLED_REASON) continue;
+    const [status, tone, open] = INSPECTION_STATUS[inspection.status];
+    items.push({ id: inspection.id, kind: 'check', title: `Inspection of ${roller?.code ?? 'a roller'}`, at: inspection.requestedAt, status, tone, open, target: { type: 'inspection', id: inspection.id } });
+  }
+  for (const observation of sources.observations) {
+    const roller = sources.rollers.get(observation.rollerKey);
+    if (observation.by !== input.me || (roller?.siteId && roller.siteId !== input.siteId)) continue;
+    items.push({ id: observation.id, kind: 'check', title: `Observation of ${roller?.code ?? 'a roller'}`, at: observation.at, status: 'Saved', tone: 'done', open: false, target: roller?.cableId ? { type: 'span', id: roller.cableId } : null });
+  }
+  return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id.localeCompare(a.id));
+}
+
+/** Whether a field person may open a request: their own, or work given to their team. */
+export const canOpenRequest = (request: Pick<InstallationRequest, 'requestedBy' | 'assignedTeam'>, me: string, team: string | null) => request.requestedBy === me || Boolean(team && request.assignedTeam === team);
+
+/** The figures at the top of the field Home: work due now, work planned later, and what waits for someone else. */
+export const homeSummary = (tasks: Task[], sent: ReadonlyArray<Pick<SentItem, 'tone'>>, today: string) => ({
+  today: todayTasks(tasks, today).length,
+  upcoming: tasks.filter((task) => task.status === 'todo' && task.dueDate !== today).length,
+  waiting: sent.filter((item) => item.tone === 'waiting').length,
+});
+
+export type MapLayer = 'tasks' | 'areas' | 'reports' | 'rollers' | 'devices';
+
+/** One thing on the work map. */
+export interface MapItem {
+  id: string;
+  layer: MapLayer;
+  lat: number;
+  lng: number;
+  title: string;
+  detail: string;
+  /** The screen it opens, or null when the map card says everything. */
+  to: string | null;
+}
+
+/** Things closer together than this share one circle, so none hides behind another. */
+const SAME_PLACE_M = 12;
+
+/** Groups the items of the map by place. The first item of a group gives its layer, so pass the most important first. */
+export function groupPlaces(items: readonly MapItem[]): Array<{ id: string; lat: number; lng: number; items: MapItem[] }> {
+  const groups: Array<{ id: string; lat: number; lng: number; items: MapItem[] }> = [];
+  for (const item of items) {
+    const group = groups.find((entry) => haversineDistanceMeters(entry, item) <= SAME_PLACE_M);
+    if (group) group.items.push(item);
+    else groups.push({ id: item.id, lat: item.lat, lng: item.lng, items: [item] });
+  }
+  return groups;
 }

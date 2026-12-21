@@ -81,7 +81,7 @@ export const THREAT_STRUCTURE: Readonly<Record<ThreatId, readonly ThreatSectionD
 };
 
 const VIEW: ThreatFunction[] = ['events.view', 'analytics.view', 'deterrent.view', 'preventive.view', 'cases.view'];
-const OPERATE: ThreatFunction[] = [...VIEW, 'events.manage', 'deterrent.observe', 'preventive.approve', 'preventive.manage', 'cases.manage'];
+const OPERATE: ThreatFunction[] = [...VIEW, 'events.manage', 'deterrent.observe', 'deterrent.schedule', 'preventive.approve', 'preventive.manage', 'cases.manage'];
 const ALL: ThreatFunction[] = [...OPERATE, 'deterrent.manage', 'preventive.request', 'preventive.record'];
 
 /**
@@ -96,7 +96,7 @@ export const THREAT_ROLE_GRANTS: Record<UserRole, Partial<Record<ThreatId | '*',
   System: { '*': VIEW },
   Viewer: { '*': VIEW },
   Field: {
-    animal: ['events.view', 'analytics.view', 'deterrent.view', 'deterrent.observe', 'preventive.view', 'preventive.request', 'preventive.record', 'preventive.manage', 'cases.view', 'cases.manage'],
+    animal: ['events.view', 'analytics.view', 'deterrent.view', 'deterrent.observe', 'deterrent.schedule', 'preventive.view', 'preventive.request', 'preventive.record', 'preventive.manage', 'cases.view', 'cases.manage'],
     theft: ['events.view'],
   },
 };

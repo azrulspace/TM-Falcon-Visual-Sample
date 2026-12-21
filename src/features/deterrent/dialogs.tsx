@@ -6,6 +6,7 @@ import { SearchSelect } from '@/components/common/SearchSelect';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/contexts/ToastContext';
+import { FIELD_TEAMS } from '@/features/field/config';
 import { EvidencePicker } from '@/features/manualEvents/EvidencePicker';
 import type { EvidenceFile } from '@/features/manualEvents/types';
 import { calendarDate } from '@/features/threats/calendarDate';
@@ -15,7 +16,7 @@ import { ConditionBadge, InspectionStatusBadge } from './badges';
 import { DETERRENT_CFG, DETERRENT_MESSAGES } from './config';
 import { comparedChecks, IMPACT_CFG, statusOfCheck } from './impact';
 import { DeterrentError } from './localAdapter';
-import { localMinute, rollerName, validateDecision, validateInspection, validateObservation, validateResult } from './rules';
+import { localMinute, rollerName, validateDecision, validateInspection, validateObservation, validatePlan, validateResult } from './rules';
 import { deterrentApi, useDeterrent } from './store';
 import type { InspectionDecision, RollerCondition, RollerInspection, RollerRow } from './types';
 
@@ -102,7 +103,7 @@ export function RequestInspectionDialog({ open, onOpenChange, rollers, rollerKey
       open={open}
       onOpenChange={onOpenChange}
       title="Request an inspection"
-      description="A reviewer confirms it needs maintenance, returns it to you, or rejects it."
+      description="A reviewer sets its date and field team, returns it to you, or rejects it."
       error={error}
       saving={saving}
       submitLabel="Request inspection"
@@ -121,7 +122,7 @@ export function RequestInspectionDialog({ open, onOpenChange, rollers, rollerKey
 }
 
 const DECISIONS: Array<{ value: InspectionDecision; label: string; hint: string }> = [
-  { value: 'Confirmed', label: 'Confirm', hint: 'It needs maintenance.' },
+  { value: 'Confirmed', label: 'Schedule', hint: 'Set the date and the field team.' },
   { value: 'Returned', label: 'Return', hint: 'Ask for more detail.' },
   { value: 'Rejected', label: 'Reject', hint: 'No inspection is needed.' },
 ];
@@ -163,9 +164,11 @@ export function InspectionDialog({ inspection, onClose, roller, canReview, canIn
   const [condition, setCondition] = useState<RollerCondition | null>(null);
   const [text, setText] = useState('');
   const [date, setDate] = useState('');
+  const [team, setTeam] = useState<string>(FIELD_TEAMS[0]);
   const { submitted, saving, error, run } = useSave(open);
   useEffect(() => {
     if (!inspection) return;
+    setTeam(FIELD_TEAMS[0]);
     setDecision('Confirmed');
     setCondition(null);
     setText(inspection.status === 'Returned' ? inspection.reason : '');
@@ -174,17 +177,19 @@ export function InspectionDialog({ inspection, onClose, roller, canReview, canIn
   if (!item) return null;
 
   const step = item.status === 'Requested' && canReview ? 'review' : item.status === 'Returned' && canInspect ? 'resend' : item.status === 'Confirmed' && canInspect ? 'result' : null;
+  const today = localMinute(getServerNow()).slice(0, 10);
   const noteError = validateDecision(decision, text);
+  const planErrors: ReturnType<typeof validatePlan> = decision === 'Confirmed' ? validatePlan({ date, team }, today) : {};
   const reasonError = validateInspection({ rollerKey: 'any', reason: text }).reason;
   const result = { condition, inspectedAt: date, findings: text };
-  const resultErrors = validateResult(result, localMinute(getServerNow()).slice(0, 10));
-  const valid = step === 'review' ? !noteError : step === 'resend' ? !reasonError : !Object.keys(resultErrors).length;
+  const resultErrors = validateResult(result, today);
+  const valid = step === 'review' ? !noteError && !Object.keys(planErrors).length : step === 'resend' ? !reasonError : !Object.keys(resultErrors).length;
   const save = () =>
     run(valid, async () => {
-      if (step === 'review') await deterrentApi.reviewInspection(item.id, decision, text);
+      if (step === 'review') await deterrentApi.reviewInspection(item.id, decision, text, { date, team });
       else if (step === 'resend') await deterrentApi.resendInspection(item.id, text);
       else await deterrentApi.completeInspection(item.id, result);
-      addToast('success', step === 'review' ? `${decision} ${item.id}.` : step === 'resend' ? `Sent ${item.id} again.` : `Completed ${item.id}.`);
+      addToast('success', step === 'review' ? decision === 'Confirmed' ? `Scheduled ${item.id} for ${calendarDate(date)} with ${team}.` : `${decision} ${item.id}.` : step === 'resend' ? `Sent ${item.id} again.` : `Completed ${item.id}.`);
       onClose();
     });
   const facts: Array<[string, ReactNode]> = [
@@ -193,6 +198,7 @@ export function InspectionDialog({ inspection, onClose, roller, canReview, canIn
     ['Requested by', `${item.requestedBy}, ${formatEventDate(item.requestedAt)}`],
     ['Reason', item.reason],
     ...(item.reviewedBy ? ([['Reviewed by', `${item.reviewedBy}, ${formatEventDate(item.reviewedAt)}`]] as Array<[string, ReactNode]>) : []),
+    ...(item.plannedFor ? ([['Planned for', [calendarDate(item.plannedFor), item.assignedTeam].filter(Boolean).join(' with ')]] as Array<[string, ReactNode]>) : []),
     ...(item.reviewNote ? ([['Review note', item.reviewNote]] as Array<[string, ReactNode]>) : []),
     ...(item.status === 'Completed'
       ? ([
@@ -211,7 +217,7 @@ export function InspectionDialog({ inspection, onClose, roller, canReview, canIn
           Inspection <span className="font-mono">{item.id}</span>
         </>
       }
-      description={step === 'review' ? 'Confirm that it needs maintenance, return it, or reject it.' : step === 'resend' ? 'The reviewer returned it. Add what is missing and send it again.' : step === 'result' ? 'Record what the inspection found. It becomes the condition of the roller.' : 'What was asked and what was found.'}
+      description={step === 'review' ? 'Set its date and field team, return it, or reject it.' : step === 'resend' ? 'The reviewer returned it. Add what is missing and send it again.' : step === 'result' ? 'Record what the inspection found. It becomes the condition of the roller.' : 'What was asked and what was found.'}
       error={error}
       saving={saving}
       submitLabel={step === 'review' ? DECISIONS.find((entry) => entry.value === decision)!.label : step === 'resend' ? 'Send again' : step === 'result' ? 'Complete inspection' : undefined}
@@ -228,6 +234,12 @@ export function InspectionDialog({ inspection, onClose, roller, canReview, canIn
       {step === 'review' && (
         <>
           <Choices legend="Decision" value={decision} onChange={setDecision} options={DECISIONS} />
+          {decision === 'Confirmed' && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <TextField label="Inspection date" type="date" min={today} value={date} onChange={setDate} error={submitted ? planErrors.date : undefined} />
+              <SelectInput label="Field team" value={team} onChange={setTeam} options={FIELD_TEAMS.map((name) => ({ value: name, label: name }))} />
+            </div>
+          )}
           <TextAreaField label={decision === 'Confirmed' ? 'Note (optional)' : 'Why?'} value={text} onChange={setText} rows={2} counter={counter(text)} error={submitted ? noteError : undefined} />
         </>
       )}
@@ -236,7 +248,7 @@ export function InspectionDialog({ inspection, onClose, roller, canReview, canIn
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <SelectInput label="Condition" value={condition ?? ''} onChange={(value) => setCondition((value || null) as RollerCondition | null)} error={submitted ? resultErrors.condition : undefined} options={[{ value: '', label: 'Choose a condition' }, ...DETERRENT_CFG.conditions.map((value) => ({ value, label: value }))]} />
-            <TextField label="Inspection date" type="date" max={localMinute(getServerNow()).slice(0, 10)} value={date} onChange={setDate} error={submitted ? resultErrors.inspectedAt : undefined} />
+            <TextField label="Inspection date" type="date" max={today} value={date} onChange={setDate} error={submitted ? resultErrors.inspectedAt : undefined} />
           </div>
           <TextAreaField label="Findings" value={text} onChange={setText} counter={counter(text)} error={submitted ? resultErrors.findings : undefined} />
         </>

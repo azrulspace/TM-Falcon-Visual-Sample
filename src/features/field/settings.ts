@@ -1,6 +1,6 @@
 /**
  * Field Team settings an Admin sets on the web: the inspection checklist template and the extra
- * sources the AI assist explains its cards with. One JSON document kept in this browser in the
+ * sources that explain the AI risk areas. One JSON document kept in this browser in the
  * prototype; production gets the read only adapter. Pure: no React.
  */
 import { createMemoryTextStorage, type TextStorage } from '../../lib/jsonStorage.ts';
@@ -8,7 +8,7 @@ import type { UserRole } from '../../lib/permissions.ts';
 import { FIELD_CFG, FIELD_MESSAGES } from './config.ts';
 import { FieldError } from './inspections.ts';
 
-/** Extra facts the AI assist may add to a card. The forecast is always the base and cannot be turned off. */
+/** Extra facts added to the reason of a risk area. The forecast is always the base and cannot be turned off. */
 export type AiSource = 'eventDensity' | 'openRequests';
 
 export interface FieldSettingsChange {
@@ -43,7 +43,7 @@ export const DEFAULT_FIELD_SETTINGS: FieldSettingsDocument = {
   history: [],
 };
 
-/** Only Admin sets the checklist and the AI assist sources. */
+/** Only Admin sets the checklist and the AI risk area sources. */
 export const canEditFieldSettings = (role: UserRole) => role === 'Admin';
 
 /** A checklist has 1 to the most items, each with text up to the limit, and no item twice. */

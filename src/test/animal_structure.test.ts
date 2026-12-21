@@ -93,13 +93,20 @@ test('an inspection is requested, confirmed and completed, one at a time per rol
   const asked = await api.requestInspection({ rollerKey, reason: 'Two rollers are loose.' });
   assert.equal(asked.id, 'INS-0012');
   await assert.rejects(api.requestInspection({ rollerKey, reason: 'Again.' }), DeterrentError);
-  await assert.rejects(api.reviewInspection(asked.id, 'Confirmed', ''), DeterrentError);
+  // Sysadmin lets Field schedule an inspection request, always with a date and a team. A Viewer cannot.
+  const plan = { date: '2026-12-31', team: 'Field Team Alpha' };
+  await assert.rejects(api.reviewInspection(asked.id, 'Confirmed', ''), /Choose the inspection date/);
+  await assert.rejects(api.reviewInspection(asked.id, 'Confirmed', '', { ...plan, date: '2020-01-01' }), /cannot be in the past/);
+  api.setActor('Viewer', 'Viewer (sample)');
+  await assert.rejects(api.reviewInspection(asked.id, 'Confirmed', '', plan), DeterrentError);
+  api.setActor('Field', 'Field (sample)');
   const result = { condition: 'Broken' as const, inspectedAt: '2026-12-17', findings: 'One half is missing.' };
   await assert.rejects(api.completeInspection(asked.id, result), DeterrentError);
   api.setActor('Operator', 'Operator (sample)');
   await assert.rejects(api.reviewInspection(asked.id, 'Returned', ''), DeterrentError);
-  await api.reviewInspection(asked.id, 'Confirmed', '');
   api.setActor('Field', 'Field (sample)');
+  const planned = await api.reviewInspection(asked.id, 'Confirmed', '', plan);
+  assert.deepEqual([planned.plannedFor, planned.assignedTeam], [plan.date, plan.team]);
   await api.completeInspection(asked.id, result);
   assert.equal(latestInspection(api.getSnapshot().inspections, rollerKey)?.condition, 'Broken');
 });

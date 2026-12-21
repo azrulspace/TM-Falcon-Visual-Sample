@@ -18,14 +18,14 @@ export const canCreateManualEvent = (role: UserRole) => MANUAL_EVENT_CFG.createR
 export const canCreateFieldReport = (role: UserRole) => MANUAL_EVENT_CFG.fieldReportRoles.includes(role);
 
 /** The file error of one evidence file, or undefined when it is fine (FR 18). */
-export function evidenceError(kind: 'photo' | 'video', file: Pick<EvidenceFile, 'type' | 'size'> | null): string | undefined {
+export function evidenceError(kind: 'photo' | 'video', file: Pick<EvidenceFile, 'type' | 'size'> | null, fieldReport = false): string | undefined {
   if (!file) return undefined;
   if (kind === 'photo') {
     if (!MANUAL_EVENT_CFG.photoTypes.includes(file.type)) return MANUAL_EVENT_MESSAGES.photoType;
     if (file.size > MANUAL_EVENT_CFG.photoMaxBytes) return MANUAL_EVENT_MESSAGES.photoSize;
     return undefined;
   }
-  if (!MANUAL_EVENT_CFG.videoTypes.includes(file.type)) return MANUAL_EVENT_MESSAGES.videoType;
+  if (!(fieldReport ? MANUAL_EVENT_CFG.fieldVideoTypes : MANUAL_EVENT_CFG.videoTypes).includes(file.type)) return fieldReport ? MANUAL_EVENT_MESSAGES.fieldVideoType : MANUAL_EVENT_MESSAGES.videoType;
   if (file.size > MANUAL_EVENT_CFG.videoMaxBytes) return MANUAL_EVENT_MESSAGES.videoSize;
   return undefined;
 }
@@ -55,9 +55,11 @@ export function validateManualEvent(input: ManualEventInput, now: Date, knownTag
   else if (happened && !errors.happenedAt && reported.getTime() < happened.getTime()) errors.reportedAt = MANUAL_EVENT_MESSAGES.reportedBeforeHappened;
   if (input.description.length > MANUAL_EVENT_CFG.descriptionMaxLength) errors.description = MANUAL_EVENT_MESSAGES.descriptionTooLong;
   if (!input.level) errors.level = MANUAL_EVENT_MESSAGES.levelRequired;
-  const photo = evidenceError('photo', input.photo);
+  // A field report always carries evidence: a photo, a video, or both.
+  const fieldReport = input.reportSource === 'field_report';
+  const photo = fieldReport && !input.photo && !input.video ? MANUAL_EVENT_MESSAGES.evidenceRequired : evidenceError('photo', input.photo);
   if (photo) errors.photo = photo;
-  const video = evidenceError('video', input.video);
+  const video = evidenceError('video', input.video, fieldReport);
   if (video) errors.video = video;
   return errors;
 }
@@ -114,7 +116,8 @@ export function buildManualEvent(record: ManualEventRecord): FalconEvent {
     receivedAt: record.reportedAt,
     ingestedAt: record.createdAt,
     observedAt: null,
-    type: manualActivityText(record.description),
+    // The first line of a field report is what the person wrote; the line after it is added by the app.
+    type: manualActivityText(record.reportSource === 'field_report' ? record.description.split('\n')[0] : record.description),
     description: record.description,
     device: null,
     asset: '',

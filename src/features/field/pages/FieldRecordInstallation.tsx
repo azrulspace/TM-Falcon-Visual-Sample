@@ -1,19 +1,20 @@
 import { useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { Minus, Plus } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Navigate, useParams } from 'react-router-dom';
 import { useAppContext } from '@/contexts/AppContext';
-import { useToast } from '@/contexts/ToastContext';
 import { canTakeAction, todayMyt } from '@/features/preventive/rules';
 import { usePreventive } from '@/features/preventive/store';
 import type { InstallationRequest } from '@/features/preventive/types';
+import { placeName } from '../place';
 import { getServerNow } from '@/lib/dateTime';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { useFieldActions } from '../actions';
 import { FIELD_CFG } from '../config';
-import { FieldAlert, FieldCard, FieldGroup, PhotoCapture, QueuedNotice, SpanPicker } from '../parts';
+import { ActionBar, CablePicker, FIELD_INPUT, FieldAlert, FieldCard, FieldGroup, PhotoCapture, PrimaryLink, SecondaryLink, SentScreen, Stepper, stillNeeded, SubmitButton } from '../parts';
+import { useSession } from '../hooks';
 import { FIELD_PATHS } from '../paths';
-import { splitLength, validateInstallation } from '../rules';
+import { installationTaskId, splitLength, validateInstallation } from '../rules';
+
+const NEEDS = { photos: 'both photos', span: 'the cable', rollers: 'the number of rollers', length: 'the metres covered' } as const;
 
 const numberOrNull = (text: string) => {
   const value = Number(text.replace(',', '.'));
@@ -21,25 +22,22 @@ const numberOrNull = (text: string) => {
 };
 
 function RecordForm({ request }: { request: InstallationRequest }) {
-  const navigate = useNavigate();
-  const { addToast } = useToast();
   const { sendInstallation } = useFieldActions();
   const [before, setBefore] = useState<string | null>(null);
   const [after, setAfter] = useState<string | null>(null);
   const [span, setSpan] = useState<{ id: string; lat: number; lng: number } | null>(null);
-  const [rollers, setRollers] = useState('1');
+  const [rollerCount, setRollerCount] = useState<number | null>(1);
   const [length, setLength] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [queued, setQueued] = useState(false);
+  const [sent, setSent] = useState<{ codes: string[] | null } | null>(null);
 
   const spanId = span?.id ?? request.cableId ?? null;
-  const rollerCount = numberOrNull(rollers);
   const lengthM = numberOrNull(length);
   const errors = validateInstallation({ spanId, rollerCount, protectedLengthM: lengthM, photoBefore: before, photoAfter: after });
   const parts = rollerCount && lengthM && !errors.rollers && !errors.length ? splitLength(lengthM, rollerCount) : [];
-  const step = (delta: number) => setRollers(String(Math.min(FIELD_CFG.maxRollers, Math.max(1, (rollerCount ?? 0) + delta))));
+  const missing = (Object.keys(NEEDS) as Array<keyof typeof NEEDS>).filter((key) => errors[key]).map((key) => NEEDS[key]);
 
   const submit = async () => {
     setSubmitted(true);
@@ -52,12 +50,7 @@ function RecordForm({ request }: { request: InstallationRequest }) {
         { requestId: request.id, siteId: request.siteId, cableId: spanId, lat: place.lat, lng: place.lng, installedAt: todayMyt(getServerNow()), rollerCount, lengthM, photosBefore: [before], photosAfter: [after] },
         `Record installation ${request.id}`,
       );
-      if (result.queued) {
-        setQueued(true);
-        return;
-      }
-      addToast('success', `Recorded ${request.id}: ${result.result.rollerCodes.join(', ')}. The span is now in Rollers and cables.`);
-      navigate(FIELD_PATHS.span(spanId), { replace: true });
+      setSent({ codes: result.queued ? null : result.result.rollerCodes });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The installation was not saved. Try again.');
     } finally {
@@ -65,28 +58,39 @@ function RecordForm({ request }: { request: InstallationRequest }) {
     }
   };
 
+  if (sent)
+    return (
+      <SentScreen
+        queued={!sent.codes}
+        title="Installation saved"
+        actions={
+          <>
+            {sent.codes && spanId && <SecondaryLink to={FIELD_PATHS.span(spanId)}>View cable</SecondaryLink>}
+            <PrimaryLink to={FIELD_PATHS.tasks}>Back to tasks</PrimaryLink>
+          </>
+        }
+      >
+        <p>
+          <span className="font-mono text-foreground">{sent.codes?.join(', ')}</span> {sent.codes?.length === 1 ? 'is' : 'are'} now in Rollers and cables, and {request.id} is completed.
+        </p>
+      </SentScreen>
+    );
+
   return (
     <form
-      className="space-y-4 animate-in fade-in duration-200"
+      noValidate
+      className="flex flex-1 flex-col gap-4 animate-in fade-in duration-200"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
+      <p className="text-sm text-muted-foreground">
+        <span className="font-mono text-foreground">{request.id}</span>
+        {placeName(request) ? ` · ${placeName(request)}` : ''}
+      </p>
       <FieldCard>
-        <p className="text-sm font-semibold text-foreground">
-          <span className="font-mono">{request.id}</span> for <span className="font-mono">{request.event.id}</span>
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Scheduled <span className="font-mono tabular-nums">{request.plannedFor}</span>
-          {request.assignedTeam ? ` · ${request.assignedTeam}` : ''}. Saving this form completes the request and adds the rollers to Rollers and cables.
-        </p>
-      </FieldCard>
-      {queued && <QueuedNotice what="This installation" />}
-      {error && <FieldAlert>{error}</FieldAlert>}
-
-      <FieldCard>
-        <FieldGroup label="Before and after photos" error={submitted ? errors.photos : undefined}>
+        <FieldGroup label="Photos" hint="One before the work and one after it." error={submitted ? errors.photos : undefined}>
           <div className="grid grid-cols-2 gap-3">
             <PhotoCapture label="Before" value={before} onChange={setBefore} compact />
             <PhotoCapture label="After" value={after} onChange={setAfter} compact />
@@ -95,57 +99,42 @@ function RecordForm({ request }: { request: InstallationRequest }) {
       </FieldCard>
 
       <FieldCard>
-        <FieldGroup label="Cable span" hint="Starts at the span of the request. Tap another span if the rollers were installed elsewhere." error={submitted ? errors.span : undefined}>
-          <SpanPicker siteId={request.siteId} place={{ lat: request.lat, lng: request.lng }} value={spanId} onChange={(id, point) => setSpan({ id, ...point })} />
+        <FieldGroup label="Cable" hint="Tap another line if the rollers are on a different cable." error={submitted ? errors.span : undefined}>
+          <CablePicker siteId={request.siteId} place={request} value={spanId} onChange={(id, point) => setSpan({ id, ...point })} />
         </FieldGroup>
       </FieldCard>
 
       <FieldCard>
-        <div className="grid grid-cols-2 gap-3">
-          <FieldGroup label="Number of rollers" htmlFor="rollers" error={submitted ? errors.rollers : undefined}>
-            <div className="flex items-center gap-1.5">
-              <Button type="button" variant="outline" size="icon" aria-label="Remove a roller" onClick={() => step(-1)} className="size-11 shrink-0">
-                <Minus className="size-4" />
-              </Button>
-              <input
-                id="rollers"
-                inputMode="numeric"
-                value={rollers}
-                onChange={(event) => setRollers(event.target.value.replace(/\D/g, ''))}
-                className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-center font-mono text-sm tabular-nums text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
-              />
-              <Button type="button" variant="outline" size="icon" aria-label="Add a roller" onClick={() => step(1)} className="size-11 shrink-0">
-                <Plus className="size-4" />
-              </Button>
-            </div>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <FieldGroup label="How many rollers?" htmlFor="rollers" error={submitted ? errors.rollers : undefined}>
+            <Stepper id="rollers" value={rollerCount} onChange={setRollerCount} min={1} max={FIELD_CFG.maxRollers} noun="roller" />
           </FieldGroup>
-          <FieldGroup label="Protected length (m)" htmlFor="length" error={submitted ? errors.length : undefined}>
-            <input
-              id="length"
-              inputMode="decimal"
-              value={length}
-              onChange={(event) => setLength(event.target.value)}
-              placeholder="28"
-              className="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
-            />
+          <FieldGroup label="Metres covered by rollers" htmlFor="length" error={submitted ? errors.length : undefined}>
+            <input id="length" inputMode="decimal" value={length} onChange={(event) => setLength(event.target.value)} placeholder="Example: 28" className={`${FIELD_INPUT} h-12 font-mono tabular-nums`} />
           </FieldGroup>
         </div>
-        {parts.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{`Saved as ${parts.length} ${parts.length === 1 ? 'roller' : 'rollers'}: ${parts.map((part) => `${part} m`).join(', ')}.`}</p>}
+        <p className="mt-3 text-xs text-muted-foreground">{parts.length > 1 ? `Saved as ${parts.length} rollers: ${parts.map((part) => `${part} m`).join(', ')}.` : 'Measure only the part with rollers, not the whole cable.'}</p>
       </FieldCard>
 
-      <Button type="submit" disabled={saving} className="h-11 w-full text-sm font-semibold">
-        {saving ? 'Saving...' : 'Save installation'}
-      </Button>
+      {error && <FieldAlert>{error}</FieldAlert>}
+      <ActionBar note={stillNeeded(missing)}>
+        <SubmitButton saving={saving} savingLabel="Saving...">
+          Save installation
+        </SubmitButton>
+      </ActionBar>
     </form>
   );
 }
 
 /** Record the rollers a team installed for an approved request. Saving completes the request. */
 export default function FieldRecordInstallation() {
-  const { requestId } = useParams();
+  const { taskId } = useParams();
   const role = getRoleFromAccountLabel(useAppContext().accountLabel);
-  const request = usePreventive().requests.find((item) => item.id === requestId);
-  if (!request) return <Navigate to={FIELD_PATHS.schedule} replace />;
-  if (request.stage !== 'Approved' || !canTakeAction(role, request, 'record')) return <Navigate to={FIELD_PATHS.request(request.id)} replace />;
-  return <RecordForm key={request.id} request={request} />;
+  const { team } = useSession();
+  const request = usePreventive().requests.find((item) => installationTaskId(item.id) === taskId);
+  // The task leaves the open list as soon as it is saved, so the form keeps the one it started with.
+  const [started] = useState(request);
+  if (!started || (team && started.assignedTeam !== team)) return <Navigate to={FIELD_PATHS.tasks} replace />;
+  if (started.stage !== 'Approved' || !canTakeAction(role, started, 'record')) return <Navigate to={FIELD_PATHS.request(started.id)} replace />;
+  return <RecordForm key={started.id} request={started} />;
 }

@@ -1,5 +1,5 @@
 // Browser verification of the Field Team view: Admin picks a team from the account menu, the field home
-// shows that user's own content, "My requests", team switch in Profile, and the tablet layout (side rail,
+// shows that user's own content, an inspection given to that team, team switch in Profile, and the tablet layout (side rail,
 // two columns) at phone, tablet portrait and tablet landscape widths in both themes.
 // Start the dev server first (npm run dev), then:
 //   FIELD_URL=http://localhost:5173 node scripts/verify_field_team_view.mjs
@@ -23,7 +23,7 @@ await page.goto(`${base}/signin`);
 await page.evaluate(() => { localStorage.clear(); localStorage.setItem('ds_account', 'Admin (sample)'); localStorage.setItem('ds_theme', 'dark'); });
 const wait = (ms = 1200) => page.waitForTimeout(ms);
 
-// Inspection: Admin edits checklist, requests and confirms an inspection.
+// Inspection: Admin edits the checklist, requests an inspection and schedules it for Field Team Beta.
 await page.goto(`${base}/threats/animal/deterrent/inventory`); await wait(2000);
 await page.getByRole('button', { name: 'Inspection checklist' }).click(); await wait(400);
 await page.getByRole('button', { name: 'Add item' }).click();
@@ -39,8 +39,9 @@ const inspId = (reqToast.match(/INS-?\w+/) || [''])[0].replace(/\.$/, '');
 ok('inspection requested', Boolean(inspId), `${rollerName} ${inspId}`);
 await page.getByRole('link', { name: rollerName }).first().click(); await wait(1800);
 await page.getByRole('button', { name: inspId }).first().click(); await wait(600);
-await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).last().click(); await wait(1200);
-ok('inspection confirmed', !(await page.getByRole('dialog').isVisible().catch(() => false)));
+await page.getByRole('dialog').getByLabel('Field team').selectOption('Field Team Beta');
+await page.getByRole('dialog').getByRole('button', { name: 'Schedule', exact: true }).click(); await wait(1200);
+ok('inspection scheduled', !(await page.getByRole('dialog').isVisible().catch(() => false)));
 
 // Switch from the profile menu straight to Field Team Beta.
 await page.getByRole('button', { name: /User account menu|Account menu/ }).click(); await wait(300);
@@ -59,17 +60,16 @@ for (const [name, w, h] of [['tablet_landscape', 1180, 820], ['tablet_portrait',
     ok(`${name} ${theme} nav`, name === 'phone' ? !rail && bottom : rail && !bottom);
     await page.screenshot({ path: `${out}/${name}_${theme}_home.png`, fullPage: false });
   }
-  await page.goto(`${base}/field/schedule?theme=light`); await wait(1200);
-  await page.screenshot({ path: `${out}/${name}_light_schedule.png` });
-  await page.goto(`${base}/field/requests?theme=dark`); await wait(1200);
-  await page.getByRole('radio', { name: 'My requests' }).click(); await wait(300);
-  await page.screenshot({ path: `${out}/${name}_dark_requests_mine.png` });
+  await page.goto(`${base}/field/map?theme=light`); await wait(3000);
+  await page.screenshot({ path: `${out}/${name}_light_map.png` });
+  await page.goto(`${base}/field/activity?theme=dark`); await wait(1200);
+  await page.screenshot({ path: `${out}/${name}_dark_activity.png` });
 }
 
 // No screen may be wider than its scroll area: the right side would be cut off.
 for (const width of [360, 390, 430, 820, 1180]) {
   await page.setViewportSize({ width, height: 844 });
-  for (const path of ['', '/tasks', '/create', '/requests', '/requests/new', '/schedule', '/profile']) {
+  for (const path of ['', '/tasks', '/map', '/activity', '/create', '/create/event', '/create/roller', '/create/inspection', '/create/observation', '/create/work', '/areas/Jalan%20Balam', '/profile']) {
     await page.goto(`${base}/field${path}?theme=dark`);
     await page.locator('main').waitFor();
     await wait(400);
@@ -78,12 +78,13 @@ for (const width of [360, 390, 430, 820, 1180]) {
   }
 }
 
-// Field inspection uses the new template (team Beta sees tasks without a team).
+// Field inspection uses the new template, on the inspection given to team Beta.
 await page.setViewportSize({ width: 820, height: 1180 });
 await page.goto(`${base}/field/tasks?theme=dark`); await wait(1500);
-const task = page.getByRole('link', { name: /Inspection/ }).first();
+const task = page.getByRole('link', { name: /Inspect/ }).first();
 if (await task.count()) {
   await task.click(); await wait(1200);
+  await page.getByRole('link', { name: 'Start inspection' }).click(); await wait(1200);
   ok('inspect shows template item', await page.getByText('Warning sign installed').isVisible());
   await page.screenshot({ path: `${out}/tablet_portrait_dark_inspect.png`, fullPage: true });
 } else ok('inspect shows template item', false, 'no inspection task');

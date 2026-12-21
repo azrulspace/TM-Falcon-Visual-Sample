@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { successBySpan } from '../features/deterrent/rules.ts';
 import { FIELD_CFG } from '../features/field/config.ts';
 import { checklistSummary, FieldError, fieldChecklistOf, type FieldInspection } from '../features/field/inspections.ts';
-import { aiInsights, eventsByArea, openRequestsByStreet, threatSiteSummary } from '../features/field/rules.ts';
+import { aiInsights, eventsByArea, openRequestsByStreet } from '../features/field/rules.ts';
 import { canEditFieldSettings, createFieldSettingsStore, DEFAULT_FIELD_SETTINGS, readOnlyFieldSettingsStore, validateChecklist } from '../features/field/settings.ts';
 import { PREDICTIONS } from '../features/predictive/data.ts';
 import { createMemoryTextStorage } from '../lib/jsonStorage.ts';
@@ -51,7 +51,7 @@ test('production adapter keeps the default and refuses writes', () => {
   assert.throws(() => readOnlyFieldSettingsStore.saveChecklist(['A'], admin), (error: unknown) => error instanceof FieldError && error.code === 'not_available');
 });
 
-test('AI assist sources add facts to the reason and keep the forecast order', () => {
+test('AI risk area sources add facts to the reason and keep the forecast order', () => {
   const streets = PREDICTIONS.animal!.streets;
   const plain = aiInsights(streets);
   const first = streets[0].street;
@@ -68,20 +68,6 @@ test('AI assist sources add facts to the reason and keep the forecast order', ()
   assert.match(withFacts[0].reason, /1 roller request is still open/);
   assert.match(withFacts[1].reason, /No open roller requests/);
   assert.doesNotMatch(plain[0].reason, /request roller/);
-});
-
-test('site summary counts one threat on one site', () => {
-  const events = [
-    { threatId: 'animal', siteId: 'site-tpg', state: 'New', highRisk: true },
-    { threatId: 'animal', siteId: 'site-tpg', state: 'Acknowledged', highRisk: true },
-    { threatId: 'animal', siteId: 'site-other', state: 'New', highRisk: true },
-    { threatId: 'theft', siteId: 'site-tpg', state: 'New', highRisk: false },
-  ];
-  const requests = [
-    { threatId: 'animal' as const, siteId: 'site-tpg', stage: 'Requested' as const },
-    { threatId: 'animal' as const, siteId: 'site-tpg', stage: 'Completed' as const },
-  ];
-  assert.deepEqual(threatSiteSummary(events, requests, 'animal', 'site-tpg'), { pending: 1, highRisk: 2, openRequests: 1 });
 });
 
 test('field checklist of an inspection and its summary', () => {

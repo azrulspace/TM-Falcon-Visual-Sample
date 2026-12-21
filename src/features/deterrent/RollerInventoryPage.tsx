@@ -360,7 +360,7 @@ export function RollerInventoryPage({ role, description }: { role: UserRole; des
           inspection={openInspection(inspections, inspected.key)}
           onClose={() => setInspecting(null)}
           roller={inspected}
-          canReview={canThreat(role, 'animal', 'preventive.approve')}
+          canReview={canThreat(role, 'animal', 'deterrent.schedule')}
           canInspect={canThreat(role, 'animal', 'deterrent.observe')}
         />
       )}

@@ -20,7 +20,7 @@ export interface HistoryEntry {
   role?: UserRole;
 }
 
-/** Where a request came from: a field report, an AI assist priority site, or the map. */
+/** Where a request came from: a field report, an AI risk area, or the map. */
 export type RequestSource = 'field_report' | 'ai_priority_site' | 'map';
 
 export interface InstallationRecord {
@@ -71,7 +71,7 @@ export interface InstallationRequest {
   source?: RequestSource;
   /** The cable span chosen for the rollers, an asset register id. */
   cableId?: string;
-  /** The street of an AI assist priority site. */
+  /** The street of an AI risk area. */
   street?: string;
   /** The field team that installs. Unset until a team is given on approval. */
   assignedTeam?: string;

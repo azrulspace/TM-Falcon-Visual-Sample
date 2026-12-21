@@ -581,7 +581,7 @@ the staging records of 17 Dec 2026.
 ### 7.4f Rollers: `src/features/deterrent/`
 
 Roller inspections and crossing observations (shown as effectiveness checks). Rollers come from the asset register (`useRollers()`); read records
-with `useDeterrent()`, write through `deterrentApi`. An inspection goes Requested, Confirmed (or Returned, Rejected),
+with `useDeterrent()`, write through `deterrentApi`. An inspection goes Requested, Confirmed with a date and a field team (or Returned, Rejected),
 Completed; the last completed one gives the roller its condition.
 
 | Component | Use for |
@@ -645,25 +645,32 @@ name, legend, colour token, source and credit of each layer; the map and the leg
 
 An Admin views the system as Admin, Operator or Field Team from the account menu (`RoleSwitchMenu`); the
 role in use is `accountLabel` of `useAppContext()`, and `actor` keeps the person who signed in for every
-history entry. Field lands on `/field`, a mobile app inside `FieldShell` (480 px wide, bottom bar, 44 px
-targets, `/field/*` routes in `App.tsx`). Operator keeps the web shell without Administration
-(`canOpenAdministration`). Field screens write through the stores that own the records (preventive,
-deterrent, assets, manual events, tags) via `useFieldActions`, which queues writes while offline
-(`queue.ts`). Rules in `rules.ts`, routes and screen titles in `paths.ts`, the place of an AI assist street
-in `place.ts`. All copy, field and admin, is English.
+history entry. Field lands on `/field`, a mobile first app inside `FieldShell` with five places: Home, Tasks,
+Create (+), Map and Activity. Operator keeps the web shell without Administration (`canOpenAdministration`).
+
+What the role may do comes from sysadmin and is listed in `access.ts` (12 of 34). Ask `fieldCan('risk.view')`
+before you show something, and leave out what the role cannot use. Needs, flow and decisions:
+`docs/field-team/field_team_architecture.md`. Field screens write through the stores that own the records
+(preventive, deterrent, assets, manual events, tags) via `useFieldActions`, which queues writes while offline
+(`queue.ts`). Rules in `rules.ts`, routes, layouts and moved addresses in `paths.ts`, names of places in
+`place.ts`. A field report needs a photo, a video or both. Never show the length of a cable or a distance to it:
+the length is not known. All copy is English.
 
 | Component | Use for |
 | --- | --- |
 | `ImpersonationBanner` (`shell/`) | Banner while viewed as another role, with "Back to Admin". In both shells. |
 | `RoleSwitchMenu` (`shell/`) | "View the system as" group of an account menu. Field Team lists one item per team (`FIELD_TEAMS`); the team picked is `viewAsTeam` in the session and `team` of `useSession()`. |
-| `FieldShell` (`shell/`) | Frame of every field screen. Phone: 480 px with bottom bar. Tablet (`md` and up): full width, side rail instead of the bottom bar, home screens up to `max-w-5xl` in two columns. |
-| `FieldGreeting` | Top of Field Home: date, name and team, and the user's own counts (tasks today, own open requests, next 7 days) from `homeSummary` in `rules.ts`. |
+| `FieldShell` (`shell/`) | Frame of every field screen. The layout of a screen comes from `fieldScreen` in `paths.ts`: list, detail, form (own action bar, no bottom bar) or map (edge to edge). Tablet (`md` and up) has a side rail. |
+| `CreateSheet`, `CreateOptions` | The menu behind the + button: report, request, record. Lists only what the role may do. |
 | `FieldActionsProvider`, `useFieldActions` (`actions.tsx`) | Field writes, online or queued, and the queue state. |
-| `FieldCard`, `FieldGroup`, `ChipGroup`, `PhotoCapture`, `RequestTracker`, `TaskRow`, `SpanPicker`, `QueuedNotice` (`parts.tsx`) | Touch blocks of the field screens. `SpanPicker` is a small `LineMap` with the nearest spans as a list. |
-| `FieldActivityPanel` | Overview panel: field tasks running, scheduled and done, and the AI assist streets. |
-| `SettingsDialogs` (`ChecklistDialog`, `AiSourcesDialog`) | Admin settings of the field app: the inspection checklist template (Roller inventory) and the AI assist sources (Field activity panel). Stored in `settings.ts`, read with `useFieldSettings`. |
-| `SiteSummaryCard` | Read only summary per threat on the field team's site (Field Home). |
-| `pages/FieldProfile.tsx` | Field Profile: account, team to view as (Admin only), way back to Admin, offline queue, theme, log out. |
+| `EvidenceCapture` | Photo and video of a field report, from the camera or the gallery. |
+| `LocationPicker`, `RollerPicker`, `CablePicker` | Where it is (phone position, pin or pole), which roller, which cable (nearest chosen, code only). |
+| `ActionBar`, `PrimaryLink`, `SecondaryLink`, `SubmitButton`, `SentScreen`, `stillNeeded` (`parts.tsx`) | The one main button of a screen, fixed at the bottom, what is still missing, and the page after sending. Make `ActionBar` a direct child of the page, or it does not stick. |
+| `ListRow`, `RowList`, `TaskRow`, `SentRow`, `DuePill`, `SentPill`, `AreaLevel` | Rows and pills of the field lists. `stack` on `ListRow` puts a long pill under the text on a narrow row. |
+| `FieldCard`, `FieldGroup`, `ChipGroup`, `ChoiceRow`, `Stepper`, `PhotoCapture`, `Facts`, `PlaceCard`, `RequestTracker`, `EmptyNote`, `QueuedNotice` (`parts.tsx`) | Touch blocks of the field screens. `PlaceCard` is a map with the place name and Directions. |
+| `FieldActivityPanel` | Overview panel: field tasks running, scheduled and done, and the AI risk areas. |
+| `SettingsDialogs` (`ChecklistDialog`, `AiSourcesDialog`) | Admin settings of the field app: the inspection checklist template (Roller inventory) and the sources of the AI risk areas (Field activity panel). Stored in `settings.ts`, read with `useFieldSettings`. |
+| `pages/FieldProfile.tsx` | Field Profile: account, team to view as (Admin only), what the role may do, way back to Admin, offline queue, theme, log out. |
 | `ScheduleCalendar` (`features/preventive/`) | Month view of scheduled installations with their team; the Schedule page switches List and Calendar. |
 
 The app is a PWA: `public/manifest.webmanifest` (start `/field`), `public/sw.js` (app shell cache, never
