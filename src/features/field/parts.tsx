@@ -74,7 +74,7 @@ export function QueuedNotice({ what }: { what: string }) {
     <div role="status" className="flex items-start gap-2 rounded-lg border border-status-warning-border bg-status-warning-tint px-3 py-2 text-xs text-foreground">
       <CloudOff className="mt-0.5 size-4 shrink-0 text-status-warning" />
       <span>
-        <span className="font-semibold">{FIELD_MESSAGES.pendingSync}.</span> {what} disimpan di perangkat ini dan dikirim otomatis saat online.
+        <span className="font-semibold">{FIELD_MESSAGES.pendingSync}.</span> {what} is saved on this device and sent automatically when online.
       </span>
     </div>
   );
@@ -137,7 +137,7 @@ export function PhotoCapture({ label, value, onChange, compact = false }: { labe
     setError(null);
     const url = await readPhoto(file, FIELD_CFG.photoMaxSide);
     setReading(false);
-    if (!url) setError('Foto tidak bisa dibaca. Coba ambil lagi.');
+    if (!url) setError('The photo could not be read. Take it again.');
     onChange(url);
   };
   return (
@@ -159,10 +159,10 @@ export function PhotoCapture({ label, value, onChange, compact = false }: { labe
         <div className={cn('relative overflow-hidden rounded-lg border border-border bg-muted', compact ? 'h-24 w-32' : 'aspect-video w-full')}>
           <img src={value} alt={label} className="size-full object-cover" />
           <div className="absolute right-1.5 top-1.5 flex gap-1.5">
-            <Button type="button" size="icon" variant="outline" aria-label={`Ganti ${label.toLowerCase()}`} onClick={() => input.current?.click()} className="size-11 bg-card">
+            <Button type="button" size="icon" variant="outline" aria-label={`Replace ${label.toLowerCase()}`} onClick={() => input.current?.click()} className="size-11 bg-card">
               <Camera className="size-4" />
             </Button>
-            <Button type="button" size="icon" variant="outline" aria-label={`Hapus ${label.toLowerCase()}`} onClick={() => onChange(null)} className="size-11 bg-card">
+            <Button type="button" size="icon" variant="outline" aria-label={`Remove ${label.toLowerCase()}`} onClick={() => onChange(null)} className="size-11 bg-card">
               <X className="size-4" />
             </Button>
           </div>
@@ -178,7 +178,7 @@ export function PhotoCapture({ label, value, onChange, compact = false }: { labe
           )}
         >
           {compact ? <ImagePlus className="size-5 text-muted-foreground" /> : <Camera className="size-6 text-muted-foreground" />}
-          {reading ? 'Membaca foto...' : label}
+          {reading ? 'Reading photo...' : label}
         </button>
       )}
       {error && (
@@ -190,7 +190,7 @@ export function PhotoCapture({ label, value, onChange, compact = false }: { labe
   );
 }
 
-const STEPS = ['Diajukan', 'Disetujui', 'Dijadwalkan', 'Terpasang'] as const;
+const STEPS = ['Requested', 'Approved', 'Scheduled', 'Installed'] as const;
 
 
 /** The four steps of an installation request. A rejected request stops at the second step. */
@@ -198,7 +198,7 @@ export function RequestTracker({ stage }: { stage: RequestStage | null }) {
   const reached = trackerStep(stage);
   const rejected = stage === 'Rejected';
   return (
-    <ol aria-label="Status request" className="grid grid-cols-4 gap-1.5">
+    <ol aria-label="Request status" className="grid grid-cols-4 gap-1.5">
       {STEPS.map((label, index) => {
         const step = index + 1;
         const done = step <= reached || (rejected && step === 1);
@@ -206,7 +206,7 @@ export function RequestTracker({ stage }: { stage: RequestStage | null }) {
         return (
           <li key={label} aria-current={step === reached + 1 && !rejected ? 'step' : undefined} className="flex flex-col gap-1.5">
             <span className={cn('h-1.5 rounded-full', failed ? 'bg-status-offline' : done ? 'bg-primary' : 'bg-muted')} />
-            <span className={cn('text-xs', done || failed ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{failed ? 'Ditolak' : label}</span>
+            <span className={cn('text-xs', done || failed ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{failed ? 'Rejected' : label}</span>
           </li>
         );
       })}
@@ -312,11 +312,11 @@ export function SpanPicker({
     if (item) onChange(id, point ?? { lat: item.near.lat, lng: item.near.lng });
   };
 
-  if (!centre) return <p className="text-xs text-muted-foreground">Site belum punya titik tengah.</p>;
+  if (!centre) return <p className="text-xs text-muted-foreground">This site has no centre point yet.</p>;
   return (
     <div className="space-y-2">
       <LineMap
-        label={`Peta ${label.toLowerCase()}`}
+        label={`${label} map`}
         lines={lines}
         fitKey={`${centre.lat.toFixed(4)}:${centre.lng.toFixed(4)}`}
         focus={{ ...centre, zoom: 16 }}
@@ -346,7 +346,7 @@ export function SpanPicker({
             </button>
           );
         })}
-        {!shown.length && <p className="px-3 py-4 text-center text-xs text-muted-foreground">Tidak ada cable span di site ini.</p>}
+        {!shown.length && <p className="px-3 py-4 text-center text-xs text-muted-foreground">No cable spans at this site.</p>}
       </div>
     </div>
   );

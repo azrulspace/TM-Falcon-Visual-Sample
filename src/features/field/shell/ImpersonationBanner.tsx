@@ -25,7 +25,7 @@ export function ImpersonationBanner({ touch = false }: { touch?: boolean }) {
       <span className="flex min-w-0 items-center gap-2">
         <Eye className="size-3.5 shrink-0 text-status-info" strokeWidth={1.5} />
         <span className="min-w-0">
-          Mode <span className="font-semibold">{viewed}</span>, dilihat sebagai {own}
+          Mode <span className="font-semibold">{viewed}</span>, viewed as {own}
         </span>
       </span>
       <Button size="sm" variant="outline" onClick={back} className={cn('shrink-0 gap-1.5 bg-card text-xs', touch ? 'h-11 px-4' : 'h-7 px-2.5')}>

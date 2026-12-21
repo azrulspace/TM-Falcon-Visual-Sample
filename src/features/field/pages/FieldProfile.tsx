@@ -25,15 +25,15 @@ export default function FieldProfile() {
   const [theme, setTheme] = useState<Theme>(currentTheme);
   const roleLabel = isSessionRole(role) ? ROLE_LABEL[role] : role;
   const facts = [
-    { label: 'Nama', value: actualUser?.name ?? roleLabel },
-    { label: 'Role aktif', value: roleLabel },
-    { label: 'Tim', value: team ?? 'Belum ada tim' },
+    { label: 'Name', value: actualUser?.name ?? roleLabel },
+    { label: 'Active role', value: roleLabel },
+    { label: 'Team', value: team ?? 'No team yet' },
     { label: 'Site', value: selectedSite },
   ];
 
   return (
     <div className="space-y-4 animate-in fade-in duration-200">
-      <FieldCard title="Akun" icon={<UserRound className="size-4 text-foreground" strokeWidth={1.5} />}>
+      <FieldCard title="Account" icon={<UserRound className="size-4 text-foreground" strokeWidth={1.5} />}>
         <dl className="space-y-3 text-xs">
           {facts.map((fact) => (
             <div key={fact.label} className="flex items-center justify-between gap-3">
@@ -45,7 +45,7 @@ export default function FieldProfile() {
         {impersonating && actualUser && role === 'Field' && (
           <div className="mt-4 space-y-1.5">
             <p id="field-team-pick" className="text-xs font-semibold text-foreground">
-              Lihat sebagai tim
+              View as team
             </p>
             <SegmentedRadio
               labelledBy="field-team-pick"
@@ -54,7 +54,7 @@ export default function FieldProfile() {
               onChange={(next) => setViewAsRole('Field', next)}
               className="h-11 w-full"
             />
-            <p className="text-xs text-muted-foreground">Tugas, jadwal, dan ringkasan di Home mengikuti tim yang dipilih.</p>
+            <p className="text-xs text-muted-foreground">Tasks, schedule and the Home summary follow the chosen team.</p>
           </div>
         )}
         {impersonating && actualUser && (
@@ -72,32 +72,32 @@ export default function FieldProfile() {
         )}
       </FieldCard>
 
-      <FieldCard title="Antrean offline" icon={<CloudOff className="size-4 text-foreground" strokeWidth={1.5} />}>
-        <p className="mb-3 text-xs text-muted-foreground">{online ? 'Perangkat online.' : FIELD_MESSAGES.offline}</p>
+      <FieldCard title="Offline queue" icon={<CloudOff className="size-4 text-foreground" strokeWidth={1.5} />}>
+        <p className="mb-3 text-xs text-muted-foreground">{online ? 'This device is online.' : FIELD_MESSAGES.offline}</p>
         {pending.length ? (
           <ul className="mb-3 divide-y divide-border overflow-hidden rounded-lg border border-border text-xs">
             {pending.map((item) => (
               <li key={item.id} className="px-3 py-2">
                 <p className="font-medium text-foreground">{item.label}</p>
                 <p className="text-muted-foreground">
-                  Disimpan {formatEventDate(item.queuedAt)}
+                  Saved {formatEventDate(item.queuedAt)}
                   {item.error ? `. ${item.error}` : ''}
                 </p>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mb-3 text-xs text-foreground">Tidak ada aksi yang menunggu sinkron.</p>
+          <p className="mb-3 text-xs text-foreground">No actions are waiting to sync.</p>
         )}
         <Button variant="outline" disabled={!online || syncing || pending.length === 0} onClick={() => void syncNow()} className="h-11 w-full gap-1.5 text-sm">
           <RefreshCw className={syncing ? 'size-4 animate-spin' : 'size-4'} strokeWidth={1.5} />
-          Kirim sekarang
+          Send now
         </Button>
       </FieldCard>
 
-      <FieldCard title="Stok roller tim">
+      <FieldCard title="Team roller stock">
         <InlineNote variant="neutral" compact>
-          Belum tersedia: staging belum mencatat stok roller per tim atau per gudang. Jumlah roller dicatat saat Record installation.
+          Not available yet: staging does not record roller stock per team or warehouse. The roller count is recorded in Record installation.
         </InlineNote>
       </FieldCard>
 
@@ -112,7 +112,7 @@ export default function FieldProfile() {
           className="h-11 gap-1.5 text-sm"
         >
           {theme === 'dark' ? <Sun className="size-4" strokeWidth={1.5} /> : <Moon className="size-4" strokeWidth={1.5} />}
-          {theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
+          {theme === 'dark' ? 'Light theme' : 'Dark theme'}
         </Button>
         <Button
           variant="outline"

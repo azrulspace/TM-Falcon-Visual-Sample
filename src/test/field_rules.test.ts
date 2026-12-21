@@ -113,8 +113,8 @@ test('a Field report needs a photo, a place, an allowed threat and a level; the 
   assert.deepEqual(validateFieldEvent(draft, ['animal', 'theft']), {});
   assert.deepEqual(Object.keys(validateFieldEvent({ ...draft, photo: null, lat: null, threatId: 'construction', level: null }, ['animal', 'theft'])).sort(), ['level', 'location', 'photo', 'threat']);
   assert.deepEqual(Object.keys(validateFieldRequest({ eventId: null, spanId: null, reason: '  ' })).sort(), ['event', 'reason', 'span']);
-  assert.equal(validateInspectionItems([{ label: 'a', result: 'pass', photo: null }, { label: 'b', result: null, photo: null }]), 'Isi Pass atau Issue untuk semua item.');
-  assert.equal(validateInspectionItems([{ label: 'a', result: 'issue', photo: null }]), 'Item Issue butuh foto.');
+  assert.equal(validateInspectionItems([{ label: 'a', result: 'pass', photo: null }, { label: 'b', result: null, photo: null }]), 'Mark every item Pass or Issue.');
+  assert.equal(validateInspectionItems([{ label: 'a', result: 'issue', photo: null }]), 'An Issue item needs a photo.');
   assert.equal(validateInspectionItems([{ label: 'a', result: 'issue', photo: 'p' }]), undefined);
   assert.deepEqual(Object.keys(validateInstallation({ spanId: null, rollerCount: 0, protectedLengthM: null, photoBefore: null, photoAfter: 'x' })).sort(), ['length', 'photos', 'rollers', 'span']);
 });
@@ -183,7 +183,7 @@ test('the field app records an installation and an observation: Protected cables
   const deterrent = createLocalDeterrentApi({ seed: buildDeterrentSeed, now: () => NOW });
   deterrent.setActor('Field', 'Admin (sample)');
   assert.equal(crossingSummary(deterrent.getSnapshot().observations).successRate, null);
-  await deterrent.recordObservation({ rollerKey: rows[0].key, status: 'successful', observedAt: '2026-12-19T09:00', animals: 0, sourceEventId: '', note: 'Tidak ada hewan menyeberang.', imageName: null, videoName: null, fromField: true });
+  await deterrent.recordObservation({ rollerKey: rows[0].key, status: 'successful', observedAt: '2026-12-19T09:00', animals: 0, sourceEventId: '', note: 'No animals crossed.', imageName: null, videoName: null, fromField: true });
   const saved = deterrent.getSnapshot().observations[0];
   assert.equal(saved.role, 'Field');
   assert.equal(crossingSummary(deterrent.getSnapshot().observations).successRate, 100);
@@ -196,7 +196,7 @@ test('a field inspection saves its four items and the events its issues created'
   const saved = store.save({ taskId: 'TSK-INSP-INS-0012', spanId: 'c', items, createdEventIds: ['EVT-1200'] }, { name: 'Admin', role: 'Field' });
   assert.equal(saved.id, 'FIN-0001');
   assert.deepEqual(saved.createdEventIds, ['EVT-1200']);
-  assert.throws(() => readOnlyFieldInspectionStore.save({ taskId: 't', spanId: null, items, createdEventIds: [] }, { name: 'Admin', role: 'Admin' }), /Belum tersedia/);
+  assert.throws(() => readOnlyFieldInspectionStore.save({ taskId: 't', spanId: null, items, createdEventIds: [] }, { name: 'Admin', role: 'Admin' }), /Not available yet/);
 });
 
 test('field prototype data stays out of production: the stores are gated and read only there', () => {

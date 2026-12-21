@@ -34,7 +34,7 @@ await page.evaluate(() => {
 });
 const settle = (ms = 1200) => page.waitForTimeout(ms);
 const switchTo = async (name) => {
-  await page.getByRole('button', { name: /User account menu|Menu akun/ }).click();
+  await page.getByRole('button', { name: /User account menu|Account menu/ }).click();
   await page.getByRole('menuitem', { name: new RegExp(name) }).click();
   await settle();
 };
@@ -43,9 +43,9 @@ const switchTo = async (name) => {
 await page.goto(`${base}/overview`);
 await settle(2500);
 await page.evaluate(() => (window.__falconLoaded = true));
-await switchTo('Field Team');
+await switchTo('^Field Team');
 record('F1 switch to Field lands on /field', page.url().endsWith('/field'));
-record('F2 banner shows while viewed as Field', await page.getByText('dilihat sebagai Admin').isVisible());
+record('F2 banner shows while viewed as Field', await page.getByText('viewed as Admin').isVisible());
 await page.setViewportSize({ width: 390, height: 844 });
 
 // F4 to F9: AI priority site, request, approve with team and date, record installation, observation.
@@ -53,11 +53,11 @@ await page.getByRole('link', { name: 'Request roller' }).nth(1).click();
 await settle();
 await page.getByRole('radiogroup', { name: 'Event' }).getByRole('radio').first().click();
 await page.getByRole('radiogroup', { name: 'Cable span' }).getByRole('radio').first().click();
-await page.getByRole('button', { name: 'Kirim request' }).click();
+await page.getByRole('button', { name: 'Send request' }).click();
 await settle(1500);
 const requestId = decodeURIComponent(page.url().split('/').pop());
 record('F4 AI priority site request sent', /^PPR-\d+$/.test(requestId), requestId);
-await page.getByRole('button', { name: 'Kembali ke Admin' }).click();
+await page.getByRole('button', { name: 'Back to Admin' }).click();
 await settle();
 record('F3 back to Admin without a reload', page.url().endsWith('/overview') && (await page.evaluate(() => window.__falconLoaded === true)));
 await page.setViewportSize({ width: 1440, height: 900 });
@@ -76,53 +76,53 @@ await page.getByRole('button', { name: 'Approve request' }).click();
 await settle();
 await page.goto(`${base}/threats/animal/deterrent/effectiveness`);
 await settle(1800);
-const rateBefore = (await page.getByText('Success rate').locator('xpath=ancestor::div[2]').innerText()).replace(/\s+/g, ' ');
+const rateBefore = (await page.getByText('Success rate', { exact: true }).first().locator('xpath=ancestor::div[2]').innerText()).replace(/\s+/g, ' ');
 await page.goto(`${base}/overview`);
 await settle(2500);
 await page.getByRole('button', { name: /Field activity/ }).click();
 await settle(600);
 record('F6 Overview shows Field activity', await page.getByRole('heading', { name: 'Field activity' }).isVisible());
 await page.screenshot({ path: `${out}/admin_overview_field_activity.png` });
-await switchTo('Field Team');
+await switchTo('^Field Team');
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goto(`${base}/field/schedule/${requestId}/record`);
 await settle(1500);
 const files = page.locator('input[type=file]');
 await files.nth(0).setInputFiles(photo);
 await files.nth(1).setInputFiles(photo);
-await page.getByLabel('Tambah roller').click();
-await page.getByLabel('Panjang terlindungi (m)').fill('6');
+await page.getByLabel('Add a roller').click();
+await page.getByLabel('Protected length (m)').fill('6');
 await settle(500);
-await page.getByRole('button', { name: 'Simpan instalasi' }).click();
+await page.getByRole('button', { name: 'Save installation' }).click();
 await settle(3000);
 record('F7 installation recorded and span opened', page.url().includes('/field/spans/'));
-await page.getByRole('radio', { name: 'Berhasil', exact: true }).click();
-await page.getByLabel('Catatan').fill('Monyet berhenti di roller lalu turun.');
-await page.getByRole('button', { name: 'Simpan observation' }).click();
+await page.getByRole('radio', { name: 'Successful', exact: true }).click();
+await page.getByLabel('Note').fill('The monkey stopped at the roller and climbed down.');
+await page.getByRole('button', { name: 'Save observation' }).click();
 await settle(1500);
-record('F8 observation saved', await page.getByText(/Observation OBS-\d+ tersimpan/).isVisible());
+record('F8 observation saved', await page.getByText(/Saved observation OBS-\d+/).isVisible());
 
 // F9: a Field report from a chosen pole shows in the inbox.
 await page.goto(`${base}/field/create`);
 await settle(2500);
 await page.locator('input[type=file]').first().setInputFiles(photo);
-await page.getByRole('button', { name: 'Pilih pole manual' }).click().catch(() => {});
+await page.getByRole('button', { name: 'Choose a pole' }).click().catch(() => {});
 await page.getByRole('radiogroup', { name: 'Pole' }).getByRole('radio').first().click();
 await page.getByRole('radio', { name: 'Animal and rodent' }).click();
 await page.getByRole('radio', { name: 'High', exact: true }).click();
-await page.getByLabel('Catatan').fill('Monyet di kabel dekat pole.');
-await page.getByRole('button', { name: 'Kirim event' }).click();
+await page.getByLabel('Note').fill('Monkey on the cable near the pole.');
+await page.getByRole('button', { name: 'Send event' }).click();
 await settle(2000);
-await page.getByRole('button', { name: 'Kembali ke Admin' }).click();
+await page.getByRole('button', { name: 'Back to Admin' }).click();
 await settle();
 await page.setViewportSize({ width: 1440, height: 900 });
 await page.goto(`${base}/events?source=field`);
 await settle(2000);
-record('F9 Field report in the Event inbox', await page.getByText('Monyet di kabel dekat pole.').first().isVisible());
+record('F9 Field report in the Event inbox', await page.getByText('Monkey on the cable near the pole.').first().isVisible());
 await page.screenshot({ path: `${out}/admin_inbox_field_report.png` });
 await page.goto(`${base}/threats/animal/deterrent/effectiveness`);
 await settle(1800);
-const rateAfter = (await page.getByText('Success rate').locator('xpath=ancestor::div[2]').innerText()).replace(/\s+/g, ' ');
+const rateAfter = (await page.getByText('Success rate', { exact: true }).first().locator('xpath=ancestor::div[2]').innerText()).replace(/\s+/g, ' ');
 record('F10 Effectiveness success rate changes', rateBefore !== rateAfter, `${rateBefore} → ${rateAfter}`);
 
 // F11: Operator has no Administration.
@@ -131,11 +131,11 @@ record('F11 Operator sidebar has no Administration', (await page.getByRole('link
 await page.goto(`${base}/settings/tags`);
 await settle();
 record('F12 Operator gets Access denied on Settings', await page.getByText('Access denied').isVisible());
-await page.getByRole('button', { name: 'Kembali ke Admin' }).click();
+await page.getByRole('button', { name: 'Back to Admin' }).click();
 await settle();
 
 // Field screens at phone widths in both themes.
-await switchTo('Field Team');
+await switchTo('^Field Team');
 for (const theme of ['dark', 'light']) {
   for (const width of [360, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
@@ -161,7 +161,7 @@ if (registered) {
   await context.setOffline(true);
   await page.goto(`${base}/field`).catch(() => {});
   await settle(1500);
-  record('P2 field app opens offline from the cached shell', await page.getByRole('navigation', { name: 'Navigasi Field Team' }).isVisible());
+  record('P2 field app opens offline from the cached shell', await page.getByRole('navigation', { name: 'Field Team navigation' }).isVisible());
   record('P3 offline badge shows', await page.getByText('Offline').first().isVisible());
   await page.screenshot({ path: `${out}/pwa_offline_390.png` });
   await context.setOffline(false);

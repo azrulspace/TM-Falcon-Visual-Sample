@@ -17,11 +17,11 @@ test('the default checklist is the proposal of the execution prompt', () => {
 });
 
 test('checklist rules: not empty, no blank item, at most 8, no item twice, length limit', () => {
-  assert.equal(validateChecklist(['Roller terpasang lengkap']), undefined);
+  assert.equal(validateChecklist(['Roller fully installed']), undefined);
   assert.ok(validateChecklist([]));
   assert.ok(validateChecklist(['A', ' ']));
   assert.ok(validateChecklist(Array.from({ length: 9 }, (_, index) => `Item ${index}`)));
-  assert.ok(validateChecklist(['Kabel', 'kabel ']));
+  assert.ok(validateChecklist(['Cable', 'cable ']));
   assert.ok(validateChecklist(['x'.repeat(61)]));
 });
 
@@ -32,10 +32,10 @@ test('only Admin changes field settings, with history; the change persists', () 
   const store = createFieldSettingsStore(storage, () => NOW);
   assert.throws(() => store.saveChecklist(['A'], { name: 'Op', role: 'Operator' }), (error: unknown) => error instanceof FieldError && error.code === 'forbidden');
   assert.throws(() => store.saveChecklist([''], admin), (error: unknown) => error instanceof FieldError && error.code === 'validation');
-  store.saveChecklist([' Roller lengkap ', 'Kabel aman'], admin);
+  store.saveChecklist([' Roller complete ', 'Cable safe'], admin);
   store.saveAiSources({ eventDensity: true, openRequests: false }, admin);
   const again = createFieldSettingsStore(storage, () => NOW).getSnapshot();
-  assert.deepEqual(again.checklist, ['Roller lengkap', 'Kabel aman']);
+  assert.deepEqual(again.checklist, ['Roller complete', 'Cable safe']);
   assert.equal(again.aiSources.eventDensity, true);
   assert.deepEqual(again.history.map((item) => item.what), ['aiSources', 'checklist']);
   assert.equal(again.history[0].role, 'Admin');
@@ -64,9 +64,9 @@ test('AI assist sources add facts to the reason and keep the forecast order', ()
   });
   assert.deepEqual(withFacts.map((item) => item.street), plain.map((item) => item.street));
   const total = first.areas.reduce((sum, _, index) => sum + index + 1, 0);
-  assert.match(withFacts[0].reason, new RegExp(`${total} event Animal and rodent`));
-  assert.match(withFacts[0].reason, /1 request roller masih terbuka/);
-  assert.match(withFacts[1].reason, /Belum ada request roller terbuka/);
+  assert.match(withFacts[0].reason, new RegExp(`${total} Animal and rodent events?`));
+  assert.match(withFacts[0].reason, /1 roller request is still open/);
+  assert.match(withFacts[1].reason, /No open roller requests/);
   assert.doesNotMatch(plain[0].reason, /request roller/);
 });
 

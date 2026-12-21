@@ -39,8 +39,8 @@ export default function FieldRequestDetail() {
           <StageBadge stage={request.stage} />
         </div>
         <RequestTracker stage={request.stage} />
-        {request.stage === 'Requested' && <p className="mt-3 text-xs text-muted-foreground">Operator atau Admin menyetujui dan menjadwalkan request ini.</p>}
-        {request.stage === 'Rejected' && request.rejectReason && <p className="mt-3 text-xs text-destructive">Ditolak: {request.rejectReason}</p>}
+        {request.stage === 'Requested' && <p className="mt-3 text-xs text-muted-foreground">An Operator or Admin approves and schedules this request.</p>}
+        {request.stage === 'Rejected' && request.rejectReason && <p className="mt-3 text-xs text-destructive">Rejected: {request.rejectReason}</p>}
       </FieldCard>
 
       {canRecord && (
@@ -52,7 +52,7 @@ export default function FieldRequestDetail() {
 
       <FieldCard title="Detail">
         <dl className="divide-y divide-border">
-          <Row label="Sumber">{request.source ? REQUEST_SOURCE_LABEL[request.source] : EMPTY_VALUE}</Row>
+          <Row label="Source">{request.source ? REQUEST_SOURCE_LABEL[request.source] : EMPTY_VALUE}</Row>
           <Row label="Event">
             <span className="font-mono">{request.event.id}</span>
             <span className="block text-muted-foreground">{request.event.type}</span>
@@ -68,33 +68,33 @@ export default function FieldRequestDetail() {
               EMPTY_VALUE
             )}
           </Row>
-          <Row label="Alasan">{request.reason}</Row>
-          <Row label="Diajukan oleh">
+          <Row label="Reason">{request.reason}</Row>
+          <Row label="Requested by">
             {request.requestedBy}
             <span className="block text-muted-foreground">{formatEventDate(request.requestedAt)}</span>
           </Row>
-          <Row label="Jadwal">
+          <Row label="Scheduled">
             <span className="inline-flex items-center gap-1 font-mono tabular-nums">
               <CalendarDays className="size-3.5 text-muted-foreground" />
               {request.plannedFor ?? EMPTY_VALUE}
             </span>
           </Row>
-          <Row label="Tim">
+          <Row label="Team">
             <span className="inline-flex items-center gap-1">
               <Users className="size-3.5 text-muted-foreground" />
               {request.assignedTeam ?? EMPTY_VALUE}
             </span>
           </Row>
           {request.record && (
-            <Row label="Terpasang">
+            <Row label="Installed">
               <span className="font-mono">{(request.record.rollerCodes ?? [request.record.rollerCode]).join(', ')}</span>
-              {request.record.protectedLengthM !== undefined && <span className="block text-muted-foreground">{`${request.record.protectedLengthM} m terlindungi`}</span>}
+              {request.record.protectedLengthM !== undefined && <span className="block text-muted-foreground">{`${request.record.protectedLengthM} m protected`}</span>}
             </Row>
           )}
         </dl>
       </FieldCard>
 
-      <FieldCard title="Riwayat">
+      <FieldCard title="History">
         {request.history?.length ? (
           <ol className="space-y-3">
             {request.history.map((entry) => (
@@ -102,14 +102,14 @@ export default function FieldRequestDetail() {
                 <p className="font-semibold text-foreground">{entry.action}</p>
                 <p className="text-muted-foreground">
                   {entry.by}
-                  {entry.role ? ` sebagai ${entry.role}` : ''} · {formatAbsoluteMYT(entry.at)}
+                  {entry.role ? ` as ${entry.role}` : ''} · {formatAbsoluteMYT(entry.at)}
                 </p>
                 {entry.note && <p className="mt-0.5 text-foreground">{entry.note}</p>}
               </li>
             ))}
           </ol>
         ) : (
-          <p className="text-xs text-muted-foreground">Request dari staging belum punya riwayat langkah.</p>
+          <p className="text-xs text-muted-foreground">Requests from staging have no step history yet.</p>
         )}
       </FieldCard>
     </div>

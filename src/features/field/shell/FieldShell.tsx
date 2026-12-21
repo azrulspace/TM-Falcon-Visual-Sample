@@ -34,7 +34,7 @@ function SyncBadge() {
       type="button"
       onClick={() => void syncNow()}
       disabled={!online || syncing}
-      aria-label={online ? `${label}. Kirim sekarang` : `${label}. ${FIELD_MESSAGES.offline}`}
+      aria-label={online ? `${label}. Send now` : `${label}. ${FIELD_MESSAGES.offline}`}
       className="flex h-11 shrink-0 items-center gap-1.5 rounded-md px-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
     >
       <span className="inline-flex items-center gap-1 rounded-[6px] border border-status-warning-border bg-status-warning-tint px-1.5 py-0.5 text-xs font-medium text-status-warning">
@@ -59,7 +59,7 @@ function FieldAccountMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Menu akun"
+        aria-label="Account menu"
         className="flex h-11 shrink-0 cursor-pointer select-none items-center gap-1 rounded-md px-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
       >
         <span className="flex size-8 items-center justify-center rounded-full bg-accent text-xs font-semibold text-foreground">{initial}</span>
@@ -68,12 +68,12 @@ function FieldAccountMenu() {
       <DropdownMenuContent align="end" className="w-64 border border-border bg-popover text-popover-foreground">
         <div className="border-b border-border px-2 py-1.5">
           <div className="text-xs font-semibold">{actualUser?.name ?? 'Field'}</div>
-          <div className="text-xs text-muted-foreground">Role aktif: {isSessionRole(role) ? ROLE_LABEL[role] : role}</div>
+          <div className="text-xs text-muted-foreground">Active role: {isSessionRole(role) ? ROLE_LABEL[role] : role}</div>
         </div>
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={() => navigate(FIELD_PATHS.profile)} className="min-h-11 cursor-pointer gap-2 text-xs">
             <UserRound className="size-4" strokeWidth={1.5} />
-            Profil
+            Profile
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
@@ -81,7 +81,7 @@ function FieldAccountMenu() {
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={() => switchTheme(theme === 'dark' ? 'light' : 'dark')} className="min-h-11 cursor-pointer gap-2 text-xs">
             {theme === 'dark' ? <Sun className="size-4" strokeWidth={1.5} /> : <Moon className="size-4" strokeWidth={1.5} />}
-            {theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
+            {theme === 'dark' ? 'Light theme' : 'Dark theme'}
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
@@ -152,7 +152,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
       <div className="flex h-full w-full max-w-[480px] flex-col border-x border-border bg-background md:max-w-none md:border-x-0">
         <ImpersonationBanner touch />
         <div className="flex min-h-0 flex-1">
-          <nav aria-label="Navigasi Field Team" className="hidden w-24 shrink-0 flex-col items-center gap-1 border-r border-border bg-card px-2 py-3 md:flex">
+          <nav aria-label="Field Team navigation" className="hidden w-24 shrink-0 flex-col items-center gap-1 border-r border-border bg-card px-2 py-3 md:flex">
             <span className="mb-2 flex size-11 items-center justify-center text-foreground">
               <Logo className="h-5 w-auto" markOnly mono />
             </span>
@@ -166,7 +166,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   onClick={() => navigate(screen.back!)}
-                  aria-label="Kembali"
+                  aria-label="Back"
                   className="flex size-11 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
                 >
                   <ArrowLeft className="size-5" strokeWidth={1.5} />
@@ -191,7 +191,7 @@ export function FieldShell({ children }: { children: ReactNode }) {
             </main>
           </div>
         </div>
-        <nav aria-label="Navigasi Field Team" className="grid shrink-0 grid-cols-5 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
+        <nav aria-label="Field Team navigation" className="grid shrink-0 grid-cols-5 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
           {FIELD_TABS.map((tab) => (
             <NavItem key={tab.id} tab={tab} active={screen.tab === tab.id} rail={false} />
           ))}

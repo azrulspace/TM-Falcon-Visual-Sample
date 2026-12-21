@@ -189,8 +189,8 @@ export function FieldActionsProvider({ children }: { children: ReactNode }) {
   const syncNow = useCallback(async () => {
     if (!readOnline() || queueStore.getSnapshot().items.length === 0) return;
     const { sent, failed } = await queueStore.flush(queueHandlers);
-    if (sent > 0) addToast('success', `${sent} aksi offline terkirim.`);
-    if (failed > 0) addToast('error', 'Sebagian aksi belum terkirim. Coba lagi dari daftar antrean.');
+    if (sent > 0) addToast('success', `Sent ${sent} offline ${sent === 1 ? 'action' : 'actions'}.`);
+    if (failed > 0) addToast('error', 'Some actions were not sent. Try again from the queue list.');
   }, [queueHandlers, addToast]);
 
   useEffect(() => {

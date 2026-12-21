@@ -9,10 +9,10 @@ import type { TaskStatus } from '../types';
 type Filter = 'all' | TaskStatus;
 
 const FILTERS: ReadonlyArray<{ value: Filter; label: string }> = [
-  { value: 'all', label: 'Semua' },
-  { value: 'in_progress', label: 'Berjalan' },
-  { value: 'todo', label: 'Akan datang' },
-  { value: 'done', label: 'Selesai' },
+  { value: 'all', label: 'All' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'todo', label: 'Upcoming' },
+  { value: 'done', label: 'Done' },
 ];
 
 /** Every task of the team: installations, inspections and Field reports to verify. */
@@ -26,9 +26,9 @@ export default function FieldTasks() {
 
   return (
     <div className="space-y-3 animate-in fade-in duration-200">
-      <div className="sr-only" role="status" aria-live="polite">{`${shown.length} tugas.`}</div>
-      <p className="text-xs text-muted-foreground">{team ? `Tugas ${team} dan tugas yang belum diberikan ke tim.` : 'Tugas semua tim.'}</p>
-      <SegmentedRadio label="Status tugas" options={FILTERS} value={filter} onChange={setFilter} className="h-11 w-full overflow-x-auto" />
+      <div className="sr-only" role="status" aria-live="polite">{`${shown.length} ${shown.length === 1 ? 'task' : 'tasks'}.`}</div>
+      <p className="text-xs text-muted-foreground">{team ? `Tasks of ${team} and tasks not assigned to a team yet.` : 'Tasks of all teams.'}</p>
+      <SegmentedRadio label="Task status" options={FILTERS} value={filter} onChange={setFilter} className="h-11 w-full overflow-x-auto" />
       {shown.length ? (
         <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-xs">
           {shown.map((task) => (
@@ -38,8 +38,8 @@ export default function FieldTasks() {
       ) : (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-4 py-10 text-center">
           <ClipboardList className="size-5 text-muted-foreground" />
-          <p className="text-sm font-semibold text-foreground">Tidak ada tugas</p>
-          <p className="text-xs text-muted-foreground">Tugas muncul saat request disetujui, inspection dikonfirmasi, atau Field report dibuat.</p>
+          <p className="text-sm font-semibold text-foreground">No tasks</p>
+          <p className="text-xs text-muted-foreground">Tasks appear when a request is approved, an inspection is confirmed or a Field report is created.</p>
         </div>
       )}
     </div>

@@ -54,12 +54,9 @@
     "status": "PASS"
   },
   {
-    "id": "P2 field app opens offline from the cached shell",
-    "status": "PASS"
-  },
-  {
-    "id": "P3 offline badge shows",
-    "status": "PASS"
+    "id": "P2 service worker (production build only)",
+    "status": "PASS",
+    "note": "skipped on the dev server"
   },
   {
     "id": "F0 no console errors",

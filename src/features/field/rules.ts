@@ -93,17 +93,17 @@ export function aiInsights(streets: ReadonlyArray<{ street: StreetFacts; year: n
     const extra: string[] = [];
     if (facts.eventsByArea) {
       const events = street.areas.reduce((sum, code) => sum + (facts.eventsByArea!.get(code) ?? 0), 0);
-      extra.push(`${events} event Animal and rodent tercatat di kabinet tersebut.`);
+      extra.push(`${events} Animal and rodent ${events === 1 ? 'event' : 'events'} recorded in these cabinet areas.`);
     }
     if (facts.openRequestsByStreet) {
       const open = facts.openRequestsByStreet.get(street.name) ?? 0;
-      extra.push(open ? `${open} request roller masih terbuka di jalan ini.` : 'Belum ada request roller terbuka di jalan ini.');
+      extra.push(open ? `${open} roller ${open === 1 ? 'request is' : 'requests are'} still open on this street.` : 'No open roller requests on this street yet.');
     }
     return {
       kind: year >= FIELD_CFG.highRiskChance ? 'high_risk_zone' : 'priority_site',
       street: street.name,
       chanceYearPct: pct(year),
-      reason: [`Peringkat ${index + 1} di Top 10 streets Forecast. Kabel ${street.cableKm} km melewati kabinet ${areas}${street.moreAreas ? ' dan lainnya' : ''}.`, ...extra].join(' '),
+      reason: [`Ranked ${index + 1} in the Top 10 streets forecast. ${street.cableKm} km of cable passes cabinets ${areas}${street.moreAreas ? ' and others' : ''}.`, ...extra].join(' '),
       spanIds: [],
     };
   });

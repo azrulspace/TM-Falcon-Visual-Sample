@@ -56,11 +56,11 @@ export default function FieldRequests() {
         Request roller
       </Link>
       <SegmentedRadio
-        label="Request yang tampil"
+        label="Requests shown"
         options={[
-          { value: 'open', label: 'Berjalan' },
-          { value: 'mine', label: 'Request saya' },
-          { value: 'all', label: 'Semua' },
+          { value: 'open', label: 'Open' },
+          { value: 'mine', label: 'My requests' },
+          { value: 'all', label: 'All' },
         ]}
         value={filter}
         onChange={setFilter}
@@ -72,7 +72,7 @@ export default function FieldRequests() {
             <li key={item.id} className="flex min-h-11 items-center gap-2 px-3 py-2 text-xs text-foreground">
               <Send className="size-4 shrink-0 text-status-warning" strokeWidth={1.5} />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              <span className="shrink-0 text-status-warning">{item.error ?? 'Menunggu sinkron'}</span>
+              <span className="shrink-0 text-status-warning">{item.error ?? 'Waiting to sync'}</span>
             </li>
           ))}
         </ul>
@@ -84,7 +84,7 @@ export default function FieldRequests() {
           ))}
         </div>
       ) : (
-        <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-xs text-muted-foreground">{filter === 'mine' ? 'Kamu belum membuat request di site ini.' : 'Belum ada request yang berjalan di site ini.'}</p>
+        <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-xs text-muted-foreground">{filter === 'mine' ? 'You have not made a request at this site yet.' : 'No open requests at this site yet.'}</p>
       )}
     </div>
   );

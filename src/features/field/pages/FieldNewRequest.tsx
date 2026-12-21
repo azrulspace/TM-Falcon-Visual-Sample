@@ -40,7 +40,7 @@ export default function FieldNewRequest() {
   const [eventId, setEventId] = useState<string | null>(params.get('event'));
   const [search, setSearch] = useState('');
   const [cableId, setCableId] = useState<string | null>(null);
-  const [reason, setReason] = useState(ai ? `Priority site AI assist: ${ai.street.name}, peluang 1 tahun ${Math.round(ai.year * 100)}%.` : '');
+  const [reason, setReason] = useState(ai ? `Priority site AI assist: ${ai.street.name}, 1 year chance ${Math.round(ai.year * 100)}%.` : '');
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,17 +78,17 @@ export default function FieldNewRequest() {
           cableId: cableId ?? undefined,
           street: ai?.street.name,
         },
-        `Request roller untuk ${chosen.id}`,
+        `Request roller for ${chosen.id}`,
       );
       if (result.queued) {
         setQueued(true);
         setSubmitted(false);
         return;
       }
-      addToast('success', `Request ${result.result.id} terkirim.`);
+      addToast('success', `Sent request ${result.result.id}.`);
       navigate(FIELD_PATHS.request(result.result.id), { replace: true });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Request belum terkirim. Coba lagi.');
+      setError(caught instanceof Error ? caught.message : 'The request was not sent. Try again.');
     } finally {
       setSaving(false);
     }
@@ -104,27 +104,27 @@ export default function FieldNewRequest() {
     >
       <FieldCard>
         <RequestTracker stage={null} />
-        <p className="mt-3 text-xs text-muted-foreground">Setelah dikirim, Operator atau Admin menyetujui dan menjadwalkan instalasi. Tugasnya muncul di Schedule tim.</p>
+        <p className="mt-3 text-xs text-muted-foreground">After it is sent, an Operator or Admin approves it and schedules the installation. The task then shows in the team Schedule.</p>
       </FieldCard>
-      {queued && <QueuedNotice what="Request ini" />}
+      {queued && <QueuedNotice what="This request" />}
       {error && <FieldAlert>{error}</FieldAlert>}
       {ai && (
         <div className="flex items-start gap-2 rounded-lg border border-status-info-border bg-status-info-tint px-3 py-2 text-xs text-foreground">
           <Sparkles className="mt-0.5 size-4 shrink-0 text-status-info" />
           <span>
-            Sumber: AI assist, priority site <span className="font-semibold">{ai.street.name}</span>. Event diurutkan dari yang terdekat ke kabinet {aiPlace?.cabinet.replace('TPG_', '') ?? ai.street.areas[0]}.
+            Source: AI assist, priority site <span className="font-semibold">{ai.street.name}</span>. Events are sorted by distance to cabinet {aiPlace?.cabinet.replace('TPG_', '') ?? ai.street.areas[0]}.
           </span>
         </div>
       )}
 
       <FieldCard>
-        <FieldGroup label="Event" hint="Event yang menunjukkan kebutuhan proteksi." error={submitted ? errors.event : undefined}>
+        <FieldGroup label="Event" hint="The event that shows the need for protection." error={submitted ? errors.event : undefined}>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
             <input
               type="search"
-              aria-label="Cari event"
-              placeholder="Cari id atau jenis event"
+              aria-label="Search events"
+              placeholder="Search by event id or type"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="h-11 w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
@@ -156,25 +156,25 @@ export default function FieldNewRequest() {
                 </button>
               );
             })}
-            {!shown.length && <p className="px-3 py-4 text-center text-xs text-muted-foreground">Tidak ada event Animal and rodent yang cocok.</p>}
+            {!shown.length && <p className="px-3 py-4 text-center text-xs text-muted-foreground">No Animal and rodent event matches.</p>}
           </div>
         </FieldGroup>
       </FieldCard>
 
       <FieldCard>
-        <FieldGroup label="Cable span" hint="Ketuk garis di peta atau pilih dari daftar span terdekat." error={submitted ? errors.span : undefined}>
+        <FieldGroup label="Cable span" hint="Tap a line on the map or choose from the nearest spans." error={submitted ? errors.span : undefined}>
           <SpanPicker siteId={siteId} place={centre ?? null} value={cableId} onChange={(id) => setCableId(id)} />
         </FieldGroup>
       </FieldCard>
 
       <FieldCard>
-        <FieldGroup label="Alasan" htmlFor="request-reason" error={submitted ? errors.reason : undefined}>
+        <FieldGroup label="Reason" htmlFor="request-reason" error={submitted ? errors.reason : undefined}>
           <textarea
             id="request-reason"
             rows={3}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            placeholder="Kenapa tempat ini butuh roller?"
+            placeholder="Why does this place need a roller?"
             className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
           />
           <p className="text-right font-mono text-xs tabular-nums text-muted-foreground">{`${reason.length} / ${FIELD_CFG.reasonMaxLength}`}</p>
@@ -182,7 +182,7 @@ export default function FieldNewRequest() {
       </FieldCard>
 
       <Button type="submit" disabled={saving} className="h-11 w-full text-sm font-semibold">
-        {saving ? 'Mengirim...' : 'Kirim request'}
+        {saving ? 'Sending...' : 'Send request'}
       </Button>
     </form>
   );

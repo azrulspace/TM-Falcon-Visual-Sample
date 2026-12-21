@@ -68,7 +68,7 @@ export function createFieldInspectionStore(storage: TextStorage = createMemoryTe
       return () => listeners.delete(listener);
     },
     save(input, actor) {
-      if (!canThreat(actor.role, 'animal', 'deterrent.observe')) throw new FieldError('forbidden', 'Role ini tidak boleh mencatat inspection.');
+      if (!canThreat(actor.role, 'animal', 'deterrent.observe')) throw new FieldError('forbidden', 'Your role cannot record an inspection.');
       const error = validateInspectionItems(input.items);
       if (error) throw new FieldError('validation', error);
       const number = doc.records.reduce((max, item) => Math.max(max, Number(item.id.replace(/\D/g, '')) || 0), 0) + 1;

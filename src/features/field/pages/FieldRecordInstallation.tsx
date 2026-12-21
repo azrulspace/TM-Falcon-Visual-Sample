@@ -56,10 +56,10 @@ function RecordForm({ request }: { request: InstallationRequest }) {
         setQueued(true);
         return;
       }
-      addToast('success', `${request.id} terpasang: ${result.result.rollerCodes.join(', ')}. Span masuk Protected cables.`);
+      addToast('success', `Recorded ${request.id}: ${result.result.rollerCodes.join(', ')}. The span is now in Protected cables.`);
       navigate(FIELD_PATHS.span(spanId), { replace: true });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Instalasi belum tersimpan. Coba lagi.');
+      setError(caught instanceof Error ? caught.message : 'The installation was not saved. Try again.');
     } finally {
       setSaving(false);
     }
@@ -78,33 +78,33 @@ function RecordForm({ request }: { request: InstallationRequest }) {
           <span className="font-mono">{request.id}</span> untuk <span className="font-mono">{request.event.id}</span>
         </p>
         <p className="text-xs text-muted-foreground">
-          Jadwal <span className="font-mono tabular-nums">{request.plannedFor}</span>
-          {request.assignedTeam ? ` · ${request.assignedTeam}` : ''}. Menyimpan form ini menyelesaikan request dan menambah roller ke Protected cables.
+          Scheduled <span className="font-mono tabular-nums">{request.plannedFor}</span>
+          {request.assignedTeam ? ` · ${request.assignedTeam}` : ''}. Saving this form completes the request and adds the rollers to Protected cables.
         </p>
       </FieldCard>
-      {queued && <QueuedNotice what="Instalasi ini" />}
+      {queued && <QueuedNotice what="This installation" />}
       {error && <FieldAlert>{error}</FieldAlert>}
 
       <FieldCard>
-        <FieldGroup label="Foto sebelum dan sesudah" error={submitted ? errors.photos : undefined}>
+        <FieldGroup label="Before and after photos" error={submitted ? errors.photos : undefined}>
           <div className="grid grid-cols-2 gap-3">
-            <PhotoCapture label="Sebelum" value={before} onChange={setBefore} compact />
-            <PhotoCapture label="Sesudah" value={after} onChange={setAfter} compact />
+            <PhotoCapture label="Before" value={before} onChange={setBefore} compact />
+            <PhotoCapture label="After" value={after} onChange={setAfter} compact />
           </div>
         </FieldGroup>
       </FieldCard>
 
       <FieldCard>
-        <FieldGroup label="Cable span" hint="Mulai dari span request. Ketuk span lain bila roller dipasang di tempat berbeda." error={submitted ? errors.span : undefined}>
+        <FieldGroup label="Cable span" hint="Starts at the span of the request. Tap another span if the rollers were installed elsewhere." error={submitted ? errors.span : undefined}>
           <SpanPicker siteId={request.siteId} place={{ lat: request.lat, lng: request.lng }} value={spanId} onChange={(id, point) => setSpan({ id, ...point })} />
         </FieldGroup>
       </FieldCard>
 
       <FieldCard>
         <div className="grid grid-cols-2 gap-3">
-          <FieldGroup label="Jumlah roller" htmlFor="rollers" error={submitted ? errors.rollers : undefined}>
+          <FieldGroup label="Number of rollers" htmlFor="rollers" error={submitted ? errors.rollers : undefined}>
             <div className="flex items-center gap-1.5">
-              <Button type="button" variant="outline" size="icon" aria-label="Kurangi roller" onClick={() => step(-1)} className="size-11 shrink-0">
+              <Button type="button" variant="outline" size="icon" aria-label="Remove a roller" onClick={() => step(-1)} className="size-11 shrink-0">
                 <Minus className="size-4" />
               </Button>
               <input
@@ -114,12 +114,12 @@ function RecordForm({ request }: { request: InstallationRequest }) {
                 onChange={(event) => setRollers(event.target.value.replace(/\D/g, ''))}
                 className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-center font-mono text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               />
-              <Button type="button" variant="outline" size="icon" aria-label="Tambah roller" onClick={() => step(1)} className="size-11 shrink-0">
+              <Button type="button" variant="outline" size="icon" aria-label="Add a roller" onClick={() => step(1)} className="size-11 shrink-0">
                 <Plus className="size-4" />
               </Button>
             </div>
           </FieldGroup>
-          <FieldGroup label="Panjang terlindungi (m)" htmlFor="length" error={submitted ? errors.length : undefined}>
+          <FieldGroup label="Protected length (m)" htmlFor="length" error={submitted ? errors.length : undefined}>
             <input
               id="length"
               inputMode="decimal"
@@ -130,11 +130,11 @@ function RecordForm({ request }: { request: InstallationRequest }) {
             />
           </FieldGroup>
         </div>
-        {parts.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{`Disimpan sebagai ${parts.length} roller: ${parts.map((part) => `${part} m`).join(', ')}.`}</p>}
+        {parts.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{`Saved as ${parts.length} ${parts.length === 1 ? 'roller' : 'rollers'}: ${parts.map((part) => `${part} m`).join(', ')}.`}</p>}
       </FieldCard>
 
       <Button type="submit" disabled={saving} className="h-11 w-full text-sm font-semibold">
-        {saving ? 'Menyimpan...' : 'Simpan instalasi'}
+        {saving ? 'Saving...' : 'Save installation'}
       </Button>
     </form>
   );

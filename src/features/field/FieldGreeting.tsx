@@ -19,16 +19,16 @@ export function FieldGreeting() {
   const me = actualUser?.name ?? '';
   const summary = useMemo(() => homeSummary(tasks, requests, { me, team, siteId, today }), [tasks, requests, me, team, siteId, today]);
   const cells = [
-    { label: 'Tugas hari ini', value: summary.today },
-    { label: 'Request saya berjalan', value: summary.myOpenRequests },
-    { label: 'Jadwal 7 hari', value: summary.nextWeek },
+    { label: 'Tasks today', value: summary.today },
+    { label: 'My open requests', value: summary.myOpenRequests },
+    { label: 'Next 7 days', value: summary.nextWeek },
   ];
 
   return (
-    <section aria-label="Ringkasan saya" className="rounded-xl border border-border bg-card p-4 shadow-xs">
+    <section aria-label="My summary" className="rounded-xl border border-border bg-card p-4 shadow-xs">
       <p className="text-xs text-muted-foreground">{calendarDate(today)}</p>
       <h2 className="text-sm font-semibold text-foreground">
-        Halo, {me || 'tim lapangan'}
+        Hello, {me || 'field team'}
         {team ? <span className="font-normal text-muted-foreground"> · {team}</span> : null}
       </h2>
       <dl className="mt-3 grid grid-cols-3 gap-2">

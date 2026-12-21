@@ -72,7 +72,7 @@ export default function FieldCreateEvent() {
   const [threatId, setThreatId] = useState<ThreatId | null>(ai ? 'animal' : allowed.length === 1 ? allowed[0] : null);
   const [level, setLevel] = useState<ManualLevel | null>(null);
   const [cableId, setCableId] = useState<string | null>(null);
-  const [note, setNote] = useState(ai ? `High risk zone ${ai.street.name} dari AI assist, peluang 1 tahun ${Math.round(ai.year * 100)}%.` : '');
+  const [note, setNote] = useState(ai ? `High risk zone ${ai.street.name} from AI assist, 1 year chance ${Math.round(ai.year * 100)}%.` : '');
   const [poleSearch, setPoleSearch] = useState('');
   const [manual, setManual] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -142,10 +142,10 @@ export default function FieldCreateEvent() {
         setSubmitted(false);
         return;
       }
-      addToast('success', `Event ${result.result.id} dikirim sebagai Field report.`);
+      addToast('success', `Event ${result.result.id} sent as a Field report.`);
       navigate(FIELD_PATHS.home);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Event belum terkirim. Coba lagi.');
+      setError(caught instanceof Error ? caught.message : 'The event was not sent. Try again.');
     } finally {
       setSaving(false);
     }
@@ -159,35 +159,35 @@ export default function FieldCreateEvent() {
         void submit();
       }}
     >
-      {queued && <QueuedNotice what="Event ini" />}
+      {queued && <QueuedNotice what="This event" />}
       {error && <FieldAlert>{error}</FieldAlert>}
       {ai && (
         <div className="flex items-start gap-2 rounded-lg border border-status-info-border bg-status-info-tint px-3 py-2 text-xs text-foreground">
           <Sparkles className="mt-0.5 size-4 shrink-0 text-status-info" />
           <span>
-            Dari AI assist: high risk zone <span className="font-semibold">{ai.street.name}</span>. Lokasi diisi dari kabinet {aiPlace?.cabinet.replace('TPG_', '') ?? ai.street.areas[0]}, ubah bila perlu.
+            From AI assist: high risk zone <span className="font-semibold">{ai.street.name}</span>. Location filled from cabinet {aiPlace?.cabinet.replace('TPG_', '') ?? ai.street.areas[0]}, change it if needed.
           </span>
         </div>
       )}
 
       <FieldCard>
-        <FieldGroup label="Foto bukti" error={submitted ? errors.photo : undefined}>
-          <PhotoCapture label="Ambil foto" value={photo} onChange={setPhoto} />
+        <FieldGroup label="Evidence photo" error={submitted ? errors.photo : undefined}>
+          <PhotoCapture label="Take photo" value={photo} onChange={setPhoto} />
         </FieldGroup>
       </FieldCard>
 
       <FieldCard>
-        <FieldGroup label="Lokasi" error={submitted ? errors.location : undefined}>
+        <FieldGroup label="Location" error={submitted ? errors.location : undefined}>
           <div className="flex items-center gap-3 rounded-lg border border-border bg-muted px-3 py-2">
             {place?.source === 'gps' ? <LocateFixed className="size-4 shrink-0 text-status-online" /> : <Crosshair className="size-4 shrink-0 text-muted-foreground" />}
             <div className="min-w-0 flex-1 text-xs">
               <p className="font-medium text-foreground">
-                {gps === 'locating' && !place && 'Mencari GPS...'}
-                {place?.source === 'gps' && 'GPS ditemukan'}
-                {place?.source === 'ai' && `Lokasi dari AI assist, ${place.label}`}
-                {place?.source === 'pole' && `Dekat ${place.label}`}
-                {!place && gps === 'denied' && 'Izin lokasi ditolak. Pilih pole terdekat.'}
-                {!place && gps === 'unavailable' && 'GPS tidak tersedia. Pilih pole terdekat.'}
+                {gps === 'locating' && !place && 'Finding GPS...'}
+                {place?.source === 'gps' && 'GPS found'}
+                {place?.source === 'ai' && `Location from AI assist, ${place.label}`}
+                {place?.source === 'pole' && `Near ${place.label}`}
+                {!place && gps === 'denied' && 'Location permission denied. Choose the nearest pole.'}
+                {!place && gps === 'unavailable' && 'GPS is not available. Choose the nearest pole.'}
               </p>
               {place && <p className="font-mono tabular-nums text-muted-foreground">{formatCoordinates(place)}</p>}
             </div>
@@ -197,11 +197,11 @@ export default function FieldCreateEvent() {
             </Button>
           </div>
           {place && site && farM > FAR_FROM_SITE_M && (
-            <p className="text-xs text-status-warning">Lokasi {formatDistance(farM)} dari {site.name}. Pastikan site di header benar, atau pilih pole.</p>
+            <p className="text-xs text-status-warning">The location is {formatDistance(farM)} from {site.name}. Check the site in the header, or choose a pole.</p>
           )}
           {!showPoles && (
             <button type="button" onClick={() => setManual(true)} className="h-11 text-xs font-medium text-link hover:text-link-hover">
-              Pilih pole manual
+              Choose a pole
             </button>
           )}
           {showPoles && (
@@ -210,8 +210,8 @@ export default function FieldCreateEvent() {
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
                 <input
                   type="search"
-                  aria-label="Cari pole atau distribution point"
-                  placeholder="Cari kode pole, FDP atau FDC"
+                  aria-label="Search pole or distribution point"
+                  placeholder="Search pole, FDP or FDC code"
                   value={poleSearch}
                   onChange={(event) => setPoleSearch(event.target.value)}
                   className="h-11 w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
@@ -235,7 +235,7 @@ export default function FieldCreateEvent() {
                     </button>
                   );
                 })}
-                {!poleMatches.length && <p className="px-3 py-4 text-center text-xs text-muted-foreground">Tidak ada yang cocok.</p>}
+                {!poleMatches.length && <p className="px-3 py-4 text-center text-xs text-muted-foreground">Nothing matches.</p>}
               </div>
             </div>
           )}
@@ -244,34 +244,34 @@ export default function FieldCreateEvent() {
 
       <FieldCard>
         <div className="space-y-4">
-          <FieldGroup label="Jenis threat" error={submitted ? errors.threat : undefined}>
+          <FieldGroup label="Threat type" error={submitted ? errors.threat : undefined}>
             <ChipGroup
-              label="Jenis threat"
+              label="Threat type"
               value={threatId}
               onChange={setThreatId}
-              options={THREAT_IDS.map((id) => ({ value: id, label: threatById(id).name, disabled: !allowed.includes(id), reason: 'Role ini tidak melihat threat ini.' }))}
+              options={THREAT_IDS.map((id) => ({ value: id, label: threatById(id).name, disabled: !allowed.includes(id), reason: 'Your role cannot see this threat.' }))}
             />
           </FieldGroup>
-          <FieldGroup label="Tingkat risiko" error={submitted ? errors.level : undefined}>
-            <ChipGroup label="Tingkat risiko" value={level} onChange={setLevel} options={LEVELS} />
+          <FieldGroup label="Risk level" error={submitted ? errors.level : undefined}>
+            <ChipGroup label="Risk level" value={level} onChange={setLevel} options={LEVELS} />
           </FieldGroup>
         </div>
       </FieldCard>
 
       <FieldCard>
-        <FieldGroup label="Cable span (opsional)" hint="Span terdekat dari lokasi. Ketuk garis di peta atau pilih dari daftar.">
+        <FieldGroup label="Cable span (optional)" hint="Spans nearest to the location. Tap a line on the map or choose from the list.">
           <SpanPicker siteId={siteId} place={place} value={cableId} onChange={(id) => setCableId(id)} />
         </FieldGroup>
       </FieldCard>
 
       <FieldCard>
-        <FieldGroup label="Catatan" htmlFor="field-note" error={submitted ? errors.note : undefined}>
+        <FieldGroup label="Note" htmlFor="field-note" error={submitted ? errors.note : undefined}>
           <textarea
             id="field-note"
             rows={3}
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            placeholder="Apa yang terlihat di lapangan?"
+            placeholder="What did you see on site?"
             className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
           />
           <p className="text-right font-mono text-xs tabular-nums text-muted-foreground">{`${note.length} / ${FIELD_CFG.noteMaxLength}`}</p>
@@ -279,7 +279,7 @@ export default function FieldCreateEvent() {
       </FieldCard>
 
       <Button type="submit" disabled={saving} className="h-11 w-full text-sm font-semibold">
-        {saving ? 'Mengirim...' : 'Kirim event'}
+        {saving ? 'Sending...' : 'Send event'}
       </Button>
     </form>
   );

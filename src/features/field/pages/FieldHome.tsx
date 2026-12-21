@@ -17,7 +17,7 @@ const KIND = {
   high_risk_zone: {
     label: 'High risk zone',
     tone: 'border-severity-high bg-severity-high-tint text-severity-high',
-    action: 'Jadikan event',
+    action: 'Create event',
   },
   priority_site: {
     label: 'Priority site',
@@ -39,7 +39,7 @@ function InsightCard({ insight }: { insight: AiInsight }) {
       <div className="flex items-center justify-between gap-2">
         <span className={cn('inline-flex h-6 items-center rounded-[6px] border px-2 text-xs font-medium', kind.tone)}>{kind.label}</span>
         <span className="text-xs text-muted-foreground">
-          Peluang 1 tahun <span className="font-mono font-semibold tabular-nums text-foreground">{insight.chanceYearPct}%</span>
+          1 year chance <span className="font-mono font-semibold tabular-nums text-foreground">{insight.chanceYearPct}%</span>
         </span>
       </div>
       <p className="text-sm font-semibold text-foreground">{insight.street}</p>
@@ -77,7 +77,7 @@ export default function FieldHome() {
               className="flex min-h-24 flex-col justify-between gap-2 rounded-xl bg-primary p-3 text-primary-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Plus className="size-5" strokeWidth={2} />
-              <span className="text-sm font-semibold">Buat event</span>
+              <span className="text-sm font-semibold">Create event</span>
             </Link>
             <Link
               to={FIELD_PATHS.newRequest}
@@ -89,7 +89,7 @@ export default function FieldHome() {
           </div>
 
           <FieldCard title="AI assist" icon={<Sparkles className="size-4 text-foreground" strokeWidth={1.5} />}>
-            <p className="mb-3 text-xs text-muted-foreground">Dari Top 10 streets Forecast Animal and rodent. Peluang di atas 40% ditandai high risk zone.</p>
+            <p className="mb-3 text-xs text-muted-foreground">From the Top 10 streets of the Animal and rodent forecast. A chance above 40% is marked high risk zone.</p>
             <ul className="space-y-2.5">
               {insights.map((insight) => (
                 <InsightCard key={insight.street} insight={insight} />
@@ -100,14 +100,14 @@ export default function FieldHome() {
 
         <div className="space-y-4">
           <FieldCard
-            title="Tugas hari ini"
+            title="Tasks today"
             icon={<ClipboardList className="size-4 text-foreground" strokeWidth={1.5} />}
             action={
               <Link
                 to={FIELD_PATHS.tasks}
                 className="flex h-11 items-center gap-1 rounded-md px-2 text-xs font-medium text-link hover:text-link-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
               >
-                Semua tugas
+                All tasks
                 <ChevronRight className="size-3.5" />
               </Link>
             }
@@ -119,7 +119,7 @@ export default function FieldHome() {
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">Tidak ada tugas untuk hari ini.</p>
+              <p className="text-xs text-muted-foreground">No tasks for today.</p>
             )}
           </FieldCard>
 

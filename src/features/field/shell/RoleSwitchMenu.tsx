@@ -16,7 +16,7 @@ export function RoleSwitchMenu() {
   return (
     <>
       <DropdownMenuGroup>
-        <DropdownMenuLabel className="text-xs text-muted-foreground">Lihat sistem sebagai</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-xs text-muted-foreground">View the system as</DropdownMenuLabel>
         {ROLE_OPTIONS.map((option) => {
           const active = option.role === role;
           const item = (
@@ -33,7 +33,7 @@ export function RoleSwitchMenu() {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5 font-medium text-foreground">
                   {option.label}
-                  {option.isNew && <span className="rounded-[6px] border border-status-info-border bg-status-info-tint px-1.5 text-xs font-semibold text-status-info">Baru</span>}
+                  {option.isNew && <span className="rounded-[6px] border border-status-info-border bg-status-info-tint px-1.5 text-xs font-semibold text-status-info">New</span>}
                 </span>
                 <span className="block text-muted-foreground">{option.description}</span>
               </span>
@@ -56,7 +56,7 @@ export function RoleSwitchMenu() {
                   className="cursor-pointer gap-2 pl-8 text-xs"
                 >
                   <span className="flex size-4 shrink-0 items-center justify-center">{current && <Check className="size-3.5 text-foreground" strokeWidth={1.5} />}</span>
-                  <span className="text-foreground">Sebagai {name}</span>
+                  <span className="text-foreground">As {name}</span>
                 </DropdownMenuItem>
               );
             }),

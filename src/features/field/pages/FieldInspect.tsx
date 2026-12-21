@@ -95,10 +95,10 @@ export default function FieldInspect() {
         setQueued(true);
         return;
       }
-      addToast('success', result.result.createdEventIds.length ? `Inspection tersimpan. ${result.result.createdEventIds.join(', ')} dibuat dari item Issue.` : 'Inspection tersimpan, semua item Pass.');
+      addToast('success', result.result.createdEventIds.length ? `Saved the inspection. Created ${result.result.createdEventIds.join(', ')} from the Issue items.` : 'Saved the inspection, all items Pass.');
       navigate(FIELD_PATHS.tasks);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Inspection belum tersimpan. Coba lagi.');
+      setError(caught instanceof Error ? caught.message : 'The inspection was not saved. Try again.');
     } finally {
       setSaving(false);
     }
@@ -117,15 +117,15 @@ export default function FieldInspect() {
         <p className="text-xs text-muted-foreground">
           {roller ? (
             <>
-              Span <span className="font-mono">{roller.span}</span> · {roller.cableCode} · jadwal <span className="font-mono tabular-nums">{task.dueDate}</span>
+              Span <span className="font-mono">{roller.span}</span> · {roller.cableCode} · scheduled <span className="font-mono tabular-nums">{task.dueDate}</span>
             </>
           ) : (
-            <>Jadwal <span className="font-mono tabular-nums">{task.dueDate}</span></>
+            <>Scheduled <span className="font-mono tabular-nums">{task.dueDate}</span></>
           )}
         </p>
-        {inspection?.reason && <p className="mt-2 text-xs text-foreground">Alasan: {inspection.reason}</p>}
+        {inspection?.reason && <p className="mt-2 text-xs text-foreground">Reason: {inspection.reason}</p>}
       </FieldCard>
-      {queued && <QueuedNotice what="Inspection ini" />}
+      {queued && <QueuedNotice what="This inspection" />}
       {error && <FieldAlert>{error}</FieldAlert>}
       {submitted && problem && <FieldAlert>{problem}</FieldAlert>}
 
@@ -134,14 +134,14 @@ export default function FieldInspect() {
           <fieldset className="space-y-3">
             <legend className="mb-3 text-sm font-semibold text-foreground">{`${index + 1}. ${item.label}`}</legend>
             <ChipGroup label={item.label} value={item.result} onChange={(result) => set(index, { result })} options={RESULTS} />
-            <PhotoCapture label={item.result === 'issue' ? 'Foto issue (wajib)' : 'Foto (opsional)'} value={item.photo} onChange={(photo) => set(index, { photo })} compact />
+            <PhotoCapture label={item.result === 'issue' ? 'Issue photo (required)' : 'Photo (optional)'} value={item.photo} onChange={(photo) => set(index, { photo })} compact />
           </fieldset>
         </FieldCard>
       ))}
 
-      {issues > 0 && <p className="text-xs text-muted-foreground">{`${issues} item Issue akan dibuat sebagai event Field report dengan fotonya.`}</p>}
+      {issues > 0 && <p className="text-xs text-muted-foreground">{`${issues} Issue ${issues === 1 ? 'item becomes a Field report event with its photo' : 'items become Field report events with their photos'}.`}</p>}
       <Button type="submit" disabled={saving} className="h-11 w-full text-sm font-semibold">
-        {saving ? 'Menyimpan...' : 'Simpan inspection'}
+        {saving ? 'Saving...' : 'Save inspection'}
       </Button>
     </form>
   );

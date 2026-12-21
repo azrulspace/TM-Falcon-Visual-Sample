@@ -16,9 +16,9 @@ import { ChipGroup, FieldAlert, FieldCard, FieldGroup, QueuedNotice } from '../p
 import { FIELD_PATHS } from '../paths';
 
 const RESULTS: ReadonlyArray<{ value: ObservationStatus; label: string }> = [
-  { value: 'successful', label: 'Berhasil' },
-  { value: 'unsuccessful', label: 'Tidak berhasil' },
-  { value: 'under_observation', label: 'Masih diamati' },
+  { value: 'successful', label: 'Successful' },
+  { value: 'unsuccessful', label: 'Unsuccessful' },
+  { value: 'under_observation', label: 'Under observation' },
 ];
 
 function Figure({ label, value }: { label: string; value: string }) {
@@ -61,10 +61,10 @@ export default function FieldSpan() {
   const chosenKey = rollerKey ?? own[0]?.key ?? null;
   const animalCount = animals.trim() === '' ? null : Number(animals);
   const problems = {
-    roller: chosenKey ? undefined : 'Span ini belum punya roller.',
-    status: status ? undefined : 'Pilih hasil observasi.',
-    animals: animalCount === null || !Number.isInteger(animalCount) || animalCount < 0 ? 'Isi jumlah hewan, 0 atau lebih.' : undefined,
-    note: !note.trim() ? 'Tulis apa yang terlihat.' : note.length > FIELD_CFG.noteMaxLength ? 'Catatan maksimal 500 karakter.' : undefined,
+    roller: chosenKey ? undefined : 'This span has no roller yet.',
+    status: status ? undefined : 'Choose the result of the observation.',
+    animals: animalCount === null || !Number.isInteger(animalCount) || animalCount < 0 ? 'Enter the number of animals, 0 or more.' : undefined,
+    note: !note.trim() ? 'Write what you saw.' : note.length > FIELD_CFG.noteMaxLength ? 'A note can have up to 500 characters.' : undefined,
   };
   const invalid = Object.values(problems).some(Boolean);
 
@@ -81,14 +81,14 @@ export default function FieldSpan() {
       if (result.queued) {
         setQueued(true);
       } else {
-        addToast('success', `Observation ${result.result.id} tersimpan. Effectiveness ikut berubah.`);
+        addToast('success', `Saved observation ${result.result.id}. Effectiveness is updated.`);
       }
       setStatus(null);
       setAnimals('0');
       setNote('');
       setSubmitted(false);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Observation belum tersimpan. Coba lagi.');
+      setError(caught instanceof Error ? caught.message : 'The observation was not saved. Try again.');
     } finally {
       setSaving(false);
     }
@@ -100,7 +100,7 @@ export default function FieldSpan() {
         <p className="mb-3 text-xs text-muted-foreground">{cable.name || cable.code}</p>
         <div className="grid grid-cols-3 gap-2">
           <Figure label="Roller" value={String(line?.rollers ?? 0)} />
-          <Figure label="Terlindungi" value={line ? `${Math.round(line.lengthM * 10) / 10} m` : EMPTY_VALUE} />
+          <Figure label="Protected" value={line ? `${Math.round(line.lengthM * 10) / 10} m` : EMPTY_VALUE} />
           <Figure label="Success rate" value={summary.successRate === null ? EMPTY_VALUE : `${summary.successRate}%`} />
         </div>
         {own.length > 0 && (
@@ -110,11 +110,11 @@ export default function FieldSpan() {
         )}
       </FieldCard>
 
-      <FieldCard title="Catat observation">
-        {queued && <div className="mb-3"><QueuedNotice what="Observation ini" /></div>}
+      <FieldCard title="Record observation">
+        {queued && <div className="mb-3"><QueuedNotice what="This observation" /></div>}
         {error && <div className="mb-3"><FieldAlert>{error}</FieldAlert></div>}
         {own.length === 0 ? (
-          <p className="text-xs text-muted-foreground">Span ini belum punya roller. Observation dicatat setelah instalasi.</p>
+          <p className="text-xs text-muted-foreground">This span has no roller yet. Observations are recorded after installation.</p>
         ) : (
           <form
             className="space-y-4"
@@ -128,10 +128,10 @@ export default function FieldSpan() {
                 <ChipGroup label="Roller" value={chosenKey} onChange={setRollerKey} options={own.map((row) => ({ value: row.key, label: row.code }))} />
               </FieldGroup>
             )}
-            <FieldGroup label="Hasil" error={submitted ? problems.status : undefined}>
-              <ChipGroup label="Hasil" value={status} onChange={setStatus} options={RESULTS} />
+            <FieldGroup label="Result" error={submitted ? problems.status : undefined}>
+              <ChipGroup label="Result" value={status} onChange={setStatus} options={RESULTS} />
             </FieldGroup>
-            <FieldGroup label="Jumlah hewan menyeberang" htmlFor="animals" error={submitted ? problems.animals : undefined}>
+            <FieldGroup label="Animals crossing" htmlFor="animals" error={submitted ? problems.animals : undefined}>
               <input
                 id="animals"
                 inputMode="numeric"
@@ -140,24 +140,24 @@ export default function FieldSpan() {
                 className="h-11 w-28 rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </FieldGroup>
-            <FieldGroup label="Catatan" htmlFor="observation-note" error={submitted ? problems.note : undefined}>
+            <FieldGroup label="Note" htmlFor="observation-note" error={submitted ? problems.note : undefined}>
               <textarea
                 id="observation-note"
                 rows={2}
                 value={note}
-                placeholder="Contoh: monyet berhenti di roller lalu turun."
+                placeholder="Example: a monkey stopped at the roller and climbed down."
                 onChange={(event) => setNote(event.target.value)}
                 className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </FieldGroup>
             <Button type="submit" disabled={saving} className="h-11 w-full text-sm font-semibold">
-              {saving ? 'Menyimpan...' : 'Simpan observation'}
+              {saving ? 'Saving...' : 'Save observation'}
             </Button>
           </form>
         )}
       </FieldCard>
 
-      <FieldCard title="Riwayat observation">
+      <FieldCard title="Observation history">
         {spanObservations.length ? (
           <ul className="space-y-3">
             {spanObservations.map((item) => (
@@ -167,14 +167,14 @@ export default function FieldSpan() {
                 </p>
                 <p className="text-muted-foreground">
                   {item.by}
-                  {item.role ? ` sebagai ${item.role}` : ''} · {formatAbsoluteMYT(item.observedAt)}
+                  {item.role ? ` as ${item.role}` : ''} · {formatAbsoluteMYT(item.observedAt)}
                 </p>
                 {item.note && <p className="mt-0.5 text-foreground">{item.note}</p>}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-xs text-muted-foreground">Belum ada observation di span ini.</p>
+          <p className="text-xs text-muted-foreground">No observations on this span yet.</p>
         )}
       </FieldCard>
     </div>

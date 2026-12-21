@@ -27,16 +27,16 @@ export function SiteSummaryCard() {
   if (!rows.length) return null;
 
   return (
-    <FieldCard title="Ringkasan site" icon={<ShieldAlert className="size-4 text-foreground" strokeWidth={1.5} />}>
-      <p className="mb-3 text-xs text-muted-foreground">{selectedSite}. Hanya baca, dari data yang sama dengan Threats di web.</p>
+    <FieldCard title="Site summary" icon={<ShieldAlert className="size-4 text-foreground" strokeWidth={1.5} />}>
+      <p className="mb-3 text-xs text-muted-foreground">{selectedSite}. Read only, from the same data as Threats on the web.</p>
       <div className="-mx-4 -mb-4 overflow-x-auto border-t border-border">
-        <table aria-label="Ringkasan threat di site" className="w-full border-collapse text-xs">
+        <table aria-label="Threat summary of the site" className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-muted">
               <th scope="col" className="px-4 py-2 text-left font-semibold text-muted-foreground">Threat</th>
-              <th scope="col" className="px-2 py-2 text-right font-semibold text-muted-foreground">Belum di-ack</th>
+              <th scope="col" className="px-2 py-2 text-right font-semibold text-muted-foreground">Not acknowledged</th>
               <th scope="col" className="px-2 py-2 text-right font-semibold text-muted-foreground">High risk</th>
-              <th scope="col" className="px-4 py-2 text-right font-semibold text-muted-foreground">Request terbuka</th>
+              <th scope="col" className="px-4 py-2 text-right font-semibold text-muted-foreground">Open requests</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">

@@ -1,5 +1,5 @@
 // Browser verification of the Field Team view: Admin picks a team from the account menu, the field home
-// shows that user's own content, "Request saya", team switch in Profil, and the tablet layout (side rail,
+// shows that user's own content, "My requests", team switch in Profile, and the tablet layout (side rail,
 // two columns) at phone, tablet portrait and tablet landscape widths in both themes.
 // Start the dev server first (npm run dev), then:
 //   FIELD_URL=http://localhost:5173 node scripts/verify_field_team_view.mjs
@@ -27,12 +27,12 @@ const wait = (ms = 1200) => page.waitForTimeout(ms);
 await page.goto(`${base}/threats/animal/deterrent/inventory`); await wait(2000);
 await page.getByRole('button', { name: 'Inspection checklist' }).click(); await wait(400);
 await page.getByRole('button', { name: 'Add item' }).click();
-await page.getByRole('textbox', { name: 'Item 5' }).fill('Tanda peringatan terpasang');
+await page.getByRole('textbox', { name: 'Item 5' }).fill('Warning sign installed');
 await page.getByRole('button', { name: 'Save checklist' }).click(); await wait(800);
 const rowBtn = page.getByRole('button', { name: /^Request inspection of / }).first();
 const rollerName = (await rowBtn.getAttribute('aria-label')).replace('Request inspection of ', '');
 await rowBtn.click(); await wait(500);
-await page.getByLabel('Why does it need an inspection?').fill('Cek rutin dari tim lapangan.');
+await page.getByLabel('Why does it need an inspection?').fill('Routine check by the field team.');
 await page.getByRole('dialog').getByRole('button', { name: 'Request inspection' }).click(); await wait(1200);
 const reqToast = await page.getByText(/^Requested INS/).first().textContent().catch(() => '');
 const inspId = (reqToast.match(/INS-?\w+/) || [''])[0].replace(/\.$/, '');
@@ -43,26 +43,26 @@ await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: tru
 ok('inspection confirmed', !(await page.getByRole('dialog').isVisible().catch(() => false)));
 
 // Switch from the profile menu straight to Field Team Beta.
-await page.getByRole('button', { name: /User account menu|Menu akun/ }).click(); await wait(300);
+await page.getByRole('button', { name: /User account menu|Account menu/ }).click(); await wait(300);
 await page.screenshot({ path: `${out}/admin_profile_menu.png` });
-await page.getByRole('menuitem', { name: 'Sebagai Field Team Beta' }).click(); await wait(1500);
+await page.getByRole('menuitem', { name: 'As Field Team Beta' }).click(); await wait(1500);
 ok('switch lands on /field', page.url().endsWith('/field'));
 ok('header shows Beta', await page.getByText('Teluk Panglima Garang · Field Team Beta').first().isVisible().catch(() => false));
-ok('greeting', await page.getByText(/Halo, Admin/).isVisible());
+ok('greeting', await page.getByText(/Hello, Admin/).isVisible());
 
 for (const [name, w, h] of [['tablet_landscape', 1180, 820], ['tablet_portrait', 820, 1180], ['phone', 390, 844]]) {
   await page.setViewportSize({ width: w, height: h });
   for (const theme of ['dark', 'light']) {
     await page.goto(`${base}/field?theme=${theme}`); await wait(1500);
-    const rail = await page.locator('nav[aria-label="Navigasi Field Team"]').first().isVisible();
-    const bottom = await page.locator('nav[aria-label="Navigasi Field Team"]').last().isVisible();
+    const rail = await page.locator('nav[aria-label="Field Team navigation"]').first().isVisible();
+    const bottom = await page.locator('nav[aria-label="Field Team navigation"]').last().isVisible();
     ok(`${name} ${theme} nav`, name === 'phone' ? !rail && bottom : rail && !bottom);
     await page.screenshot({ path: `${out}/${name}_${theme}_home.png`, fullPage: false });
   }
   await page.goto(`${base}/field/schedule?theme=light`); await wait(1200);
   await page.screenshot({ path: `${out}/${name}_light_schedule.png` });
   await page.goto(`${base}/field/requests?theme=dark`); await wait(1200);
-  await page.getByRole('radio', { name: 'Request saya' }).click(); await wait(300);
+  await page.getByRole('radio', { name: 'My requests' }).click(); await wait(300);
   await page.screenshot({ path: `${out}/${name}_dark_requests_mine.png` });
 }
 
@@ -84,7 +84,7 @@ await page.goto(`${base}/field/tasks?theme=dark`); await wait(1500);
 const task = page.getByRole('link', { name: /Inspection/ }).first();
 if (await task.count()) {
   await task.click(); await wait(1200);
-  ok('inspect shows template item', await page.getByText('Tanda peringatan terpasang').isVisible());
+  ok('inspect shows template item', await page.getByText('Warning sign installed').isVisible());
   await page.screenshot({ path: `${out}/tablet_portrait_dark_inspect.png`, fullPage: true });
 } else ok('inspect shows template item', false, 'no inspection task');
 
@@ -92,7 +92,7 @@ await page.goto(`${base}/field/profile?theme=dark`); await wait(1000);
 await page.getByRole('radio', { name: 'Field Team Alpha' }).click(); await wait(500);
 ok('profile team switch', await page.getByText('Teluk Panglima Garang · Field Team Alpha').first().isVisible());
 await page.screenshot({ path: `${out}/tablet_portrait_dark_profile.png` });
-await page.getByRole('button', { name: 'Kembali ke Admin' }).first().click(); await wait(1200);
+await page.getByRole('button', { name: 'Back to Admin' }).first().click(); await wait(1200);
 ok('back to admin', page.url().endsWith('/overview'));
 await browser.close();
 console.log(results.join('\n'));

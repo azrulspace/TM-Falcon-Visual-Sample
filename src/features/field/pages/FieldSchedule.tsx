@@ -78,10 +78,10 @@ export default function FieldSchedule() {
     <div className="space-y-4 animate-in fade-in duration-200">
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Users className="size-3.5" />
-        {team ? `${team} dan jadwal yang belum diberikan ke tim.` : 'Semua tim.'}
+        {team ? `${team} and schedules not assigned to a team yet.` : 'All teams.'}
       </p>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
-        <FieldCard title="Terjadwal">
+        <FieldCard title="Scheduled">
           {planned.length ? (
             <div className="-mx-4 -mb-4 divide-y divide-border border-t border-border">
               {planned.map((request) => (
@@ -89,10 +89,10 @@ export default function FieldSchedule() {
               ))}
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">Tidak ada instalasi yang terjadwal.</p>
+            <p className="text-xs text-muted-foreground">No installations are scheduled.</p>
           )}
         </FieldCard>
-        <FieldCard title="Selesai terakhir">
+        <FieldCard title="Recently completed">
           {done.length ? (
             <div className="-mx-4 -mb-4 divide-y divide-border border-t border-border">
               {done.map((request) => (
@@ -100,7 +100,7 @@ export default function FieldSchedule() {
               ))}
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">Belum ada instalasi yang selesai.</p>
+            <p className="text-xs text-muted-foreground">No completed installations yet.</p>
           )}
         </FieldCard>
       </div>

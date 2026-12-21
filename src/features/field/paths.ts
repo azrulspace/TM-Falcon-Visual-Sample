@@ -24,7 +24,7 @@ export type FieldTab = 'home' | 'tasks' | 'create' | 'requests' | 'schedule';
 export const FIELD_TABS: ReadonlyArray<{ id: FieldTab; label: string; to: string }> = [
   { id: 'home', label: 'Home', to: FIELD_PATHS.home },
   { id: 'tasks', label: 'Tasks', to: FIELD_PATHS.tasks },
-  { id: 'create', label: 'Buat', to: FIELD_PATHS.create },
+  { id: 'create', label: 'Create', to: FIELD_PATHS.create },
   { id: 'requests', label: 'Requests', to: FIELD_PATHS.requests },
   { id: 'schedule', label: 'Schedule', to: FIELD_PATHS.schedule },
 ];
@@ -41,8 +41,8 @@ export function fieldScreen(pathname: string): FieldScreen {
   const parts = pathname.replace(/\/+$/, '').split('/').slice(2).map(decodeURIComponent);
   const [first, second, third] = parts;
   if (!first) return { title: 'Field Team', tab: 'home', back: null };
-  if (first === 'tasks') return { title: 'Tugas', tab: 'tasks', back: null };
-  if (first === 'create') return { title: 'Buat event', tab: 'create', back: null };
+  if (first === 'tasks') return { title: 'Tasks', tab: 'tasks', back: null };
+  if (first === 'create') return { title: 'Create event', tab: 'create', back: null };
   if (first === 'requests') {
     if (!second) return { title: 'Requests', tab: 'requests', back: null };
     if (second === 'new') return { title: 'Request roller', tab: 'requests', back: FIELD_PATHS.requests };
@@ -53,7 +53,7 @@ export function fieldScreen(pathname: string): FieldScreen {
     return { title: 'Schedule', tab: 'schedule', back: null };
   }
   if (first === 'inspect') return { title: 'Inspection', tab: 'tasks', back: FIELD_PATHS.tasks };
-  if (first === 'profile') return { title: 'Profil', tab: null, back: FIELD_PATHS.home };
+  if (first === 'profile') return { title: 'Profile', tab: null, back: FIELD_PATHS.home };
   if (first === 'spans') return { title: 'Cable span', tab: null, back: FIELD_PATHS.tasks };
   return { title: 'Field Team', tab: null, back: FIELD_PATHS.home };
 }
