@@ -367,26 +367,34 @@ export function sharedMonths(query: HistoryQuery): number[] {
  * Weekday by 3-hour block. Follows the measure, except the rate, which needs hourly coverage: then it counts.
  * With a `year`, only that year's tickets in the months shared by the compared years (`sharedMonths`).
  */
-export function heatmap(query: HistoryQuery, selection: Selection, year?: string): { cells: number[][]; counts: number[][]; rowTotals: number[]; colTotals: number[]; total: number; measure: Measure; note: string | null; months: number[] | null } {
+export function heatmap(query: HistoryQuery, selection: Selection, year?: string): { cells: number[][]; counts: number[][]; rowTotals: number[]; colTotals: number[]; total: number; measure: Measure; note: string | null; months: number[] | null; scaleMax: number | null } {
   const months = year ? sharedMonths(query) : null;
   const all = ticketsFor(query, selection, ['weekday', 'hour']);
-  const tickets = months ? all.filter((t) => t.date.startsWith(year!) && months.includes(t.month % 12)) : all;
   const measure: Measure = query.measure === 'rate' ? 'count' : query.measure;
   const blocks = 24 / BLOCK_HOURS;
-  const buckets = Array.from({ length: 7 }, () => Array.from({ length: blocks }, () => [] as WsTicket[]));
-  for (const t of tickets) buckets[t.weekday][blockOf(t.hour) / BLOCK_HOURS].push(t);
   const value = (list: WsTicket[]) => measureOf(list, measure) ?? 0;
-  return {
+  const gridOf = (tickets: WsTicket[]) => {
+    const buckets = Array.from({ length: 7 }, () => Array.from({ length: blocks }, () => [] as WsTicket[]));
+    for (const t of tickets) buckets[t.weekday][blockOf(t.hour) / BLOCK_HOURS].push(t);
     // A median of a handful of tickets is noise, so such a cell stays empty.
-    cells: buckets.map((row) => row.map((cell) => (measure === 'restore' && cell.length < HEAT_MIN_TICKETS ? 0 : value(cell)))),
+    return { buckets, cells: buckets.map((row) => row.map((cell) => (measure === 'restore' && cell.length < HEAT_MIN_TICKETS ? 0 : value(cell)))) };
+  };
+  const ofYear = (y: string) => all.filter((t) => t.date.startsWith(y) && months!.includes(t.month % 12));
+  const tickets = months ? ofYear(year!) : all;
+  const { buckets, cells } = gridOf(tickets);
+  // Comparing years, every year is shaded against the busiest cell of all of them, so a shade means the same in each.
+  const scaleMax = months ? Math.max(0, ...seriesOf({ ...query, compare: 'year' }).flatMap((s) => gridOf(ofYear(s.key)).cells.flat())) : null;
+  return {
+    cells,
     // Totals of the same measure: a median is taken over the whole row or column, not summed.
     counts: buckets.map((row) => row.map((cell) => cell.length)),
     rowTotals: buckets.map((row) => value(row.flat())),
     colTotals: Array.from({ length: blocks }, (_, b) => value(buckets.map((row) => row[b]).flat())),
-    total: value(tickets as WsTicket[]),
+    total: value(tickets),
     measure,
     note: query.measure === 'rate' ? 'Fault count by local alarm start time, in 3-hour blocks. A rate by time of day needs hourly coverage.' : null,
     months,
+    scaleMax,
   };
 }
 

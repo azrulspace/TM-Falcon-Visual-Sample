@@ -29,7 +29,7 @@ function TipBody({ title, rows, hint }: { title: string; rows: ReadonlyArray<{ k
         <span key={row.key} className="flex items-center gap-2">
           {row.swatch && <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', row.swatch)} />}
           <span className="flex-1">{row.label}</span>
-          <span className="pl-3 font-mono tabular-nums">{row.value}</span>
+          <span className="pl-3 font-mono font-semibold tabular-nums">{row.value}</span>
         </span>
       ))}
       {hint && <span className="pt-0.5">{hint}</span>}
@@ -211,7 +211,22 @@ export function TrendChart({ months, lines, measure, unit, selected, onPick }: {
         ))}
       </div>
       <div className="flex flex-col">
-        <div className="relative flex h-64 items-end border-b border-border-strong" onMouseLeave={() => setHover(null)}>
+        {/* Keyboard: focus the plot, then the arrow keys move between months, as the pointer does. */}
+        <div
+          role="group"
+          tabIndex={0}
+          aria-label="Values by month. Use the left and right arrow keys to read each month."
+          className={cn('relative flex h-64 items-end border-b border-border-strong', FOCUS)}
+          onMouseLeave={() => setHover(null)}
+          onFocus={() => setHover((h) => h ?? months.length - 1)}
+          onBlur={() => setHover(null)}
+          onKeyDown={(event) => {
+            const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+            if (!step) return;
+            event.preventDefault();
+            setHover((h) => Math.min(months.length - 1, Math.max(0, (h ?? months.length - 1) + step)));
+          }}
+        >
           <Axis top={top} ticks={ticks} />
           <div className="relative h-full flex-1">
             <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
@@ -243,6 +258,9 @@ export function TrendChart({ months, lines, measure, unit, selected, onPick }: {
                 </span>
               </>
             )}
+            <span className="sr-only" role="status">
+              {hover === null ? '' : `${months[hover].title}: ${[...lines].sort((a, b) => (b.points[hover] ?? -1) - (a.points[hover] ?? -1)).map((line) => `${line.label} ${formatValue(line.points[hover], measure)}`).join(', ')}`}
+            </span>
             <div className="absolute inset-0 flex">
               {months.map((month, i) => (
                 <span key={month.key} onMouseEnter={() => setHover(i)} className="h-full flex-1" />
@@ -253,7 +271,7 @@ export function TrendChart({ months, lines, measure, unit, selected, onPick }: {
         <Labels rows={months} />
       </div>
       <p className="text-xs text-muted-foreground">
-        Point at a month to compare the places. Select a place above to narrow the other views.{partial ? ` ${months[months.length - 1].title} is dashed.` : ''}
+        Point at a month, or focus the chart and use the arrow keys, to compare the places. Select a place above to narrow the other views.{partial ? ` ${months[months.length - 1].title} is dashed.` : ''}
       </p>
     </div>
   );
@@ -310,9 +328,10 @@ const BLOCKS = Array.from({ length: 24 / BLOCK_HOURS }, (_, b) => b * BLOCK_HOUR
  * Day of week by 3-hour block, with the value in every cell and the totals of each day and block.
  * A cell, a day or a block is a button: it selects that part and narrows the other views.
  */
-export function WeekHourHeatmap({ cells, counts, rowTotals, colTotals, total, measure, unit, weekday, hour, onPick }: { cells: number[][]; counts: number[][]; rowTotals: number[]; colTotals: number[]; total: number; measure: Measure; unit: string; weekday: number | null; hour: number | null; onPick: (weekday: number | null, hour: number | null) => void }) {
+export function WeekHourHeatmap({ cells, counts, rowTotals, colTotals, total, measure, unit, weekday, hour, onPick, scaleMax = null, scaleNote }: { cells: number[][]; counts: number[][]; rowTotals: number[]; colTotals: number[]; total: number; measure: Measure; unit: string; weekday: number | null; hour: number | null; onPick: (weekday: number | null, hour: number | null) => void; /** Shade against this instead of the busiest cell shown, so views compared side by side share one scale. */ scaleMax?: number | null; /** Says the shades are shared, beside the key. */ scaleNote?: string }) {
   const { isTablet } = useUiMode();
   const max = Math.max(0, ...cells.flat());
+  const shadeMax = scaleMax ?? max;
   let peak: [number, number] = [0, 0];
   cells.forEach((row, d) => row.forEach((value, b) => value > cells[peak[0]][peak[1]] && (peak = [d, b])));
   const slow = measure === 'restore';
@@ -354,7 +373,7 @@ export function WeekHourHeatmap({ cells, counts, rowTotals, colTotals, total, me
               {WEEKDAY_NAMES[d]}
             </button>
             {row.map((value, b) => {
-              const step = stepOf(value, max);
+              const step = stepOf(value, shadeMax);
               const isPeak = max > 0 && peak[0] === d && peak[1] === b && weekday === null && hour === null;
               return (
                 <Tooltip key={b}>
@@ -398,6 +417,7 @@ export function WeekHourHeatmap({ cells, counts, rowTotals, colTotals, total, me
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>{weekday !== null || hour !== null ? 'Click the selected cell, day or block again to clear it.' : 'Click a cell, a day or a block to narrow the other views.'}</span>
         {/* The numbers are in the cells, so the key only says which way the shades run. */}
+        {scaleNote && <span className="ml-auto">{scaleNote}</span>}
         <span className="flex items-center gap-1.5" aria-hidden="true">
           {slow ? 'Faster' : 'Fewer'}
           <span className="flex gap-0.5">

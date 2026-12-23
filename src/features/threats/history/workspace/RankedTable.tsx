@@ -66,6 +66,7 @@ export function RankedTable({
   const max = Math.max(1, ...rows.map((r) => r.value ?? 0));
   const noun = PLACE_NOUN[level];
   const measureName = MEASURES.find((m) => m.value === query.measure)!.label.toLowerCase();
+  const measureInfo = MEASURES.find((m) => m.value === query.measure)!;
   const counted = query.measure === 'count';
   const comparable = baseline && baseline.value && (query.measure === 'rate' || query.measure === 'restore');
   // GIS opens selected assets (the requirement): elements only. The page action opens the whole place.
@@ -74,7 +75,20 @@ export function RankedTable({
   const control = isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs';
 
   return (
-    <BentoCard flush title={`${noun}s ranked by ${measureName}`} icon={ListOrdered} description={level === 'element' ? 'Open a row for its ticket records. Open in map shows the element on Hotspots.' : `Open a row for its ticket records. Select a name to go one level down.`}>
+    <BentoCard
+      flush
+      title={`${noun}s ranked by ${measureName}`}
+      icon={ListOrdered}
+      info={
+        <>
+          <p>{`${noun}s from the highest ${measureName} down. ${measureInfo.definition}`}</p>
+          <p>{counted ? 'Share of tickets is the part of all tickets in the view that each row holds.' : 'All tickets and Share of tickets count every ticket in the view, whatever the ranking, so a row can rank high on a few tickets.'}</p>
+          {comparable && <p>{`The last column compares each row with ${baseline!.label}. A value more than 30% above it is highlighted.`}</p>}
+          <p>{level === 'element' ? 'Open a row for its ticket records, or show the element on Hotspots.' : 'Open a row for its ticket records, or select a name to rank what is inside it.'}</p>
+        </>
+      }
+      description={level === 'element' ? 'Open a row for its ticket records. Open in map shows the element on Hotspots.' : `Open a row for its ticket records. Select a name to go one level down.`}
+    >
       <nav aria-label="Place trail" className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2.5 text-xs">
         {trail.map((step, index) => (
           <span key={step.label} className="flex items-center gap-1.5">

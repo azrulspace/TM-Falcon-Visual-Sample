@@ -187,3 +187,14 @@ test('quick periods sit inside the data and end where it ends', () => {
   assert.equal(PERIODS.find((p) => p.id === 'last12')!.to, LAST_MONTH);
   assert.equal(PERIODS.find((p) => p.id === 'all')!.from, monthIndex(FIRST_DATE));
 });
+
+test('the two year heatmaps share one shade scale', () => {
+  const query = PRESETS.find((p) => p.id === 'year')!.query;
+  const [older, newer] = groupRows(query, NO_SELECTION)[0].series.map((s) => s.key);
+  const a = heatmap(query, NO_SELECTION, older);
+  const b = heatmap(query, NO_SELECTION, newer);
+  const busiest = Math.max(...a.cells.flat(), ...b.cells.flat());
+  assert.equal(a.scaleMax, busiest);
+  assert.equal(b.scaleMax, busiest);
+  assert.equal(heatmap(query, NO_SELECTION).scaleMax, null);
+});

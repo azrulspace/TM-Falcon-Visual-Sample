@@ -10,13 +10,13 @@ import { cn } from '@/lib/utils';
 import { threatPath } from '../../rules';
 import { ThreatPageBar } from '../../ThreatPageBar';
 import { ticketExchangeByCode, ticketStateById } from '../places';
-import { baselineOf, formatValue, PLACE_NOUN, groupRows, heatmap, placeLevel, placeTrends, rankedRows, totalOf, type GroupRow } from './aggregate';
+import { baselineOf, formatValue, HEAT_MIN_TICKETS, PLACE_NOUN, groupRows, heatmap, placeLevel, placeTrends, rankedRows, totalOf, type GroupRow } from './aggregate';
 import { FilterBar, PeriodPicker, PlacePicker, PresetStrip, QueryBar, SelectionBar } from './Controls';
 import { FindingsSheet, FindingBar } from './Finding';
 import { LayoutSwitch } from './LayoutSwitch';
 import { findPatterns } from './patterns';
 import { DEFAULT_FILTERS, GROUPS, hasSelection, LAST_MONTH, blockLabel, MEASURES, monthName, NO_SELECTION, parseWorkspace, resolvedChart, usesRain, viewUnavailable, WEEKDAY_NAMES, workspaceParams, type HistoryQuery, type Selection } from './query';
-import { PARTIAL_NOTE, RANGE_LABEL, YEARS } from './range';
+import { LAST_MONTH_PARTIAL, PARTIAL_NOTE, RANGE_LABEL, YEARS } from './range';
 import { RankedTable } from './RankedTable';
 import { DATA_SOURCES } from './sources';
 import { deleteView, listViews, saveView, type SavedView } from './savedViews';
@@ -229,7 +229,22 @@ export function WorkspacePage() {
           title={data.trend ? `${measure.label} over time, top ${data.trend.lines.length} ${placeNoun}` : `${measure.label} by ${group.label.toLowerCase()}`}
           icon={BarChart3}
           description={[measure.unit === 'tickets' ? null : measure.unit[0].toUpperCase() + measure.unit.slice(1), placeName, `${data.total.count.toLocaleString('en-US')} tickets`, data.baseline ? `Baseline: ${data.baseline.label}` : null, query.groupBy === 'month' && f.to === LAST_MONTH ? PARTIAL_NOTE : null].filter(Boolean).join(' · ')}
-          info={<p>{measure.definition}</p>}
+          info={
+            <>
+              <p>{measure.definition}</p>
+              {data.trend ? (
+                <p>Each line is one of the {data.trend.lines.length} {placeNoun} with the most tickets in the view, month by month. Point at a month for every place&apos;s value.</p>
+              ) : (
+                <p>
+                  Each {chart === 'line' ? 'point' : 'column'} is one {group.label.toLowerCase()}. Point at it for the value and the ticket count.
+                  {legend.length > 0 && ` Each colour is one series: ${legend.map((s) => s.label).join(', ')}.`}
+                </p>
+              )}
+              {query.groupBy === 'month' && f.to === LAST_MONTH && LAST_MONTH_PARTIAL && <p>The last month is dashed: {PARTIAL_NOTE}, so it is not a full month.</p>}
+              {(query.measure === 'rate' || weather) && <p>Rain and asset coverage are sample data in this prototype, so read rates and rain splits as a demonstration.</p>}
+              <p>Click {data.trend ? 'a place above the chart' : `a ${chart === 'line' ? 'point' : 'column'}`} to narrow the heatmap and the table. Click it again, or press Esc, to clear it.</p>
+            </>
+          }
         >
           {unavailable ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 py-10 text-center text-xs">
@@ -269,10 +284,23 @@ export function WorkspacePage() {
           className="xl:col-span-5"
           title="Day of week and time"
           icon={Grid3x3}
+          info={
+            <>
+              <p>Each cell is one day of the week and one 3-hour block, by the local time the alarm started. The column on the right and the row at the bottom are the totals of each day and each block.</p>
+              {heat.measure === 'restore' && <p>Each value is the median restore time of the tickets in that cell. A cell with fewer than {HEAT_MIN_TICKETS} tickets is left empty, because a median of so few is noise.</p>}
+              {query.measure === 'rate' && <p>It shows the fault count, not the rate: a rate by time of day needs hourly asset coverage.</p>}
+              <p>
+                {heat.scaleMax !== null
+                  ? `The four shades run from fewer to more against the busiest cell of ${years.join(' or ')}, so a shade means the same in both years. Only the months both years have are counted.`
+                  : 'The four shades run from fewer to more against the busiest cell in this view, so compare the numbers, not the shades, across views.'}
+              </p>
+              <p>Click a cell, a day or a block to narrow the main chart and the table.</p>
+            </>
+          }
           description={`${heat.note ?? `${heatMeasure.label}${heatMeasure.value === 'count' ? '' : ` (${heatMeasure.unit})`} by local alarm start time, in 3-hour blocks.`}${heat.months && heatYear ? ` ${heatYear}: ${sharedNote(heat.months, selection.group)}` : ''}`}
           action={heatYear && <SegmentedRadio label="Year on the heatmap" options={years.map((y) => ({ value: y, label: y }))} value={heatYear} onChange={setHeatPick} />}
         >
-          <WeekHourHeatmap cells={heat.cells} counts={heat.counts} rowTotals={heat.rowTotals} colTotals={heat.colTotals} total={heat.total} measure={heat.measure} unit={MEASURES.find((m) => m.value === heat.measure)!.unit} weekday={selection.weekday} hour={selection.hour} onPick={(weekday, hour) => select({ ...selection, weekday, hour })} />
+          <WeekHourHeatmap cells={heat.cells} counts={heat.counts} rowTotals={heat.rowTotals} colTotals={heat.colTotals} total={heat.total} measure={heat.measure} unit={MEASURES.find((m) => m.value === heat.measure)!.unit} weekday={selection.weekday} hour={selection.hour} onPick={(weekday, hour) => select({ ...selection, weekday, hour })} scaleMax={heat.scaleMax} scaleNote={heat.scaleMax !== null ? `Same shades for ${years.join(' and ')}` : undefined} />
         </BentoCard>
       </div>
 
