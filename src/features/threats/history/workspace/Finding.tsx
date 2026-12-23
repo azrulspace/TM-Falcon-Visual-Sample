@@ -8,11 +8,11 @@ import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 import { READ_WITH_CARE } from '../findings';
 import { END_SENTENCE } from './range';
-import { PATTERN_CFG, type Pattern, type PatternResult } from './patterns';
+import { PATTERN_CFG, type PatternResult } from './patterns';
 import type { HistoryQuery } from './query';
 
-/** Investigate: lists what it will set first, and changes the view only on Apply. */
-function Investigate({ pattern, onApply, label = 'Investigate' }: { pattern: Pattern; onApply: (query: HistoryQuery) => void; label?: string }) {
+/** Show in charts: lists what it will set first, and changes the view only on Show. */
+export function ShowInCharts({ changes, onApply, label = 'Show in charts' }: { changes: readonly string[]; onApply: () => void; label?: string }) {
   const { isTablet } = useUiMode();
   const [open, setOpen] = useState(false);
   return (
@@ -22,9 +22,9 @@ function Investigate({ pattern, onApply, label = 'Investigate' }: { pattern: Pat
         {label}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 border border-border p-3 text-xs">
-        <p className="font-semibold text-foreground">Investigate will set</p>
+        <p className="font-semibold text-foreground">The charts will change to</p>
         <ul className="mt-2 flex flex-col gap-1 text-foreground">
-          {pattern.changes.map((line) => (
+          {changes.map((line) => (
             <li key={line} className="flex gap-2">
               <span aria-hidden="true" className="mt-1.5 size-1 shrink-0 rounded-full bg-primary" />
               {line}
@@ -41,10 +41,10 @@ function Investigate({ pattern, onApply, label = 'Investigate' }: { pattern: Pat
             className="h-8 px-3 text-xs font-semibold"
             onClick={() => {
               setOpen(false);
-              onApply(pattern.apply);
+              onApply();
             }}
           >
-            Apply
+            Show
           </Button>
         </div>
       </PopoverContent>
@@ -87,7 +87,7 @@ export function FindingBar({ result, onApply, onFindings, onClearAll }: { result
               {result.others.length > 0 ? `All findings (${result.others.length + 1})` : 'How it is counted'}
             </Button>
           )}
-          {top && <Investigate pattern={top} onApply={onApply} />}
+          {top && <ShowInCharts changes={top.changes} onApply={() => onApply(top.apply)} />}
         </div>
       </div>
     </section>
@@ -140,7 +140,7 @@ export function FindingsSheet({
                     <Facts rows={pattern.evidence} />
                     {pattern.caveat && <p className="text-muted-foreground">{pattern.caveat}</p>}
                     <div className="flex justify-end">
-                      <Investigate pattern={pattern} onApply={apply} />
+                      <ShowInCharts changes={pattern.changes} onApply={() => apply(pattern.apply)} />
                     </div>
                   </li>
                 ))}
@@ -164,7 +164,7 @@ export function FindingsSheet({
   );
 }
 
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
+export function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</h3>
@@ -173,7 +173,7 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function Facts({ rows }: { rows: ReadonlyArray<{ label: string; value: string }> }) {
+export function Facts({ rows }: { rows: ReadonlyArray<{ label: string; value: string }> }) {
   return (
     <dl className="divide-y divide-border rounded-lg border border-border">
       {rows.map((row) => (

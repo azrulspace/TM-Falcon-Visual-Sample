@@ -185,7 +185,7 @@ export function LineChart({ rows, measure, unit, selected, onPick }: ChartProps)
  * Location over time: one line per top place. The legend entries are the buttons, so a place can be
  * selected (and the heatmap and table follow) without hunting for a thin line.
  */
-export function TrendChart({ months, lines, measure, unit, selected, onPick }: { months: readonly Domain[]; lines: readonly TrendLine[]; measure: Measure; unit: string; selected: string | null; onPick: (key: string) => void }) {
+export function TrendChart({ months, lines, measure, unit, selected, onPick, hint }: { months: readonly Domain[]; lines: readonly TrendLine[]; measure: Measure; unit: string; selected: string | null; onPick: (key: string) => void; /** Replaces the default help line under the chart. */ hint?: string }) {
   const { isTablet } = useUiMode();
   const [hover, setHover] = useState<number | null>(null);
   const ticks = axisTicks(Math.max(1, ...lines.flatMap((l) => l.points.map((p) => p ?? 0))));
@@ -232,11 +232,15 @@ export function TrendChart({ months, lines, measure, unit, selected, onPick }: {
             <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
               {lines.map((line) => {
                 const faded = selected !== null && selected !== line.key;
-                const solid = line.points.slice(0, full).map((p, i) => `${x(i)},${y(p)}`).join(' ');
+                // A month without a value is a gap in the line, never a drop to zero.
+                const runs: string[][] = [[]];
+                line.points.slice(0, full).forEach((p, i) => (p === null ? runs.push([]) : runs[runs.length - 1].push(`${x(i)},${y(p)}`)));
                 return (
                   <g key={line.key} className={cn(line.stroke, faded && 'stroke-border-strong')}>
-                    <polyline points={solid} vectorEffect="non-scaling-stroke" fill="none" strokeWidth={selected === line.key ? 3 : 2} strokeLinejoin="round" />
-                    {partial && full > 0 && <line x1={x(full - 1)} y1={y(line.points[full - 1])} x2={x(full)} y2={y(line.points[full])} vectorEffect="non-scaling-stroke" strokeWidth={2} strokeDasharray="4 4" />}
+                    {runs.filter((run) => run.length).map((run) => (
+                      <polyline key={run[0]} points={run.join(' ')} vectorEffect="non-scaling-stroke" fill="none" strokeWidth={selected === line.key ? 3 : 2} strokeLinejoin="round" />
+                    ))}
+                    {partial && full > 0 && line.points[full - 1] !== null && line.points[full] !== null && <line x1={x(full - 1)} y1={y(line.points[full - 1])} x2={x(full)} y2={y(line.points[full])} vectorEffect="non-scaling-stroke" strokeWidth={2} strokeDasharray="4 4" />}
                   </g>
                 );
               })}
@@ -271,7 +275,7 @@ export function TrendChart({ months, lines, measure, unit, selected, onPick }: {
         <Labels rows={months} />
       </div>
       <p className="text-xs text-muted-foreground">
-        Point at a month, or focus the chart and use the arrow keys, to compare the places. Select a place above to narrow the other views.{partial ? ` ${months[months.length - 1].title} is dashed.` : ''}
+        {hint ?? 'Point at a month, or focus the chart and use the arrow keys, to compare the places. Select a place above to narrow the other views.'}{partial ? ` ${months[months.length - 1].title} is dashed.` : ''}
       </p>
     </div>
   );

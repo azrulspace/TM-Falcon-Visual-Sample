@@ -1,29 +1,80 @@
-import { useState } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
+import { Check, ChevronDown, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
+import { MEASURES } from '../workspace/query';
 import { ToggleChip } from '../workspace/parts';
-import { blocked, FIELD, FIELD_GROUPS, FIELDS, settle, valuesOf, type ExploreQuery, type FieldId } from './model';
+import { blocked, compareLabel, FIELD, FIELD_GROUPS, FIELDS, rateBlocked, settle, valuesOf, yearsIn, type CompareBy, type ExploreQuery, type FieldId } from './model';
 
 const useControl = () => (useUiMode().isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs');
+type Change = (query: ExploreQuery) => void;
 
-/**
- * Show by or Compare: every field in its group, one menu for both. A field the view already uses
- * another way stays in the list, disabled, with the reason under its name.
- */
-export function FieldMenu({ use, query, onChange }: { use: 'showBy' | 'compare'; query: ExploreQuery; onChange: (query: ExploreQuery) => void }) {
+/** The trigger of a question control: its name, then what it is set to. */
+function Trigger({ name, value }: { name: string; value: string }) {
+  return (
+    <>
+      <span className="text-muted-foreground">{name}</span>
+      <span className="font-semibold text-foreground">{value}</span>
+      <ChevronDown className="size-3.5 text-muted-foreground" />
+    </>
+  );
+}
+
+/** Measure: each one with its unit and definition. The rate says why when the view cannot have it. */
+export function MeasureMenu({ query, onChange }: { query: ExploreQuery; onChange: Change }) {
   const control = useControl();
-  const current = use === 'showBy' ? query.showBy : query.compare;
-  const pick = (id: FieldId | null) => onChange(settle(use === 'showBy' ? { ...query, showBy: id ?? 'month' } : { ...query, compare: id }));
+  const current = MEASURES.find((m) => m.value === query.measure)!;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="outline" size="sm" className={cn('gap-1.5 font-medium', control)} />}>
-        <span className="text-muted-foreground">{use === 'showBy' ? 'Show by' : 'Compare'}</span>
-        <span className="font-semibold text-foreground">{current ? FIELD[current].label : 'None'}</span>
-        <ChevronDown className="size-3.5 text-muted-foreground" />
+        <Trigger name="Measure" value={current.label} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-80">
+        {MEASURES.map((m) => {
+          const why = m.value === 'rate' ? rateBlocked(query) : null;
+          return (
+            <DropdownMenuItem key={m.value} disabled={why !== null} className="items-start text-xs" onClick={() => onChange(settle({ ...query, measure: m.value }))}>
+              <Check className={cn('mt-0.5 size-3.5 shrink-0', query.measure !== m.value && 'invisible')} />
+              <span className="flex flex-col gap-0.5">
+                <span className="font-medium text-foreground">
+                  {m.label} <span className="font-normal text-muted-foreground">· {m.unit}</span>
+                </span>
+                <span className="text-muted-foreground">{why ?? m.definition}</span>
+              </span>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * Group by or Compare: every field in its group. A field that cannot be used here stays in the list,
+ * disabled, with the reason under its name. Compare also offers the labelled baseline.
+ */
+export function FieldMenu({ use, query, onChange }: { use: 'groupBy' | 'compare'; query: ExploreQuery; onChange: Change }) {
+  const control = useControl();
+  const current: CompareBy | null = use === 'groupBy' ? query.groupBy : query.compare;
+  const pick = (id: CompareBy | null) => onChange(settle(use === 'groupBy' ? { ...query, groupBy: id as FieldId } : { ...query, compare: id, years: [] }));
+  const item = (id: CompareBy, label: string) => {
+    const why = blocked(id, use, query);
+    return (
+      <DropdownMenuItem key={id} disabled={why !== null} className="items-start text-xs" onClick={() => pick(id)}>
+        <Check className={cn('mt-0.5 size-3.5 shrink-0', current !== id && 'invisible')} />
+        <span className="flex flex-col">
+          <span>{label}</span>
+          {why && <span className="text-muted-foreground">{why}</span>}
+        </span>
+      </DropdownMenuItem>
+    );
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="outline" size="sm" className={cn('gap-1.5 font-medium', control)} />}>
+        <Trigger name={use === 'groupBy' ? 'Group by' : 'Compare'} value={current ? compareLabel(current) : 'None'} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-96 w-72">
         {use === 'compare' && (
@@ -32,6 +83,7 @@ export function FieldMenu({ use, query, onChange }: { use: 'showBy' | 'compare';
               <Check className={cn('size-3.5', current !== null && 'invisible')} />
               No comparison
             </DropdownMenuItem>
+            {item('baseline', 'Baseline: the place one level up')}
             <DropdownMenuSeparator />
           </>
         )}
@@ -39,18 +91,7 @@ export function FieldMenu({ use, query, onChange }: { use: 'showBy' | 'compare';
           <DropdownMenuGroup key={group}>
             {i > 0 && <DropdownMenuSeparator />}
             <DropdownMenuLabel className="text-xs">{group}</DropdownMenuLabel>
-            {FIELDS.filter((f) => f.group === group).map((f) => {
-              const why = blocked(f.id, use, query);
-              return (
-                <DropdownMenuItem key={f.id} disabled={why !== null} className="items-start text-xs" onClick={() => pick(f.id)}>
-                  <Check className={cn('mt-0.5 size-3.5', current !== f.id && 'invisible')} />
-                  <span className="flex flex-col">
-                    <span>{f.label}</span>
-                    {why && <span className="text-muted-foreground">{why}</span>}
-                  </span>
-                </DropdownMenuItem>
-              );
-            })}
+            {FIELDS.filter((f) => f.group === group).map((f) => item(f.id, f.label))}
           </DropdownMenuGroup>
         ))}
       </DropdownMenuContent>
@@ -58,11 +99,30 @@ export function FieldMenu({ use, query, onChange }: { use: 'showBy' | 'compare';
   );
 }
 
-/** + Filter: pick a field, then the values to keep. A field that cannot be filtered says why. */
-export function AddFilter({ query, onChange }: { query: ExploreQuery; onChange: (query: ExploreQuery) => void }) {
+/** Which years a year comparison shows. None picked means every year in the period. */
+export function YearPicker({ query, onChange }: { query: ExploreQuery; onChange: Change }) {
+  const years = yearsIn(query);
+  const shown = query.years.length ? query.years : years;
+  const toggle = (y: string) => {
+    const next = shown.includes(y) ? shown.filter((x) => x !== y) : [...shown, y].sort();
+    // Keep at least one year; all of them is the same as none picked.
+    if (next.length) onChange({ ...query, years: next.length === years.length ? [] : next });
+  };
+  return (
+    <div role="group" aria-label="Years to compare" className="flex flex-wrap items-center gap-1.5">
+      {years.map((y) => (
+        <ToggleChip key={y} pressed={shown.includes(y)} onClick={() => toggle(y)}>
+          {y}
+        </ToggleChip>
+      ))}
+    </div>
+  );
+}
+
+/** Filters: one panel with every field that can be filtered and its values. Pressed values are the ones kept. */
+export function FilterPanel({ query, onChange }: { query: ExploreQuery; onChange: Change }) {
   const control = useControl();
-  const [open, setOpen] = useState(false);
-  const [field, setField] = useState<FieldId | null>(null);
+  const active = Object.values(query.filters).filter((v) => v?.length).length;
   const toggle = (id: FieldId, key: string) => {
     const kept = query.filters[id] ?? [];
     const next = kept.includes(key) ? kept.filter((k) => k !== key) : [...kept, key];
@@ -72,57 +132,35 @@ export function AddFilter({ query, onChange }: { query: ExploreQuery; onChange: 
     onChange(settle({ ...query, filters }));
   };
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setField(null);
-      }}
-    >
-      <PopoverTrigger render={<Button variant="ghost" size="sm" className={cn('gap-1.5 font-medium text-link hover:text-link-hover', control)} />}>
-        <Plus className="size-3.5" />
-        Filter
+    <Popover>
+      <PopoverTrigger render={<Button variant="outline" size="sm" className={cn('gap-1.5 font-medium', control)} />}>
+        <SlidersHorizontal className="size-3.5" />
+        Filters
+        {active > 0 && <span className="rounded-full bg-primary px-1.5 font-mono text-xs font-bold tabular-nums text-primary-foreground">{active}</span>}
       </PopoverTrigger>
-      <PopoverContent align="start" className="flex max-h-[28rem] w-80 flex-col gap-3 overflow-y-auto border border-border p-3 text-xs">
-        {field === null ? (
-          FIELD_GROUPS.filter((g) => FIELDS.some((f) => f.group === g && !f.noFilter)).map((group) => (
-            <div key={group} role="group" aria-label={group} className="flex flex-col gap-0.5">
-              <span className="px-2 pb-1 font-semibold text-muted-foreground">{group}</span>
-              {FIELDS.filter((f) => f.group === group && !f.noFilter).map((f) => {
-                const why = blocked(f.id, 'filter', query);
-                const kept = query.filters[f.id]?.length;
-                return (
-                  <button key={f.id} type="button" disabled={why !== null} onClick={() => setField(f.id)} className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-transparent">
-                    <span className="flex flex-col">
-                      <span>{f.label}</span>
-                      {why && <span className="text-muted-foreground">{why}</span>}
-                    </span>
-                    <span className="flex items-center gap-1.5 text-muted-foreground">
-                      {kept ? <span className="font-mono tabular-nums">{kept}</span> : null}
-                      <ChevronRight className="size-3.5" />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ))
-        ) : (
-          <div className="flex flex-col gap-3">
-            <button type="button" onClick={() => setField(null)} className="flex items-center gap-1 self-start font-medium text-link hover:text-link-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
-              <ChevronLeft className="size-3.5" />
-              All fields
-            </button>
-            <div role="group" aria-label={`${FIELD[field].label}: keep only`} className="flex flex-col gap-1.5">
-              <span className="font-semibold text-foreground">{FIELD[field].label}: keep only</span>
-              <div className="flex flex-wrap gap-1.5">
-                {valuesOf(FIELD[field], query).map((v) => (
-                  <ToggleChip key={v.key} pressed={query.filters[field]?.includes(v.key) ?? false} onClick={() => toggle(field, v.key)}>
-                    {v.label}
-                  </ToggleChip>
-                ))}
+      <PopoverContent align="start" className="flex max-h-[32rem] w-[26rem] flex-col gap-4 overflow-y-auto border border-border p-4 text-xs">
+        <p className="text-muted-foreground">Keep only the values you press. Where and the period are set beside this button.</p>
+        {FIELD_GROUPS.filter((g) => FIELDS.some((f) => f.group === g && !f.noFilter)).map((group) => (
+          <section key={group} className="flex flex-col gap-3">
+            <h3 className="font-semibold uppercase tracking-wider text-muted-foreground">{group}</h3>
+            {FIELDS.filter((f) => f.group === group && !f.noFilter).map((f) => (
+              <div key={f.id} role="group" aria-label={f.label} className="flex flex-col gap-1.5">
+                <span className="font-medium text-foreground">{f.label}</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {valuesOf(f, query).map((v) => (
+                    <ToggleChip key={v.key} pressed={query.filters[f.id]?.includes(v.key) ?? false} onClick={() => toggle(f.id, v.key)}>
+                      {v.label}
+                    </ToggleChip>
+                  ))}
+                </div>
               </div>
-            </div>
-          </div>
+            ))}
+          </section>
+        ))}
+        {active > 0 && (
+          <Button variant="outline" size="sm" className="h-8 self-start px-3 text-xs" onClick={() => onChange(settle({ ...query, filters: {} }))}>
+            Clear filters
+          </Button>
         )}
       </PopoverContent>
     </Popover>
@@ -130,7 +168,7 @@ export function AddFilter({ query, onChange }: { query: ExploreQuery; onChange: 
 }
 
 /** One removable chip per filtered field. */
-export function FilterChips({ query, onChange }: { query: ExploreQuery; onChange: (query: ExploreQuery) => void }) {
+export function FilterChips({ query, onChange }: { query: ExploreQuery; onChange: Change }) {
   const active = (Object.entries(query.filters) as Array<[FieldId, string[]]>).filter(([, v]) => v.length);
   return (
     <>

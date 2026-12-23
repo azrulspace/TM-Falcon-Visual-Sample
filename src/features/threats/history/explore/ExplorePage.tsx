@@ -1,64 +1,135 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BarChart3, CircleSlash, Grid3x3, Lightbulb, ListChecks, MapPinned, ScanSearch, X } from 'lucide-react';
+import { BarChart3, CircleSlash, Grid3x3, Lightbulb, MapPinned, PanelRightOpen, RotateCcw, SearchX, X } from 'lucide-react';
 import { BENTO_PANEL, BENTO_SHELL, BentoCard, SourceNote } from '@/components/common/Bento';
-import { CardSelect } from '@/components/common/CardSelect';
+import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 import { threatPath } from '../../rules';
 import { ThreatPageBar } from '../../ThreatPageBar';
-import { PeriodPicker, PlacePicker } from '../workspace/Controls';
+import { formatValue, measureOf } from '../workspace/aggregate';
+import { PeriodPicker, PlacePicker, SavedViewsMenu } from '../workspace/Controls';
+import { Block, Facts, ShowInCharts } from '../workspace/Finding';
 import { LayoutSwitch } from '../workspace/LayoutSwitch';
 import { blockLabel, drillFilters, MEASURES, parseWorkspace, placeName, rankChoices, rankLevel, upOne, WEEKDAY_NAMES, workspaceParams, type PlaceLevel } from '../workspace/query';
 import { RANGE_LABEL, YEARS } from '../workspace/range';
 import { RankedTable } from '../workspace/RankedTable';
-import { Columns, GroupedColumns, LineChart, RankedBars, WeekHourHeatmap } from '../workspace/WorkspaceCharts';
-import { AddFilter, FieldMenu, FilterChips, NarrowedNote } from './ExploreControls';
-import { asHistory, chartRows, DEFAULT_EXPLORE, exploreFindings, exploreHeatmap, exploreParams, exploreRanked, exploreRecords, FIELD, fromHistory, NO_PICK, parseExplore, pickedTickets, settle, type ExploreFinding, type ExploreQuery, type ExploreSelection } from './model';
+import { deleteView, listViews, saveView, type SavedView } from '../workspace/savedViews';
+import { Columns, GroupedColumns, LineChart, RankedBars, TrendChart, WeekHourHeatmap } from '../workspace/WorkspaceCharts';
+import { FieldMenu, FilterChips, FilterPanel, MeasureMenu, NarrowedNote, YearPicker } from './ExploreControls';
+import {
+  asHistory,
+  baselineRows,
+  chartRows,
+  compareLabel,
+  DEFAULT_EXPLORE,
+  exploreFindings,
+  exploreHeatmap,
+  exploreParams,
+  exploreRanked,
+  exploreRecords,
+  FIELD,
+  FINDING_MIN,
+  fromHistory,
+  hoursOf,
+  lineable,
+  NO_PICK,
+  parseExplore,
+  pickedTickets,
+  resolvedChart,
+  seriesOf,
+  settle,
+  unknownRain,
+  usesRain,
+  type ChartKind,
+  type ExploreQuery,
+  type ExploreSelection,
+  type FindingResult,
+  type RainWindow,
+} from './model';
 
-/** More columns than this read better as ranked bars. */
+/** More groups than this read better as ranked bars. */
 const RANKED_FROM = 13;
+/** A compared chart shows at most this many groups. */
+const COMPARE_TOP = 12;
+const TIME_FIELDS = ['month', 'weekday', 'block', 'year'];
+/** The engineer's own last question, for "Return to my view". */
+const MINE_KEY = 'falcon_explore_mine';
 
 /**
- * History and patterns, Explorer variation: one list of fields, each usable as a filter, as the
- * chart's columns (Show by) or as side-by-side series (Compare), and never two ways at once. A click
- * on a chart narrows the other cards, which say so. The table drills down to DP as in the workspace.
+ * History and patterns, Explorer variation. The page is read top down: the scope (where, when,
+ * filters) applies to every card; one finding follows it; the question card is what the engineer
+ * builds (measure, group by, compare, chart); the heatmap and the ranked table follow the same
+ * measure. A click on any chart narrows the other cards, which say so. Show in charts and a drill in the
+ * table explore; only the engineer's own choices become "my view".
  */
 export function ExplorePage() {
   const { isTablet } = useUiMode();
   const control = isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs';
   const [params, setParams] = useSearchParams();
-  const history = parseWorkspace(params).query;
-  const { query, selection: asked } = parseExplore(params, history.filters);
-  const key = exploreParams(query, asked, workspaceParams(asHistory(query))).toString();
-  // Findings depend on the filters, not on the chart picks, so a click never recounts them.
-  const viewKey = exploreParams(query, NO_PICK, workspaceParams(asHistory(query))).toString();
+  const placeAndPeriod = parseWorkspace(params).query.filters;
+  const { query, selection: asked } = parseExplore(params, placeAndPeriod);
+  const paramsOf = (q: ExploreQuery, s: ExploreSelection = NO_PICK) => exploreParams(q, s, workspaceParams(asHistory(q)));
+  const key = paramsOf(query, asked).toString();
+  // Findings depend on the question, not on the chart picks, so a click never recounts them.
+  const viewKey = paramsOf(query).toString();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const findings = useMemo(() => exploreFindings(query), [viewKey]);
 
   const data = useMemo(() => {
     const rows = chartRows(query, asked);
-    // A pick that is not a column any more (an old link) is ignored.
-    const selection = asked.bar === null || rows.some((r) => r.key === asked.bar) ? asked : { ...asked, bar: null };
-    const level = rankLevel(asHistory(query));
-    return { rows, selection, heat: exploreHeatmap(query, selection), total: pickedTickets(query, selection).length, ranked: exploreRanked(query, selection, level) };
+    // A pick that is not on the chart any more (an old link) is ignored.
+    const series = seriesOf(query);
+    const selection = {
+      ...asked,
+      bar: asked.bar === null || rows.some((r) => r.key === asked.bar) ? asked.bar : null,
+      series: asked.series === null || series.some((x) => x.key === asked.series) ? asked.series : null,
+    };
+    const picked = pickedTickets(query, selection);
+    return {
+      rows,
+      series,
+      selection,
+      baseline: baselineRows(query, selection, rows),
+      heat: exploreHeatmap(query, selection),
+      total: picked.length,
+      value: measureOf(picked, query.measure, query.measure === 'rate' ? hoursOf(query, {}) : null),
+      unknown: unknownRain(query, selection),
+      ranked: exploreRanked(query, selection, rankLevel(asHistory(query))),
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  const { rows, selection, heat } = data;
+  const { selection, heat } = data;
 
-  const go = (next: ExploreQuery, pick: ExploreSelection = NO_PICK, push = false) => {
-    const out = exploreParams(next, pick, workspaceParams(asHistory(next)));
+  const [mine, setMine] = useState<string>(() => sessionStorage.getItem(MINE_KEY) ?? viewKey);
+  const [views, setViews] = useState<SavedView[]>(listViews);
+  const [findingsOpen, setFindingsOpen] = useState(false);
+
+  /** Every change of view goes through here. `own` marks the engineer's own choice, which becomes "my view". */
+  const go = (next: ExploreQuery, pick: ExploreSelection = NO_PICK, { own = false, push = false } = {}) => {
+    const out = paramsOf(next, pick);
     out.set('layout', 'explore');
     setParams(out, { replace: !push });
+    if (own) {
+      const saved = paramsOf(next).toString();
+      sessionStorage.setItem(MINE_KEY, saved);
+      setMine(saved);
+    }
   };
-  const change = (next: ExploreQuery) => go(next);
+  const choose = (next: ExploreQuery) => go(next, NO_PICK, { own: true });
+  const explore = (next: ExploreQuery) => go(next, NO_PICK, { push: true });
   const pickChange = (pick: ExploreSelection) => go(query, pick);
   const clearPicks = () => pickChange(NO_PICK);
+  const returnToMine = () => {
+    const out = new URLSearchParams(mine);
+    out.set('layout', 'explore');
+    setParams(out, { replace: false });
+  };
 
   useEffect(() => {
-    if (selection.bar === null && selection.weekday === null && selection.block === null) return;
+    if (selection.bar === null && selection.series === null && selection.weekday === null && selection.block === null) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !document.querySelector('[role="dialog"],[role="menu"]')) clearPicks();
     };
@@ -67,25 +138,31 @@ export function ExplorePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  const show = FIELD[query.showBy];
-  const cmp = query.compare ? FIELD[query.compare] : null;
   const measure = MEASURES.find((m) => m.value === query.measure)!;
   const heatMeasure = MEASURES.find((m) => m.value === heat.measure)!;
+  const group = FIELD[query.groupBy];
   const f = asHistory(query).filters;
   const rank = rankLevel(asHistory(query));
+  const rain = usesRain(query);
+  const rainWindowText = query.rainWindow === 'hour' ? 'the hour of the fault' : 'the local day of the fault';
 
   // What each pick is called, for the chips and the notes on the other cards.
-  const barLabel = selection.bar === null ? null : `${show.label}: ${rows.find((r) => r.key === selection.bar)?.label ?? selection.bar}`;
+  const allRows = data.baseline?.rows ?? data.rows;
+  // Side-by-side bars for many places cannot be read: keep the top ones, and say the table lists them all.
+  const trimmed = (query.compare !== null || data.baseline !== null) && !TIME_FIELDS.includes(query.groupBy) && allRows.length > COMPARE_TOP;
+  const rows = trimmed ? [...allRows].sort((a, b) => (b.value ?? -1) - (a.value ?? -1)).slice(0, COMPARE_TOP) : allRows;
+  const barLabel = selection.bar === null ? null : `${group.label}: ${rows.find((r) => r.key === selection.bar)?.label ?? selection.bar}`;
+  const seriesLabel = selection.series === null || !query.compare ? null : `${compareLabel(query.compare)}: ${data.series.find((s) => s.key === selection.series)?.label ?? selection.series}`;
   const cellLabel = selection.weekday === null && selection.block === null ? null : [selection.weekday !== null ? WEEKDAY_NAMES[selection.weekday] : null, selection.block !== null ? blockLabel(selection.block) : null].filter(Boolean).join(' ');
-  const hasFilters = Object.values(query.filters).some((v) => v?.length);
+  const chartPicks = [barLabel, seriesLabel].filter((x): x is string => x !== null);
 
   const trail: Array<{ label: string; go?: () => void }> = [];
   for (let up = f; ; up = upOne(up)) {
     const here = up;
-    trail.unshift({ label: placeName(here), go: here === f ? undefined : () => go(fromHistory({ ...query, rank: null }, here), NO_PICK, true) });
+    trail.unshift({ label: placeName(here), go: here === f ? undefined : () => explore(settle(fromHistory({ ...query, rank: null }, here))) });
     if (!here.state) break;
   }
-  const drill = (placeKey: string) => go(settle(fromHistory({ ...query, rank: null }, drillFilters(f, rank, placeKey))), NO_PICK, true);
+  const drill = (placeKey: string) => explore(settle(fromHistory({ ...query, rank: null }, drillFilters(f, rank, placeKey))));
   const mapLink = (placeKey?: string, level: PlaceLevel = rank, cable?: string) => {
     const filters = placeKey && level !== 'dp' ? drillFilters(f, level, placeKey) : f;
     const out = workspaceParams({ ...asHistory(query), rank: null, filters });
@@ -95,13 +172,46 @@ export function ExplorePage() {
     return `${threatPath('animal', 'analysis', 'hotspots')}?${out.toString()}`;
   };
 
+  // The chart: Auto picks a line for months and bars for the rest; the switch overrides it where both fit.
+  const kind = resolvedChart(query);
   const chartProps = { rows, measure: query.measure, unit: measure.unit, selected: selection.bar, onPick: (k: string) => pickChange({ ...selection, bar: selection.bar === k ? null : k }) };
-  const chart = cmp ? <GroupedColumns {...chartProps} /> : rows.length >= RANKED_FROM && query.showBy !== 'month' ? <RankedBars {...chartProps} /> : query.showBy === 'month' ? <LineChart {...chartProps} /> : <Columns {...chartProps} />;
+  const split = rows[0]?.series.length ? rows[0].series : [];
+  let chart;
+  if (kind === 'line' && data.series.length) {
+    chart = (
+      <TrendChart
+        months={rows.map((r) => ({ key: r.key, label: r.label, title: r.title }))}
+        lines={data.series.map((s) => ({ key: s.key, label: s.label, swatch: s.swatch, stroke: s.stroke, points: rows.map((r) => r.series.find((x) => x.key === s.key)?.value ?? null) }))}
+        measure={query.measure}
+        unit={measure.unit}
+        selected={selection.series}
+        onPick={(k) => pickChange({ ...selection, series: selection.series === k ? null : k })}
+        hint={`Point at a month to read every ${compareLabel(query.compare!).toLowerCase()}. Select one above to narrow the heatmap and the table.`}
+      />
+    );
+  } else if (kind === 'line') chart = <LineChart {...chartProps} />;
+  else if (split.length) chart = <GroupedColumns {...chartProps} />;
+  else if (rows.length >= RANKED_FROM && !TIME_FIELDS.includes(query.groupBy)) chart = <RankedBars {...chartProps} />;
+  else chart = <Columns {...chartProps} />;
+
+  const title =
+    query.compare === 'year'
+      ? `${measure.label} by ${group.label.toLowerCase()}, year against year`
+      : query.compare === 'baseline'
+        ? `${measure.label} by ${group.label.toLowerCase()}, against ${data.baseline?.label ?? 'the place above'}`
+        : `${measure.label} by ${group.label.toLowerCase()}${query.compare ? `, compared by ${FIELD[query.compare].label.toLowerCase()}` : ''}`;
+
+  const facts = [
+    { label: 'Tickets in this view', value: data.total.toLocaleString('en-US') },
+    { label: `${measure.label} (${measure.unit})`, value: formatValue(data.value, query.measure) },
+    ...(data.baseline ? [{ label: 'Baseline', value: data.baseline.label }] : []),
+    ...(rain ? [{ label: 'Rain matched on', value: rainWindowText }, { label: 'Unknown weather, kept apart', value: `${data.unknown} tickets` }] : []),
+  ];
 
   return (
     <div className="flex flex-col gap-4">
       <ThreatPageBar
-        description={`TM's animal fault tickets, ${RANGE_LABEL}. Filter them, show them by one field and compare them by another. Click a chart to narrow the others.`}
+        description={`TM's animal fault tickets, ${RANGE_LABEL}. Pick what to measure, group it by any field and compare it. Click a chart to narrow the others.`}
         meta={`${data.total.toLocaleString('en-US')} tickets in this view.`}
         actions={
           <>
@@ -114,57 +224,105 @@ export function ExplorePage() {
         }
       />
 
-      {/* Which tickets: place, period and field filters. Chart picks sit on their own line. */}
-      <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 shadow-xs">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <PlacePicker filters={f} onChange={(next) => change(settle(fromHistory({ ...query, rank: null }, next)))} />
-          <PeriodPicker filters={f} onChange={(next) => change(settle(fromHistory(query, next)))} />
-          <AddFilter query={query} onChange={change} />
-          <FilterChips query={query} onChange={change} />
-          {hasFilters && (
-            <Button variant="link" size="sm" className="ml-auto h-7 px-1 text-xs" onClick={() => change({ ...query, filters: {} })}>
-              Clear filters
-            </Button>
-          )}
+      {/* 1. Scope: which tickets every card counts. Chart picks sit on their own line. */}
+      <section aria-label="Which tickets" className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 shadow-xs">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <PlacePicker filters={f} onChange={(next) => choose(settle(fromHistory({ ...query, rank: null }, next)))} />
+          <PeriodPicker filters={f} onChange={(next) => choose(settle(fromHistory(query, next)))} />
+          <FilterPanel query={query} onChange={choose} />
+          <FilterChips query={query} onChange={choose} />
+          <div className="ml-auto flex items-center gap-2">
+            {mine !== viewKey && (
+              <Button variant="outline" size="sm" className={cn('gap-1.5', control)} onClick={returnToMine}>
+                <RotateCcw className="size-3.5" />
+                Return to my view
+              </Button>
+            )}
+            <SavedViewsMenu
+              views={views}
+              onLoadView={(view) => setParams(new URLSearchParams(view.params), { replace: false })}
+              onDeleteView={(id) => setViews(deleteView(id))}
+              onSave={(name) => {
+                const out = paramsOf(query);
+                out.set('layout', 'explore');
+                setViews(saveView(name, out.toString(), new Date()));
+              }}
+            />
+          </div>
         </div>
-        {(barLabel || cellLabel) && (
+        {(chartPicks.length > 0 || cellLabel) && (
           <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2 text-xs">
             <span className="font-semibold text-foreground">Picked on charts</span>
             {barLabel && <PickChip label={barLabel} onClear={() => pickChange({ ...selection, bar: null })} />}
+            {seriesLabel && <PickChip label={seriesLabel} onClear={() => pickChange({ ...selection, series: null })} />}
             {cellLabel && <PickChip label={cellLabel} onClear={() => pickChange({ ...selection, weekday: null, block: null })} />}
-            <span className="text-muted-foreground">Changing a filter clears these.</span>
             <Button variant="link" size="sm" className="ml-auto h-7 px-1 text-xs" onClick={clearPicks}>
               Clear picks (Esc)
             </Button>
           </div>
         )}
-      </div>
+      </section>
 
-      <FindingStrip findings={findings} count={data.total} onApply={(next) => go(next, NO_PICK, true)} />
+      {/* 2. One finding; every finding and its numbers in a side panel. */}
+      <FindingBar result={findings} onFindings={() => setFindingsOpen(true)} onApply={explore} onClearAll={() => choose({ ...query, filters: {} })} />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        {/* 3. The question the engineer builds. */}
         <BentoCard
           className="xl:col-span-7"
-          title={`${measure.label} by ${show.label.toLowerCase()}${cmp ? `, compared by ${cmp.label.toLowerCase()}` : ''}`}
+          title={title}
           icon={BarChart3}
-          description={measure.unit === 'tickets' ? `${data.total.toLocaleString('en-US')} tickets` : `${measure.unit[0].toUpperCase()}${measure.unit.slice(1)} · ${data.total.toLocaleString('en-US')} tickets`}
+          description={`${measure.unit === 'tickets' ? '' : `${measure.unit[0].toUpperCase()}${measure.unit.slice(1)} · `}${data.total.toLocaleString('en-US')} tickets`}
           info={
             <>
               <p>{measure.definition}</p>
-              <p>Show by sets the columns. Compare splits each column into side-by-side series. A field used one way is greyed out in the other menu, with the reason.</p>
-              <p>Click a column to narrow the heatmap and the table. Click it again, or press Esc, to clear it.</p>
+              <p>Group by sets the bars or points. Compare splits each one: by another field, by the years you pick, or against the place one level up.</p>
+              <p>Click a bar, a point or a line to narrow the heatmap and the table. Click it again, or press Esc, to clear it.</p>
             </>
           }
         >
           <div className="flex flex-wrap items-center gap-2">
-            <CardSelect label="Measure" value={query.measure} onChange={(value) => change(settle({ ...query, measure: value }))} options={MEASURES.map((m) => ({ value: m.value, label: m.label }))} />
-            <FieldMenu use="showBy" query={query} onChange={change} />
-            <FieldMenu use="compare" query={query} onChange={change} />
+            <MeasureMenu query={query} onChange={choose} />
+            <FieldMenu use="groupBy" query={query} onChange={choose} />
+            <FieldMenu use="compare" query={query} onChange={choose} />
+            {query.compare === 'year' && <YearPicker query={query} onChange={choose} />}
+            {lineable(query) && (
+              <SegmentedRadio<ChartKind>
+                label="Chart type"
+                className="ml-auto"
+                value={query.chart}
+                onChange={(chart) => choose({ ...query, chart })}
+                options={[
+                  { value: 'auto', label: `Auto (${resolvedChart({ ...query, chart: 'auto' }) === 'line' ? 'line' : 'bars'})` },
+                  { value: 'line', label: 'Line' },
+                  { value: 'bars', label: 'Bars' },
+                ]}
+              />
+            )}
           </div>
+          {rain && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span id="rain-window" className="font-medium text-foreground">
+                Rain matched on
+              </span>
+              <SegmentedRadio<RainWindow>
+                labelledBy="rain-window"
+                value={query.rainWindow}
+                onChange={(rainWindow) => choose({ ...query, rainWindow })}
+                options={[
+                  { value: 'hour', label: 'Hour of the fault' },
+                  { value: 'day', label: 'Whole day' },
+                ]}
+              />
+              <span className="text-muted-foreground">
+                {data.unknown.toLocaleString('en-US')} {data.unknown === 1 ? 'ticket has' : 'tickets have'} no weather for {rainWindowText}, kept apart.
+              </span>
+            </div>
+          )}
           <NarrowedNote by={cellLabel ? [cellLabel] : []} onClear={() => pickChange({ ...selection, weekday: null, block: null })} />
-          {cmp && rows[0] && (
+          {kind !== 'line' && split.length > 0 && (
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-              {rows[0].series.map((s) => (
+              {split.map((s) => (
                 <span key={s.key} className="flex items-center gap-1.5">
                   <span aria-hidden="true" className={cn('size-2.5 rounded-[3px]', s.swatch)} />
                   {s.label}
@@ -173,25 +331,29 @@ export function ExplorePage() {
             </div>
           )}
           {chart}
+          {trimmed && <p className="text-xs text-muted-foreground">{`Top ${COMPARE_TOP} of ${allRows.length} by ${measure.label.toLowerCase()}. The table below lists every one.`}</p>}
         </BentoCard>
+
+        {/* 4. When in the week, same measure. */}
         <BentoCard
           className="xl:col-span-5"
           title="Day of week and time"
           icon={Grid3x3}
-          description={`${heatMeasure.label}${heatMeasure.value === 'count' ? '' : ` (${heatMeasure.unit})`} by local alarm start time, in 3-hour blocks.`}
+          description={`${heatMeasure.label}${heatMeasure.value === 'count' ? '' : ` (${heatMeasure.unit})`} by local alarm start time, in 3-hour blocks.${query.measure === 'rate' ? ' Fault count here: the rate needs coverage by the hour.' : ''}`}
           info={<p>Each cell is one day of the week and one 3-hour block. Click a cell, a day or a block to narrow the main chart and the table.</p>}
         >
-          <NarrowedNote by={barLabel ? [barLabel] : []} onClear={() => pickChange({ ...selection, bar: null })} />
+          <NarrowedNote by={chartPicks} onClear={() => pickChange({ ...selection, bar: null, series: null })} />
           <WeekHourHeatmap cells={heat.cells} counts={heat.counts} rowTotals={heat.rowTotals} colTotals={heat.colTotals} total={heat.total} measure={heat.measure} unit={heatMeasure.unit} weekday={selection.weekday} hour={selection.block} onPick={(weekday, hour) => pickChange({ ...selection, weekday, block: hour })} />
         </BentoCard>
       </div>
 
+      {/* 5. Where it happens, down to DP and the records. */}
       <RankedTable
         key={`${rank}`}
         rows={data.ranked}
         level={rank}
         levels={rankChoices(f)}
-        onRank={(next) => go({ ...query, rank: next })}
+        onRank={(next) => choose({ ...query, rank: next })}
         query={asHistory(query)}
         selection={{ group: selection.bar, weekday: selection.weekday, hour: selection.block }}
         trail={trail}
@@ -199,12 +361,14 @@ export function ExplorePage() {
         listKey={key}
         mapLink={mapLink}
         onDrill={drill}
-        onClearAll={() => go({ ...DEFAULT_EXPLORE, where: query.where, from: query.from, to: query.to })}
+        onClearAll={() => choose({ ...DEFAULT_EXPLORE, where: query.where, from: query.from, to: query.to })}
         recordsFor={(placeKey) => exploreRecords(query, selection, rank, placeKey)}
-        notice={<NarrowedNote by={[barLabel, cellLabel].filter((x): x is string => x !== null)} onClear={clearPicks} />}
+        notice={<NarrowedNote by={[...chartPicks, ...(cellLabel ? [cellLabel] : [])]} onClear={clearPicks} />}
       />
 
-      <SourceNote>{`TM NTT FIBER ${YEARS.join(' and ')}: exchange, NE ID (cable), cabinet, alarm start time, Duration 2, resolution code, delay reason, contractor, severity, segmentation and #MASS`}</SourceNote>
+      <SourceNote>{`TM NTT FIBER ${YEARS.join(' and ')}: exchange, NE ID (cable), cabinet, alarm start time, Duration 2, resolution code, delay reason, severity, segmentation and #MASS. Rain: hourly rainfall at each exchange (GPM IMERG). Fault rate: in-service assets per exchange from the asset register.`}</SourceNote>
+
+      <FindingsSheet open={findingsOpen} onOpenChange={setFindingsOpen} result={findings} facts={facts} onApply={explore} />
     </div>
   );
 }
@@ -220,52 +384,96 @@ function PickChip({ label, onClear }: { label: string; onClear: () => void }) {
   );
 }
 
-/** The strongest difference in the view, with the others behind a button. Investigate sets up the view that shows it. */
-function FindingStrip({ findings, count, onApply }: { findings: ExploreFinding[]; count: number; onApply: (query: ExploreQuery) => void }) {
+/** The one finding of the view, or why there is none: no tickets, too few to say, or nothing stands out. */
+function FindingBar({ result, onFindings, onApply, onClearAll }: { result: FindingResult; onFindings: () => void; onApply: (query: ExploreQuery) => void; onClearAll: () => void }) {
   const { isTablet } = useUiMode();
   const control = isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs';
-  const top = findings[0];
-  const Icon = top ? Lightbulb : CircleSlash;
+  const { state, top, count } = result;
+  const Icon = state === 'found' ? Lightbulb : state === 'empty' ? SearchX : CircleSlash;
+  const text =
+    state === 'found'
+      ? top!.sentence
+      : state === 'empty'
+        ? 'No tickets match this view. Remove a filter or pick a wider place or period.'
+        : state === 'few'
+          ? `${count} ${count === 1 ? 'ticket' : 'tickets'}: too few to point out a pattern (at least ${FINDING_MIN * 2}). The charts and records still show them.`
+          : `${count.toLocaleString('en-US')} tickets, and nothing stands out: no group passes the thresholds for a finding.`;
   return (
     <section aria-label="Finding" aria-live="polite" className={BENTO_SHELL}>
       <div className={cn(BENTO_PANEL, 'flex-row flex-wrap items-center gap-3 p-3 sm:flex-nowrap')}>
-        <span aria-hidden="true" className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg border', top ? 'border-status-info-border bg-status-info-tint text-status-info' : 'border-border bg-muted text-muted-foreground')}>
+        <span aria-hidden="true" className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg border', state === 'found' ? 'border-status-info-border bg-status-info-tint text-status-info' : 'border-border bg-muted text-muted-foreground')}>
           <Icon className="size-4" strokeWidth={1.75} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className={cn('text-sm', top ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{top ? top.sentence : `${count.toLocaleString('en-US')} tickets, and no group stands out from the rest.`}</p>
-          {top && <p className="text-xs text-muted-foreground">{top.detail} A difference alone cannot show what causes it.</p>}
+          <p className={cn('text-sm', state === 'found' ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{text}</p>
+          {top && <p className="text-xs text-muted-foreground">A difference alone cannot show what causes it.</p>}
         </div>
-        {top && (
-          <div className="flex shrink-0 items-center gap-2">
-            {findings.length > 1 && (
-              <Popover>
-                <PopoverTrigger render={<Button variant="outline" size="sm" className={cn('gap-1.5', control)} />}>
-                  <ListChecks className="size-3.5" />
-                  All findings ({findings.length})
-                </PopoverTrigger>
-                <PopoverContent align="end" className="flex w-96 flex-col gap-1 border border-border p-2 text-xs">
-                  {findings.map((item) => (
-                    <div key={item.id} className="flex items-start justify-between gap-3 rounded-md p-2 hover:bg-muted">
-                      <div className="flex flex-col gap-0.5">
-                        <span className="font-semibold text-foreground">{item.sentence}</span>
-                        <span className="text-muted-foreground">{item.detail}</span>
-                      </div>
-                      <Button variant="outline" size="sm" className="h-7 shrink-0 px-2.5 text-xs" onClick={() => onApply(item.apply)}>
-                        Show
-                      </Button>
-                    </div>
-                  ))}
-                </PopoverContent>
-              </Popover>
-            )}
-            <Button size="sm" className={cn('gap-1.5 font-semibold', control)} onClick={() => onApply(top.apply)}>
-              <ScanSearch className="size-3.5" />
-              Investigate
+        <div className="flex shrink-0 items-center gap-2">
+          {state === 'empty' ? (
+            <Button variant="outline" size="sm" className={control} onClick={onClearAll}>
+              Clear filters
             </Button>
-          </div>
-        )}
+          ) : (
+            <Button variant="outline" size="sm" className={cn('gap-1.5', control)} onClick={onFindings}>
+              <PanelRightOpen className="size-3.5" />
+              {result.top ? `All findings (${result.others.length + 1})` : 'How it is counted'}
+            </Button>
+          )}
+          {top && <ShowInCharts changes={top.changes} onApply={() => onApply(top.apply)} />}
+        </div>
       </div>
     </section>
+  );
+}
+
+/** Every finding with its numbers, and how this view is counted. */
+function FindingsSheet({ open, onOpenChange, result, facts, onApply }: { open: boolean; onOpenChange: (open: boolean) => void; result: FindingResult; facts: Array<{ label: string; value: string }>; onApply: (query: ExploreQuery) => void }) {
+  const { isTablet } = useUiMode();
+  const apply = (query: ExploreQuery) => {
+    onOpenChange(false);
+    onApply(query);
+  };
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side={isTablet ? 'bottom' : 'right'} className={cn('flex flex-col gap-0 overflow-y-auto p-0', isTablet ? 'max-h-[85vh]' : 'w-[440px] sm:max-w-[440px]')}>
+        <SheetHeader className="border-b border-border px-5 py-4">
+          <SheetTitle className="text-sm font-semibold text-foreground">Findings in this view</SheetTitle>
+          <SheetDescription className="text-xs text-muted-foreground">Each finding with the numbers behind it, and how this view is counted.</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-col gap-5 px-5 py-4 text-xs">
+          <Block title="This view">
+            <Facts rows={facts} />
+          </Block>
+          {result.top && (
+            <Block title="Shown above the charts">
+              <p className="text-sm font-semibold text-foreground">{result.top.sentence}</p>
+              <Facts rows={result.top.evidence} />
+            </Block>
+          )}
+          {result.others.length > 0 && (
+            <Block title={`Other findings (${result.others.length})`}>
+              <ul className="flex flex-col gap-3">
+                {result.others.map((item) => (
+                  <li key={item.id} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+                    <p className="font-medium text-foreground">{item.sentence}</p>
+                    <Facts rows={item.evidence} />
+                    <div className="flex justify-end">
+                      <ShowInCharts changes={item.changes} onApply={() => apply(item.apply)} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Block>
+          )}
+          <Block title="How it is counted">
+            <ul className="flex list-disc flex-col gap-1.5 pl-4 text-muted-foreground">
+              <li>A finding compares one group with the whole view, on median restore time and on the share of repeat faults. A group needs {FINDING_MIN} tickets and must be 1.3 times the whole view.</li>
+              <li>Rain is matched to the exchange on the hour of the fault, or on its whole local day. Tickets with no weather for that window are kept apart, never counted as dry.</li>
+              <li>Fault rate divides faults by the hours in-service assets were monitored, in the same places, period and weather, including hours without faults.</li>
+            </ul>
+          </Block>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

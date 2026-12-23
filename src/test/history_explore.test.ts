@@ -1,9 +1,35 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blocked, chartRows, DEFAULT_EXPLORE, exploreFindings, exploreHeatmap, exploreParams, exploreRanked, explorerTickets, FIELDS, NO_PICK, parseExplore, pickedTickets, settle, viewTickets, asHistory, type ExploreQuery } from '../features/threats/history/explore/model.ts';
+import {
+  asHistory,
+  baselineRows,
+  blocked,
+  chartRows,
+  DEFAULT_EXPLORE,
+  exploreFindings,
+  exploreHeatmap,
+  exploreParams,
+  exploreRanked,
+  explorerTickets,
+  FIELDS,
+  hoursOf,
+  NO_PICK,
+  parseExplore,
+  pickedTickets,
+  rateBlocked,
+  resolvedChart,
+  seriesOf,
+  settle,
+  unknownRain,
+  viewTickets,
+  type ExploreQuery,
+} from '../features/threats/history/explore/model.ts';
+import { exposureHours } from '../features/threats/history/workspace/aggregate.ts';
 import { parseWorkspace, workspaceParams } from '../features/threats/history/workspace/query.ts';
+import { TICKET_STATES } from '../features/threats/history/places.ts';
 
 const q = (change: Partial<ExploreQuery>): ExploreQuery => ({ ...DEFAULT_EXPLORE, ...change });
+const state = TICKET_STATES[0].id;
 
 test('every ticket has a value for every field', () => {
   for (const t of explorerTickets().slice(0, 2000)) {
@@ -11,56 +37,110 @@ test('every ticket has a value for every field', () => {
   }
 });
 
-test('a field used one way is not offered the others, and says why', () => {
-  const view = q({ showBy: 'area', compare: 'placement' });
-  assert.match(blocked('placement', 'showBy', view)!, /Already compared/);
-  assert.match(blocked('area', 'compare', view)!, /columns/);
-  assert.match(blocked('placement', 'filter', view)!, /Already compared/);
+test('group by and compare cannot be the same field, and every block says why', () => {
+  const view = q({ groupBy: 'area', compare: 'placement' });
+  assert.match(blocked('area', 'compare', view)!, /Already the groups/);
+  assert.equal(blocked('placement', 'filter', view), null, 'a compared field can still be filtered');
+  assert.equal(blocked('placement', 'groupBy', q({ filters: { placement: ['Overhead'] } })), null, 'a filtered field can still be the groups');
   assert.match(blocked('month', 'compare', view)!, /too many/);
+  assert.equal(blocked('year', 'compare', view), null);
   assert.match(blocked('placement', 'compare', q({ filters: { placement: ['Overhead'] } }))!, /one value/);
-  assert.match(blocked('action', 'showBy', q({ measure: 'rate' }))!, /no rate/);
-  assert.equal(blocked('rain', 'showBy', q({ measure: 'rate' })), null);
+  assert.match(blocked('action', 'groupBy', q({ measure: 'rate' }))!, /no fault rate/);
+  assert.equal(blocked('rain', 'groupBy', q({ measure: 'rate' })), null);
   assert.match(blocked('month', 'filter', DEFAULT_EXPLORE)!, /period/);
+  assert.match(blocked('baseline', 'compare', DEFAULT_EXPLORE)!, /Pick a place/);
+  assert.equal(blocked('baseline', 'compare', q({ where: { ...DEFAULT_EXPLORE.where, state } })), null);
 });
 
-test('a change that uses a field twice settles back to a valid view', () => {
-  assert.equal(settle(q({ showBy: 'placement', compare: 'placement' })).compare, null);
-  assert.equal(settle(q({ showBy: 'placement', filters: { placement: ['Overhead'] } })).showBy, 'month');
+test('the rate needs monitored hours for every filter', () => {
+  assert.match(rateBlocked(q({ filters: { action: ['Re-splice'] } }))!, /repair action/);
+  assert.equal(rateBlocked(q({ filters: { rain: ['rainy'] } })), null);
+  assert.equal(settle(q({ measure: 'rate', filters: { placement: ['Overhead'] } })).measure, 'count');
 });
 
-test('the address round trip keeps the view and the picks', () => {
-  const view = q({ measure: 'restore', showBy: 'area', compare: 'placement', filters: { action: ['Re-splice', 'Transfer core'] } });
-  const pick = { bar: 'Rural', weekday: 2, block: 9 };
+test('a change that no longer fits settles back to a valid view', () => {
+  assert.equal(settle(q({ groupBy: 'placement', compare: 'placement' })).compare, null);
+  assert.deepEqual(settle(q({ compare: 'area', years: ['2025'] })).years, []);
+  assert.equal(settle(q({ groupBy: 'area', chart: 'line' })).chart, 'auto');
+});
+
+test('auto picks a line for months and bars for the rest; the switch overrides it', () => {
+  assert.equal(resolvedChart(DEFAULT_EXPLORE), 'line');
+  assert.equal(resolvedChart(q({ groupBy: 'area' })), 'bars');
+  assert.equal(resolvedChart(q({ chart: 'bars' })), 'bars');
+  assert.equal(resolvedChart(q({ groupBy: 'weekday', chart: 'line' })), 'line');
+});
+
+test('the address round trip keeps the question and the picks', () => {
+  const view = q({ measure: 'restore', groupBy: 'month', compare: 'year', years: ['2025', '2026'], chart: 'bars', rainWindow: 'day', filters: { action: ['Re-splice', 'Transfer core'], rain: ['rainy'] } });
+  const pick = { bar: '3', series: '2026', weekday: 2, block: 9 };
   const params = exploreParams(view, pick, workspaceParams(asHistory(view)));
   const { query: f } = parseWorkspace(params);
   assert.deepEqual(parseExplore(params, f.filters), { query: view, selection: pick });
 });
 
 test('the chart, heatmap and table add up to the same tickets', () => {
-  for (const view of [q({}), q({ showBy: 'placement', compare: 'area' }), q({ showBy: 'delay', filters: { sa: ['Service affecting'] } })]) {
+  for (const view of [q({}), q({ groupBy: 'placement', compare: 'area' }), q({ groupBy: 'delay', filters: { sa: ['Service affecting'] } })]) {
     const total = viewTickets(view).length;
-    assert.equal(chartRows(view, NO_PICK).reduce((s, r) => s + r.count, 0), total, `${view.showBy} chart`);
-    assert.equal(exploreHeatmap(view, NO_PICK).total, total, `${view.showBy} heatmap`);
-    assert.equal(exploreRanked(view, NO_PICK, 'state').reduce((s, r) => s + r.count, 0), total, `${view.showBy} table`);
+    assert.equal(chartRows(view, NO_PICK).reduce((s, r) => s + r.count, 0), total, `${view.groupBy} chart`);
+    assert.equal(exploreHeatmap(view, NO_PICK).total, total, `${view.groupBy} heatmap`);
+    assert.equal(exploreRanked(view, NO_PICK, 'state').reduce((s, r) => s + r.count, 0), total, `${view.groupBy} table`);
   }
-  // Compared series add up to their column.
-  for (const row of chartRows(q({ showBy: 'area', compare: 'placement' }), NO_PICK)) assert.equal(row.series.reduce((s, x) => s + x.count, 0), row.count);
+  for (const row of chartRows(q({ groupBy: 'area', compare: 'placement' }), NO_PICK)) assert.equal(row.series.reduce((s, x) => s + x.count, 0), row.count);
+});
+
+test('comparing years lines months up by calendar month, for the years picked', () => {
+  const view = q({ compare: 'year', years: ['2026'] });
+  const rows = chartRows(view, NO_PICK);
+  assert.ok(rows.length <= 12);
+  assert.deepEqual(seriesOf(view).map((s) => s.key), ['2026']);
+  const all = chartRows(q({ compare: 'year' }), NO_PICK);
+  assert.equal(all.reduce((s, r) => s + r.count, 0), viewTickets(DEFAULT_EXPLORE).length);
+  assert.deepEqual(all[0].series.map((s) => s.key), ['2025', '2026']);
+});
+
+test('a baseline is the place one level up, labelled, with counts scaled to this view', () => {
+  const view = q({ compare: 'baseline', where: { ...DEFAULT_EXPLORE.where, state } });
+  const rows = chartRows(view, NO_PICK);
+  const base = baselineRows(view, NO_PICK, rows)!;
+  assert.match(base.label, /scaled to this total/);
+  const here = base.rows.reduce((s, r) => s + (r.series[0].value ?? 0), 0);
+  const there = base.rows.reduce((s, r) => s + (r.series[1].value ?? 0), 0);
+  assert.ok(Math.abs(here - there) < 1e-6);
+  assert.equal(baselineRows(q({ ...view, measure: 'restore' }), NO_PICK, rows)!.label.includes('scaled'), false);
+});
+
+test('rain splits monitored hours, and unknown weather is kept apart', () => {
+  for (const rainWindow of ['hour', 'day'] as const) {
+    const view = q({ groupBy: 'rain', rainWindow, measure: 'rate' });
+    const wet = hoursOf(view, { wet: 'rainy' });
+    const dry = hoursOf(view, { wet: 'dry' });
+    const known = exposureHours(asHistory(view), { bands: ['none', 'light', 'moderate', 'heavy', 'veryHeavy'] });
+    assert.ok(Math.abs(wet + dry - known) / known < 1e-9, `${rainWindow}: wet and dry hours make up the known hours`);
+    const rows = chartRows(view, NO_PICK);
+    assert.equal(rows.reduce((s, r) => s + r.count, 0) + unknownRain(view, NO_PICK), viewTickets(view).length);
+  }
+  assert.equal(unknownRain(DEFAULT_EXPLORE, NO_PICK), 0, 'no count when rain is not used');
 });
 
 test('a chart pick narrows the other views but not its own chart', () => {
-  const view = q({ showBy: 'placement' });
+  const view = q({ groupBy: 'placement' });
   const pick = { ...NO_PICK, bar: 'Underground' };
   assert.equal(chartRows(view, pick).length, chartRows(view, NO_PICK).length);
   assert.ok(pickedTickets(view, pick).length < viewTickets(view).length);
   assert.ok(exploreHeatmap(view, pick).total < exploreHeatmap(view, NO_PICK).total);
+  const years = q({ compare: 'year' });
+  assert.ok(pickedTickets(years, { ...NO_PICK, series: '2025' }).every((t) => t.date.startsWith('2025')));
 });
 
-test('findings come with the view that shows them', () => {
-  const found = exploreFindings(DEFAULT_EXPLORE);
-  assert.ok(found.length > 0);
-  for (const f of found) {
+test('findings say empty, too few or nothing apart, and preview what Show in charts sets', () => {
+  const result = exploreFindings(DEFAULT_EXPLORE);
+  assert.equal(result.state, 'found');
+  for (const f of [result.top!, ...result.others]) {
     assert.ok(f.ratio >= 1.3);
-    assert.notEqual(f.apply.showBy, 'month');
-    assert.ok(f.apply.measure === 'restore' || f.apply.measure === 'repeat');
+    assert.notEqual(f.apply.groupBy, 'month');
+    assert.ok(f.changes.some((c) => c.startsWith('Group by')));
+    assert.ok(f.evidence.length >= 3);
   }
+  assert.equal(exploreFindings(q({ from: 0, to: 0, where: { state: 'nowhere', exchange: null, cable: null, cabinet: null } })).state, 'empty');
 });

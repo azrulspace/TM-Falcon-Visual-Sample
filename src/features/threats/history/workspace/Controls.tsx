@@ -23,8 +23,6 @@ const useControl = () => (useUiMode().isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3
 /** Ready-made questions, then the views saved in this browser. */
 export function PresetStrip({ query, onPreset, views, onLoadView, onDeleteView, onSave }: { query: HistoryQuery; onPreset: (query: HistoryQuery) => void; views: SavedView[]; onLoadView: (view: SavedView) => void; onDeleteView: (id: string) => void; onSave: (name: string) => void }) {
   const control = useControl();
-  const [name, setName] = useState('');
-  const [saving, setSaving] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span id="presets-label" className="text-xs font-semibold text-muted-foreground">
@@ -52,8 +50,20 @@ export function PresetStrip({ query, onPreset, views, onLoadView, onDeleteView, 
           );
         })}
       </div>
+      <SavedViewsMenu className="ml-auto" views={views} onLoadView={onLoadView} onDeleteView={onDeleteView} onSave={onSave} />
+    </div>
+  );
+}
+
+/** My views: the views saved in this browser, and Save this view with a name. */
+export function SavedViewsMenu({ views, onLoadView, onDeleteView, onSave, className }: { views: SavedView[]; onLoadView: (view: SavedView) => void; onDeleteView: (id: string) => void; onSave: (name: string) => void; className?: string }) {
+  const control = useControl();
+  const [name, setName] = useState('');
+  const [saving, setSaving] = useState(false);
+  return (
+    <>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="outline" size="sm" className={cn('ml-auto gap-1.5', control)} />}>
+        <DropdownMenuTrigger render={<Button variant="outline" size="sm" className={cn('gap-1.5', control, className)} />}>
           <Bookmark className="size-3.5" />
           My views{views.length ? ` (${views.length})` : ''}
           <ChevronDown className="size-3.5 text-muted-foreground" />
@@ -108,7 +118,7 @@ export function PresetStrip({ query, onPreset, views, onLoadView, onDeleteView, 
           </Button>
         </form>
       )}
-    </div>
+    </>
   );
 }
 
@@ -149,7 +159,7 @@ export function QueryBar({ query, onChange, mine, onReturn }: { query: HistoryQu
             <RotateCcw className="size-3.5" />
             Return to my view
           </TooltipTrigger>
-          <TooltipContent className="max-w-64 text-xs">Investigate, a place name in the table or a link changed this view. This brings back the view you set yourself.</TooltipContent>
+          <TooltipContent className="max-w-64 text-xs">Show in charts, a place name in the table or a link changed this view. This brings back the view you set yourself.</TooltipContent>
         </Tooltip>
       )}
     </div>

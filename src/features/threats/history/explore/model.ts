@@ -1,9 +1,10 @@
 /**
- * The Explorer variation of History and patterns: one list of fields, each usable three ways (filter,
- * show by, compare), with one rule: a field used one way is not offered the other ways, and the menu
- * says why. Counts come from the workspace tickets, so every view agrees with the workspace. The
- * repair and impact fields are dealt from TM's value lists until the real files are imported. Pure,
- * reached by tests.
+ * The Explorer variation of History and patterns. The engineer builds the question: a measure, a
+ * Group by field, an optional Compare (another field, years they pick, or a labelled baseline), a
+ * chart type and filters. Every field comes from TM's tickets or the asset register. Counts come from
+ * the workspace tickets, so every view agrees with the workspace. The repair and impact fields are
+ * dealt from TM's value lists, and rain is sample, until the real files and weather are connected.
+ * Pure, reached by tests.
  */
 import { mulberry32 } from '../../../../data/eventSeed.ts';
 import { elementKind, median } from '../summary.ts';
@@ -20,17 +21,21 @@ import {
   monthShort,
   PLACE_LEVELS,
   placeLevel,
+  placeName,
   rankChoices,
+  upOne,
   WEEKDAY_NAMES,
   type HistoryFilters,
   type HistoryQuery,
   type Measure,
   type PlaceLevel,
 } from '../workspace/query.ts';
-import { FIRST_YEAR, YEARS } from '../workspace/range.ts';
+import { FIRST_YEAR, LAST_FULL_MONTH, YEARS } from '../workspace/range.ts';
 import { RAIN_BANDS, type RainBand } from '../workspace/weather.ts';
 
 /* ---------- Tickets with every field ---------- */
+
+export type Wet = 'rainy' | 'dry' | 'unknown';
 
 export interface ExTicket extends WsTicket {
   block: number;
@@ -39,6 +44,8 @@ export interface ExTicket extends WsTicket {
   delay: string;
   sa: string;
   segment: string;
+  /** Rain in the hour of the fault, at the exchange (sample until hourly rainfall is connected). */
+  rainHour: Wet;
 }
 
 /** Shares of TM's 2025 and 2026 files, for the fields dealt until the import. */
@@ -60,6 +67,15 @@ const dealt = (list: ReadonlyArray<readonly [string, number]>, r: number) => {
 export const RESTORE_BANDS = ['Under 4 h', '4 to 8 h', '8 to 24 h', 'Over 24 h'] as const;
 const restoreBandOf = (hours: number) => (hours < 4 ? RESTORE_BANDS[0] : hours < 8 ? RESTORE_BANDS[1] : hours < 24 ? RESTORE_BANDS[2] : RESTORE_BANDS[3]);
 
+/** On a rainy day, the chance that one hour is wet: Malaysian rain falls mostly in the afternoon. */
+const wetHourChance = (hour: number) => (hour >= 14 && hour < 20 ? 0.4 : 0.12);
+/** Share of the hours of a rainy day that are wet, for the monitored hours of the rate. */
+export const WET_HOUR_SHARE = Array.from({ length: 24 }, (_, h) => wetHourChance(h)).reduce((a, b) => a + b, 0) / 24;
+// ponytail: sample tickets lean 1.6 times to wet hours so the rate has something to show; hourly rainfall replaces it.
+const WET_LEAN = 1.6;
+/** Hourly observations missing on a day that has a daily total. */
+const HOUR_MISSING = 0.02;
+
 let exTickets: ExTicket[] | null = null;
 const byTicket = new WeakMap<WsTicket, ExTicket>();
 
@@ -68,6 +84,7 @@ export function explorerTickets(): readonly ExTicket[] {
   if (exTickets) return exTickets;
   const rand = mulberry32(20261224);
   exTickets = workspaceTickets().map((t) => {
+    const hourRoll = rand();
     const ex: ExTicket = {
       ...t,
       block: blockOf(t.hour),
@@ -76,6 +93,7 @@ export function explorerTickets(): readonly ExTicket[] {
       delay: dealt(t.restoreHours > 8 ? DELAY_SLOW : DELAY_FAST, rand()),
       sa: dealt(SA, rand()),
       segment: dealt(SEGMENTS, rand()),
+      rainHour: t.rain === 'unknown' || hourRoll < HOUR_MISSING ? 'unknown' : t.rain === 'none' ? 'dry' : rand() < wetHourChance(t.hour) * WET_LEAN ? 'rainy' : 'dry',
     };
     byTicket.set(t, ex);
     return ex;
@@ -85,13 +103,18 @@ export function explorerTickets(): readonly ExTicket[] {
 
 /* ---------- Fields ---------- */
 
-export type FieldId = 'month' | 'weekday' | 'block' | 'year' | 'location' | 'placement' | 'area' | 'cableType' | 'restoreBand' | 'action' | 'delay' | 'sa' | 'segment' | 'rain';
+export type FieldId = 'month' | 'weekday' | 'block' | 'year' | 'location' | 'placement' | 'area' | 'cableType' | 'restoreBand' | 'action' | 'delay' | 'sa' | 'segment' | 'rain' | 'rainAmount';
 export type FieldGroup = 'Time' | 'Place' | 'Network' | 'Repair' | 'Impact' | 'Weather';
 export const FIELD_GROUPS: readonly FieldGroup[] = ['Time', 'Place', 'Network', 'Repair', 'Impact', 'Weather'];
 
 export interface FieldValue {
   key: string;
   label: string;
+}
+
+/** What a group is limited to for the rate: the workspace scope, plus wet or dry hours or days. */
+export interface ExScope extends Scope {
+  wet?: 'rainy' | 'dry';
 }
 
 export interface Field {
@@ -103,12 +126,15 @@ export interface Field {
   /** Every value, in reading order. Some depend on the view (months of the period, places of the level). */
   values: (q: ExploreQuery, tickets: readonly ExTicket[]) => FieldValue[];
   /** Where the rate can be worked out: the monitored hours of one value. */
-  scope?: (key: string, q: ExploreQuery) => Scope;
+  scope?: (key: string, q: ExploreQuery) => ExScope;
   /** Not offered as a filter (time and place have their own pickers). */
   noFilter?: string;
 }
 
 const fixed = (list: readonly string[]) => () => list.map((v) => ({ key: v, label: v }));
+const RAINY_DAY: readonly RainBand[] = ['light', 'moderate', 'heavy', 'veryHeavy'];
+const wetOfDay = (band: RainBand): Wet => (band === 'unknown' ? 'unknown' : band === 'none' ? 'dry' : 'rainy');
+const yearOf = (t: ExTicket) => t.date.slice(0, 4);
 
 export const FIELDS: readonly Field[] = [
   {
@@ -133,10 +159,10 @@ export const FIELDS: readonly Field[] = [
     id: 'year',
     group: 'Time',
     label: 'Year',
-    keyOf: (t) => t.date.slice(0, 4),
-    values: (q) => YEARS.filter((y) => (Number(y) - FIRST_YEAR) * 12 + 11 >= q.from && (Number(y) - FIRST_YEAR) * 12 <= q.to).map((y) => ({ key: y, label: y })),
+    keyOf: yearOf,
+    values: (q) => yearsIn(q).map((y) => ({ key: y, label: y })),
     scope: (key) => ({ year: key }),
-    noFilter: 'Set the year with the period',
+    noFilter: 'Set the years with the period',
   },
   {
     id: 'location',
@@ -145,7 +171,7 @@ export const FIELDS: readonly Field[] = [
     keyOf: (t, q) => placeKeyOf(t, placeLevel(q.where)),
     values: (q, tickets) => [...new Set(tickets.map((t) => placeKeyOf(t, placeLevel(q.where))))].sort().map((key) => ({ key, label: placeDomain(placeLevel(q.where), key).label })),
     scope: (key, q) => ({ place: { level: placeLevel(q.where), key } }),
-    noFilter: 'Set the place with the location',
+    noFilter: 'Set the place with Where',
   },
   { id: 'placement', group: 'Network', label: 'Overhead or underground', keyOf: (t) => t.placement, values: fixed(['Overhead', 'Underground', 'Both']) },
   { id: 'area', group: 'Network', label: 'Urban, suburban or rural', keyOf: (t) => t.area, values: fixed(['Urban', 'Suburban', 'Rural']) },
@@ -158,10 +184,19 @@ export const FIELDS: readonly Field[] = [
   {
     id: 'rain',
     group: 'Weather',
+    label: 'Rainy or dry',
+    // The window is the query's: the hour of the fault, or its whole local day.
+    keyOf: (t, q) => (q.rainWindow === 'hour' ? t.rainHour : wetOfDay(t.rain)),
+    // Unknown weather is never a group of its own; its tickets are counted apart.
+    values: (q) => (['rainy', 'dry'] as const).map((key) => ({ key, label: `${key === 'rainy' ? 'Rainy' : 'Dry'} ${q.rainWindow}` })),
+    scope: (key) => ({ wet: key as 'rainy' | 'dry' }),
+  },
+  {
+    id: 'rainAmount',
+    group: 'Weather',
     label: 'Rain that day',
     keyOf: (t) => t.rain,
-    // Unknown rain is never a group of its own; its tickets are counted apart.
-    values: () => RAIN_BANDS.filter((b) => b.id !== 'unknown').map((b) => ({ key: b.id, label: b.label })),
+    values: () => RAIN_BANDS.filter((b) => b.id !== 'unknown').map((b) => ({ key: b.id, label: `${b.label} (${b.day})` })),
     scope: (key) => ({ bands: [key as RainBand] }),
   },
 ];
@@ -172,10 +207,20 @@ export const MAX_COMPARE = 5;
 
 /* ---------- Query ---------- */
 
+/** A field, or the same view at the place one level up. */
+export type CompareBy = FieldId | 'baseline';
+export type ChartKind = 'auto' | 'line' | 'bars';
+/** Rain matched on the hour of the fault, or its local day. */
+export type RainWindow = 'hour' | 'day';
+
 export interface ExploreQuery {
   measure: Measure;
-  showBy: FieldId;
-  compare: FieldId | null;
+  groupBy: FieldId;
+  compare: CompareBy | null;
+  /** Years to compare when Compare is Year. Empty means every year in the period. */
+  years: string[];
+  chart: ChartKind;
+  rainWindow: RainWindow;
   rank: PlaceLevel | null;
   where: Pick<HistoryFilters, 'state' | 'exchange' | 'cable' | 'cabinet'>;
   from: number;
@@ -186,55 +231,80 @@ export interface ExploreQuery {
 
 /** A click on a chart: narrows the other views until it is cleared. */
 export interface ExploreSelection {
-  /** A value of the Show by field. */
+  /** A group of the main chart. */
   bar: string | null;
+  /** A series of the main chart (a year, a value of the Compare field). */
+  series: string | null;
   weekday: number | null;
   /** Start hour of a 3-hour block. */
   block: number | null;
 }
 
-export const NO_PICK: ExploreSelection = { bar: null, weekday: null, block: null };
-export const DEFAULT_EXPLORE: ExploreQuery = { measure: 'count', showBy: 'month', compare: null, rank: null, where: { state: null, exchange: null, cable: null, cabinet: null }, from: FIRST_MONTH, to: LAST_MONTH, filters: {} };
+export const NO_PICK: ExploreSelection = { bar: null, series: null, weekday: null, block: null };
+export const DEFAULT_EXPLORE: ExploreQuery = { measure: 'count', groupBy: 'month', compare: null, years: [], chart: 'auto', rainWindow: 'hour', rank: null, where: { state: null, exchange: null, cable: null, cabinet: null }, from: FIRST_MONTH, to: LAST_MONTH, filters: {} };
 
 /** The workspace query with the same place and period, to reuse its pickers and counts. */
 export const asHistory = (q: ExploreQuery): HistoryQuery => ({ ...DEFAULT_QUERY, measure: q.measure, rank: q.rank, filters: { ...DEFAULT_QUERY.filters, ...q.where, from: q.from, to: q.to } });
 export const fromHistory = (q: ExploreQuery, f: HistoryFilters): ExploreQuery => ({ ...q, where: { state: f.state, exchange: f.exchange, cable: f.cable, cabinet: f.cabinet }, from: f.from, to: f.to });
+
+/** Years that have a month in the period. */
+export const yearsIn = (q: Pick<ExploreQuery, 'from' | 'to'>) => YEARS.filter((y) => (Number(y) - FIRST_YEAR) * 12 + 11 >= q.from && (Number(y) - FIRST_YEAR) * 12 <= q.to);
 
 /** The values a field shows in a chart of this view. */
 export function valuesOf(field: Field, q: ExploreQuery): FieldValue[] {
   return field.values(q, placeTickets(q));
 }
 
-/**
- * The one rule: why a field cannot be used a way right now, or null when it can. A field already
- * used one way is not offered another; Compare needs few values; the rate needs monitored hours.
- */
-export function blocked(id: FieldId, use: 'filter' | 'showBy' | 'compare', q: ExploreQuery): string | null {
-  const field = FIELD[id];
-  const kept = q.filters[id];
-  if (use === 'filter') {
-    if (field.noFilter) return field.noFilter;
-    if (q.compare === id) return 'Already compared';
-    return null;
-  }
-  if (use === 'showBy') {
-    if (q.compare === id) return 'Already compared';
-    if (kept?.length === 1) return `Filtered to one value`;
-    if (q.measure === 'rate' && !field.scope) return 'No monitored hours are kept for it, so no rate';
-    return null;
-  }
-  if (q.showBy === id) return 'Already the chart’s columns';
-  if (kept?.length === 1) return 'Filtered to one value';
-  if ((kept?.length ?? valuesOf(field, q).length) > MAX_COMPARE) return `More than ${MAX_COMPARE} values, too many side by side`;
-  if (q.measure === 'rate' && !field.scope) return 'No monitored hours are kept for it, so no rate';
+export const compareLabel = (c: CompareBy) => (c === 'baseline' ? 'Baseline' : FIELD[c].label);
+export const usesRain = (q: ExploreQuery) => q.groupBy === 'rain' || q.compare === 'rain' || !!q.filters.rain?.length;
+
+/** Why the fault rate cannot be worked out for this view, or null. It needs monitored hours for every filter. */
+export function rateBlocked(q: ExploreQuery): string | null {
+  const noHours = (Object.keys(q.filters) as FieldId[]).find((id) => q.filters[id]?.length && !FIELD[id].scope);
+  if (noHours) return `Filtered by ${FIELD[noHours].label.toLowerCase()}: assets are not counted by it, so there are no monitored hours`;
   return null;
 }
 
-/** The query with a change that can leave a field used twice made valid again. */
+/**
+ * Why a field or choice cannot be used a way right now, or null when it can. Group by and Compare
+ * cannot be the same field; Compare needs few values; the rate needs monitored hours.
+ */
+export function blocked(id: CompareBy, use: 'filter' | 'groupBy' | 'compare', q: ExploreQuery): string | null {
+  if (id === 'baseline') {
+    if (!q.where.state) return 'Pick a place first: the baseline is the place one level up';
+    if (q.groupBy === 'location') return 'Grouped by location: each one has the same place above';
+    return null;
+  }
+  const field = FIELD[id];
+  const noRate = q.measure === 'rate' && !field.scope ? 'Assets are not counted by it, so there is no fault rate' : null;
+  if (use === 'filter') return field.noFilter ?? null;
+  if (use === 'groupBy') return noRate;
+  if (q.groupBy === id) return 'Already the groups';
+  const kept = q.filters[id];
+  if (kept?.length === 1) return 'Filtered to one value';
+  if (id !== 'year' && (kept?.length ?? valuesOf(field, q).length) > MAX_COMPARE) return `More than ${MAX_COMPARE} values, too many side by side`;
+  return noRate;
+}
+
+/** Line is offered for groups in time order. */
+export const lineable = (q: ExploreQuery) => q.groupBy === 'month' || q.groupBy === 'weekday' || q.groupBy === 'block';
+
+/** The chart drawn: Auto picks a line for months and bars for the rest. */
+export function resolvedChart(q: ExploreQuery): 'line' | 'bars' {
+  if (!lineable(q)) return 'bars';
+  if (q.chart !== 'auto') return q.chart;
+  return q.groupBy === 'month' && q.compare !== 'baseline' ? 'line' : 'bars';
+}
+
+/** The query with a change made valid again: a choice that no longer fits falls back to the default. */
 export function settle(q: ExploreQuery): ExploreQuery {
   let next = q;
+  if (next.measure === 'rate' && rateBlocked(next)) next = { ...next, measure: 'count' };
+  if (blocked(next.groupBy, 'groupBy', next)) next = { ...next, groupBy: 'month' };
   if (next.compare && blocked(next.compare, 'compare', next)) next = { ...next, compare: null };
-  if (blocked(next.showBy, 'showBy', next)) next = { ...next, showBy: 'month' };
+  if (next.compare !== 'year' && next.years.length) next = { ...next, years: [] };
+  if (next.years.length) next = { ...next, years: next.years.filter((y) => yearsIn(next).includes(y)) };
+  if (next.chart === 'line' && !lineable(next)) next = { ...next, chart: 'auto' };
   return next;
 }
 
@@ -250,10 +320,15 @@ export function parseExplore(params: URLSearchParams, where: HistoryFilters): { 
     if (raw && !field.noFilter) filters[field.id] = raw.split('|').filter(Boolean);
   }
   const rank = params.get('rk') as PlaceLevel | null;
+  const cmp = params.get('cmp');
+  const chart = params.get('ch');
   const query = settle({
     measure: MEASURE_IDS.includes(params.get('m') as Measure) ? (params.get('m') as Measure) : 'count',
-    showBy: pickField(params.get('by')) ?? 'month',
-    compare: pickField(params.get('cmp')),
+    groupBy: pickField(params.get('by')) ?? 'month',
+    compare: cmp === 'baseline' ? 'baseline' : pickField(cmp),
+    years: (params.get('yr') ?? '').split('|').filter((y) => YEARS.includes(y)),
+    chart: chart === 'line' || chart === 'bars' ? chart : 'auto',
+    rainWindow: params.get('rw') === 'day' ? 'day' : 'hour',
     rank: rank && PLACE_LEVELS.includes(rank) && rankChoices(where).includes(rank) ? rank : null,
     where: { state: where.state, exchange: where.exchange, cable: where.cable, cabinet: where.cabinet },
     from: where.from,
@@ -262,20 +337,75 @@ export function parseExplore(params: URLSearchParams, where: HistoryFilters): { 
   });
   const int = (v: string | null, max: number) => (v !== null && /^\d+$/.test(v) && Number(v) <= max ? Number(v) : null);
   const block = int(params.get('sh'), 23);
-  return { query, selection: { bar: params.get('sb'), weekday: int(params.get('sw'), 6), block: block === null ? null : blockOf(block) } };
+  return { query, selection: { bar: params.get('sb'), series: params.get('ss'), weekday: int(params.get('sw'), 6), block: block === null ? null : blockOf(block) } };
 }
 
 /** The address of an Explorer view; the place and period use the workspace keys. Defaults are left out. */
 export function exploreParams(q: ExploreQuery, s: ExploreSelection, placeAndPeriod: URLSearchParams): URLSearchParams {
   const out = new URLSearchParams(placeAndPeriod);
   if (q.measure !== 'count') out.set('m', q.measure);
-  if (q.showBy !== 'month') out.set('by', q.showBy);
+  if (q.groupBy !== 'month') out.set('by', q.groupBy);
   if (q.compare) out.set('cmp', q.compare);
+  if (q.years.length) out.set('yr', q.years.join('|'));
+  if (q.chart !== 'auto') out.set('ch', q.chart);
+  if (q.rainWindow !== 'hour') out.set('rw', q.rainWindow);
   for (const [id, values] of Object.entries(q.filters)) if (values?.length) out.set(`f.${id}`, values.join('|'));
   if (s.bar !== null) out.set('sb', s.bar);
+  if (s.series !== null) out.set('ss', s.series);
   if (s.weekday !== null) out.set('sw', String(s.weekday));
   if (s.block !== null) out.set('sh', String(s.block));
   return out;
+}
+
+/* ---------- Groups ---------- */
+
+const MONTHS_OF_YEAR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+/** Months compared by year line up by calendar month, not by month of the data. */
+const byCalendarMonth = (q: ExploreQuery) => q.groupBy === 'month' && q.compare === 'year';
+
+/** The group of a ticket in the main chart. */
+export function groupKeyOf(t: ExTicket, q: ExploreQuery): string {
+  return byCalendarMonth(q) ? String(t.month % 12) : FIELD[q.groupBy].keyOf(t, q);
+}
+
+/** The groups of the main chart, in reading order, as kept by the filters. */
+export function groupsOf(q: ExploreQuery): Array<FieldValue & { title: string; scope: ExScope }> {
+  const field = FIELD[q.groupBy];
+  if (byCalendarMonth(q)) {
+    const seen = [...new Set(Array.from({ length: q.to - q.from + 1 }, (_, i) => (q.from + i) % 12))].sort((a, b) => a - b);
+    return seen.map((m) => ({ key: String(m), label: MONTHS_OF_YEAR[m], title: MONTHS_OF_YEAR[m], scope: { monthOfYear: m } }));
+  }
+  const kept = q.filters[q.groupBy];
+  return valuesOf(field, q)
+    .filter((v) => !kept || kept.includes(v.key))
+    .map((v) => ({ ...v, title: q.groupBy === 'month' ? monthName(Number(v.key)) : v.label, scope: field.scope?.(v.key, q) ?? {} }));
+}
+
+export interface SeriesDef {
+  key: string;
+  label: string;
+  swatch: string;
+  stroke: string;
+  scope: ExScope;
+}
+
+export const SERIES_COLOURS = [
+  ['bg-primary', 'stroke-primary'],
+  ['bg-category-amber', 'stroke-category-amber'],
+  ['bg-category-teal', 'stroke-category-teal'],
+  ['bg-category-purple', 'stroke-category-purple'],
+  ['bg-category-red', 'stroke-category-red'],
+] as const;
+
+/** The side-by-side series of a field comparison (years limited to the ones picked). */
+export function seriesOf(q: ExploreQuery): SeriesDef[] {
+  if (!q.compare || q.compare === 'baseline') return [];
+  const field = FIELD[q.compare];
+  const kept = q.compare === 'year' ? (q.years.length ? q.years : null) : q.filters[q.compare];
+  return valuesOf(field, q)
+    .filter((v) => !kept || kept.includes(v.key))
+    .slice(0, MAX_COMPARE)
+    .map((v, i) => ({ key: v.key, label: v.label, swatch: SERIES_COLOURS[i][0], stroke: SERIES_COLOURS[i][1], scope: field.scope?.(v.key, q) ?? {} }));
 }
 
 /* ---------- Counting ---------- */
@@ -292,15 +422,37 @@ export function viewTickets(q: ExploreQuery): ExTicket[] {
   return placeTickets(q).filter((t) => active.every(([id, keep]) => keep.includes(FIELD[id].keyOf(t, q))));
 }
 
-/** Tickets narrowed by the chart picks, except the one a view made itself. */
-export function pickedTickets(q: ExploreQuery, s: ExploreSelection, skip: 'bar' | 'cell' | null = null): ExTicket[] {
-  const show = FIELD[q.showBy];
-  return viewTickets(q).filter((t) => (skip === 'bar' || s.bar === null || show.keyOf(t, q) === s.bar) && (skip === 'cell' || ((s.weekday === null || t.weekday === s.weekday) && (s.block === null || t.block === s.block))));
+/** Tickets narrowed by the chart picks, except the ones a view made itself. */
+export function pickedTickets(q: ExploreQuery, s: ExploreSelection, skip: 'chart' | 'cell' | null = null): ExTicket[] {
+  const cmp = q.compare && q.compare !== 'baseline' ? FIELD[q.compare] : null;
+  return viewTickets(q).filter(
+    (t) =>
+      (skip === 'chart' || ((s.bar === null || groupKeyOf(t, q) === s.bar) && (s.series === null || !cmp || cmp.keyOf(t, q) === s.series))) &&
+      (skip === 'cell' || ((s.weekday === null || t.weekday === s.weekday) && (s.block === null || t.block === s.block))),
+  );
 }
 
-/** Monitored hours of the view, limited to some scopes, for the rate. */
-const hoursOf = (q: ExploreQuery, scope: Scope) => exposureHours(asHistory(q), scope);
-const merge = (a: Scope, b: Scope): Scope => ({ ...a, ...b });
+/**
+ * Monitored asset-hours of the view within a scope, for the rate. Wet and dry split the hours by the
+ * rain window: whole days by the daily band, hours by the share of a rainy day's hours that are wet.
+ */
+export function hoursOf(q: ExploreQuery, scope: ExScope): number {
+  const { wet: scoped, ...base } = scope;
+  const kept = q.filters.rain;
+  const wet = scoped ?? (kept?.length === 1 ? (kept[0] as 'rainy' | 'dry') : undefined);
+  const amount = q.filters.rainAmount?.length ? (q.filters.rainAmount as RainBand[]) : null;
+  const h = asHistory(q);
+  const within = (bands: readonly RainBand[]) => exposureHours(h, { ...base, bands: bands.filter((b) => (!base.bands || base.bands.includes(b)) && (!amount || amount.includes(b))) });
+  if (!wet) return amount || base.bands ? within(RAIN_BANDS.map((b) => b.id)) : exposureHours(h, base);
+  if (q.rainWindow === 'day') return within(wet === 'rainy' ? RAINY_DAY : ['none']);
+  const wetHours = within(RAINY_DAY) * WET_HOUR_SHARE;
+  return wet === 'rainy' ? wetHours : within(['none']) + within(RAINY_DAY) - wetHours;
+}
+
+const ADDITIVE: readonly Measure[] = ['count', 'repeat', 'impact'];
+const merge = (...scopes: ExScope[]): ExScope => Object.assign({}, ...scopes);
+const valueFor = (list: readonly ExTicket[], q: ExploreQuery, scope: ExScope) => measureOf(list, q.measure, q.measure === 'rate' ? hoursOf(q, scope) : null);
+const cellScope = (s: ExploreSelection): ExScope => ({ ...(s.weekday !== null ? { weekday: s.weekday } : {}), ...(s.block !== null ? { hours: [s.block, s.block + BLOCK_HOURS] as const } : {}) });
 
 export interface ExploreSeries {
   key: string;
@@ -310,7 +462,7 @@ export interface ExploreSeries {
   count: number;
 }
 
-/** One column of the main chart, shaped like the workspace chart rows so the same charts draw it. */
+/** One group of the main chart, shaped like the workspace chart rows so the same charts draw it. */
 export interface ExploreRow {
   key: string;
   label: string;
@@ -318,48 +470,79 @@ export interface ExploreRow {
   value: number | null;
   count: number;
   sample: boolean;
+  /** The last month of the data, which stops part way through it. */
+  partial?: boolean;
   series: ExploreSeries[];
 }
 
-export const SERIES_SWATCHES = ['bg-primary', 'bg-category-amber', 'bg-category-teal', 'bg-category-purple', 'bg-category-red'] as const;
-
-const valueFor = (list: readonly ExTicket[], q: ExploreQuery, scope: Scope) => measureOf(list, q.measure, q.measure === 'rate' ? hoursOf(q, scope) : null);
-
-/** The main chart: one column per value of Show by, split by Compare when one is set. Skips its own pick. */
+/** The main chart: one row per group, split into the Compare series when one is set. Skips its own picks. */
 export function chartRows(q: ExploreQuery, s: ExploreSelection): ExploreRow[] {
-  const tickets = pickedTickets(q, s, 'bar');
-  const show = FIELD[q.showBy];
-  const cmp = q.compare ? FIELD[q.compare] : null;
-  const cellScope: Scope = { ...(s.weekday !== null ? { weekday: s.weekday } : {}), ...(s.block !== null ? { hours: [s.block, s.block + BLOCK_HOURS] as const } : {}) };
+  const tickets = pickedTickets(q, s, 'chart');
+  const cmp = q.compare && q.compare !== 'baseline' ? FIELD[q.compare] : null;
+  const series = seriesOf(q);
+  const cell = cellScope(s);
   const groups = new Map<string, ExTicket[]>();
   for (const t of tickets) {
-    const key = show.keyOf(t, q);
+    const key = groupKeyOf(t, q);
     const list = groups.get(key);
     if (list) list.push(t);
     else groups.set(key, [t]);
   }
-  const keptShow = q.filters[q.showBy];
-  const keptCmp = q.compare ? q.filters[q.compare] : undefined;
-  const cmpValues = cmp ? valuesOf(cmp, q).filter((v) => !keptCmp || keptCmp.includes(v.key)) : [];
-  return valuesOf(show, q)
-    .filter((v) => !keptShow || keptShow.includes(v.key))
-    .map((v) => {
-      const own = groups.get(v.key) ?? [];
-      const scope = merge(cellScope, show.scope?.(v.key, q) ?? {});
-      return {
-        key: v.key,
-        label: v.label,
-        title: q.showBy === 'month' ? monthName(Number(v.key)) : v.label,
-        count: own.length,
-        sample: true,
-        value: valueFor(own, q, scope),
-        series: cmpValues.map((c, i) => {
-          const part = own.filter((t) => cmp!.keyOf(t, q) === c.key);
-          return { key: c.key, label: c.label, swatch: SERIES_SWATCHES[i], count: part.length, value: valueFor(part, q, merge(scope, cmp!.scope?.(c.key, q) ?? {})) };
-        }),
-      };
-    });
+  return groupsOf(q).map((g) => {
+    const own = groups.get(g.key) ?? [];
+    const scope = merge(cell, g.scope);
+    return {
+      key: g.key,
+      label: g.label,
+      title: g.title,
+      count: own.length,
+      sample: true,
+      partial: q.groupBy === 'month' && !byCalendarMonth(q) && Number(g.key) > LAST_FULL_MONTH,
+      value: valueFor(own, q, scope),
+      series: series.map((c) => {
+        const part = own.filter((t) => cmp!.keyOf(t, q) === c.key);
+        // A calendar month a year does not have in the period has no value, not zero.
+        const month = byCalendarMonth(q) ? (Number(c.key) - FIRST_YEAR) * 12 + Number(g.key) : null;
+        // The last month stops part way, so its counts would read as a drop: left out of a year line.
+        const cut = month !== null && month > LAST_FULL_MONTH && ADDITIVE.includes(q.measure);
+        const missing = month !== null && (month < q.from || month > q.to || cut);
+        return { key: c.key, label: c.label, swatch: c.swatch, count: part.length, value: missing ? null : valueFor(part, q, merge(scope, c.scope)) };
+      }),
+    };
+  });
 }
+
+/**
+ * Compare with a baseline: each group beside the same group at the place one level up. Counts are
+ * scaled to this view's total, so a bigger place does not look worse for being bigger; the label says so.
+ */
+export function baselineRows(q: ExploreQuery, s: ExploreSelection, rows: readonly ExploreRow[]): { rows: ExploreRow[]; label: string } | null {
+  if (q.compare !== 'baseline' || blocked('baseline', 'compare', q)) return null;
+  const upFilters = upOne(asHistory(q).filters);
+  const up = fromHistory({ ...q, compare: null }, upFilters);
+  const upRows = new Map(chartRows(up, s).map((r) => [r.key, r]));
+  const additive = ADDITIVE.includes(q.measure);
+  const here = rows.reduce((sum, r) => sum + (r.value ?? 0), 0);
+  const there = [...upRows.values()].reduce((sum, r) => sum + (r.value ?? 0), 0);
+  const scale = additive && there ? here / there : 1;
+  const label = `${placeName(upFilters)}${additive ? ', scaled to this total' : ''}`;
+  return {
+    label,
+    rows: rows.map((r) => {
+      const base = upRows.get(r.key);
+      return {
+        ...r,
+        series: [
+          { key: 'here', label: 'This view', swatch: 'bg-primary', value: r.value, count: r.count },
+          { key: 'base', label: `Baseline: ${label}`, swatch: 'bg-category-slate', value: base?.value == null ? null : base.value * scale, count: base?.count ?? 0 },
+        ],
+      };
+    }),
+  };
+}
+
+/** Tickets of the view whose weather is unknown in the rain window, kept out of rain groups. */
+export const unknownRain = (q: ExploreQuery, s: ExploreSelection) => (usesRain(q) ? pickedTickets({ ...q, filters: { ...q.filters, rain: [] } }, s).filter((t) => FIELD.rain.keyOf(t, q) === 'unknown').length : 0);
 
 /** Weekday by 3-hour block, by the measure (the rate counts instead: it needs hourly coverage). Skips its own pick. */
 export function exploreHeatmap(q: ExploreQuery, s: ExploreSelection) {
@@ -379,7 +562,7 @@ export function exploreHeatmap(q: ExploreQuery, s: ExploreSelection) {
   };
 }
 
-/** The ranked table of the view and both picks. */
+/** The ranked table of the view and every pick. */
 export function exploreRanked(q: ExploreQuery, s: ExploreSelection, level: PlaceLevel): RankRow[] {
   return rankTickets(pickedTickets(q, s), level, q.measure, (key) => hoursOf(q, { place: { level, key } }));
 }
@@ -396,31 +579,52 @@ export function exploreRecords(q: ExploreQuery, s: ExploreSelection, level: Plac
 export interface ExploreFinding {
   id: string;
   sentence: string;
-  detail: string;
-  /** The view that shows it. */
+  /** The numbers behind it, shown with it in the findings panel. */
+  evidence: Array<{ label: string; value: string }>;
+  /** What Show in charts will set, shown before it changes anything. */
+  changes: string[];
   apply: ExploreQuery;
   ratio: number;
 }
 
+export interface FindingResult {
+  /** found: a pattern; none: enough tickets, nothing stands out; few: too few to say; empty: no tickets. */
+  state: 'found' | 'none' | 'few' | 'empty';
+  count: number;
+  top: ExploreFinding | null;
+  others: ExploreFinding[];
+}
+
 /** A group needs this many tickets before it is compared with the rest. */
 export const FINDING_MIN = 30;
-/** Times the rest a group must reach to be a finding. */
+/** Times the whole view a group must reach to be a finding. */
 export const FINDING_RATIO = 1.3;
 const CANDIDATES: readonly FieldId[] = ['placement', 'area', 'cableType', 'action', 'delay', 'sa', 'segment', 'rain'];
+const n = (v: number) => v.toLocaleString('en-US');
 
 /**
  * The strongest differences in the view: for each field, the value whose tickets take longest to
- * restore, or repeat most often, against the whole view. One pass per field. Investigate shows that
- * field by itself.
+ * restore, or repeat most often, against the whole view. One pass per field. Show in charts groups by
+ * that field with the measure that shows it.
  */
-export function exploreFindings(q: ExploreQuery): ExploreFinding[] {
+export function exploreFindings(q: ExploreQuery): FindingResult {
   const tickets = viewTickets(q);
+  if (!tickets.length) return { state: 'empty', count: 0, top: null, others: [] };
+  if (tickets.length < FINDING_MIN * 2) return { state: 'few', count: tickets.length, top: null, others: [] };
   const found: ExploreFinding[] = [];
-  if (tickets.length < FINDING_MIN * 2) return found;
   const hours = (list: readonly ExTicket[]) => median(list.map((t) => t.restoreHours));
   const repeatShare = (list: readonly ExTicket[]) => list.filter((t) => t.repeat).length / list.length;
   const allHours = hours(tickets);
   const allRepeat = repeatShare(tickets);
+  const label = (m: Measure) => MEASURES.find((x) => x.value === m)!.label;
+  const make = (id: FieldId, v: FieldValue, measure: Measure, sentence: string, evidence: ExploreFinding['evidence'], ratio: number): ExploreFinding => ({
+    id: `${measure}-${id}-${v.key}`,
+    sentence,
+    evidence,
+    changes: [`Measure: ${label(measure)}`, `Group by: ${FIELD[id].label}`, ...(q.compare ? ['Compare: none'] : [])],
+    apply: settle({ ...q, measure, groupBy: id, compare: null, chart: 'auto' }),
+    ratio,
+  });
   for (const id of CANDIDATES) {
     if (q.filters[id]?.length === 1) continue;
     const field = FIELD[id];
@@ -437,25 +641,26 @@ export function exploreFindings(q: ExploreQuery): ExploreFinding[] {
       // A delay reason is given because the repair was slow, so it is not a finding about restore time.
       const slow = id === 'delay' ? 0 : hours(own) / allHours;
       if (slow >= FINDING_RATIO) {
-        found.push({
-          id: `restore-${id}-${v.key}`,
-          sentence: `${field.label}: ${v.label} takes ${slow.toFixed(1)} times as long to restore as the average.`,
-          detail: `Median ${hours(own).toFixed(1)} h against ${allHours.toFixed(1)} h, ${own.length.toLocaleString('en-US')} tickets.`,
-          apply: settle({ ...q, measure: 'restore', showBy: id, compare: null }),
-          ratio: slow,
-        });
+        found.push(
+          make(id, v, 'restore', `${field.label}: ${v.label} takes ${slow.toFixed(1)} times as long to restore as the whole view.`, [
+            { label: `Median restore, ${v.label}`, value: `${hours(own).toFixed(1)} h` },
+            { label: 'Median restore, whole view', value: `${allHours.toFixed(1)} h` },
+            { label: `Tickets, ${v.label}`, value: n(own.length) },
+          ], slow),
+        );
       }
       const again = allRepeat ? repeatShare(own) / allRepeat : 0;
       if (again >= FINDING_RATIO) {
-        found.push({
-          id: `repeat-${id}-${v.key}`,
-          sentence: `${field.label}: ${v.label} repeats ${again.toFixed(1)} times as often as the average.`,
-          detail: `${Math.round(repeatShare(own) * 100)}% of its tickets were repeats, against ${Math.round(allRepeat * 100)}%.`,
-          apply: settle({ ...q, measure: 'repeat', showBy: id, compare: null }),
-          ratio: again,
-        });
+        found.push(
+          make(id, v, 'repeat', `${field.label}: ${v.label} repeats ${again.toFixed(1)} times as often as the whole view.`, [
+            { label: `Repeat share, ${v.label}`, value: `${Math.round(repeatShare(own) * 100)}%` },
+            { label: 'Repeat share, whole view', value: `${Math.round(allRepeat * 100)}%` },
+            { label: `Tickets, ${v.label}`, value: n(own.length) },
+          ], again),
+        );
       }
     }
   }
-  return found.sort((a, b) => b.ratio - a.ratio).slice(0, 5);
+  const ranked = found.sort((a, b) => b.ratio - a.ratio).slice(0, 6);
+  return { state: ranked.length ? 'found' : 'none', count: tickets.length, top: ranked[0] ?? null, others: ranked.slice(1) };
 }

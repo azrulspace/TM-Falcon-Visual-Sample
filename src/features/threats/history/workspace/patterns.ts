@@ -65,7 +65,7 @@ export interface Pattern {
   evidence: Array<{ label: string; value: string }>;
   caveat?: string;
   apply: HistoryQuery;
-  /** What Investigate will set, one line each. */
+  /** What Show in charts will set, one line each. */
   changes: string[];
   /** Strength over its threshold; 1 means just at it. */
   score: number;
@@ -82,7 +82,7 @@ const pct = (part: number, whole: number) => Math.round((part / whole) * 100);
 const times = (ratio: number) => `${(Math.round(ratio * 10) / 10).toFixed(1)} times`;
 const hrs = (value: number) => `${(Math.round(value * 10) / 10).toFixed(1)} h`;
 
-/** What changes between two queries, as short lines for the Investigate preview. */
+/** What changes between two queries, as short lines for the Show in charts preview. */
 export function describeChanges(from: HistoryQuery, to: HistoryQuery): string[] {
   const lines: string[] = [];
   if (from.measure !== to.measure) lines.push(`Measure: ${MEASURES.find((m) => m.value === to.measure)!.label.toLowerCase()}`);
