@@ -24,6 +24,7 @@ import type { AnimalTicket } from './tickets';
 import { TimeCharts } from './TimeCharts';
 import { LayoutSwitch, useHistoryLayout } from './workspace/LayoutSwitch';
 import { WorkspacePage } from './workspace/WorkspacePage';
+import { ExplorePage } from './explore/ExplorePage';
 
 const TM = 'TM NTT FIBER 2025 and 2026';
 const number = (value: number) => value.toLocaleString('en-US');
@@ -373,7 +374,8 @@ function splitLead(text: string): [string, string] {
  * and year, then the findings across the whole country. The filter lives in the address.
  */
 export function HistoryPage() {
-  return useHistoryLayout() === 'workspace' ? <WorkspacePage /> : <CurrentHistoryPage />;
+  const layout = useHistoryLayout();
+  return layout === 'workspace' ? <WorkspacePage /> : layout === 'explore' ? <ExplorePage /> : <CurrentHistoryPage />;
 }
 
 function CurrentHistoryPage() {

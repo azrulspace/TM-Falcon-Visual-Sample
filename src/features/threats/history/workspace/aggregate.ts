@@ -497,15 +497,22 @@ function mainCable(tickets: readonly WsTicket[]): string | undefined {
 
 /** The ranked table: the places of the rank level (`rankLevel`) inside the filter, by the measure. */
 export function rankedRows(query: HistoryQuery, selection: Selection): RankRow[] {
-  const tickets = ticketsFor(query, selection);
-  const level = rankLevel(query);
   const scope = selectionScope(query, selection, []);
+  const level = rankLevel(query);
+  return rankTickets(ticketsFor(query, selection), level, query.measure, (key) => exposureHours(query, merge(scope, { place: { level, key } })));
+}
+
+/**
+ * Some tickets ranked as places of one level, by a measure. `hoursOf` gives the monitored hours of a
+ * place for the rate; the rate is known per exchange only, so it is left out below that level.
+ */
+export function rankTickets(tickets: readonly WsTicket[], level: PlaceLevel, measure: Measure, hoursOf: (key: string) => number): RankRow[] {
   const byKey = new Map<string, WsTicket[]>();
   for (const t of tickets) {
     push(byKey, placeKeyOf(t, level), t);
   }
   // Coverage is known per exchange, so a rate below it would be made up.
-  const rateOk = query.measure !== 'rate' || level === 'state' || level === 'exchange';
+  const rateOk = measure !== 'rate' || level === 'state' || level === 'exchange';
   const under = level === 'cabinet' || level === 'dp';
   return [...byKey]
     .map(([key, own]) => ({
@@ -515,7 +522,7 @@ export function rankedRows(query: HistoryQuery, selection: Selection): RankRow[]
       count: own.length,
       share: tickets.length ? (own.length / tickets.length) * 100 : 0,
       sample: own.some((t) => t.sample),
-      value: rateOk ? measureOf(own, query.measure, query.measure === 'rate' ? exposureHours(query, merge(scope, { place: { level, key } })) : null) : null,
+      value: rateOk ? measureOf(own, measure, measure === 'rate' ? hoursOf(key) : null) : null,
     }))
     // Tickets with no place at this level are not a place, so they go last whatever their value.
     .sort((a, b) => Number(a.key === 'none') - Number(b.key === 'none') || (b.value ?? -1) - (a.value ?? -1) || b.count - a.count || (a.key < b.key ? -1 : 1));

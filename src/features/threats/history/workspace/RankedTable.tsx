@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, ListOrdered, MapPinned, SearchX } from 'lucide-react';
 import { BentoCard } from '@/components/common/Bento';
@@ -9,7 +9,7 @@ import { useUiMode } from '@/hooks/useUiMode';
 import { cn, EMPTY_VALUE } from '@/lib/utils';
 import { TD, TH } from '../../tabs/table';
 import { dateLabel, hoursLabel } from '../summary';
-import { formatValue, rainOf, RECORD_SORT_START, recordsOf, sortRecords, type PlaceLevel, type RankRow, type RecordSort } from './aggregate';
+import { formatValue, rainOf, type WsTicket, RECORD_SORT_START, recordsOf, sortRecords, type PlaceLevel, type RankRow, type RecordSort } from './aggregate';
 import { hourLabel, MEASURES, PLACE_NOUN, placeNoun, type HistoryQuery, type Selection } from './query';
 import { rainLabel } from './weather';
 
@@ -48,6 +48,8 @@ export function RankedTable({
   mapLink,
   onDrill,
   onClearAll,
+  recordsFor,
+  notice,
 }: {
   rows: readonly RankRow[];
   level: PlaceLevel;
@@ -63,6 +65,10 @@ export function RankedTable({
   mapLink: (key: string, level: PlaceLevel, cable?: string) => string;
   onDrill: (key: string) => void;
   onClearAll: () => void;
+  /** The ticket records of a row, when the view counts them itself (Explorer). Default: the workspace query. */
+  recordsFor?: (key: string) => WsTicket[];
+  /** A line under the trail, for example what a chart pick narrowed the table to. */
+  notice?: ReactNode;
 }) {
   const { isTablet } = useUiMode();
   const [openKey, setOpen] = useState<string | null>(null);
@@ -125,6 +131,7 @@ export function RankedTable({
         </div>
       )}
       </div>
+      {notice && <div className="border-b border-border px-4 py-2">{notice}</div>}
       {rows.length === 0 ? (
         <div className="flex flex-col items-center gap-3 px-4 py-10 text-center text-xs">
           <SearchX aria-hidden="true" className="size-5 text-muted-foreground" />
@@ -221,7 +228,7 @@ export function RankedTable({
                       {expanded && (
                         <tr className="bg-muted">
                           <td colSpan={columns + 1} className="px-4 pb-4 pt-1">
-                            <Records query={query} selection={selection} placeKey={row.key} viewKey={`${listKey}|${selection.group}|${selection.weekday}|${selection.hour}`} />
+                            <Records query={query} selection={selection} placeKey={row.key} viewKey={`${listKey}|${selection.group}|${selection.weekday}|${selection.hour}`} recordsFor={recordsFor} />
                           </td>
                         </tr>
                       )}
@@ -239,10 +246,10 @@ export function RankedTable({
 }
 
 /** The ticket records of one row, newest first, ten to a page, with the rain matched to each. */
-function Records({ query, selection, placeKey, viewKey }: { query: HistoryQuery; selection: Selection; placeKey: string; viewKey: string }) {
+function Records({ query, selection, placeKey, viewKey, recordsFor }: { query: HistoryQuery; selection: Selection; placeKey: string; viewKey: string; recordsFor?: (key: string) => WsTicket[] }) {
   // The query objects are rebuilt from the address on every render, so the view key decides when to recount.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const all = useMemo(() => recordsOf(query, selection, placeKey), [viewKey, placeKey]);
+  const all = useMemo(() => (recordsFor ? recordsFor(placeKey) : recordsOf(query, selection, placeKey)), [viewKey, placeKey]);
   const [sort, setSort] = useState<{ key: RecordSort; direction: 'asc' | 'desc' }>({ key: 'alarm', direction: 'desc' });
   const records = useMemo(() => sortRecords(all, sort.key, sort.direction), [all, sort]);
   // A new order starts at page 1.
