@@ -98,6 +98,15 @@ export const COMPARES: ReadonlyArray<{ value: Compare; label: string; hint: stri
   { value: 'baseline', label: 'Against the baseline', hint: 'Each group next to the same question one level up: the state for an exchange, Malaysia for a state. Counts are scaled to this total.' },
 ];
 
+/** Quick periods beside the month pickers. Built from the last month of data, so they move with new data. */
+const YEAR_START = LAST_MONTH - (LAST_MONTH % 12);
+export const PERIODS: ReadonlyArray<{ id: string; label: string; from: number; to: number }> = [
+  { id: 'last12', label: 'Last 12 months', from: Math.max(FIRST_MONTH, LAST_MONTH - 11), to: LAST_MONTH },
+  { id: 'lastYear', label: String(LAST_YEAR), from: Math.max(FIRST_MONTH, YEAR_START), to: LAST_MONTH },
+  { id: 'prevYear', label: String(LAST_YEAR - 1), from: Math.max(FIRST_MONTH, YEAR_START - 12), to: YEAR_START - 1 },
+  { id: 'all', label: 'All', from: FIRST_MONTH, to: LAST_MONTH },
+].filter((p) => p.to >= p.from);
+
 export const DEFAULT_FILTERS: HistoryFilters = { from: FIRST_MONTH, to: LAST_MONTH, state: null, exchange: null, hours: null, weekdays: [], rain: [], placement: [], area: [], animal: [] };
 export const DEFAULT_QUERY: HistoryQuery = { measure: 'count', groupBy: 'month', compare: 'none', chart: 'auto', window: 'day', filters: DEFAULT_FILTERS };
 export const NO_SELECTION: Selection = { group: null, weekday: null, hour: null };

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_QUERY, NO_SELECTION, parseWorkspace, PRESETS, rateUnavailable, viewUnavailable, workspaceParams, type HistoryQuery } from '../features/threats/history/workspace/query.ts';
+import { DEFAULT_QUERY, NO_SELECTION, parseWorkspace, PERIODS, PRESETS, rateUnavailable, viewUnavailable, workspaceParams, type HistoryQuery } from '../features/threats/history/workspace/query.ts';
 import { DATA_SOURCES, SOURCE_MISSING } from '../features/threats/history/workspace/sources.ts';
 import { bandShare, dayBand, dayRain } from '../features/threats/history/workspace/weather.ts';
 import { groupRows, heatmap, markRepeats, sharedMonths, placeTrends, rankedRows, recordsOf, sortRecords, ticketsFor, totalOf } from '../features/threats/history/workspace/aggregate.ts';
@@ -180,4 +180,10 @@ test('the year heatmap counts one year on the months both years have', () => {
   assert.equal(heatmap(query, NO_SELECTION, older).total, sum(older));
   assert.equal(heatmap(query, NO_SELECTION, newer).total, sum(newer));
   assert.equal(heatmap(query, NO_SELECTION).months, null);
+});
+
+test('quick periods sit inside the data and end where it ends', () => {
+  for (const p of PERIODS) assert.ok(p.from >= monthIndex(FIRST_DATE) && p.to <= LAST_MONTH && p.from <= p.to, p.id);
+  assert.equal(PERIODS.find((p) => p.id === 'last12')!.to, LAST_MONTH);
+  assert.equal(PERIODS.find((p) => p.id === 'all')!.from, monthIndex(FIRST_DATE));
 });

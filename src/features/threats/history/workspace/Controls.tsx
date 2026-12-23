@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bookmark, ChevronDown, Plus, RotateCcw, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { Bookmark, CalendarRange, ChevronDown, Plus, RotateCcw, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { CardSelect } from '@/components/common/CardSelect';
 import { InfoTip } from '@/components/common/Bento';
 import { SearchSelect } from '@/components/common/SearchSelect';
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { TICKET_STATES } from '../places';
 import { exchangesOf } from '../summary';
 import { ANIMALS } from '../tickets';
-import { AREAS, chartChoices, FIRST_MONTH, COMPARES, filterChips, GROUPS, hourLabel, LAST_MONTH, MEASURES, monthName, PLACEMENTS, PRESETS, resolvedChart, sameQuery, WEEKDAY_NAMES, type HistoryFilters, type HistoryQuery } from './query';
+import { AREAS, chartChoices, FIRST_MONTH, COMPARES, filterChips, GROUPS, hourLabel, LAST_MONTH, MEASURES, monthName, PERIODS, PLACEMENTS, PRESETS, resolvedChart, sameQuery, WEEKDAY_NAMES, type HistoryFilters, type HistoryQuery } from './query';
 import { RAIN_BANDS, type RainBand } from './weather';
 import { FieldGroup, ToggleChip } from './parts';
 import type { SavedView } from './savedViews';
@@ -186,14 +186,45 @@ export function PlacePicker({ filters, onChange }: { filters: HistoryFilters; on
   );
 }
 
-/** The months the view covers, always visible: the one filter almost every review changes. */
+/**
+ * The months the view covers, always visible: the one filter almost every review changes. One button
+ * names the range; its popover holds the quick periods and the custom months.
+ */
 export function PeriodPicker({ filters, onChange }: { filters: HistoryFilters; onChange: (filters: HistoryFilters) => void }) {
+  const control = useControl();
+  const [open, setOpen] = useState(false);
   const months = Array.from({ length: LAST_MONTH - FIRST_MONTH + 1 }, (_, i) => ({ value: String(FIRST_MONTH + i), label: monthName(FIRST_MONTH + i) }));
+  const range = filters.from === filters.to ? monthName(filters.from) : `${monthName(filters.from)} – ${monthName(filters.to)}`;
   return (
     <Labelled label="Period">
-      <CardSelect label="From month" value={String(filters.from)} onChange={(v) => onChange({ ...filters, from: Number(v), to: Math.max(Number(v), filters.to) })} options={months} />
-      <span className="text-xs text-muted-foreground">to</span>
-      <CardSelect label="To month" value={String(filters.to)} onChange={(v) => onChange({ ...filters, to: Number(v), from: Math.min(Number(v), filters.from) })} options={months} />
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger render={<Button variant="outline" size="sm" className={cn('gap-2 rounded-lg font-medium text-foreground', control)} />}>
+          <CalendarRange className="size-3.5 shrink-0 text-muted-foreground" />
+          {range}
+          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+        </PopoverTrigger>
+        <PopoverContent align="start" className="flex w-80 flex-col gap-4 border border-border p-3 text-xs">
+          <FieldGroup label="Quick periods">
+            {PERIODS.map((p) => (
+              <ToggleChip
+                key={p.id}
+                pressed={filters.from === p.from && filters.to === p.to}
+                onClick={() => {
+                  onChange({ ...filters, from: p.from, to: p.to });
+                  setOpen(false);
+                }}
+              >
+                {p.label}
+              </ToggleChip>
+            ))}
+          </FieldGroup>
+          <FieldGroup label="Custom">
+            <CardSelect label="From month" value={String(filters.from)} onChange={(v) => onChange({ ...filters, from: Number(v), to: Math.max(Number(v), filters.to) })} options={months} />
+            <span className="self-center text-muted-foreground">to</span>
+            <CardSelect label="To month" value={String(filters.to)} onChange={(v) => onChange({ ...filters, to: Number(v), from: Math.min(Number(v), filters.from) })} options={months} />
+          </FieldGroup>
+        </PopoverContent>
+      </Popover>
     </Labelled>
   );
 }
