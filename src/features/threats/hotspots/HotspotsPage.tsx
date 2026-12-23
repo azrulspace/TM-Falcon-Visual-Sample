@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { threatPath } from '../rules';
 import { matchesQuery } from '../tabs/tableRules';
 import { ThreatPageBar } from '../ThreatPageBar';
+import { FromHistoryNote } from '../history/workspace/FromHistoryNote';
 import { FAULT_SUMMARY, TICKET_CABINETS, TICKET_FEEDERS, type FaultRow } from './faultTickets';
 import { boundsOf, hotspotShapes, zoneKey, type Bounds } from './geometry';
 import { HotspotsMap } from './HotspotsMap';
@@ -158,6 +159,7 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
           </>
         }
       />
+      <FromHistoryNote pickedTicketZone={selected?.level === 'ticketCabinets' || selected?.level === 'ticketFeeders'} />
 
       <MetricStrip
         title="What the map can place"

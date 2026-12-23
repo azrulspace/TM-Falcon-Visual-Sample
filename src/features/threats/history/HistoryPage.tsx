@@ -22,6 +22,8 @@ import { cabinetRows, dateLabel, FIBRE_TICKETS, hoursLabel, parseTicketFilter, t
 import { TicketFilters } from './TicketFilters';
 import type { AnimalTicket } from './tickets';
 import { TimeCharts } from './TimeCharts';
+import { LayoutSwitch, useHistoryLayout } from './workspace/LayoutSwitch';
+import { WorkspacePage } from './workspace/WorkspacePage';
 
 const TM = 'TM NTT FIBER 2025 and 2026';
 const number = (value: number) => value.toLocaleString('en-US');
@@ -371,6 +373,10 @@ function splitLead(text: string): [string, string] {
  * and year, then the findings across the whole country. The filter lives in the address.
  */
 export function HistoryPage() {
+  return useHistoryLayout() === 'workspace' ? <WorkspacePage /> : <CurrentHistoryPage />;
+}
+
+function CurrentHistoryPage() {
   const { isTablet } = useUiMode();
   const [params, setParams] = useSearchParams();
   const filter = parseTicketFilter(params);
@@ -401,6 +407,7 @@ export function HistoryPage() {
         meta={`${number(FIBRE_TICKETS)} fibre tickets, every state.`}
         actions={
           <>
+            <LayoutSwitch />
             <Link to={threatPath('animal', 'analysis', 'hotspots')} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), link)}>
               <MapPinned className="size-3.5" />
               See hotspots
