@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_QUERY, NO_SELECTION, parseWorkspace, PRESETS, rateUnavailable, workspaceParams, type HistoryQuery } from '../features/threats/history/workspace/query.ts';
 import { bandShare, dayBand, dayRain } from '../features/threats/history/workspace/weather.ts';
-import { groupRows, heatmap, markRepeats, rankedRows, ticketsFor, totalOf } from '../features/threats/history/workspace/aggregate.ts';
+import { groupRows, heatmap, markRepeats, placeTrends, rankedRows, ticketsFor, totalOf } from '../features/threats/history/workspace/aggregate.ts';
 import { findPatterns, RAIN_CAVEAT } from '../features/threats/history/workspace/patterns.ts';
 
 const q = (change: Partial<HistoryQuery>, filters: Partial<HistoryQuery['filters']> = {}): HistoryQuery => ({ ...DEFAULT_QUERY, ...change, filters: { ...DEFAULT_QUERY.filters, ...filters } });
@@ -84,4 +84,23 @@ test('findings tell empty, too few and found apart', () => {
     if (pattern.id === 'rain') assert.equal(pattern.caveat, RAIN_CAVEAT);
     if (pattern.kind === 'comparison') assert.ok(pattern.caveat);
   }
+});
+
+test('the heatmap totals and the place trends add up to the view', () => {
+  const query = q({ groupBy: 'place' }, { state: 'selangor' });
+  const total = ticketsFor(query, NO_SELECTION).length;
+  const heat = heatmap(query, NO_SELECTION);
+  assert.equal(heat.rowTotals.reduce((s, n) => s + n, 0), total);
+  assert.equal(heat.colTotals.reduce((s, n) => s + n, 0), total);
+  const { months, lines } = placeTrends(query, NO_SELECTION);
+  assert.equal(lines.length, 5);
+  assert.equal(months.at(-1)!.partial, true);
+  const top = groupRows(query, NO_SELECTION).slice(0, 5);
+  lines.forEach((line, i) => assert.equal(line.points.reduce<number>((s, n) => s + (n ?? 0), 0), top[i].count, line.key));
+});
+
+test('a selected place outside the top five still gets its line', () => {
+  const query = q({ groupBy: 'place' }, { state: 'selangor' });
+  const last = groupRows(query, NO_SELECTION).at(-1)!.key;
+  assert.ok(placeTrends(query, { ...NO_SELECTION, group: last }).lines.some((line) => line.key === last));
 });

@@ -108,9 +108,12 @@ export function bandShare(stateId: string, window: RainWindow): Record<RainBand,
   return counts;
 }
 
+const assetCache = new Map<string, number>();
+
 /** Sample in-service network elements of an exchange, the denominator of the fault rate. */
 export function assetsOf(exchange: string): number {
-  const found = ticketExchanges().find((item) => item.code === exchange);
-  const rand = mulberry32(seedOf(exchange));
-  return Math.round(30 + (found?.tickets ?? 1) * (3 + rand() * 3));
+  const saved = assetCache.get(exchange);
+  if (saved !== undefined) return saved;
+  if (!assetCache.size) for (const item of ticketExchanges()) assetCache.set(item.code, Math.round(30 + item.tickets * (3 + mulberry32(seedOf(item.code))() * 3)));
+  return assetCache.get(exchange) ?? Math.round(30 + 3 + mulberry32(seedOf(exchange))() * 3);
 }

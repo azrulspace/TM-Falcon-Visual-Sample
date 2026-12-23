@@ -9,7 +9,6 @@ import { cn } from '@/lib/utils';
 import { READ_WITH_CARE } from '../findings';
 import { PATTERN_CFG, type Pattern, type PatternResult } from './patterns';
 import type { HistoryQuery } from './query';
-import { SamplePill } from './parts';
 
 /** Investigate: lists what it will set first, and changes the view only on Apply. */
 function Investigate({ pattern, onApply, label = 'Investigate' }: { pattern: Pattern; onApply: (query: HistoryQuery) => void; label?: string }) {
@@ -53,7 +52,7 @@ function Investigate({ pattern, onApply, label = 'Investigate' }: { pattern: Pat
 }
 
 /** The one finding of the view, above the charts, or why there is none. */
-export function FindingBar({ result, sample, onApply, onEvidence }: { result: PatternResult; sample: boolean; onApply: (query: HistoryQuery) => void; onEvidence: () => void }) {
+export function FindingBar({ result, onApply, onEvidence, onClearAll }: { result: PatternResult; onApply: (query: HistoryQuery) => void; onEvidence: () => void; onClearAll: () => void }) {
   const { isTablet } = useUiMode();
   const { state, top, count } = result;
   const icon = state === 'found' ? Lightbulb : state === 'empty' ? SearchX : CircleSlash;
@@ -77,11 +76,21 @@ export function FindingBar({ result, sample, onApply, onEvidence }: { result: Pa
           {top?.caveat && <p className="text-xs text-muted-foreground">{top.caveat}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {sample && state === 'found' && <SamplePill />}
-          <Button variant="outline" size="sm" className={cn('gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')} onClick={onEvidence}>
-            <PanelRightOpen className="size-3.5" />
-            Evidence{result.others.length ? ` and ${result.others.length} more` : ''}
-          </Button>
+          {state === 'empty' ? (
+            <Button variant="outline" size="sm" className={isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs'} onClick={onClearAll}>
+              Clear filters and selection
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" className={cn('gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')} onClick={onEvidence}>
+              <PanelRightOpen className="size-3.5" />
+              Evidence
+              {result.others.length > 0 && (
+                <span className="rounded-full bg-muted px-1.5 font-mono text-xs tabular-nums text-muted-foreground" aria-label={`${result.others.length} more findings`}>
+                  +{result.others.length}
+                </span>
+              )}
+            </Button>
+          )}
           {top && <Investigate pattern={top} onApply={onApply} />}
         </div>
       </div>

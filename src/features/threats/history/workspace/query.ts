@@ -47,7 +47,8 @@ export interface Selection {
 export const LAST_MONTH = MONTH_COUNTS.length - 1;
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'] as const;
 export const monthName = (index: number) => `${MONTH_NAMES[index % 12]} ${2025 + Math.floor(index / 12)}`;
-export const monthShort = (index: number) => `${MONTH_NAMES[index % 12]}${index % 12 === 0 ? ` ${25 + Math.floor(index / 12)}` : ''}`;
+/** Short axis label; January carries its year, so "Jan '26" never reads as a day of the month. */
+export const monthShort = (index: number) => (index % 12 === 0 ? `Jan '${25 + Math.floor(index / 12)}` : MONTH_NAMES[index % 12]);
 export const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 export const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 export const PLACEMENTS: readonly Placement[] = ['Overhead', 'Underground', 'Both'];

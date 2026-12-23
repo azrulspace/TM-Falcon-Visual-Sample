@@ -51,7 +51,7 @@ export function PresetStrip({ query, onPreset, views, onLoadView, onDeleteView, 
           );
         })}
       </div>
-      <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-border sm:block" />
+      <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-border xl:block" />
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="outline" size="sm" className={cn('gap-1.5', control)} />}>
           <Bookmark className="size-3.5" />

@@ -133,4 +133,5 @@ export function ticketExchanges(): readonly TicketExchange[] {
 }
 
 export const ticketStateById = (id: string | null | undefined) => TICKET_STATES.find((state) => state.id === id);
-export const ticketExchangeByCode = (code: string | null | undefined) => ticketExchanges().find((exchange) => exchange.code === code);
+let byCode: Map<string, TicketExchange> | null = null;
+export const ticketExchangeByCode = (code: string | null | undefined) => (code ? (byCode ??= new Map(ticketExchanges().map((exchange) => [exchange.code, exchange]))).get(code) : undefined);

@@ -9,16 +9,16 @@ import { cn } from '@/lib/utils';
 import { threatPath } from '../../rules';
 import { ThreatPageBar } from '../../ThreatPageBar';
 import { ticketExchangeByCode, ticketStateById } from '../places';
-import { baselineOf, formatValue, groupRows, heatmap, placeLevel, rankedRows, totalOf, type GroupRow } from './aggregate';
+import { baselineOf, formatValue, PLACE_NOUN, groupRows, heatmap, placeLevel, placeTrends, rankedRows, totalOf, type GroupRow } from './aggregate';
 import { FilterBar, PresetStrip, QueryBar, SelectionBar } from './Controls';
 import { EvidenceSheet, FindingBar } from './Finding';
 import { LayoutSwitch } from './LayoutSwitch';
 import { SamplePill } from './parts';
 import { findPatterns } from './patterns';
-import { GROUPS, hasSelection, LAST_MONTH, hourLabel, MEASURES, NO_SELECTION, parseWorkspace, rateUnavailable, resolvedChart, WEEKDAY_NAMES, workspaceParams, type HistoryQuery, type Selection } from './query';
+import { DEFAULT_FILTERS, GROUPS, hasSelection, LAST_MONTH, hourLabel, MEASURES, NO_SELECTION, parseWorkspace, rateUnavailable, resolvedChart, WEEKDAY_NAMES, workspaceParams, type HistoryQuery, type Selection } from './query';
 import { RankedTable } from './RankedTable';
 import { deleteView, listViews, saveView, type SavedView } from './savedViews';
-import { Columns, GroupedColumns, LineChart, RankedBars, WeekHourHeatmap } from './WorkspaceCharts';
+import { Columns, GroupedColumns, LineChart, RankedBars, TrendChart, WeekHourHeatmap } from './WorkspaceCharts';
 
 const MINE_KEY = 'falcon_history_myview';
 const TM = 'TM NTT FIBER 2025 and 2026: alarm start time, exchange, NE ID, Duration 2 and #MASS';
@@ -65,10 +65,27 @@ export function WorkspacePage() {
   const [params, setParams] = useSearchParams();
   const parsed = parseWorkspace(params);
   const { query } = parsed;
-  // A selected group that is not in the chart (an old link) is ignored.
-  const known = parsed.selection.group === null || groupRows(query, { ...parsed.selection, group: null }).some((row) => row.key === parsed.selection.group);
-  const selection = known ? parsed.selection : { ...parsed.selection, group: null };
-  const key = workspaceParams(query, selection).toString();
+  const key = workspaceParams(query, parsed.selection).toString();
+
+  // Everything the page draws, counted once per view. The tickets are filtered once and shared.
+  const data = useMemo(() => {
+    const rows = groupRows(query, parsed.selection);
+    // A selected group that is not in the chart (an old link) is ignored.
+    const selection = parsed.selection.group === null || rows.some((row) => row.key === parsed.selection.group) ? parsed.selection : { ...parsed.selection, group: null };
+    return {
+      selection,
+      rows,
+      baseline: withBaseline(query, selection, rows),
+      trend: query.groupBy === 'place' && query.compare === 'none' ? placeTrends(query, selection) : null,
+      heat: heatmap(query, selection),
+      ranked: rankedRows(query, selection),
+      total: totalOf(query, selection),
+      result: findPatterns(query, selection),
+      parent: baselineOf(query, selection),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const selection = data.selection;
   const [mine, setMine] = useState<HistoryQuery | null>(() => readMine() ?? query);
   const [views, setViews] = useState<SavedView[]>(listViews);
   const [evidence, setEvidence] = useState(false);
@@ -87,6 +104,7 @@ export function WorkspacePage() {
   const choose = (next: HistoryQuery) => go(next, NO_SELECTION, { own: true });
   const explore = (next: HistoryQuery) => go(next, NO_SELECTION, { push: true });
   const select = (next: Selection) => go(query, next);
+  const clearAll = () => choose({ ...query, filters: DEFAULT_FILTERS });
 
   useEffect(() => {
     if (!hasSelection(selection)) return;
@@ -98,19 +116,6 @@ export function WorkspacePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  const data = useMemo(() => {
-    const rows = groupRows(query, selection);
-    return {
-      rows,
-      baseline: withBaseline(query, selection, rows),
-      heat: heatmap(query, selection),
-      ranked: rankedRows(query, selection),
-      total: totalOf(query, selection),
-      result: findPatterns(query, selection),
-      parent: baselineOf(query, selection),
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
 
   const measure = MEASURES.find((m) => m.value === query.measure)!;
   const group = GROUPS.find((g) => g.value === query.groupBy)!;
@@ -121,6 +126,7 @@ export function WorkspacePage() {
   const rateReason = query.measure === 'rate' ? rateUnavailable(query) : null;
   const rows = data.baseline?.rows ?? data.rows;
   const chart = data.baseline ? 'grouped' : resolvedChart(query);
+  const placeNoun = `${PLACE_NOUN[level].toLowerCase()}s`;
   const placeName = f.exchange ?? (f.state ? (ticketStateById(f.state)?.name ?? f.state) : 'Malaysia');
 
   const selectionChips = [
@@ -192,12 +198,12 @@ export function WorkspacePage() {
       <SelectionBar chips={selectionChips} onClear={() => select(NO_SELECTION)} />
       <div className="sr-only" role="status" aria-live="polite">{`${data.total.count} tickets in this view.`}</div>
 
-      <FindingBar result={data.result} sample={data.total.sample} onApply={explore} onEvidence={() => setEvidence(true)} />
+      <FindingBar result={data.result} onApply={explore} onEvidence={() => setEvidence(true)} onClearAll={clearAll} />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <BentoCard
           className="xl:col-span-7"
-          title={`${measure.label} by ${group.label.toLowerCase()}`}
+          title={data.trend ? `${measure.label} over time, top ${data.trend.lines.length} ${placeNoun}` : `${measure.label} by ${group.label.toLowerCase()}`}
           icon={BarChart3}
           description={`${measure.unit[0].toUpperCase() + measure.unit.slice(1)} · ${placeName} · ${data.total.count.toLocaleString('en-US')} tickets${data.baseline ? ` · Baseline: ${data.baseline.label}` : ''}${query.groupBy === 'month' && f.to === LAST_MONTH ? ' · Nov 2026 runs to day 11' : ''}`}
           info={<p>{measure.definition}</p>}
@@ -225,7 +231,9 @@ export function WorkspacePage() {
                   ))}
                 </div>
               )}
-              {query.groupBy === 'place' ? <RankedBars {...chartProps} /> : chart === 'line' ? <LineChart {...chartProps} /> : chart === 'grouped' ? <GroupedColumns {...chartProps} /> : <Columns {...chartProps} />}
+              {data.trend ? (
+                <TrendChart months={data.trend.months} lines={data.trend.lines} measure={query.measure} unit={measure.unit} selected={selection.group} onPick={chartProps.onPick} />
+              ) : query.groupBy === 'place' ? <RankedBars {...chartProps} /> : chart === 'line' ? <LineChart {...chartProps} /> : chart === 'grouped' ? <GroupedColumns {...chartProps} /> : <Columns {...chartProps} />}
               {(weather || query.measure === 'rate') && (
                 <p className="text-xs text-muted-foreground">
                   Rain matched on the {query.window === 'day' ? "asset's whole local day" : 'hour of the fault'}. {data.total.unknownRain} tickets with unknown rain are kept apart{query.groupBy === 'rain' ? ' in their own column' : ''}.
@@ -241,11 +249,24 @@ export function WorkspacePage() {
           description={data.heat.note ?? `${MEASURES.find((m) => m.value === data.heat.measure)!.unit[0].toUpperCase() + MEASURES.find((m) => m.value === data.heat.measure)!.unit.slice(1)}, by the local alarm start time.`}
           source="TM NTT FIBER 2025 and 2026: alarm start time"
         >
-          <WeekHourHeatmap cells={data.heat.cells} measure={data.heat.measure} unit={MEASURES.find((m) => m.value === data.heat.measure)!.unit} weekday={selection.weekday} hour={selection.hour} onPick={(weekday, hour) => select({ ...selection, weekday, hour })} />
+          <WeekHourHeatmap cells={data.heat.cells} rowTotals={data.heat.rowTotals} colTotals={data.heat.colTotals} measure={data.heat.measure} unit={MEASURES.find((m) => m.value === data.heat.measure)!.unit} weekday={selection.weekday} hour={selection.hour} onPick={(weekday, hour) => select({ ...selection, weekday, hour })} />
         </BentoCard>
       </div>
 
-      <RankedTable key={`${level}-${key}`} rows={data.ranked} level={level} query={query} selection={selection} unit={measure.unit} trail={trail} baseline={data.parent} mapLink={mapLink} onDrill={drill} />
+      <RankedTable
+        key={level}
+        rows={data.ranked}
+        level={level}
+        query={query}
+        selection={selection}
+        unit={measure.unit}
+        trail={trail}
+        baseline={data.parent}
+        listKey={workspaceParams(query).toString()}
+        mapLink={mapLink}
+        onDrill={drill}
+        onClearAll={clearAll}
+      />
 
       <EvidenceSheet open={evidence} onOpenChange={setEvidence} result={data.result} facts={facts} onApply={explore} />
       <SourceNote>NTT FIBER 2025.xlsx and NTT FIBER 2026.xlsx: Exchange and Type of Incident fields, alarm start time, Duration 2 and #MASS</SourceNote>
