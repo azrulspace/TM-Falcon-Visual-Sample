@@ -114,7 +114,7 @@ function Highlights({ lines }: { lines: string[] }) {
 const PLACE_TEXT = {
   state: { title: 'States and federal territories', column: 'State or territory', description: 'Ranked by animal tickets. Open a state to see its exchanges.', noun: ['state', 'states'], action: 'See exchanges', search: 'State name' },
   exchange: { title: 'Exchanges', column: 'Exchange', description: 'Ranked by animal tickets. Open an exchange to see its network elements and every ticket.', noun: ['exchange', 'exchanges'], action: 'See elements', search: 'Code or area' },
-  element: { title: 'Network elements', column: 'Network element', description: 'Ranked by animal tickets. Open an element to see its cabinets.', noun: ['element', 'elements'], action: 'See cabinets', search: 'Element or kind' },
+  element: { title: 'Cables', column: 'Cable', description: 'Ranked by animal tickets. Open a cable to see its cabinets.', noun: ['cable', 'cables'], action: 'See cabinets', search: 'Cable or kind' },
   cabinet: { title: 'Cabinets', column: 'Cabinet', description: 'The cabinets on the tickets of this network element.', noun: ['cabinet', 'cabinets'], action: null, search: 'Cabinet code' },
 } as const;
 const ELEMENT_INFO = "The NE ID on TM's ticket. A feeder runs from the exchange to its cabinets, a junction cable joins two exchanges.";
@@ -244,7 +244,7 @@ function MostRepeated({ summary, onExchange, onTickets }: { summary: TicketSumma
       {summary.mostRepeated.length ? (
         <div className="overflow-x-auto overscroll-x-contain">
           <table aria-label="Elements with the most tickets" className="w-full min-w-[620px] border-collapse text-xs">
-            <TableHeadRow heads={[{ label: 'Network element' }, { label: 'Tickets', align: 'right' }, { label: 'Alarm days', align: 'right' }, { label: 'First alarm' }, { label: 'Last alarm' }, { label: 'Actions', hidden: true, action: true }]} />
+            <TableHeadRow heads={[{ label: 'Cable' }, { label: 'Tickets', align: 'right' }, { label: 'Alarm days', align: 'right' }, { label: 'First alarm' }, { label: 'Last alarm' }, { label: 'Actions', hidden: true, action: true }]} />
             <tbody className="divide-y divide-border">
               {summary.mostRepeated.map((row) => {
                 const exchange = exchangeOfElement(row.element);
@@ -318,7 +318,7 @@ function EveryTicket({ summary, element }: { summary: TicketSummary; /** Network
             sort={view.sort}
             heads={[
               { label: 'Alarm', sortKey: 'alarm', first: 'desc' },
-              { label: 'Network element', sortKey: 'element' },
+              { label: 'Cable', sortKey: 'element' },
               { label: 'Cabinet' },
               { label: 'Restore', align: 'right', sortKey: 'restore' },
               { label: 'Services', align: 'right', sortKey: 'services', info: "TM's #MASS on the ticket: mass-market services that were cut." },

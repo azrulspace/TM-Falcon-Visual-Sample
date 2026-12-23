@@ -5,10 +5,10 @@
  * can agree when a pattern deserves a finding. Pure, reached by tests.
  */
 import { FIRST_YEAR, LAST_FULL_MONTH, LAST_YEAR, longMonthName } from './range.ts';
-import { ticketExchangeByCode } from '../places.ts';
+
 import { median } from '../summary.ts';
-import { exposureHours, groupKeyOf, PLACE_NOUN, placeDomain, placeLevel, rainOf, selectionScope, ticketsFor, type WsTicket } from './aggregate.ts';
-import { BLOCK_HOURS, blockLabel, blockOf, COMPARES, filterChips, GROUPS, MEASURES, REPEAT_DAYS, sameQuery, type HistoryQuery, type Selection } from './query.ts';
+import { exposureHours, groupKeyOf, placeDomain, placeLevel, rainOf, selectionScope, ticketsFor, type WsTicket } from './aggregate.ts';
+import { BLOCK_HOURS, blockLabel, blockOf, COMPARES, drillFilters, filterChips, placeNoun, GROUPS, MEASURES, REPEAT_DAYS, sameQuery, type HistoryQuery, type Selection } from './query.ts';
 import { DATA_SOURCES, type DataSources } from './sources.ts';
 import { isRainy, RAIN_IDS } from './weather.ts';
 
@@ -25,7 +25,7 @@ export const PATTERN_CFG = {
   /** A group needs this many tickets of its own to be compared. */
   minGroup: 20,
   concentrationShare: 0.4,
-  /** Share of tickets on elements with more than one ticket that counts as "the same elements keep failing". */
+  /** Share of tickets on cables with more than one ticket that counts as "the same cables keep failing". */
   repeatingShare: 0.5,
   peakRatio: 1.6,
   repeatRatio: 1.5,
@@ -38,7 +38,7 @@ export const PATTERN_CFG = {
   concentrationMinPlaces: 5,
   concentrationTopShare: 0.1,
   concentrationTopMax: 5,
-  /** Repeating elements: needs this many elements with a ticket. */
+  /** Repeating cables: needs this many cables with a ticket. */
   elementsMinCount: 10,
 } as const;
 
@@ -114,10 +114,11 @@ function concentration(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<
   const held = groups.slice(0, k).reduce((sum, [, own]) => sum + own.length, 0);
   const share = held / tickets.length;
   if (share < PATTERN_CFG.concentrationShare) return null;
-  const noun = PLACE_NOUN[level].toLowerCase();
+  const noun = placeNoun(level);
   const [topKey, topTickets] = groups[0];
   const top = placeDomain(level, topKey);
-  const filters = level === 'state' ? { ...query.filters, state: topKey } : level === 'exchange' ? { ...query.filters, exchange: topKey, state: ticketExchangeByCode(topKey)?.stateId ?? query.filters.state } : query.filters;
+  // A DP has nothing below it, and a missing place has nowhere to go.
+  const filters = level === 'dp' || topKey === 'none' ? query.filters : drillFilters(query.filters, level, topKey);
   return {
     id: 'concentration',
     kind: 'concentration',
@@ -132,7 +133,7 @@ function concentration(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<
   };
 }
 
-/** The brief's question: do the same few elements keep failing, or is it spread out? */
+/** The brief's question: do the same few cables keep failing, or is it spread out? */
 function elementShare(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<Pattern, 'changes'> | null {
   if (query.filters.exchange) return null;
   const counts = [...countBy(tickets.filter((t) => t.element), (t) => t.element!).values()].map((own) => own.length);
@@ -147,12 +148,12 @@ function elementShare(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<P
     id: 'elements',
     kind: 'concentration',
     sentence: repeating
-      ? `The same elements keep failing: ${multi.length.toLocaleString('en-US')} of ${counts.length.toLocaleString('en-US')} elements had more than one ticket, and they hold ${pct(held, all)}% of these tickets.`
-      : `Spread out: only ${multi.length.toLocaleString('en-US')} of ${counts.length.toLocaleString('en-US')} elements had more than one ticket here, holding ${pct(held, all)}% of these tickets.`,
+      ? `The same cables keep failing: ${multi.length.toLocaleString('en-US')} of ${counts.length.toLocaleString('en-US')} cables had more than one ticket, and they hold ${pct(held, all)}% of these tickets.`
+      : `Spread out: only ${multi.length.toLocaleString('en-US')} of ${counts.length.toLocaleString('en-US')} cables had more than one ticket here, holding ${pct(held, all)}% of these tickets.`,
     evidence: [
-      { label: 'Elements with more than one ticket', value: `${multi.length} of ${counts.length}` },
+      { label: 'Cables with more than one ticket', value: `${multi.length} of ${counts.length}` },
       { label: 'Their tickets', value: `${held} of ${all}` },
-      { label: 'Most on one element', value: `${Math.max(...counts)} tickets` },
+      { label: 'Most on one cable', value: `${Math.max(...counts)} tickets` },
     ],
     apply: { ...query, measure: 'repeat', groupBy: 'place' },
     score: repeating ? share / PATTERN_CFG.repeatingShare : 1,
@@ -203,9 +204,9 @@ function repeatSpike(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<Pa
     evidence: [
       { label: `${best.code} repeat faults`, value: `${best.repeats} of ${best.own}` },
       { label: 'All these tickets', value: `${Math.round(overall * 100)}% repeat` },
-      { label: 'Repeat fault', value: `same element, 1 to ${REPEAT_DAYS} days after another` },
+      { label: 'Repeat fault', value: `same cable, 1 to ${REPEAT_DAYS} days after another` },
     ],
-    apply: { ...query, measure: 'repeat', groupBy: 'place', filters: { ...query.filters, exchange: best.code, state: ticketExchangeByCode(best.code)?.stateId ?? null } },
+    apply: { ...query, measure: 'repeat', groupBy: 'place', filters: drillFilters(query.filters, 'exchange', best.code) },
     score: best.share / overall / PATTERN_CFG.repeatRatio,
   };
 }

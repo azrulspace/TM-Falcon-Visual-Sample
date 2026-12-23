@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_QUERY, NO_SELECTION, parseWorkspace, PERIODS, PRESETS, rateUnavailable, viewUnavailable, workspaceParams, type HistoryQuery } from '../features/threats/history/workspace/query.ts';
+import { DEFAULT_QUERY, drillFilters, NO_SELECTION, rankChoices, rankLevel, upOne, parseWorkspace, PERIODS, PRESETS, rateUnavailable, viewUnavailable, workspaceParams, type HistoryQuery } from '../features/threats/history/workspace/query.ts';
 import { DATA_SOURCES, SOURCE_MISSING } from '../features/threats/history/workspace/sources.ts';
 import { bandShare, dayBand, dayRain } from '../features/threats/history/workspace/weather.ts';
-import { groupRows, heatmap, markRepeats, sharedMonths, placeTrends, rankedRows, recordsOf, sortRecords, ticketsFor, totalOf } from '../features/threats/history/workspace/aggregate.ts';
+import { groupRows, heatmap, workspaceTickets, markRepeats, sharedMonths, placeTrends, rankedRows, recordsOf, sortRecords, ticketsFor, totalOf } from '../features/threats/history/workspace/aggregate.ts';
 import { FIRST_DATE, LAST_DATE, LAST_FULL_MONTH, LAST_MONTH, LAST_MONTH_PARTIAL, monthIndex, PARTIAL_NOTE, RANGE_LABEL } from '../features/threats/history/workspace/range.ts';
 import { findPatterns, RAIN_CAVEAT } from '../features/threats/history/workspace/patterns.ts';
 
@@ -24,7 +24,8 @@ test('unknown address values fall back to the defaults', () => {
 
 test('the rate says why it is unavailable', () => {
   assert.match(rateUnavailable(q({ measure: 'rate', groupBy: 'animal' }))!, /not available/);
-  assert.match(rateUnavailable(q({ measure: 'rate', groupBy: 'place' }, { state: 'selangor', exchange: 'TPG' }))!, /element level/);
+  assert.match(rateUnavailable(q({ measure: 'rate', groupBy: 'place' }, { state: 'selangor', exchange: 'TPG' }))!, /by cable/);
+  assert.match(rateUnavailable(q({ measure: 'rate', groupBy: 'month' }, { state: 'selangor', exchange: 'TPG', cable: 'TPG_F010' }))!, /inside a cable/);
   assert.equal(rateUnavailable(q({ measure: 'rate', groupBy: 'month' })), null);
 });
 
@@ -202,4 +203,66 @@ test('rain is matched by day only, and an old hourly link falls back to it', () 
   assert.equal('window' in query, false);
   assert.equal(workspaceParams(query).has('w'), false);
   for (const t of ticketsFor(query, NO_SELECTION).slice(0, 50)) assert.equal(t.rain, dayBand(t.stateId, t.date));
+});
+
+test('every feeder ticket sits on a cabinet and a DP; junctions on neither', () => {
+  for (const t of workspaceTickets()) {
+    if (t.element && /_F\d+$/.test(t.element)) {
+      assert.ok(t.cabinet, `${t.element} has a cabinet`);
+      assert.equal(t.dp?.startsWith(`${t.cabinet}_DP`), true, `${t.dp} under ${t.cabinet}`);
+      assert.match(t.dp!, /_DP\d{4}$/);
+    } else if (t.element && /_J$/.test(t.element)) {
+      assert.equal(t.cabinet, null);
+      assert.equal(t.dp, null);
+    } else {
+      assert.equal(t.dp === null, t.cabinet === null, 'a DP only under a cabinet');
+    }
+  }
+});
+
+test('the rank level follows where, and only goes down', () => {
+  assert.deepEqual(rankChoices({ ...DEFAULT_QUERY.filters }), ['state', 'exchange', 'cable', 'cabinet', 'dp']);
+  assert.deepEqual(rankChoices({ ...DEFAULT_QUERY.filters, state: 'selangor', exchange: 'TPG' }), ['cable', 'cabinet', 'dp']);
+  assert.equal(rankLevel(q({}, { state: 'selangor' })), 'exchange');
+  assert.equal(rankLevel(q({ rank: 'dp' }, { state: 'selangor' })), 'dp');
+  // A rank at or above where (an old or edited link) is dropped.
+  assert.equal(parseWorkspace(new URLSearchParams('exchange=TPG&rk=state')).query.rank, null);
+});
+
+test('cable, cabinet and rank survive the address round trip; a cable of another exchange is dropped', () => {
+  const t = workspaceTickets().find((x) => x.exchange === 'TPG' && x.cabinet && x.element?.startsWith('TPG_F'))!;
+  const query = q({}, { state: t.stateId, exchange: 'TPG', cable: t.element, cabinet: t.cabinet });
+  assert.deepEqual(parseWorkspace(workspaceParams(q({ rank: 'dp' }, { state: t.stateId, exchange: 'TPG' }))).query.rank, 'dp');
+  assert.deepEqual(parseWorkspace(workspaceParams(query)).query, query);
+  assert.equal(parseWorkspace(new URLSearchParams('exchange=TPG&cable=AAR_F046')).query.filters.cable, null);
+});
+
+test('drilling and going up move one level at a time', () => {
+  const t = workspaceTickets().find((x) => x.exchange === 'TPG' && x.cabinet && x.element?.startsWith('TPG_F'))!;
+  const atCable = drillFilters({ ...DEFAULT_QUERY.filters, state: t.stateId, exchange: 'TPG' }, 'cable', t.element!);
+  assert.equal(atCable.cable, t.element);
+  const atCabinet = drillFilters(atCable, 'cabinet', t.cabinet!);
+  assert.equal(atCabinet.cabinet, t.cabinet);
+  assert.equal(upOne(atCabinet).cabinet, null);
+  assert.equal(upOne(atCabinet).cable, t.element);
+  // A DP ranked across Malaysia opens with its exchange and state set.
+  const fromTop = drillFilters(DEFAULT_QUERY.filters, 'cabinet', t.cabinet!);
+  assert.equal(fromTop.exchange, 'TPG');
+  assert.equal(fromTop.state, t.stateId);
+});
+
+test('the table adds up at every rank level, and rows carry their last ticket', () => {
+  for (const rank of ['exchange', 'cable', 'cabinet', 'dp'] as const) {
+    const query = q({ rank }, { state: 'selangor' });
+    const rows = rankedRows(query, NO_SELECTION);
+    assert.equal(rows.reduce((s, r) => s + r.count, 0), ticketsFor(query, NO_SELECTION).length, rank);
+    for (const row of rows) assert.match(row.last, /^\d{4}-\d{2}-\d{2}$/);
+  }
+  const dpRow = rankedRows(q({ rank: 'dp' }), NO_SELECTION).find((r) => r.key !== 'none')!;
+  assert.equal(recordsOf(q({ rank: 'dp' }), NO_SELECTION, dpRow.key).length, dpRow.count);
+});
+
+test('tickets with no place at the rank level are listed last', () => {
+  const rows = rankedRows(q({ rank: 'dp' }, { state: 'kelantan' }), NO_SELECTION);
+  assert.equal(rows.findIndex((r) => r.key === 'none'), rows.length - 1);
 });

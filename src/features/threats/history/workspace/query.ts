@@ -13,6 +13,12 @@ export type Measure = 'count' | 'rate' | 'restore' | 'repeat' | 'impact';
 export type GroupBy = 'month' | 'weekday' | 'hour' | 'place' | 'elementType' | 'placement' | 'area' | 'animal' | 'rain';
 export type Compare = 'none' | 'rain2' | 'rainBands' | 'year' | 'placement' | 'baseline';
 export type ChartKind = 'auto' | 'line' | 'bars';
+/** The levels of the network, top down. A ticket sits on one place at each level. */
+export type PlaceLevel = 'state' | 'exchange' | 'cable' | 'cabinet' | 'dp';
+export const PLACE_LEVELS: readonly PlaceLevel[] = ['state', 'exchange', 'cable', 'cabinet', 'dp'];
+export const PLACE_NOUN: Record<PlaceLevel, string> = { state: 'State', exchange: 'Exchange', cable: 'Cable', cabinet: 'Cabinet', dp: 'DP' };
+/** The noun in running text: lower case, except DP. */
+export const placeNoun = (level: PlaceLevel, plural = false) => `${level === 'dp' ? 'DP' : PLACE_NOUN[level].toLowerCase()}${plural ? 's' : ''}`;
 
 export interface HistoryFilters {
   /** Month index since January of the first year of data (`range.ts`). */
@@ -20,6 +26,10 @@ export interface HistoryFilters {
   to: number;
   state: string | null;
   exchange: string | null;
+  /** TM's NE ID: a feeder or a junction cable of the exchange. */
+  cable: string | null;
+  /** A cabinet of the exchange (on the cable when one is set). */
+  cabinet: string | null;
   /** Start hour and end hour (exclusive), for example [6, 9] for 06:00–09:00. */
   hours: [number, number] | null;
   /** Monday = 0. Empty means every day. */
@@ -35,6 +45,8 @@ export interface HistoryQuery {
   groupBy: GroupBy;
   compare: Compare;
   chart: ChartKind;
+  /** The level the ranked table lists; null is the level just below the place in the filters. */
+  rank: PlaceLevel | null;
   filters: HistoryFilters;
 }
 
@@ -62,15 +74,15 @@ export const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`
 export const PLACEMENTS: readonly Placement[] = ['Overhead', 'Underground', 'Both'];
 export const AREAS: readonly AreaKind[] = ['Urban', 'Suburban', 'Rural'];
 
-/** A repeat fault: another ticket on the same element within this many days before. */
+/** A repeat fault: another ticket on the same cable within this many days before. */
 export const REPEAT_DAYS = 90;
 
 /** `column` heads the ranked table's value column: it names the measure, since a unit alone ("tickets") can repeat another column. */
 export const MEASURES: ReadonlyArray<{ value: Measure; label: string; unit: string; column: string; definition: string }> = [
   { value: 'count', label: 'Fault count', unit: 'tickets', column: 'Tickets', definition: 'Distinct animal tickets, by alarm start time.' },
-  { value: 'rate', label: 'Fault rate', unit: 'per 100,000 asset-hours', column: 'Fault rate per 100,000 asset-hours', definition: 'Faults for every 100,000 hours that in-service elements were monitored, in the same places, period and rain condition. Hours without faults count too, so a bigger or wetter place does not look worse just for having more hours. One asset-hour is one element in service for one hour.' },
+  { value: 'rate', label: 'Fault rate', unit: 'per 100,000 asset-hours', column: 'Fault rate per 100,000 asset-hours', definition: 'Faults for every 100,000 hours that in-service assets were monitored, in the same places, period and rain condition. Hours without faults count too, so a bigger or wetter place does not look worse just for having more hours. One asset-hour is one asset in service for one hour.' },
   { value: 'restore', label: 'Restoration time', unit: 'hours, median', column: 'Median restore time', definition: 'Alarm start to restoration (TM Duration 2). Half of the tickets were restored within this time.' },
-  { value: 'repeat', label: 'Repeat faults', unit: 'tickets', column: 'Repeat tickets', definition: `Tickets on a network element that had another animal ticket in the ${REPEAT_DAYS} days before.` },
+  { value: 'repeat', label: 'Repeat faults', unit: 'tickets', column: 'Repeat tickets', definition: `Tickets on a cable that had another animal ticket in the ${REPEAT_DAYS} days before.` },
   { value: 'impact', label: 'Customer impact', unit: 'services cut', column: 'Services cut', definition: "Sum of TM's #MASS on the tickets. A service cut twice counts twice." },
 ];
 
@@ -79,7 +91,7 @@ export const GROUPS: ReadonlyArray<{ value: GroupBy; label: string; kind: 'time'
   { value: 'weekday', label: 'Day of week', kind: 'time' },
   { value: 'hour', label: 'Hour of day', kind: 'time' },
   { value: 'place', label: 'Location', kind: 'location' },
-  { value: 'elementType', label: 'Element type', kind: 'asset' },
+  { value: 'elementType', label: 'Cable type', kind: 'asset' },
   { value: 'placement', label: 'Cable placement', kind: 'asset' },
   { value: 'area', label: 'Area type', kind: 'location' },
   { value: 'animal', label: 'Animal named', kind: 'asset' },
@@ -107,8 +119,8 @@ export const PERIODS: ReadonlyArray<{ id: string; label: string; from: number; t
   { id: 'all', label: 'All', from: FIRST_MONTH, to: LAST_MONTH },
 ].filter((p) => p.to >= p.from);
 
-export const DEFAULT_FILTERS: HistoryFilters = { from: FIRST_MONTH, to: LAST_MONTH, state: null, exchange: null, hours: null, weekdays: [], rain: [], placement: [], area: [], animal: [] };
-export const DEFAULT_QUERY: HistoryQuery = { measure: 'count', groupBy: 'month', compare: 'none', chart: 'auto', filters: DEFAULT_FILTERS };
+export const DEFAULT_FILTERS: HistoryFilters = { from: FIRST_MONTH, to: LAST_MONTH, state: null, exchange: null, cable: null, cabinet: null, hours: null, weekdays: [], rain: [], placement: [], area: [], animal: [] };
+export const DEFAULT_QUERY: HistoryQuery = { measure: 'count', groupBy: 'month', compare: 'none', chart: 'auto', rank: null, filters: DEFAULT_FILTERS };
 export const NO_SELECTION: Selection = { group: null, weekday: null, hour: null };
 
 export interface Preset {
@@ -128,7 +140,7 @@ const preset = (id: string, label: string, question: string, change: Partial<Omi
 export const PRESETS: readonly Preset[] = [
   preset('overview', 'Overview', 'How many animal tickets came in each month?', {}),
   preset('morning', 'Morning peak', 'Is the morning peak spread across the region, or do the same few places keep failing?', { groupBy: 'place' }, { hours: [6, 9] }),
-  preset('repeat', 'Repeat elements', 'Which places have elements that fail again and again?', { measure: 'repeat', groupBy: 'place' }),
+  preset('repeat', 'Repeat cables', 'Which places have cables that fail again and again?', { measure: 'repeat', groupBy: 'place' }),
   preset('rain', 'Rain bands', 'Do animal faults happen more often on rainy days?', { measure: 'rate', groupBy: 'rain' }),
   preset('rain-exchange', 'Rainy vs dry by place', 'Within each place, is the fault rate higher on rainy days than on dry days?', { measure: 'rate', groupBy: 'place', compare: 'rain2' }),
   preset('slow', 'Slow restores', 'Where do animal faults take longest to restore?', { measure: 'restore', groupBy: 'area' }),
@@ -139,7 +151,8 @@ export const PRESETS: readonly Preset[] = [
 /** Why the fault rate is not available for a query, or null when it is. */
 export function rateUnavailable(query: HistoryQuery, sources: DataSources = DATA_SOURCES): string | null {
   if (sources.coverage === 'missing') return SOURCE_MISSING.coverage;
-  if (query.groupBy === 'place' && query.filters.exchange) return 'Rate not available at element level: coverage is known per exchange only.';
+  if (query.filters.cable || query.filters.cabinet) return 'Rate not available inside a cable: coverage is known per exchange only.';
+  if (query.groupBy === 'place' && query.filters.exchange) return 'Rate not available by cable: coverage is known per exchange only.';
   if (['elementType', 'placement', 'area', 'animal'].includes(query.groupBy)) return `Rate not available by ${GROUPS.find((g) => g.value === query.groupBy)!.label.toLowerCase()}: no monitored hours are kept for it.`;
   if (query.compare === 'placement') return 'Rate not available by cable placement: no monitored hours are kept for it.';
   return null;
@@ -173,9 +186,53 @@ const int = (value: string | null, min: number, max: number, fallback: number) =
 };
 const intOrNull = (value: string | null, min: number, max: number) => (value === null ? null : int(value, min, max, -1) === -1 ? null : Number(value));
 
+/** The level of the place the filters are set to (Malaysia is above every level). */
+const whereLevel = (f: Pick<HistoryFilters, 'state' | 'exchange' | 'cable' | 'cabinet'>): number => (f.cabinet ? 3 : f.cable ? 2 : f.exchange ? 1 : f.state ? 0 : -1);
+
+/** The level just below the place in the filters: what the charts group places by. */
+export const placeLevel = (f: Pick<HistoryFilters, 'state' | 'exchange' | 'cable' | 'cabinet'>): PlaceLevel => PLACE_LEVELS[whereLevel(f) + 1];
+
+/** The levels the ranked table can list from here: every level below the place. */
+export const rankChoices = (f: HistoryFilters): PlaceLevel[] => PLACE_LEVELS.slice(whereLevel(f) + 1);
+
+/** The level the ranked table lists. */
+export const rankLevel = (query: HistoryQuery): PlaceLevel => (query.rank && rankChoices(query.filters).includes(query.rank) ? query.rank : placeLevel(query.filters));
+
+/** The exchange a cable or cabinet code belongs to: its prefix (`MAG_F15`, `MAG-KB 48C_J`, `MAG_C013M`). */
+export const exchangeOfCode = (code: string) => code.split(/[_-]/)[0];
+
+/** The filters narrowed to one place of a level. Its exchange and state are set too, so a place ranked from far up opens in full. */
+export function drillFilters(f: HistoryFilters, level: PlaceLevel, key: string): HistoryFilters {
+  if (level === 'state') return { ...f, state: key, exchange: null, cable: null, cabinet: null };
+  const exchange = level === 'exchange' ? key : exchangeOfCode(key);
+  const state = ticketExchangeByCode(exchange)?.stateId ?? f.state;
+  if (level === 'exchange') return { ...f, state, exchange, cable: null, cabinet: null };
+  if (level === 'cable') return { ...f, state, exchange, cable: key, cabinet: null };
+  // A cabinet keeps the cable only when it was already the place; a DP has nothing below it.
+  if (level === 'cabinet') return { ...f, state, exchange, cable: f.exchange === exchange ? f.cable : null, cabinet: key };
+  return f;
+}
+
+/** The filters one level up the trail. */
+export function upOne(f: HistoryFilters): HistoryFilters {
+  if (f.cabinet) return { ...f, cabinet: null };
+  if (f.cable) return { ...f, cable: null };
+  if (f.exchange) return { ...f, exchange: null };
+  return { ...f, state: null };
+}
+
+/** The name of the place in the filters. */
+export const placeName = (f: HistoryFilters) => f.cabinet ?? f.cable ?? f.exchange ?? (f.state ? (ticketStateById(f.state)?.name ?? f.state) : 'Malaysia');
+
 /** Reads the query and the selection from the address. Unknown values fall back to the defaults. */
 export function parseWorkspace(params: URLSearchParams): { query: HistoryQuery; selection: Selection } {
-  const exchange = ticketExchangeByCode(params.get('exchange'))?.code ?? null;
+  // A cable or cabinet names its exchange, so a link with only the cabinet still opens in full.
+  const code = (value: string | null) => (value && /^[A-Z0-9]+[_-][A-Z0-9_ -]+$/i.test(value) ? value : null);
+  const rawCabinet = code(params.get('cab'));
+  const rawCable = code(params.get('cable'));
+  const exchange = ticketExchangeByCode(params.get('exchange') ?? (rawCable && exchangeOfCode(rawCable)) ?? (rawCabinet && exchangeOfCode(rawCabinet)))?.code ?? null;
+  const cable = exchange && rawCable && exchangeOfCode(rawCable) === exchange ? rawCable : null;
+  const cabinet = exchange && rawCabinet && exchangeOfCode(rawCabinet) === exchange ? rawCabinet : null;
   const state = exchange ? ticketExchangeByCode(exchange)!.stateId : (ticketStateById(params.get('state'))?.id ?? null);
   const from = int(params.get('from'), FIRST_MONTH, LAST_MONTH, FIRST_MONTH);
   const to = Math.max(from, int(params.get('to'), 0, LAST_MONTH, LAST_MONTH));
@@ -186,11 +243,14 @@ export function parseWorkspace(params: URLSearchParams): { query: HistoryQuery; 
     groupBy: pick(params.get('g'), GROUPS.map((g) => g.value), 'month'),
     compare: pick(params.get('c'), COMPARES.map((c) => c.value), 'none'),
     chart: pick(params.get('ch'), ['auto', 'line', 'bars'] as const, 'auto'),
+    rank: null,
     filters: {
       from,
       to,
       state,
       exchange,
+      cable,
+      cabinet,
       hours: range,
       weekdays: (params.get('wd') ?? '').split(',').filter((d) => /^[0-6]$/.test(d)).map(Number),
       rain: list(params.get('rain'), RAIN_IDS),
@@ -199,6 +259,9 @@ export function parseWorkspace(params: URLSearchParams): { query: HistoryQuery; 
       animal: list(params.get('an'), ANIMALS),
     },
   };
+  // Only a level below the place, and not the default one, so the link stays short.
+  const rank = pick(params.get('rk'), PLACE_LEVELS, 'state');
+  if (params.get('rk') === rank && rankChoices(query.filters).slice(1).includes(rank)) query.rank = rank;
   const sh = intOrNull(params.get('sh'), 0, 23);
   const selection: Selection = { group: params.get('sg'), weekday: intOrNull(params.get('sw'), 0, 6), hour: sh === null ? null : blockOf(sh) };
   return { query, selection };
@@ -217,6 +280,9 @@ export function workspaceParams(query: HistoryQuery, selection: Selection = NO_S
   set('to', String(f.to), String(LAST_MONTH));
   if (f.exchange) params.set('exchange', f.exchange);
   else if (f.state) params.set('state', f.state);
+  if (f.cable) params.set('cable', f.cable);
+  if (f.cabinet) params.set('cab', f.cabinet);
+  if (query.rank && query.rank !== placeLevel(f) && rankChoices(f).includes(query.rank)) params.set('rk', query.rank);
   if (f.hours) params.set('hours', `${f.hours[0]}-${f.hours[1]}`);
   if (f.weekdays.length) params.set('wd', [...f.weekdays].sort().join(','));
   if (f.rain.length) params.set('rain', f.rain.join(','));
@@ -236,8 +302,10 @@ export const hasSelection = (selection: Selection) => selection.group !== null |
 export function filterChips(filters: HistoryFilters): Array<{ id: string; label: string; clear: (f: HistoryFilters) => HistoryFilters }> {
   const chips: Array<{ id: string; label: string; clear: (f: HistoryFilters) => HistoryFilters }> = [];
   if (filters.from !== FIRST_MONTH || filters.to !== LAST_MONTH) chips.push({ id: 'period', label: filters.from === filters.to ? monthName(filters.from) : `${monthName(filters.from)} – ${monthName(filters.to)}`, clear: (f) => ({ ...f, from: FIRST_MONTH, to: LAST_MONTH }) });
-  if (filters.state) chips.push({ id: 'state', label: ticketStateById(filters.state)?.name ?? filters.state, clear: (f) => ({ ...f, state: null, exchange: null }) });
-  if (filters.exchange) chips.push({ id: 'exchange', label: filters.exchange, clear: (f) => ({ ...f, exchange: null }) });
+  if (filters.state) chips.push({ id: 'state', label: ticketStateById(filters.state)?.name ?? filters.state, clear: (f) => ({ ...f, state: null, exchange: null, cable: null, cabinet: null }) });
+  if (filters.exchange) chips.push({ id: 'exchange', label: filters.exchange, clear: (f) => ({ ...f, exchange: null, cable: null, cabinet: null }) });
+  if (filters.cable) chips.push({ id: 'cable', label: `Cable ${filters.cable}`, clear: (f) => ({ ...f, cable: null, cabinet: null }) });
+  if (filters.cabinet) chips.push({ id: 'cabinet', label: `Cabinet ${filters.cabinet}`, clear: (f) => ({ ...f, cabinet: null }) });
   if (filters.hours) chips.push({ id: 'hours', label: `${hourLabel(filters.hours[0])}–${hourLabel(filters.hours[1] % 24)}`, clear: (f) => ({ ...f, hours: null }) });
   if (filters.weekdays.length) chips.push({ id: 'weekdays', label: [...filters.weekdays].sort().map((d) => WEEKDAY_NAMES[d]).join(', '), clear: (f) => ({ ...f, weekdays: [] }) });
   if (filters.rain.length) chips.push({ id: 'rain', label: `Rain: ${filters.rain.map(rainLabel).join(', ').toLowerCase()}`, clear: (f) => ({ ...f, rain: [] }) });

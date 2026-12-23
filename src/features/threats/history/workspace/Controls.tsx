@@ -170,8 +170,8 @@ export function PlacePicker({ filters, onChange }: { filters: HistoryFilters; on
   const exchanges = filters.state ? exchangesOf(filters.state) : [];
   return (
     <Labelled label="Location">
-      <SearchSelect compact label="State" placeholder="Search states" emptyText="No state matches." value={filters.state ?? 'all'} onChange={(v) => onChange({ ...filters, state: v === 'all' ? null : v, exchange: null })} options={[{ value: 'all', label: 'All of Malaysia' }, ...TICKET_STATES.map((s) => ({ value: s.id, label: s.name }))]} />
-      {filters.state && <SearchSelect compact label="Exchange" placeholder="Search by code or area" emptyText="No exchange matches." value={filters.exchange ?? 'all'} onChange={(v) => onChange({ ...filters, exchange: v === 'all' ? null : v })} options={[{ value: 'all', label: 'All exchanges' }, ...exchanges.map((e) => ({ value: e.code, label: e.code, detail: e.area }))]} />}
+      <SearchSelect compact label="State" placeholder="Search states" emptyText="No state matches." value={filters.state ?? 'all'} onChange={(v) => onChange({ ...filters, state: v === 'all' ? null : v, exchange: null, cable: null, cabinet: null })} options={[{ value: 'all', label: 'All of Malaysia' }, ...TICKET_STATES.map((s) => ({ value: s.id, label: s.name }))]} />
+      {filters.state && <SearchSelect compact label="Exchange" placeholder="Search by code or area" emptyText="No exchange matches." value={filters.exchange ?? 'all'} onChange={(v) => onChange({ ...filters, exchange: v === 'all' ? null : v, cable: null, cabinet: null })} options={[{ value: 'all', label: 'All exchanges' }, ...exchanges.map((e) => ({ value: e.code, label: e.code, detail: e.area }))]} />}
     </Labelled>
   );
 }

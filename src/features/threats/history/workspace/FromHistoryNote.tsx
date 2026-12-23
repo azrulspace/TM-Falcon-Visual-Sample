@@ -28,7 +28,7 @@ export function FromHistoryNote({ pickedTicketZone }: { pickedTicketZone: boolea
     <section aria-label="Carried over from History and patterns" className="flex flex-wrap items-center gap-3 rounded-lg border border-status-info-border bg-status-info-tint px-3 py-2.5 text-xs">
       <Info aria-hidden="true" className="size-4 shrink-0 text-status-info" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="font-semibold text-foreground">Opened from History and patterns{elements ? `, element ${elements}` : ''}</p>
+        <p className="font-semibold text-foreground">Opened from History and patterns{elements ? `, cable ${elements}` : ''}</p>
         <p className="text-muted-foreground">
           {drawn ? `The map shows ${query.filters.exchange}. ` : 'The map holds TPG tickets and camera events only, so this place is not drawn yet. '}
           {notShown.length ? `Carried over, not shown on this map yet: ${notShown.map((chip) => chip.label).join(', ')}. ` : ''}

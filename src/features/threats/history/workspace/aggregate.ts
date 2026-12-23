@@ -7,11 +7,16 @@ import { animalTickets, dayNumber, weekdayOf, type AnimalTicket } from '../ticke
 import { daysWithData, FIRST_YEAR, LAST_MONTH_PARTIAL, LAST_DAY, monthIndex, YEARS } from './range.ts';
 import { ticketExchangeByCode, ticketExchanges, ticketStateById } from '../places.ts';
 import { elementKind, median } from '../summary.ts';
-import { AREAS, BLOCK_HOURS, REPEAT_DAYS, blockOf, inBlock, LAST_MONTH, monthName, monthShort, hourLabel, PLACEMENTS, WEEKDAY_NAMES, type GroupBy, type HistoryQuery, type Measure, type Selection } from './query.ts';
+import { mulberry32 } from '../../../../data/eventSeed.ts';
+import { AREAS, BLOCK_HOURS, placeLevel, placeName, rankLevel, upOne, type PlaceLevel, REPEAT_DAYS, blockOf, inBlock, LAST_MONTH, monthName, monthShort, hourLabel, PLACEMENTS, WEEKDAY_NAMES, type GroupBy, type HistoryQuery, type Measure, type Selection } from './query.ts';
 import { assetsOf, bandShare, dayBand, isRainy, RAIN_BANDS, RAIN_IDS, type RainBand } from './weather.ts';
 import { ANIMALS } from '../tickets.ts';
 
+export { PLACE_NOUN, placeLevel, type PlaceLevel } from './query.ts';
+
 export interface WsTicket extends AnimalTicket {
+  /** The distribution point, under the cabinet. Null when there is no cabinet. */
+  dp: string | null;
   month: number;
   weekday: number;
   /** Rain at the ticket's state on its local day. */
@@ -31,11 +36,31 @@ function push<T>(map: Map<string, T[]>, key: string, item: T) {
 const LISTED = new Set(['AAR', 'TPG']);
 let enriched: WsTicket[] | null = null;
 
-/** The tickets with their month, weekday, rain bands and repeat flag. Built once. */
+/** Highest DP number a sample DP takes under one cabinet. */
+const DPS_PER_CABINET = 24;
+
+/**
+ * The cabinet and DP of a ticket. TM names the cabinet on most feeder tickets and never the DP; the
+ * asset register is to link every DP to its cabinet. Until then a feeder ticket without a cabinet gets
+ * a sample one on its feeder, and every cabinet a sample DP (lower numbers more often, so some DPs
+ * repeat). Junction cables run between exchanges and have neither.
+ */
+function placeOnNetwork(ticket: AnimalTicket, rand: () => number): { cabinet: string | null; dp: string | null } {
+  const feeder = ticket.element?.match(/_F(\d+)$/)?.[1];
+  const junction = ticket.element !== null && !feeder;
+  const cabinet = junction ? null : (ticket.cabinet ?? (feeder ? `${ticket.exchange}_C${feeder}` : null));
+  // ponytail: skewed sample, so a few DPs repeat as they do in TM's 2024 export; the register replaces it.
+  const number = 1 + Math.floor(rand() ** 3 * DPS_PER_CABINET);
+  return { cabinet, dp: cabinet ? `${cabinet}_DP${String(number).padStart(4, '0')}` : null };
+}
+
+/** The tickets with their month, weekday, rain bands, cabinet, DP and repeat flag. Built once. */
 export function workspaceTickets(): readonly WsTicket[] {
   if (enriched) return enriched;
+  const rand = mulberry32(20261223);
   const list: WsTicket[] = animalTickets().map((ticket) => ({
     ...ticket,
+    ...placeOnNetwork(ticket, rand),
     month: monthIndex(ticket.date),
     weekday: weekdayOf(ticket.date),
     rain: dayBand(ticket.stateId, ticket.date),
@@ -63,9 +88,16 @@ export function markRepeats(list: Array<{ element: string | null; date: string; 
 
 export const rainOf = (ticket: WsTicket) => ticket.rain;
 
-export type PlaceLevel = 'state' | 'exchange' | 'element';
-export const placeLevel = (filters: HistoryQuery['filters']): PlaceLevel => (filters.exchange ? 'element' : filters.state ? 'exchange' : 'state');
-export const PLACE_NOUN: Record<PlaceLevel, string> = { state: 'State', exchange: 'Exchange', element: 'Network element' };
+/** The place of a ticket at one level; 'none' when the ticket has none there. */
+export function placeKeyOf(ticket: WsTicket, level: PlaceLevel): string {
+  switch (level) {
+    case 'state': return ticket.stateId;
+    case 'exchange': return ticket.exchange;
+    case 'cable': return ticket.element ?? 'none';
+    case 'cabinet': return ticket.cabinet ?? 'none';
+    case 'dp': return ticket.dp ?? 'none';
+  }
+}
 
 /** The key a ticket falls under for a grouping. */
 export function groupKeyOf(ticket: WsTicket, query: HistoryQuery, by: GroupBy = query.groupBy): string {
@@ -76,10 +108,8 @@ export function groupKeyOf(ticket: WsTicket, query: HistoryQuery, by: GroupBy = 
       return String(ticket.weekday);
     case 'hour':
       return String(ticket.hour);
-    case 'place': {
-      const level = placeLevel(query.filters);
-      return level === 'state' ? ticket.stateId : level === 'exchange' ? ticket.exchange : (ticket.element ?? 'none');
-    }
+    case 'place':
+      return placeKeyOf(ticket, placeLevel(query.filters));
     case 'elementType':
       return ticket.element ? elementKind(ticket.element) : 'Other';
     case 'placement':
@@ -107,6 +137,8 @@ export function filteredTickets(query: HistoryQuery): WsTicket[] {
       t.month >= f.from &&
       t.month <= f.to &&
       (f.exchange ? t.exchange === f.exchange : !f.state || t.stateId === f.state) &&
+      (!f.cable || t.element === f.cable) &&
+      (!f.cabinet || t.cabinet === f.cabinet) &&
       (!f.hours || (t.hour >= f.hours[0] && t.hour < f.hours[1])) &&
       (!f.weekdays.length || f.weekdays.includes(t.weekday)) &&
       (!rain.size || rain.has(rainOf(t))) &&
@@ -260,7 +292,11 @@ export function placeDomain(level: PlaceLevel, key: string): Domain {
     const area = ticketExchangeByCode(key)?.area;
     return { key, label: key, title: area ? `${key} (${area})` : key, note: area };
   }
-  return key === 'none' ? { key, label: 'No element', title: 'No element on the ticket' } : { key, label: key, title: key, note: `${elementKind(key)} cable` };
+  if (key === 'none') {
+    if (level === 'cable') return { key, label: 'No cable', title: 'No cable on the ticket' };
+    return { key, label: level === 'cabinet' ? 'No cabinet' : 'No DP', title: 'Junction cable, or no cable on the ticket' };
+  }
+  return level === 'cable' ? { key, label: key, title: key, note: elementKind(key) } : { key, label: key, title: key };
 }
 
 export interface Series {
@@ -398,6 +434,8 @@ export function heatmap(query: HistoryQuery, selection: Selection, year?: string
 
 export interface RankRow extends Domain {
   count: number;
+  /** Date of the newest ticket, YYYY-MM-DD. */
+  last: string;
   value: number | null;
   /** Share of the tickets in the table, 0 to 100. */
   share: number;
@@ -450,37 +488,50 @@ export function placeTrends(query: HistoryQuery, selection: Selection, top = 5):
   };
 }
 
-/** The ranked table: places one level below the filter, by the measure. */
+/** The cable most of some tickets are on, to name what a cabinet or DP sits under. */
+function mainCable(tickets: readonly WsTicket[]): string | undefined {
+  const counts = new Map<string, number>();
+  for (const t of tickets) if (t.element) counts.set(t.element, (counts.get(t.element) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
+/** The ranked table: the places of the rank level (`rankLevel`) inside the filter, by the measure. */
 export function rankedRows(query: HistoryQuery, selection: Selection): RankRow[] {
   const tickets = ticketsFor(query, selection);
-  const level = placeLevel(query.filters);
+  const level = rankLevel(query);
   const scope = selectionScope(query, selection, []);
   const byKey = new Map<string, WsTicket[]>();
   for (const t of tickets) {
-    push(byKey, groupKeyOf(t, query, 'place'), t);
+    push(byKey, placeKeyOf(t, level), t);
   }
-  const rateOk = query.measure !== 'rate' || level !== 'element';
+  // Coverage is known per exchange, so a rate below it would be made up.
+  const rateOk = query.measure !== 'rate' || level === 'state' || level === 'exchange';
+  const under = level === 'cabinet' || level === 'dp';
   return [...byKey]
     .map(([key, own]) => ({
       ...placeDomain(level, key),
+      ...(under && key !== 'none' ? { note: mainCable(own) } : {}),
+      last: own.reduce((max, t) => (t.date > max ? t.date : max), own[0].date),
       count: own.length,
       share: tickets.length ? (own.length / tickets.length) * 100 : 0,
       sample: own.some((t) => t.sample),
       value: rateOk ? measureOf(own, query.measure, query.measure === 'rate' ? exposureHours(query, merge(scope, { place: { level, key } })) : null) : null,
     }))
-    .sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || b.count - a.count || (a.key < b.key ? -1 : 1));
+    // Tickets with no place at this level are not a place, so they go last whatever their value.
+    .sort((a, b) => Number(a.key === 'none') - Number(b.key === 'none') || (b.value ?? -1) - (a.value ?? -1) || b.count - a.count || (a.key < b.key ? -1 : 1));
 }
 
 /** The records of one ranked row, newest first. */
 export function recordsOf(query: HistoryQuery, selection: Selection, key: string): WsTicket[] {
+  const level = rankLevel(query);
   return ticketsFor(query, selection)
-    .filter((t) => groupKeyOf(t, query, 'place') === key)
+    .filter((t) => placeKeyOf(t, level) === key)
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.hour - a.hour));
 }
 
-export type RecordSort = 'alarm' | 'element' | 'cabinet' | 'restore' | 'services' | 'placement' | 'rain' | 'data';
+export type RecordSort = 'alarm' | 'element' | 'cabinet' | 'dp' | 'restore' | 'services' | 'placement' | 'rain' | 'data';
 /** Numbers and time start with the largest or newest; names start from A. */
-export const RECORD_SORT_START: Record<RecordSort, 'asc' | 'desc'> = { alarm: 'desc', element: 'asc', cabinet: 'asc', restore: 'desc', services: 'desc', placement: 'asc', rain: 'desc', data: 'asc' };
+export const RECORD_SORT_START: Record<RecordSort, 'asc' | 'desc'> = { alarm: 'desc', element: 'asc', cabinet: 'asc', dp: 'asc', restore: 'desc', services: 'desc', placement: 'asc', rain: 'desc', data: 'asc' };
 
 /** Ticket records in a column's order. Ties fall back to the newest first; an empty value always goes last. */
 export function sortRecords(records: readonly WsTicket[], key: RecordSort, direction: 'asc' | 'desc'): WsTicket[] {
@@ -493,6 +544,7 @@ export function sortRecords(records: readonly WsTicket[], key: RecordSort, direc
       case 'alarm': return `${t.date} ${String(t.hour).padStart(2, '0')}`;
       case 'element': return t.element;
       case 'cabinet': return t.cabinet;
+      case 'dp': return t.dp;
       case 'restore': return t.restoreHours;
       case 'services': return t.services;
       case 'placement': return t.placement;
@@ -512,8 +564,8 @@ export function sortRecords(records: readonly WsTicket[], key: RecordSort, direc
 export function baselineOf(query: HistoryQuery, selection: Selection): { label: string; value: number | null } | null {
   const f = query.filters;
   if (!f.state) return null;
-  const up: HistoryQuery = { ...query, filters: { ...f, exchange: null, state: f.exchange ? f.state : null } };
-  const label = f.exchange ? (ticketStateById(f.state)?.name ?? f.state) : 'Malaysia';
+  const up: HistoryQuery = { ...query, filters: upOne(f) };
+  const label = placeName(up.filters);
   const tickets = ticketsFor(up, selection);
   return { label, value: measureOf(tickets, query.measure, query.measure === 'rate' ? exposureHours(up, selectionScope(up, selection, [])) : null) };
 }

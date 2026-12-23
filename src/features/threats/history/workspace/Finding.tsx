@@ -154,7 +154,7 @@ export function FindingsSheet({
                 <li key={line}>{line}</li>
               ))}
               <li>Rain is sample data by state and day. Falcon will match CHIRPS v3 daily rainfall to each asset. CHIRPS has no hourly rainfall, so rain is matched by day, not by the hour of the fault.</li>
-              <li>Fault rate uses sample asset coverage: in-service elements per exchange, times the hours that match the view.</li>
+              <li>Fault rate uses sample asset coverage: in-service network assets per exchange, times the hours that match the view.</li>
               <li>A pattern needs at least {PATTERN_CFG.minTickets} tickets. The thresholds are prototype values for the joint review to agree.</li>
             </ul>
           </Block>

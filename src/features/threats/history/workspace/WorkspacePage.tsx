@@ -9,13 +9,12 @@ import { getServerNow } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { threatPath } from '../../rules';
 import { ThreatPageBar } from '../../ThreatPageBar';
-import { ticketExchangeByCode, ticketStateById } from '../places';
-import { baselineOf, formatValue, HEAT_MIN_TICKETS, PLACE_NOUN, groupRows, heatmap, placeLevel, placeTrends, rankedRows, totalOf, type GroupRow } from './aggregate';
+import { baselineOf, formatValue, HEAT_MIN_TICKETS, groupRows, heatmap, placeLevel, placeTrends, rankedRows, totalOf, type GroupRow } from './aggregate';
 import { FilterBar, PeriodPicker, PlacePicker, PresetStrip, QueryBar, SelectionBar } from './Controls';
 import { FindingsSheet, FindingBar } from './Finding';
 import { LayoutSwitch } from './LayoutSwitch';
 import { findPatterns } from './patterns';
-import { DEFAULT_FILTERS, GROUPS, hasSelection, LAST_MONTH, blockLabel, MEASURES, monthName, NO_SELECTION, parseWorkspace, resolvedChart, usesRain, viewUnavailable, WEEKDAY_NAMES, workspaceParams, type HistoryQuery, type Selection } from './query';
+import { DEFAULT_FILTERS, drillFilters, GROUPS, placeName as nameOfPlace, placeNoun as nounOf, rankChoices, rankLevel, upOne, type PlaceLevel, hasSelection, LAST_MONTH, blockLabel, MEASURES, monthName, NO_SELECTION, parseWorkspace, resolvedChart, usesRain, viewUnavailable, WEEKDAY_NAMES, workspaceParams, type HistoryQuery, type Selection } from './query';
 import { LAST_MONTH_PARTIAL, PARTIAL_NOTE, RANGE_LABEL, YEARS } from './range';
 import { RankedTable } from './RankedTable';
 import { DATA_SOURCES } from './sources';
@@ -33,13 +32,13 @@ function readMine(): HistoryQuery | null {
 function withBaseline(query: HistoryQuery, selection: Selection, rows: GroupRow[]): { rows: GroupRow[]; label: string } | null {
   const f = query.filters;
   if (query.compare !== 'baseline' || !f.state || query.groupBy === 'place') return null;
-  const up: HistoryQuery = { ...query, compare: 'none', filters: { ...f, exchange: null, state: f.exchange ? f.state : null } };
+  const up: HistoryQuery = { ...query, compare: 'none', filters: upOne(f) };
   const upRows = new Map(groupRows(up, selection).map((row) => [row.key, row]));
   const additive = query.measure === 'count' || query.measure === 'repeat' || query.measure === 'impact';
   const here = rows.reduce((sum, row) => sum + (row.value ?? 0), 0);
   const there = [...upRows.values()].reduce((sum, row) => sum + (row.value ?? 0), 0);
   const scale = additive && there ? here / there : 1;
-  const label = `${f.exchange ? (ticketStateById(f.state)?.name ?? f.state) : 'Malaysia'}${additive ? ', scaled to this total' : ''}`;
+  const label = `${nameOfPlace(up.filters)}${additive ? ', scaled to this total' : ''}`;
   return {
     label,
     rows: rows.map((row) => {
@@ -144,8 +143,9 @@ export function WorkspacePage() {
     : { ...query, measure: 'count' };
   const rows = data.baseline?.rows ?? data.rows;
   const chart = data.baseline ? 'grouped' : resolvedChart(query);
-  const placeNoun = `${PLACE_NOUN[level].toLowerCase()}s`;
-  const placeName = f.exchange ?? (f.state ? (ticketStateById(f.state)?.name ?? f.state) : 'Malaysia');
+  const placeNoun = nounOf(level, true);
+  const placeName = nameOfPlace(f);
+  const rank = rankLevel(query);
 
   const selectionChips = [
     ...(selection.group !== null ? [{ id: 'group', label: data.rows.find((row) => row.key === selection.group)?.title ?? selection.group, clear: () => select({ ...selection, group: null }) }] : []),
@@ -153,19 +153,23 @@ export function WorkspacePage() {
     ...(selection.hour !== null ? [{ id: 'hour', label: blockLabel(selection.hour), clear: () => select({ ...selection, hour: null }) }] : []),
   ];
 
-  const trail: Array<{ label: string; go?: () => void }> = [{ label: 'Malaysia', go: f.state ? () => explore({ ...query, filters: { ...f, state: null, exchange: null } }) : undefined }];
-  if (f.state) trail.push({ label: ticketStateById(f.state)?.name ?? f.state, go: f.exchange ? () => explore({ ...query, filters: { ...f, exchange: null } }) : undefined });
-  if (f.exchange) trail.push({ label: f.exchange });
+  // The trail is Where: each step goes back up to it, and the table ranks the level below it again.
+  const trail: Array<{ label: string; go?: () => void }> = [];
+  for (let up = f; ; up = upOne(up)) {
+    const here = up;
+    trail.unshift({ label: nameOfPlace(here), go: here === f ? undefined : () => explore({ ...query, rank: null, filters: here }) });
+    if (!here.state) break;
+  }
 
-  const drill = (placeKey: string) => {
-    const filters = level === 'state' ? { ...f, state: placeKey } : { ...f, exchange: placeKey, state: ticketExchangeByCode(placeKey)?.stateId ?? f.state };
-    explore({ ...query, filters });
-  };
-  const mapLink = (placeKey?: string) => {
-    const filters = !placeKey ? f : level === 'state' ? { ...f, state: placeKey } : level === 'exchange' ? { ...f, exchange: placeKey, state: ticketExchangeByCode(placeKey)?.stateId ?? f.state } : f;
-    const out = workspaceParams({ ...query, filters });
+  /** Narrows Where to a row; the table then ranks the level below it. */
+  const drill = (placeKey: string) => explore({ ...query, rank: null, filters: drillFilters(f, rank, placeKey) });
+  /** Hotspots for the view, or for a place of a level. `cable` is the cable a cabinet or DP sits on. */
+  const mapLink = (placeKey?: string, placeLevelOf: PlaceLevel = rank, cable?: string) => {
+    const filters = placeKey && placeLevelOf !== 'dp' ? drillFilters(f, placeLevelOf, placeKey) : f;
+    const out = workspaceParams({ ...query, rank: null, filters });
     out.set('via', 'history');
-    if (placeKey && level === 'element') out.set('elements', placeKey);
+    const onCable = placeLevelOf === 'cable' ? placeKey : cable;
+    if (onCable) out.set('elements', onCable);
     return `${threatPath('animal', 'analysis', 'hotspots')}?${out.toString()}`;
   };
 
@@ -305,9 +309,11 @@ export function WorkspacePage() {
       </div>
 
       <RankedTable
-        key={level}
+        key={`${level}-${rank}`}
         rows={data.ranked}
-        level={level}
+        level={rank}
+        levels={rankChoices(f)}
+        onRank={(next) => explore({ ...query, rank: next })}
         query={query}
         selection={selection}
         trail={trail}
@@ -319,7 +325,7 @@ export function WorkspacePage() {
       />
 
       <FindingsSheet open={findingsOpen} onOpenChange={setFindingsOpen} result={data.result} facts={facts} onApply={explore} />
-      <SourceNote>{`TM NTT FIBER ${YEARS.join(' and ')}: exchange, NE ID, type of incident, alarm start time, Duration 2 and #MASS`}</SourceNote>
+      <SourceNote>{`TM NTT FIBER ${YEARS.join(' and ')}: exchange, NE ID (cable), cabinet, type of incident, alarm start time, Duration 2 and #MASS. DPs are sample data until the asset register links them to cabinets`}</SourceNote>
     </div>
   );
 }

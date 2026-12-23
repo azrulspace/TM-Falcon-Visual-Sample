@@ -219,7 +219,7 @@ function highlightsOf(summary: Omit<TicketSummary, 'highlights'>, otherMedian: n
   const [top, second] = summary.mostRepeated;
   if (top) {
     const tied = second?.tickets === top.tickets;
-    lines.push(`${count(summary.repeatedElements)} network ${summary.repeatedElements === 1 ? 'element' : 'elements'} had more than one ticket. ${tied ? 'One of the worst' : 'The worst'}, ${top.element}, ${repeatedSentence(top)}.`);
+    lines.push(`${count(summary.repeatedElements)} ${summary.repeatedElements === 1 ? 'cable' : 'cables'} had more than one ticket. ${tied ? 'One of the worst' : 'The worst'}, ${top.element}, ${repeatedSentence(top)}.`);
   }
   return lines;
 }
@@ -304,7 +304,7 @@ function build(filter: TicketFilter): TicketSummary {
       ? placeRows(tickets, (ticket) => ticket.stateId, (id) => ({ label: ticketStateById(id)!.name }))
       : level === 'exchange'
         ? placeRows(tickets, (ticket) => ticket.exchange, (code) => ({ label: code, note: ticketExchangeByCode(code)!.area }))
-        : placeRows(tickets, (ticket) => ticket.element ?? '', (id) => (id ? { label: id, note: elementKind(id) } : { label: 'No network element on the ticket' }));
+        : placeRows(tickets, (ticket) => ticket.element ?? '', (id) => (id ? { label: id, note: elementKind(id) } : { label: 'No cable on the ticket' }));
 
   const cut = tickets.filter((ticket) => ticket.services > 0);
   const summary: Omit<TicketSummary, 'highlights'> = {

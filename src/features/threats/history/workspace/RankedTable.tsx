@@ -2,14 +2,15 @@ import { Fragment, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, ListOrdered, MapPinned, SearchX } from 'lucide-react';
 import { BentoCard } from '@/components/common/Bento';
+import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { SortHeader, TablePagination } from '@/components/common/TableParts';
 import { Button } from '@/components/ui/button';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn, EMPTY_VALUE } from '@/lib/utils';
 import { TD, TH } from '../../tabs/table';
 import { dateLabel, hoursLabel } from '../summary';
-import { formatValue, PLACE_NOUN, rainOf, RECORD_SORT_START, recordsOf, sortRecords, type PlaceLevel, type RankRow, type RecordSort } from './aggregate';
-import { hourLabel, MEASURES, type HistoryQuery, type Selection } from './query';
+import { formatValue, rainOf, RECORD_SORT_START, recordsOf, sortRecords, type PlaceLevel, type RankRow, type RecordSort } from './aggregate';
+import { hourLabel, MEASURES, PLACE_NOUN, placeNoun, type HistoryQuery, type Selection } from './query';
 import { rainLabel } from './weather';
 
 const PAGE_SIZE = 25;
@@ -29,13 +30,16 @@ function usePage(listKey: string, total: number, size: number) {
 }
 
 /**
- * The ranked places one level below the filter, 25 to a page. The name of a place opens the level
- * below (state, exchange, element), the chevron opens its ticket records in place, 10 to a page,
- * and Map goes to Hotspots. An open row and the page stay put while the charts narrow the view.
+ * The ranked places of one level inside the place in the filters, 25 to a page. The trail is Where;
+ * Rank picks the level the rows are (state, exchange, cable, cabinet or DP), any level below Where.
+ * The name of a place narrows Where to it, the chevron opens its ticket records in place, 10 to a
+ * page, and Open in map goes to Hotspots. An open row and the page stay put while the charts narrow the view.
  */
 export function RankedTable({
   rows,
   level,
+  levels,
+  onRank,
   query,
   selection,
   trail,
@@ -47,13 +51,16 @@ export function RankedTable({
 }: {
   rows: readonly RankRow[];
   level: PlaceLevel;
+  /** The levels Rank offers: every level below Where. */
+  levels: readonly PlaceLevel[];
+  onRank: (level: PlaceLevel) => void;
   query: HistoryQuery;
   selection: Selection;
   trail: Array<{ label: string; go?: () => void }>;
   baseline: { label: string; value: number | null } | null;
   /** Changes when the list means something else (new filters or measure); the page then starts over. */
   listKey: string;
-  mapLink: (key: string) => string;
+  mapLink: (key: string, level: PlaceLevel, cable?: string) => string;
   onDrill: (key: string) => void;
   onClearAll: () => void;
 }) {
@@ -63,15 +70,18 @@ export function RankedTable({
   const paging = usePage(listKey, rows.length, PAGE_SIZE);
   const first = (paging.page - 1) * paging.size;
   const shown = rows.slice(first, first + paging.size);
-  const max = Math.max(1, ...rows.map((r) => r.value ?? 0));
+  // The no-place row is not a place, so the bars are scaled to the places alone.
+  const max = Math.max(1, ...rows.filter((r) => r.key !== 'none').map((r) => r.value ?? 0));
   const noun = PLACE_NOUN[level];
+  const nouns = placeNoun(level, true);
   const measureName = MEASURES.find((m) => m.value === query.measure)!.label.toLowerCase();
   const measureInfo = MEASURES.find((m) => m.value === query.measure)!;
   const counted = query.measure === 'count';
   const comparable = baseline && baseline.value && (query.measure === 'rate' || query.measure === 'restore');
-  // GIS opens selected assets (the requirement): elements only. The page action opens the whole place.
-  const mapped = level === 'element';
-  const columns = 4 + (mapped ? 1 : 0) + (counted ? 0 : 1) + (comparable ? 1 : 0);
+  // GIS opens selected assets (the requirement): cables and what sits on them. The page action opens the whole place.
+  const mapped = level === 'cable' || level === 'cabinet' || level === 'dp';
+  const under = level === 'cabinet' || level === 'dp';
+  const columns = 5 + (mapped ? 1 : 0) + (counted ? 0 : 1) + (comparable ? 1 : 0);
   const control = isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs';
 
   return (
@@ -82,17 +92,22 @@ export function RankedTable({
       info={
         <>
           <p>{`${noun}s from the highest ${measureName} down. ${measureInfo.definition}`}</p>
+          <p>The trail is the place you are looking at. Rank picks which level the rows are, any level below it, so the worst DPs of a whole state are one click away. Select a name to look inside it.</p>
+          {(level === 'cabinet' || level === 'dp') && <p>The second line names the cable most of its tickets are on. DPs are sample data until the asset register links them to cabinets.</p>}
+          <p>Last ticket is the alarm date of the newest ticket, so you can see whether a place is still being hit.</p>
           <p>{counted ? 'Share of tickets is the part of all tickets in the view that each row holds.' : 'All tickets and Share of tickets count every ticket in the view, whatever the ranking, so a row can rank high on a few tickets.'}</p>
           {comparable && <p>{`The last column compares each row with ${baseline!.label}. A value more than 30% above it is highlighted.`}</p>}
-          <p>{level === 'element' ? 'Open a row for its ticket records, or show the element on Hotspots.' : 'Open a row for its ticket records, or select a name to rank what is inside it.'}</p>
+          <p>Open a row for its ticket records.{mapped ? ' Open in map shows its cable on Hotspots.' : ''}</p>
         </>
       }
-      description={level === 'element' ? 'Open a row for its ticket records. Open in map shows the element on Hotspots.' : `Open a row for its ticket records. Select a name to go one level down.`}
+      description={level === 'dp' ? 'Open a row for its ticket records. DPs are the lowest level.' : 'Open a row for its ticket records. Select a name to look inside it.'}
     >
-      <nav aria-label="Place trail" className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-4 py-2">
+      <nav aria-label="Place trail" className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="text-muted-foreground">Where</span>
         {trail.map((step, index) => (
           <span key={step.label} className="flex items-center gap-1.5">
-            {index > 0 && <ChevronRight aria-hidden="true" className="size-3 text-muted-foreground" />}
+            {index > 0 ? <ChevronRight aria-hidden="true" className="size-3 text-muted-foreground" /> : null}
             {step.go ? (
               <button type="button" onClick={step.go} className="font-medium text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
                 {step.label}
@@ -103,6 +118,13 @@ export function RankedTable({
           </span>
         ))}
       </nav>
+      {levels.length > 1 && (
+        <div className="flex items-center gap-2">
+          <span id="rank-level-label" className="text-xs text-muted-foreground">Rank</span>
+          <SegmentedRadio labelledBy="rank-level-label" value={level} onChange={onRank} options={levels.map((l) => ({ value: l, label: PLACE_NOUN[l] }))} />
+        </div>
+      )}
+      </div>
       {rows.length === 0 ? (
         <div className="flex flex-col items-center gap-3 px-4 py-10 text-center text-xs">
           <SearchX aria-hidden="true" className="size-5 text-muted-foreground" />
@@ -114,7 +136,7 @@ export function RankedTable({
       ) : (
         <>
           <div className="overflow-x-auto">
-            <table aria-label={`${noun}s ranked by ${measureName}`} className="w-full min-w-[760px] table-fixed border-collapse text-xs">
+            <table aria-label={`${nouns} ranked by ${measureName}`} className="w-full min-w-[760px] table-fixed border-collapse text-xs">
               <colgroup>
                 <col className="w-12" />
                 <col className="w-14" />
@@ -123,6 +145,7 @@ export function RankedTable({
                 {!counted && <col className="w-24" />}
                 <col className="w-32" />
                 {comparable && <col className="w-28" />}
+                <col className="w-28" />
                 {mapped && <col className="w-32" />}
               </colgroup>
               <thead className="border-b border-border-strong bg-accent">
@@ -134,16 +157,18 @@ export function RankedTable({
                   {!counted && <th scope="col" className={cn(TH, 'text-right')}>All tickets</th>}
                   <th scope="col" className={cn(TH, 'text-right')}>Share of tickets</th>
                   {comparable && <th scope="col" className={cn(TH, 'text-right')}>vs {baseline!.label}</th>}
+                  <th scope="col" className={TH}>Last ticket</th>
                   {mapped && <th scope="col" className={TH}><span className="sr-only">Map</span></th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {shown.map((row, index) => {
                   const expanded = open === row.key;
-                  const drillable = level !== 'element' && row.key !== 'none';
+                  // A DP is the lowest level, and a junction cable runs between exchanges with no cabinet behind it.
+                  const drillable = level !== 'dp' && row.key !== 'none' && !(level === 'cable' && row.note === 'Junction');
                   return (
                     <Fragment key={row.key}>
-                      <tr className={cn('h-11 transition-colors hover:bg-muted', expanded && 'bg-muted')}>
+                      <tr className={cn(under ? 'h-14' : 'h-11', 'transition-colors hover:bg-muted', expanded && 'bg-muted')}>
                         <td className="px-2 align-middle">
                           <button
                             type="button"
@@ -156,7 +181,7 @@ export function RankedTable({
                           </button>
                         </td>
                         <td className={cn(TD, 'px-2 font-mono tabular-nums text-muted-foreground')}>{first + index + 1}</td>
-                        <td className={cn(TD, 'truncate')}>
+                        <td className={cn(TD, 'truncate', under && 'py-1.5')}>
                           {drillable ? (
                             <button type="button" onClick={() => onDrill(row.key)} aria-label={`Look inside ${row.label}`} className={cn('font-semibold text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', level !== 'state' && 'font-mono')}>
                               {row.label}
@@ -164,7 +189,7 @@ export function RankedTable({
                           ) : (
                             <span className={cn('font-semibold text-foreground', level !== 'state' && 'font-mono')}>{row.label}</span>
                           )}
-                          {row.note && <span className="ml-2 text-muted-foreground">{row.note}</span>}
+                          {row.note && (under ? <span className="block truncate font-mono text-muted-foreground">{row.note}</span> : <span className="ml-2 text-muted-foreground">{row.note}</span>)}
                         </td>
                         <td className={TD}>
                           <span className="flex items-center gap-3">
@@ -181,10 +206,11 @@ export function RankedTable({
                             {row.value === null ? EMPTY_VALUE : `${(row.value / baseline!.value!).toFixed(1)}×`}
                           </td>
                         )}
+                        <td className={cn(TD, 'font-mono tabular-nums text-muted-foreground')}>{dateLabel(row.last)}</td>
                         {mapped && (
                           <td className={cn(TD, 'text-right')}>
-                            {row.key !== 'none' && (
-                              <Link to={mapLink(row.key)} aria-label={`Open ${row.label} in the map`} className={cn('inline-flex items-center gap-1.5 rounded-md font-medium text-link hover:bg-card hover:text-link-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', control)}>
+                            {row.key !== 'none' && (level === 'cable' || row.note) && (
+                              <Link to={mapLink(row.key, level, under ? row.note : undefined)} aria-label={`Open ${row.label} in the map`} className={cn('inline-flex items-center gap-1.5 rounded-md font-medium text-link hover:bg-card hover:text-link-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', control)}>
                                 <MapPinned className="size-3.5" />
                                 Open in map
                               </Link>
@@ -205,7 +231,7 @@ export function RankedTable({
               </tbody>
             </table>
           </div>
-          {rows.length > PAGE_SIZE && <TablePagination range page={paging.page} pageSize={paging.size} total={rows.length} noun={[noun.toLowerCase(), `${noun.toLowerCase()}s`]} onPage={paging.setPage} onPageSize={paging.setSize} />}
+          {rows.length > PAGE_SIZE && <TablePagination range page={paging.page} pageSize={paging.size} total={rows.length} noun={[placeNoun(level), nouns]} onPage={paging.setPage} onPageSize={paging.setSize} />}
         </>
       )}
     </BentoCard>
@@ -225,8 +251,9 @@ function Records({ query, selection, placeKey, viewKey }: { query: HistoryQuery;
   const onSort = (key: RecordSort) => setSort((now) => (now.key === key ? { key, direction: now.direction === 'asc' ? 'desc' : 'asc' } : { key, direction: RECORD_SORT_START[key] }));
   const columns: Array<[RecordSort, string]> = [
     ['alarm', 'Alarm start'],
-    ['element', 'Network element'],
+    ['element', 'Cable'],
     ['cabinet', 'Cabinet'],
+    ['dp', 'DP'],
     ['restore', 'Restore time'],
     ['services', 'Services cut'],
     ['placement', 'Placement'],
@@ -251,6 +278,7 @@ function Records({ query, selection, placeKey, viewKey }: { query: HistoryQuery;
               </td>
               <td className="px-3 font-mono">{t.element ?? EMPTY_VALUE}</td>
               <td className="px-3 font-mono text-muted-foreground">{t.cabinet ?? EMPTY_VALUE}</td>
+              <td className="px-3 font-mono text-muted-foreground">{t.dp ?? EMPTY_VALUE}</td>
               <td className={cn('px-3 font-mono tabular-nums', t.restoreHours > 24 && 'font-semibold text-status-warning')}>{hoursLabel(t.restoreHours)}</td>
               <td className="px-3 font-mono tabular-nums">{t.services.toLocaleString('en-US')}</td>
               <td className="px-3">{t.placement}</td>
