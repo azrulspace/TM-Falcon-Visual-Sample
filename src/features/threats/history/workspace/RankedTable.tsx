@@ -38,7 +38,6 @@ export function RankedTable({
   level,
   query,
   selection,
-  unit,
   trail,
   baseline,
   listKey,
@@ -50,7 +49,6 @@ export function RankedTable({
   level: PlaceLevel;
   query: HistoryQuery;
   selection: Selection;
-  unit: string;
   trail: Array<{ label: string; go?: () => void }>;
   baseline: { label: string; value: number | null } | null;
   /** Changes when the list means something else (new filters or measure); the page then starts over. */
@@ -109,7 +107,7 @@ export function RankedTable({
                 <col className="w-[30%]" />
                 <col />
                 {!counted && <col className="w-24" />}
-                <col className="w-20" />
+                <col className="w-32" />
                 {comparable && <col className="w-28" />}
                 {mapped && <col className="w-32" />}
               </colgroup>
@@ -118,9 +116,9 @@ export function RankedTable({
                   <th scope="col" className={cn(TH, 'px-2')}><span className="sr-only">Open records</span></th>
                   <th scope="col" className={cn(TH, 'px-2')}>Rank</th>
                   <th scope="col" className={TH}>{noun}</th>
-                  <th scope="col" className={TH}>{unit[0].toUpperCase() + unit.slice(1)}</th>
-                  {!counted && <th scope="col" className={cn(TH, 'text-right')}>Tickets</th>}
-                  <th scope="col" className={cn(TH, 'text-right')}>Share</th>
+                  <th scope="col" className={TH}>{MEASURES.find((m) => m.value === query.measure)!.column}</th>
+                  {!counted && <th scope="col" className={cn(TH, 'text-right')}>All tickets</th>}
+                  <th scope="col" className={cn(TH, 'text-right')}>Share of tickets</th>
                   {comparable && <th scope="col" className={cn(TH, 'text-right')}>vs {baseline!.label}</th>}
                   {mapped && <th scope="col" className={TH}><span className="sr-only">Map</span></th>}
                 </tr>
@@ -220,7 +218,7 @@ function Records({ query, selection, placeKey, viewKey }: { query: HistoryQuery;
     ['services', 'Services cut'],
     ['placement', 'Placement'],
     ['rain', `Rain (${window === 'day' ? 'whole day' : 'same hour'})`],
-    ['data', 'Data'],
+    ['data', 'Source'],
   ];
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-card">

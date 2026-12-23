@@ -66,12 +66,13 @@ export const AREAS: readonly AreaKind[] = ['Urban', 'Suburban', 'Rural'];
 /** A repeat fault: another ticket on the same element within this many days before. */
 export const REPEAT_DAYS = 90;
 
-export const MEASURES: ReadonlyArray<{ value: Measure; label: string; unit: string; definition: string }> = [
-  { value: 'count', label: 'Fault count', unit: 'tickets', definition: 'Distinct animal tickets, by alarm start time.' },
-  { value: 'rate', label: 'Fault rate', unit: 'per 100,000 asset-hours', definition: 'Faults for every 100,000 hours that in-service elements were monitored, in the same places, period and rain condition. Hours without faults count too, so a bigger or wetter place does not look worse just for having more hours. One asset-hour is one element in service for one hour.' },
-  { value: 'restore', label: 'Restoration time', unit: 'hours, median', definition: 'Alarm start to restoration (TM Duration 2). Half of the tickets were restored within this time.' },
-  { value: 'repeat', label: 'Repeat faults', unit: 'tickets', definition: `Tickets on a network element that had another animal ticket in the ${REPEAT_DAYS} days before.` },
-  { value: 'impact', label: 'Customer impact', unit: 'services cut', definition: "Sum of TM's #MASS on the tickets. A service cut twice counts twice." },
+/** `column` heads the ranked table's value column: it names the measure, since a unit alone ("tickets") can repeat another column. */
+export const MEASURES: ReadonlyArray<{ value: Measure; label: string; unit: string; column: string; definition: string }> = [
+  { value: 'count', label: 'Fault count', unit: 'tickets', column: 'Tickets', definition: 'Distinct animal tickets, by alarm start time.' },
+  { value: 'rate', label: 'Fault rate', unit: 'per 100,000 asset-hours', column: 'Fault rate per 100,000 asset-hours', definition: 'Faults for every 100,000 hours that in-service elements were monitored, in the same places, period and rain condition. Hours without faults count too, so a bigger or wetter place does not look worse just for having more hours. One asset-hour is one element in service for one hour.' },
+  { value: 'restore', label: 'Restoration time', unit: 'hours, median', column: 'Median restore time', definition: 'Alarm start to restoration (TM Duration 2). Half of the tickets were restored within this time.' },
+  { value: 'repeat', label: 'Repeat faults', unit: 'tickets', column: 'Repeat tickets', definition: `Tickets on a network element that had another animal ticket in the ${REPEAT_DAYS} days before.` },
+  { value: 'impact', label: 'Customer impact', unit: 'services cut', column: 'Services cut', definition: "Sum of TM's #MASS on the tickets. A service cut twice counts twice." },
 ];
 
 export const GROUPS: ReadonlyArray<{ value: GroupBy; label: string; kind: 'time' | 'location' | 'asset' | 'weather' }> = [

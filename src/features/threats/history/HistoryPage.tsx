@@ -147,7 +147,7 @@ function PlaceTable({ rows, level, onOpen }: { rows: PlaceRow[]; level: keyof ty
               { label: 'Rank', className: 'w-14' },
               { label: text.column, sortKey: 'name' },
               { label: 'Animal tickets', className: 'w-[30%]', sortKey: 'tickets', first: 'desc' },
-              { label: 'Share', align: 'right' },
+              { label: 'Share of tickets', align: 'right' },
               { label: 'Median restore', align: 'right', sortKey: 'restore', info: 'Half of the tickets here were back in service within this time.' },
               { label: 'Typical gap', align: 'right', sortKey: 'gap', first: 'asc', info: 'The median number of days between two days with a ticket. A short gap means the place is hit often.' },
               ...(text.action ? [{ label: 'Actions', hidden: true, action: true }] : []),
@@ -322,8 +322,8 @@ function EveryTicket({ summary, element }: { summary: TicketSummary; /** Network
               { label: 'Cabinet' },
               { label: 'Restore', align: 'right', sortKey: 'restore' },
               { label: 'Services', align: 'right', sortKey: 'services', info: "TM's #MASS on the ticket: mass-market services that were cut." },
-              { label: 'Cable' },
-              { label: 'Named in text' },
+              { label: 'Placement' },
+              { label: 'Animal named', info: 'The animal written in the ticket text, when there is one.' },
             ]}
           />
           <tbody className="divide-y divide-border">

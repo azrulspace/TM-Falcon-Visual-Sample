@@ -154,11 +154,11 @@ export function EventZoneTable({ table, cabinetLink, ...rest }: ZoneTableProps &
       lastLabel="Last event"
       link={cabinetLink ? (row) => ({ label: cabinetLink, to: cabinetPath(row.cabinet!) }) : undefined}
       columns={[
-        { label: 'Event days', value: (row) => row.days, strong: true },
+        { label: 'Event days', value: (row) => row.days, strong: true, info: 'Days with at least one event here. Several events on one day count as one day.' },
         { label: 'Events', value: (row) => row.events },
-        { label: 'High', value: (row) => row.high, alert: (row) => row.high > 0, info: 'Events of high priority, as the markers colour them.' },
-        { label: 'Medium', value: (row) => row.medium },
-        { label: 'Low', value: (row) => row.low },
+        { label: 'High risk', value: (row) => row.high, alert: (row) => row.high > 0, info: 'Events of high priority, as the markers colour them.' },
+        { label: 'Medium risk', value: (row) => row.medium },
+        { label: 'Low risk', value: (row) => row.low },
         { label: 'Repeats', value: (row) => row.repeats, info: "An event day within 90 days of the zone's previous one." },
         { label: 'Typical gap', value: (row) => gapText(row.gap), sort: (row) => row.gap, info: 'The middle number of days between event days.' },
       ]}
@@ -180,13 +180,13 @@ export function FaultTicketTable({ table, cabinetLink, ...rest }: Omit<ZoneTable
       lastLabel="Last ticket"
       link={cabinetLink ? (row) => ({ label: cabinetLink, to: cabinetPath(row.id) }) : undefined}
       columns={[
-        { label: 'Event days', value: (row) => row.days, strong: true },
+        { label: 'Fault days', value: (row) => row.days, strong: true, info: 'Days with at least one ticket here. Several tickets on one day count as one day.' },
         { label: 'Tickets', value: (row) => row.tickets },
-        { label: 'Per year', value: (row) => row.perYear.toFixed(1), sort: (row) => row.perYear },
+        { label: 'Tickets per year', value: (row) => row.perYear.toFixed(1), sort: (row) => row.perYear },
         { label: 'Repeats', value: (row) => row.repeats, info: 'A fault day within 90 days of the last one in the same cabinet or feeder.' },
         { label: 'Median restore', value: (row) => hours(row.median), sort: (row) => row.median },
-        { label: 'Longest', value: (row) => hours(row.longest), sort: (row) => row.longest },
-        { label: 'Over a day', value: (row) => row.overDay, alert: (row) => row.overDay > 0 },
+        { label: 'Longest restore', value: (row) => hours(row.longest), sort: (row) => row.longest },
+        { label: 'Restored after 24 h', value: (row) => row.overDay, alert: (row) => row.overDay > 0 },
         { label: 'Services cut', value: (row) => row.services.toLocaleString('en-US'), sort: (row) => row.services, info: "TM's #MASS, added up for each ticket." },
       ]}
     />

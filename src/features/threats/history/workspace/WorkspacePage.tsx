@@ -282,7 +282,6 @@ export function WorkspacePage() {
         level={level}
         query={query}
         selection={selection}
-        unit={measure.unit}
         trail={trail}
         baseline={data.parent}
         listKey={workspaceParams(query).toString()}
