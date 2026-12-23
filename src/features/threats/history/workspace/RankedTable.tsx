@@ -2,14 +2,14 @@ import { Fragment, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, ListOrdered, MapPinned, SearchX } from 'lucide-react';
 import { BentoCard } from '@/components/common/Bento';
-import { TablePagination } from '@/components/common/TableParts';
+import { SortHeader, TablePagination } from '@/components/common/TableParts';
 import { Button } from '@/components/ui/button';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn, EMPTY_VALUE } from '@/lib/utils';
 import { TD, TH } from '../../tabs/table';
 import { dateLabel, hoursLabel } from '../summary';
-import { formatValue, PLACE_NOUN, rainOf, recordsOf, type PlaceLevel, type RankRow } from './aggregate';
-import { hourLabel, type HistoryQuery, type Selection } from './query';
+import { formatValue, PLACE_NOUN, rainOf, RECORD_SORT_START, recordsOf, sortRecords, type PlaceLevel, type RankRow, type RecordSort } from './aggregate';
+import { hourLabel, MEASURES, type HistoryQuery, type Selection } from './query';
 import { rainLabel } from './weather';
 
 const PAGE_SIZE = 25;
@@ -67,13 +67,16 @@ export function RankedTable({
   const shown = rows.slice(first, first + paging.size);
   const max = Math.max(1, ...rows.map((r) => r.value ?? 0));
   const noun = PLACE_NOUN[level];
+  const measureName = MEASURES.find((m) => m.value === query.measure)!.label.toLowerCase();
   const counted = query.measure === 'count';
   const comparable = baseline && baseline.value && (query.measure === 'rate' || query.measure === 'restore');
-  const columns = 5 + (counted ? 0 : 1) + (comparable ? 1 : 0);
+  // GIS opens selected assets (the requirement): elements only. The page action opens the whole place.
+  const mapped = level === 'element';
+  const columns = 4 + (mapped ? 1 : 0) + (counted ? 0 : 1) + (comparable ? 1 : 0);
   const control = isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs';
 
   return (
-    <BentoCard flush title={`${noun}s ranked by ${unit}`} icon={ListOrdered} description={level === 'element' ? 'Open a row to see its ticket records.' : `Open a row to see its ticket records. Choose a name to look inside it.`} source="TM NTT FIBER 2025 and 2026: exchange, NE ID and alarm start time">
+    <BentoCard flush title={`${noun}s ranked by ${measureName}`} icon={ListOrdered} description={level === 'element' ? 'Open a row for its ticket records. Open in map shows the element on Hotspots.' : `Open a row for its ticket records. Select a name to go one level down.`}>
       <nav aria-label="Place trail" className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2.5 text-xs">
         {trail.map((step, index) => (
           <span key={step.label} className="flex items-center gap-1.5">
@@ -99,7 +102,7 @@ export function RankedTable({
       ) : (
         <>
           <div className="overflow-x-auto">
-            <table aria-label={`${noun}s ranked by ${unit}`} className="w-full min-w-[760px] table-fixed border-collapse text-xs">
+            <table aria-label={`${noun}s ranked by ${measureName}`} className="w-full min-w-[760px] table-fixed border-collapse text-xs">
               <colgroup>
                 <col className="w-12" />
                 <col className="w-14" />
@@ -108,7 +111,7 @@ export function RankedTable({
                 {!counted && <col className="w-24" />}
                 <col className="w-20" />
                 {comparable && <col className="w-28" />}
-                <col className="w-20" />
+                {mapped && <col className="w-32" />}
               </colgroup>
               <thead className="border-b border-border-strong bg-accent">
                 <tr>
@@ -119,7 +122,7 @@ export function RankedTable({
                   {!counted && <th scope="col" className={cn(TH, 'text-right')}>Tickets</th>}
                   <th scope="col" className={cn(TH, 'text-right')}>Share</th>
                   {comparable && <th scope="col" className={cn(TH, 'text-right')}>vs {baseline!.label}</th>}
-                  <th scope="col" className={TH}><span className="sr-only">Map</span></th>
+                  {mapped && <th scope="col" className={TH}><span className="sr-only">Map</span></th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -166,12 +169,16 @@ export function RankedTable({
                             {row.value === null ? EMPTY_VALUE : `${(row.value / baseline!.value!).toFixed(1)}×`}
                           </td>
                         )}
-                        <td className={cn(TD, 'text-right')}>
-                          <Link to={mapLink(row.key)} aria-label={`Open ${row.label} in the map`} className={cn('inline-flex items-center gap-1.5 rounded-md font-medium text-link hover:bg-card hover:text-link-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', control)}>
-                            <MapPinned className="size-3.5" />
-                            Map
-                          </Link>
-                        </td>
+                        {mapped && (
+                          <td className={cn(TD, 'text-right')}>
+                            {row.key !== 'none' && (
+                              <Link to={mapLink(row.key)} aria-label={`Open ${row.label} in the map`} className={cn('inline-flex items-center gap-1.5 rounded-md font-medium text-link hover:bg-card hover:text-link-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', control)}>
+                                <MapPinned className="size-3.5" />
+                                Open in map
+                              </Link>
+                            )}
+                          </td>
+                        )}
                       </tr>
                       {expanded && (
                         <tr className="bg-muted">
@@ -197,19 +204,31 @@ export function RankedTable({
 function Records({ query, selection, placeKey, viewKey }: { query: HistoryQuery; selection: Selection; placeKey: string; viewKey: string }) {
   // The query objects are rebuilt from the address on every render, so the view key decides when to recount.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const records = useMemo(() => recordsOf(query, selection, placeKey), [viewKey, placeKey]);
-  const paging = usePage(`${placeKey}|${records.length}`, records.length, RECORD_PAGE);
-  const first = (paging.page - 1) * paging.size;
+  const all = useMemo(() => recordsOf(query, selection, placeKey), [viewKey, placeKey]);
   const window = query.window;
+  const [sort, setSort] = useState<{ key: RecordSort; direction: 'asc' | 'desc' }>({ key: 'alarm', direction: 'desc' });
+  const records = useMemo(() => sortRecords(all, sort.key, sort.direction, window), [all, sort, window]);
+  // A new order starts at page 1.
+  const paging = usePage(`${placeKey}|${records.length}|${sort.key}|${sort.direction}`, records.length, RECORD_PAGE);
+  const first = (paging.page - 1) * paging.size;
+  const onSort = (key: RecordSort) => setSort((now) => (now.key === key ? { key, direction: now.direction === 'asc' ? 'desc' : 'asc' } : { key, direction: RECORD_SORT_START[key] }));
+  const columns: Array<[RecordSort, string]> = [
+    ['alarm', 'Alarm start'],
+    ['element', 'Network element'],
+    ['cabinet', 'Cabinet'],
+    ['restore', 'Restore time'],
+    ['services', 'Services cut'],
+    ['placement', 'Placement'],
+    ['rain', `Rain (${window === 'day' ? 'whole day' : 'same hour'})`],
+    ['data', 'Data'],
+  ];
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-card">
       <table aria-label={`${records.length} ticket records`} className="w-full border-collapse text-xs">
         <thead className="border-b border-border bg-accent">
           <tr>
-            {['Alarm', 'Network element', 'Cabinet', 'Restore', 'Services cut', 'Cable', `Rain (${window === 'day' ? 'whole day' : 'same hour'})`, 'Record'].map((head) => (
-              <th key={head} scope="col" className="h-8 px-3 text-left font-medium text-muted-foreground">
-                {head}
-              </th>
+            {columns.map(([key, label]) => (
+              <SortHeader key={key} label={label} field={key} sortKey={sort.key} direction={sort.direction} onSort={onSort} className="h-8 px-3 py-0" />
             ))}
           </tr>
         </thead>

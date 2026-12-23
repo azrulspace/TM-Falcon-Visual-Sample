@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useUiMode } from '@/hooks/useUiMode';
-import { cn } from '@/lib/utils';
+import { cn, EMPTY_VALUE } from '@/lib/utils';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { axisTicks } from '../charts';
-import { formatValue, type Domain, type GroupRow, type TrendLine } from './aggregate';
-import { hourLabel, WEEKDAY_NAMES, type Measure } from './query';
+import { formatValue, HEAT_MIN_TICKETS, type Domain, type GroupRow, type TrendLine } from './aggregate';
+import { BLOCK_HOURS, blockLabel, WEEKDAY_NAMES, type Measure } from './query';
 
 const FOCUS = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary';
 const tick = (value: number) => (value >= 1000 ? `${(value / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}K` : value.toLocaleString('en-US', { maximumFractionDigits: 1 }));
@@ -14,6 +15,26 @@ export interface ChartProps {
   unit: string;
   selected: string | null;
   onPick: (key: string) => void;
+}
+
+/** The look of the app's tooltip (`ui/tooltip`), for chart tips placed by hand. */
+const TIP = 'pointer-events-none absolute z-10 w-max max-w-xs rounded-md bg-foreground px-3 py-1.5 text-xs text-background';
+
+/** One layout for every chart tooltip: a title, compact value rows, and what a click does. */
+function TipBody({ title, rows, hint }: { title: string; rows: ReadonlyArray<{ key: string; label: string; value: string; swatch?: string }>; hint?: string }) {
+  return (
+    <span className="flex flex-col gap-0.5 text-left">
+      <span className="font-semibold">{title}</span>
+      {rows.map((row) => (
+        <span key={row.key} className="flex items-center gap-2">
+          {row.swatch && <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', row.swatch)} />}
+          <span className="flex-1">{row.label}</span>
+          <span className="pl-3 font-mono tabular-nums">{row.value}</span>
+        </span>
+      ))}
+      {hint && <span className="pt-0.5">{hint}</span>}
+    </span>
+  );
 }
 
 /** The value axis and dashed guides shared by the column and line charts. */
@@ -35,23 +56,22 @@ function Axis({ top, ticks }: { top: number; ticks: number[] }) {
 }
 
 /** One hover and click target per group, over the full height, with a tooltip. */
-function Hit({ row, unit, measure, selected, onPick, index, count, children }: { row: GroupRow; unit: string; measure: Measure; selected: boolean; onPick: (key: string) => void; index: number; count: number; children?: React.ReactNode }) {
+function Hit({ row, unit, measure, selected, onPick, index, count, guide = false, children }: { row: GroupRow; unit: string; measure: Measure; selected: boolean; onPick: (key: string) => void; index: number; count: number; /** Over a line: a thin guide instead of a filled column, so the line stays visible. */ guide?: boolean; children?: React.ReactNode }) {
   return (
     <button
       type="button"
       aria-pressed={selected}
       aria-label={`${row.title}: ${formatValue(row.value, measure)} ${unit}, ${row.count} tickets. ${selected ? 'Selected. Click to clear.' : 'Click to select.'}`}
       onClick={() => onPick(row.key)}
-      className={cn('group relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center justify-end rounded-t-md transition-colors hover:bg-muted', selected && 'bg-muted', FOCUS)}
+      className={cn('group relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center justify-end rounded-t-md transition-colors', !guide && 'hover:bg-muted', !guide && selected && 'bg-muted', FOCUS)}
     >
-      <span role="tooltip" className={cn('pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-lg border border-border bg-popover px-2 py-1 text-left text-xs font-medium text-popover-foreground shadow-xs group-hover:block group-focus-visible:block', index < count * 0.15 ? 'left-0' : index >= count * 0.85 && 'right-0')}>
-        {row.title} · {formatValue(row.value, measure)} {unit}
-        {row.series.map((s) => (
-          <span key={s.key} className="block font-normal text-muted-foreground">
-            {s.label}: {formatValue(s.value, measure)} ({s.count} tickets)
-          </span>
-        ))}
-        <span className="block font-normal text-muted-foreground">{selected ? 'Click to clear the selection' : 'Click to narrow the other views'}</span>
+      {guide && <span aria-hidden="true" className={cn('pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 border-l border-dashed', selected ? 'border-foreground' : 'border-transparent group-hover:border-border-strong')} />}
+      <span role="tooltip" className={cn(TIP, 'bottom-full mb-1 hidden group-hover:block group-focus-visible:block', index < count * 0.15 ? 'left-0' : index >= count * 0.85 && 'right-0')}>
+        <TipBody
+          title={row.title}
+          rows={row.series.length ? row.series.map((s) => ({ key: s.key, label: s.label, value: formatValue(s.value, measure), swatch: s.swatch })) : [{ key: 'v', label: unit[0].toUpperCase() + unit.slice(1), value: formatValue(row.value, measure) }]}
+          hint={selected ? 'Click to clear' : 'Click to narrow the other views'}
+        />
       </span>
       {children}
     </button>
@@ -76,6 +96,7 @@ function Labels({ rows }: { rows: ReadonlyArray<{ key: string; label: string }> 
   );
 }
 
+const ADDITIVE: readonly Measure[] = ['count', 'repeat', 'impact'];
 const dim = (selected: string | null, key: string) => selected !== null && selected !== key;
 
 /** Vertical columns, one per group. With a selection the other columns turn quiet. */
@@ -110,7 +131,7 @@ export function GroupedColumns({ rows, measure, unit, selected, onPick }: ChartP
           <Hit key={row.key} row={row} unit={unit} measure={measure} selected={selected === row.key} onPick={onPick} index={index} count={rows.length}>
             <span className="flex h-full w-full max-w-16 items-end justify-center gap-px">
               {row.series.map((s) => (
-                <span key={s.key} className={cn('block min-w-0 flex-1 rounded-t-[3px]', dim(selected, row.key) ? 'bg-status-info-border' : s.swatch)} style={{ height: s.value ? `${(s.value / top) * 100}%` : 2 }} />
+                <span key={s.key} className={cn('block min-w-0 flex-1 rounded-t-[3px]', dim(selected, row.key) ? 'bg-status-info-border' : s.swatch)} style={{ height: s.value === null ? 0 : s.value ? `${(s.value / top) * 100}%` : 2 }} />
               ))}
             </span>
           </Hit>
@@ -135,7 +156,8 @@ export function LineChart({ rows, measure, unit, selected, onPick }: ChartProps)
         <Axis top={top} ticks={ticks} />
         <div className="relative h-full flex-1">
           <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-            {full > 0 && <polyline points={`${x(0)},100 ${points} ${x(full - 1)},100`} className="fill-status-info-tint stroke-none" />}
+            {/* The area reads as an amount, so it is drawn only for measures that add up (not a median or a rate). */}
+            {full > 0 && ADDITIVE.includes(measure) && <polyline points={`${x(0)},100 ${points} ${x(full - 1)},100`} className="fill-status-info-tint stroke-none" />}
             <polyline points={points} vectorEffect="non-scaling-stroke" className="fill-none stroke-primary" strokeWidth={2} strokeLinejoin="round" />
             {full < rows.length && full > 0 && (
               <line x1={x(full - 1)} y1={y(rows[full - 1].value)} x2={x(full)} y2={y(rows[full].value)} vectorEffect="non-scaling-stroke" className="stroke-primary" strokeWidth={2} strokeDasharray="4 4" />
@@ -143,7 +165,7 @@ export function LineChart({ rows, measure, unit, selected, onPick }: ChartProps)
           </svg>
           <div className="absolute inset-0 flex">
             {rows.map((row, index) => (
-              <Hit key={row.key} row={row} unit={unit} measure={measure} selected={selected === row.key} onPick={onPick} index={index} count={rows.length}>
+              <Hit guide key={row.key} row={row} unit={unit} measure={measure} selected={selected === row.key} onPick={onPick} index={index} count={rows.length}>
                 <span
                   aria-hidden="true"
                   className={cn('absolute left-1/2 size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full border-2', row.partial ? 'border-primary bg-card' : 'border-card', !row.partial && (selected === row.key ? 'bg-foreground' : 'bg-primary'))}
@@ -204,19 +226,34 @@ export function TrendChart({ months, lines, measure, unit, selected, onPick }: {
                 );
               })}
             </svg>
+            {hover !== null && (
+              <>
+                {/* A guide and a dot on every line at the month, then the values, largest first. */}
+                <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px -translate-x-1/2 border-l border-dashed border-border-strong" style={{ left: `${x(hover)}%` }} />
+                {lines.map((line) =>
+                  line.points[hover] === null ? null : (
+                    <span key={line.key} aria-hidden="true" className={cn('pointer-events-none absolute size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-card', line.swatch)} style={{ left: `${x(hover)}%`, bottom: `${100 - y(line.points[hover])}%` }} />
+                  ),
+                )}
+                <span role="tooltip" className={cn(TIP, 'top-0', hover < months.length / 2 ? 'ml-3' : '-ml-3 -translate-x-full')} style={{ left: `${x(hover)}%` }}>
+                  <TipBody
+                    title={`${months[hover].title}${months[hover].partial ? ', partial' : ''} · ${unit}`}
+                    rows={[...lines].sort((a, b) => (b.points[hover] ?? -1) - (a.points[hover] ?? -1)).map((line) => ({ key: line.key, label: line.label, value: formatValue(line.points[hover], measure), swatch: line.swatch }))}
+                  />
+                </span>
+              </>
+            )}
             <div className="absolute inset-0 flex">
               {months.map((month, i) => (
-                <span key={month.key} onMouseEnter={() => setHover(i)} className={cn('h-full flex-1', hover === i && 'bg-muted')} />
+                <span key={month.key} onMouseEnter={() => setHover(i)} className="h-full flex-1" />
               ))}
             </div>
           </div>
         </div>
         <Labels rows={months} />
       </div>
-      <p aria-live="polite" className="min-h-4 text-xs text-muted-foreground">
-        {hover === null
-          ? `Point at a month to compare the places. ${partial ? `${months[months.length - 1].title} is dashed.` : ''}`
-          : `${months[hover].title}: ${lines.map((l) => `${l.label} ${formatValue(l.points[hover], measure)}`).join(' · ')} ${unit}`}
+      <p className="text-xs text-muted-foreground">
+        Point at a month to compare the places. Select a place above to narrow the other views.{partial ? ` ${months[months.length - 1].title} is dashed.` : ''}
       </p>
     </div>
   );
@@ -244,7 +281,7 @@ export function RankedBars({ rows, measure, unit, selected, onPick, limit = 12 }
               </span>
               <span className="flex flex-col gap-0.5">
                 {(row.series.length ? row.series : [{ key: 'v', value: row.value, swatch: 'bg-primary' }]).map((s) => (
-                  <span key={s.key} className="h-2.5 overflow-hidden rounded-full bg-muted">
+                  <span key={s.key} className="h-2.5 overflow-hidden rounded-full bg-border">
                     <span className={cn('block h-full rounded-full', dim(selected, row.key) ? 'bg-status-info-border' : s.swatch)} style={{ width: `${((s.value ?? 0) / max) * 100}%` }} />
                   </span>
                 ))}
@@ -264,95 +301,124 @@ export function RankedBars({ rows, measure, unit, selected, onPick, limit = 12 }
 }
 
 const STEPS = ['bg-muted', 'bg-status-info-tint', 'bg-status-info-border', 'bg-primary'] as const;
+/** Text on each step, so the number stays readable on the darkest fill. */
+const STEP_TEXT = ['text-muted-foreground', 'text-foreground', 'text-foreground', 'font-semibold text-primary-foreground'] as const;
 const stepOf = (value: number, max: number) => (!value || !max ? 0 : Math.min(3, 1 + Math.floor((value / max) * 2.999)));
-
-/** A value pinned over a cell: wider than the cell, so it can hold three or four digits. */
-function CellLabel({ value, tone }: { value: string; tone: 'peak' | 'selected' }) {
-  return (
-    <span aria-hidden="true" className={cn('pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-md border px-1.5 font-mono text-xs font-semibold tabular-nums shadow-xs', tone === 'peak' ? 'border-border bg-popover text-foreground' : 'border-ring bg-segment-active text-foreground')}>
-      {value}
-    </span>
-  );
-}
+const BLOCKS = Array.from({ length: 24 / BLOCK_HOURS }, (_, b) => b * BLOCK_HOURS);
 
 /**
- * Weekday by hour. A cell, a weekday or an hour is a button that narrows the other views. The margins
- * carry the totals (a figure per weekday, a bar per hour), the peak and the selected cell carry their
- * value, and the cell under the pointer is read out below, so the grid stays readable.
+ * Day of week by 3-hour block, with the value in every cell and the totals of each day and block.
+ * A cell, a day or a block is a button: it selects that part and narrows the other views.
  */
-export function WeekHourHeatmap({ cells, rowTotals, colTotals, measure, unit, weekday, hour, onPick }: { cells: number[][]; rowTotals: number[]; colTotals: number[]; measure: Measure; unit: string; weekday: number | null; hour: number | null; onPick: (weekday: number | null, hour: number | null) => void }) {
+export function WeekHourHeatmap({ cells, counts, rowTotals, colTotals, total, measure, unit, weekday, hour, onPick }: { cells: number[][]; counts: number[][]; rowTotals: number[]; colTotals: number[]; total: number; measure: Measure; unit: string; weekday: number | null; hour: number | null; onPick: (weekday: number | null, hour: number | null) => void }) {
+  const { isTablet } = useUiMode();
   const max = Math.max(0, ...cells.flat());
-  const colMax = Math.max(1, ...colTotals);
-  const [hover, setHover] = useState<[number, number] | null>(null);
   let peak: [number, number] = [0, 0];
-  cells.forEach((row, d) => row.forEach((value, h) => value > cells[peak[0]][peak[1]] && (peak = [d, h])));
-  const active = (d: number, h: number) => (weekday === null || weekday === d) && (hour === null || hour === h);
-  const isPeak = (d: number, h: number) => max > 0 && peak[0] === d && peak[1] === h;
-  const isCell = (d: number, h: number) => weekday === d && hour === h;
-  const readout = hover ? `${WEEKDAY_NAMES[hover[0]]} ${hourLabel(hover[1])}: ${formatValue(cells[hover[0]][hover[1]], measure)} ${unit}` : weekday !== null || hour !== null ? 'Click the selected cell, day or hour again to clear it.' : 'Point at a cell to read it. Click a cell, day or hour to narrow the other views.';
-  const total = measure === 'restore' ? 'Median' : 'Total';
+  cells.forEach((row, d) => row.forEach((value, b) => value > cells[peak[0]][peak[1]] && (peak = [d, b])));
+  const slow = measure === 'restore';
+  // Hours go in the description, so a cell holds only the number and fits.
+  const num = (value: number) => (slow ? value.toFixed(1) : formatValue(value, measure));
+  const show = (value: number) => (slow && !value ? EMPTY_VALUE : num(value));
+  const block = hour === null ? null : hour / BLOCK_HOURS;
+  const inRow = (d: number) => weekday === d;
+  const inCol = (b: number) => block === b;
+  const isCell = (d: number, b: number) => inRow(d) && inCol(b);
+  const dimmed = (d: number, b: number) => (weekday !== null && !inRow(d)) || (block !== null && !inCol(b));
+  const head = cn('flex items-center justify-center rounded-md font-mono text-xs tabular-nums text-muted-foreground hover:bg-muted hover:text-foreground', FOCUS);
+  const size = isTablet ? 'h-11' : 'h-8';
+  // Three different questions, each named: one cell, a whole day, a whole block. They need not agree.
+  const word = slow ? 'Slowest' : 'Busiest';
+  const topDay = rowTotals.indexOf(Math.max(...rowTotals));
+  const topBlock = colTotals.indexOf(Math.max(...colTotals));
+  const valueOf = (v: number) => (slow ? `median ${formatValue(v, measure)}` : `${formatValue(v, measure)} ${unit}`);
+  const summary = [
+    [`${word} cell`, `${WEEKDAY_NAMES[peak[0]]} ${blockLabel(BLOCKS[peak[1]])}`, valueOf(max)],
+    [`${word} day`, `${WEEKDAY_NAMES[topDay]}, all blocks`, valueOf(rowTotals[topDay])],
+    [`${word} block`, `${blockLabel(BLOCKS[topBlock])}, all days`, valueOf(colTotals[topBlock])],
+  ] as const;
   return (
-    <div className="flex flex-1 flex-col gap-2">
-      <div role="grid" aria-label={`${unit} by day of week and hour`} className="grid grid-cols-[2.5rem_repeat(24,minmax(0,1fr))_3.5rem] gap-px pt-6" onMouseLeave={() => setHover(null)}>
+    <div className="flex flex-1 flex-col gap-3">
+      <div role="grid" aria-label={`${unit} by day of week and 3-hour block`} className="grid grid-cols-[2.75rem_repeat(8,minmax(0,1fr))_3.75rem] gap-1">
+        <div role="row" className="contents">
+          <span />
+          {BLOCKS.map((start, b) => (
+            <button key={start} type="button" role="columnheader" aria-pressed={inCol(b) && weekday === null} aria-label={`${blockLabel(start)}, every day: ${formatValue(colTotals[b], measure)} ${unit}`} onClick={() => onPick(null, inCol(b) && weekday === null ? null : start)} className={cn(head, 'h-7', inCol(b) && 'bg-segment-active font-semibold text-foreground')}>
+              {String(start).padStart(2, '0')}
+            </button>
+          ))}
+          <span role="columnheader" className="flex h-7 items-center justify-end pr-1 text-xs text-muted-foreground">{slow ? 'Median' : 'All'}</span>
+        </div>
         {cells.map((row, d) => (
           <div key={d} role="row" className="contents">
-            <button type="button" aria-pressed={weekday === d && hour === null} onClick={() => onPick(weekday === d && hour === null ? null : d, null)} className={cn('h-7 rounded-sm pr-1 text-left text-xs text-muted-foreground hover:bg-muted hover:text-foreground', weekday === d && 'font-semibold text-foreground', FOCUS)}>
+            <button type="button" role="rowheader" aria-pressed={inRow(d) && block === null} aria-label={`${WEEKDAY_NAMES[d]}, all day: ${formatValue(rowTotals[d], measure)} ${unit}`} onClick={() => onPick(inRow(d) && block === null ? null : d, null)} className={cn(head, size, 'justify-start pl-1 font-sans', inRow(d) && 'bg-segment-active font-semibold text-foreground')}>
               {WEEKDAY_NAMES[d]}
             </button>
-            {row.map((value, h) => (
-              <button
-                key={h}
-                type="button"
-                role="gridcell"
-                aria-label={`${WEEKDAY_NAMES[d]} ${hourLabel(h)}: ${formatValue(value, measure)} ${unit}${isPeak(d, h) ? ', the peak' : ''}`}
-                aria-selected={isCell(d, h)}
-                onMouseEnter={() => setHover([d, h])}
-                onFocus={() => setHover([d, h])}
-                onClick={() => (isCell(d, h) ? onPick(null, null) : onPick(d, h))}
-                className={cn('relative h-7 rounded-[3px]', active(d, h) ? STEPS[stepOf(value, max)] : 'bg-muted', isCell(d, h) ? 'ring-2 ring-foreground' : isPeak(d, h) && 'ring-1 ring-foreground', FOCUS)}
-              >
-                {isCell(d, h) ? <CellLabel value={formatValue(value, measure)} tone="selected" /> : isPeak(d, h) && weekday === null && hour === null && <CellLabel value={formatValue(value, measure)} tone="peak" />}
-              </button>
-            ))}
-            <span className="flex h-7 items-center justify-end font-mono text-xs tabular-nums text-muted-foreground">{formatValue(rowTotals[d], measure)}</span>
+            {row.map((value, b) => {
+              const step = stepOf(value, max);
+              const isPeak = max > 0 && peak[0] === d && peak[1] === b && weekday === null && hour === null;
+              return (
+                <Tooltip key={b}>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        role="gridcell"
+                        aria-label={`${WEEKDAY_NAMES[d]} ${blockLabel(BLOCKS[b])}: ${show(value)} ${slow && !value ? `(fewer than ${HEAT_MIN_TICKETS} tickets)` : unit}${isPeak ? `, the ${slow ? 'slowest' : 'peak'}` : ''}`}
+                        aria-selected={isCell(d, b)}
+                        onClick={() => onPick(isCell(d, b) ? null : d, isCell(d, b) ? null : BLOCKS[b])}
+                        className={cn('flex items-center justify-center rounded-md font-mono text-xs tabular-nums transition-colors', size, dimmed(d, b) ? 'bg-muted text-muted-foreground' : [STEPS[step], STEP_TEXT[step]], isCell(d, b) ? 'ring-2 ring-foreground' : isPeak && 'ring-1 ring-inset ring-foreground', 'hover:ring-2 hover:ring-ring', FOCUS)}
+                      />
+                    }
+                  >
+                    {show(value)}
+                  </TooltipTrigger>
+                  <TooltipContent className="text-xs">
+                    <TipBody
+                      title={`${WEEKDAY_NAMES[d]}, ${blockLabel(BLOCKS[b])}`}
+                      rows={slow ? [{ key: 'm', label: value ? 'Median' : 'Too few for a median', value: value ? formatValue(value, measure) : '' }, { key: 'n', label: 'Tickets', value: String(counts[d][b]) }] : [{ key: 'v', label: unit[0].toUpperCase() + unit.slice(1), value: formatValue(value, measure) }]}
+                      hint={isCell(d, b) ? 'Click to clear' : 'Click to narrow the other views'}
+                    />
+                  </TooltipContent>
+                </Tooltip>
+              );
+            })}
+            <span className={cn('flex items-center justify-end pr-1 font-mono text-xs tabular-nums', size, inRow(d) ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{num(rowTotals[d])}</span>
           </div>
         ))}
-        <span className="flex h-10 items-end text-xs text-muted-foreground" aria-hidden="true">{total}</span>
-        {colTotals.map((value, h) => (
-          <button
-            key={h}
-            type="button"
-            aria-pressed={hour === h && weekday === null}
-            aria-label={`${hourLabel(h)}, all days: ${formatValue(value, measure)} ${unit}`}
-            onClick={() => onPick(null, hour === h && weekday === null ? null : h)}
-            className={cn('group flex h-10 flex-col items-stretch justify-end rounded-sm hover:bg-muted', FOCUS)}
-          >
-            <span className={cn('block rounded-t-[2px]', hour === h ? 'bg-foreground' : 'bg-status-info-border group-hover:bg-primary')} style={{ height: `${Math.max(2, (value / colMax) * 100)}%` }} />
-          </button>
-        ))}
-        <span />
-        <span />
-        {Array.from({ length: 24 }, (_, h) => (
-          <span key={h} aria-hidden="true" className={cn('text-center font-mono text-xs tabular-nums text-muted-foreground', h % 3 !== 0 && 'invisible', hour === h && 'font-semibold text-foreground')}>
-            {String(h).padStart(2, '0')}
-          </span>
-        ))}
-        <span />
+        <div role="row" className="contents">
+          <span className="flex h-8 items-center pl-1 text-xs text-muted-foreground">{slow ? 'Median' : 'All'}</span>
+          {colTotals.map((value, b) => (
+            <span key={b} className={cn('flex h-8 items-center justify-center border-t border-border font-mono text-xs tabular-nums', inCol(b) ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+              {num(value)}
+            </span>
+          ))}
+          <span className="flex h-8 items-center justify-end border-t border-border pr-1 font-mono text-xs font-semibold tabular-nums text-foreground">{num(total)}</span>
+        </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span aria-live="polite" className="min-h-4">{readout}</span>
-        <span className="flex items-center gap-1" aria-hidden="true">
-          Less
-          {STEPS.map((step) => (
-            <span key={step} className={cn('size-3 rounded-[3px] border border-border', step)} />
-          ))}
-          More
+        <span>{weekday !== null || hour !== null ? 'Click the selected cell, day or block again to clear it.' : 'Click a cell, a day or a block to narrow the other views.'}</span>
+        {/* The numbers are in the cells, so the key only says which way the shades run. */}
+        <span className="flex items-center gap-1.5" aria-hidden="true">
+          {slow ? 'Faster' : 'Fewer'}
+          <span className="flex gap-0.5">
+            {STEPS.map((step) => (
+              <span key={step} className={cn('size-3 rounded-[3px] border border-border', step)} />
+            ))}
+          </span>
+          {slow ? 'Slower' : 'More'}
         </span>
       </div>
       {max > 0 && (
-        <p className="mt-auto rounded-lg bg-muted p-3 text-xs text-foreground">
-          Peak: <span className="font-semibold">{WEEKDAY_NAMES[peak[0]]} {hourLabel(peak[1])}</span>, {formatValue(max, measure)} {unit}. Busiest day {WEEKDAY_NAMES[rowTotals.indexOf(Math.max(...rowTotals))]}, busiest hour {hourLabel(colTotals.indexOf(Math.max(...colTotals)))}.
-        </p>
+        <dl className="mt-auto grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1 rounded-lg bg-muted p-3 text-xs">
+          {summary.map(([label, where, v]) => (
+            <div key={label} className="contents">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="font-semibold text-foreground">{where}</dd>
+              <dd className="text-right font-mono tabular-nums text-foreground">{v}</dd>
+            </div>
+          ))}
+          {slow && <p className="col-span-3 pt-1 text-muted-foreground">Cells with fewer than {HEAT_MIN_TICKETS} tickets show {EMPTY_VALUE}.</p>}
+        </dl>
       )}
     </div>
   );

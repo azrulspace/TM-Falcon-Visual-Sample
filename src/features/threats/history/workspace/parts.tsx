@@ -1,25 +1,6 @@
 import type { ReactNode } from 'react';
-import { FlaskConical } from 'lucide-react';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
-
-/** Marks figures that come from sample data: rain, asset coverage, or tickets outside AAR and TPG. */
-export function SamplePill({ reason = 'Tickets outside AAR and TPG, rain and asset coverage are sample data until Falcon reads them from TM and CHIRPS.' }: { reason?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <span tabIndex={0} className="inline-flex h-6 items-center gap-1 rounded-[6px] border border-status-warning-border bg-status-warning-tint px-2 text-xs font-medium text-status-warning focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary" />
-        }
-      >
-        <FlaskConical aria-hidden="true" className="size-3" />
-        Sample data
-      </TooltipTrigger>
-      <TooltipContent className="max-w-72 text-xs">{reason}</TooltipContent>
-    </Tooltip>
-  );
-}
 
 /** A small on and off chip for multi-choice filters. */
 export function ToggleChip({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: ReactNode }) {

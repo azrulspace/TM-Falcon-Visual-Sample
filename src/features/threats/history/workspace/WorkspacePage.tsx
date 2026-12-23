@@ -10,18 +10,18 @@ import { threatPath } from '../../rules';
 import { ThreatPageBar } from '../../ThreatPageBar';
 import { ticketExchangeByCode, ticketStateById } from '../places';
 import { baselineOf, formatValue, PLACE_NOUN, groupRows, heatmap, placeLevel, placeTrends, rankedRows, totalOf, type GroupRow } from './aggregate';
-import { FilterBar, PresetStrip, QueryBar, SelectionBar } from './Controls';
-import { EvidenceSheet, FindingBar } from './Finding';
+import { FilterBar, PeriodPicker, PlacePicker, PresetStrip, QueryBar, SelectionBar } from './Controls';
+import { FindingsSheet, FindingBar } from './Finding';
 import { LayoutSwitch } from './LayoutSwitch';
-import { SamplePill } from './parts';
 import { findPatterns } from './patterns';
-import { DEFAULT_FILTERS, GROUPS, hasSelection, LAST_MONTH, hourLabel, MEASURES, NO_SELECTION, parseWorkspace, rateUnavailable, resolvedChart, WEEKDAY_NAMES, workspaceParams, type HistoryQuery, type Selection } from './query';
+import { DEFAULT_FILTERS, GROUPS, hasSelection, LAST_MONTH, blockLabel, MEASURES, NO_SELECTION, parseWorkspace, resolvedChart, usesRain, viewUnavailable, WEEKDAY_NAMES, workspaceParams, type HistoryQuery, type Selection } from './query';
+import { PARTIAL_NOTE, RANGE_LABEL, YEARS } from './range';
 import { RankedTable } from './RankedTable';
+import { DATA_SOURCES } from './sources';
 import { deleteView, listViews, saveView, type SavedView } from './savedViews';
 import { Columns, GroupedColumns, LineChart, RankedBars, TrendChart, WeekHourHeatmap } from './WorkspaceCharts';
 
 const MINE_KEY = 'falcon_history_myview';
-const TM = 'TM NTT FIBER 2025 and 2026: alarm start time, exchange, NE ID, Duration 2 and #MASS';
 
 function readMine(): HistoryQuery | null {
   const saved = sessionStorage.getItem(MINE_KEY);
@@ -88,7 +88,7 @@ export function WorkspacePage() {
   const selection = data.selection;
   const [mine, setMine] = useState<HistoryQuery | null>(() => readMine() ?? query);
   const [views, setViews] = useState<SavedView[]>(listViews);
-  const [evidence, setEvidence] = useState(false);
+  const [findingsOpen, setFindingsOpen] = useState(false);
   const control = isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs';
 
   /** Every change of view goes through here. `own` marks the engineer's own choice, which becomes "my view". */
@@ -118,12 +118,17 @@ export function WorkspacePage() {
 
 
   const measure = MEASURES.find((m) => m.value === query.measure)!;
+  const heatMeasure = MEASURES.find((m) => m.value === data.heat.measure)!;
   const group = GROUPS.find((g) => g.value === query.groupBy)!;
   const f = query.filters;
   const level = placeLevel(f);
   const weather = query.groupBy === 'rain' || query.compare === 'rain2' || query.compare === 'rainBands' || f.rain.length > 0;
-  const sample = data.total.sample || query.measure === 'rate' || weather;
-  const rateReason = query.measure === 'rate' ? rateUnavailable(query) : null;
+  // A view the connected data cannot answer says why, and offers the nearest one it can.
+  const unavailable = viewUnavailable(query);
+  const noRain = unavailable !== null && usesRain(query) && DATA_SOURCES.weather === 'missing';
+  const fallback: HistoryQuery = noRain
+    ? { ...query, measure: query.measure === 'rate' ? 'count' : query.measure, groupBy: query.groupBy === 'rain' ? 'month' : query.groupBy, compare: query.compare === 'rain2' || query.compare === 'rainBands' ? 'none' : query.compare, filters: { ...f, rain: [] } }
+    : { ...query, measure: 'count' };
   const rows = data.baseline?.rows ?? data.rows;
   const chart = data.baseline ? 'grouped' : resolvedChart(query);
   const placeNoun = `${PLACE_NOUN[level].toLowerCase()}s`;
@@ -132,7 +137,7 @@ export function WorkspacePage() {
   const selectionChips = [
     ...(selection.group !== null ? [{ id: 'group', label: data.rows.find((row) => row.key === selection.group)?.title ?? selection.group, clear: () => select({ ...selection, group: null }) }] : []),
     ...(selection.weekday !== null ? [{ id: 'weekday', label: WEEKDAY_NAMES[selection.weekday], clear: () => select({ ...selection, weekday: null }) }] : []),
-    ...(selection.hour !== null ? [{ id: 'hour', label: `${hourLabel(selection.hour)}–${hourLabel((selection.hour + 1) % 24)}`, clear: () => select({ ...selection, hour: null }) }] : []),
+    ...(selection.hour !== null ? [{ id: 'hour', label: blockLabel(selection.hour), clear: () => select({ ...selection, hour: null }) }] : []),
   ];
 
   const trail: Array<{ label: string; go?: () => void }> = [{ label: 'Malaysia', go: f.state ? () => explore({ ...query, filters: { ...f, state: null, exchange: null } }) : undefined }];
@@ -164,8 +169,8 @@ export function WorkspacePage() {
   return (
     <div className="flex flex-col gap-4">
       <ThreatPageBar
-        description="Ask a question of TM's animal fault tickets, January 2025 to November 2026. Start from a preset, then change the measure, grouping and filters. Click a chart to narrow the other views."
-        meta={`${data.total.count.toLocaleString('en-US')} tickets in this view.`}
+        description={`TM's animal fault tickets, ${RANGE_LABEL}. Start from a preset, then change the measure, grouping or filters. Click any chart to narrow the others.`}
+        meta={`${data.total.count.toLocaleString('en-US')} tickets in this view. Prototype: tickets outside AAR and TPG, rain and asset coverage are sample data.`}
         actions={
           <>
             <LayoutSwitch />
@@ -191,30 +196,35 @@ export function WorkspacePage() {
           onSave={(name) => setViews(saveView(name, workspaceParams(query).toString(), getServerNow()))}
         />
         <div className="border-t border-border" />
+        {/* What the view covers first (where, when, which tickets), then how it is measured and drawn. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <PlacePicker filters={f} onChange={(filters) => choose({ ...query, filters })} />
+          <PeriodPicker filters={f} onChange={(filters) => choose({ ...query, filters })} />
+          <FilterBar filters={f} onChange={(filters) => choose({ ...query, filters })} />
+        </div>
         <QueryBar query={query} onChange={choose} mine={mine} onReturn={() => mine && go(mine, NO_SELECTION, { push: true })} weather={weather || query.measure === 'rate'} />
-        <FilterBar filters={f} onChange={(filters) => choose({ ...query, filters })} />
       </div>
 
       <SelectionBar chips={selectionChips} onClear={() => select(NO_SELECTION)} />
       <div className="sr-only" role="status" aria-live="polite">{`${data.total.count} tickets in this view.`}</div>
 
-      <FindingBar result={data.result} onApply={explore} onEvidence={() => setEvidence(true)} onClearAll={clearAll} />
+      <FindingBar result={data.result} onApply={explore} onFindings={() => setFindingsOpen(true)} onClearAll={clearAll} />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <BentoCard
           className="xl:col-span-7"
           title={data.trend ? `${measure.label} over time, top ${data.trend.lines.length} ${placeNoun}` : `${measure.label} by ${group.label.toLowerCase()}`}
           icon={BarChart3}
-          description={`${measure.unit[0].toUpperCase() + measure.unit.slice(1)} · ${placeName} · ${data.total.count.toLocaleString('en-US')} tickets${data.baseline ? ` · Baseline: ${data.baseline.label}` : ''}${query.groupBy === 'month' && f.to === LAST_MONTH ? ' · Nov 2026 runs to day 11' : ''}`}
+          description={[measure.unit === 'tickets' ? null : measure.unit[0].toUpperCase() + measure.unit.slice(1), placeName, `${data.total.count.toLocaleString('en-US')} tickets`, data.baseline ? `Baseline: ${data.baseline.label}` : null, query.groupBy === 'month' && f.to === LAST_MONTH ? PARTIAL_NOTE : null].filter(Boolean).join(' · ')}
           info={<p>{measure.definition}</p>}
-          action={sample ? <SamplePill /> : undefined}
-          source={TM}
         >
-          {rateReason ? (
+          {unavailable ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 py-10 text-center text-xs">
-              <p className="max-w-sm text-muted-foreground">{rateReason} Counts are still available.</p>
-              <Button variant="outline" size="sm" className={control} onClick={() => choose({ ...query, measure: 'count' })}>
-                Show the fault count
+              <p className="max-w-sm text-muted-foreground">
+                {unavailable} {noRain ? 'The same view without rain is still available.' : 'Counts are still available.'}
+              </p>
+              <Button variant="outline" size="sm" className={control} onClick={() => choose(fallback)}>
+                {noRain ? 'Show it without rain' : 'Show the fault count'}
               </Button>
             </div>
           ) : query.compare === 'baseline' && !data.baseline ? (
@@ -244,12 +254,11 @@ export function WorkspacePage() {
         </BentoCard>
         <BentoCard
           className="xl:col-span-5"
-          title="Day of week and hour"
+          title="Day of week and time"
           icon={Grid3x3}
-          description={data.heat.note ?? `${MEASURES.find((m) => m.value === data.heat.measure)!.unit[0].toUpperCase() + MEASURES.find((m) => m.value === data.heat.measure)!.unit.slice(1)}, by the local alarm start time.`}
-          source="TM NTT FIBER 2025 and 2026: alarm start time"
+          description={data.heat.note ?? `${heatMeasure.label}${heatMeasure.value === 'count' ? '' : ` (${heatMeasure.unit})`} by local alarm start time, in 3-hour blocks.`}
         >
-          <WeekHourHeatmap cells={data.heat.cells} rowTotals={data.heat.rowTotals} colTotals={data.heat.colTotals} measure={data.heat.measure} unit={MEASURES.find((m) => m.value === data.heat.measure)!.unit} weekday={selection.weekday} hour={selection.hour} onPick={(weekday, hour) => select({ ...selection, weekday, hour })} />
+          <WeekHourHeatmap cells={data.heat.cells} counts={data.heat.counts} rowTotals={data.heat.rowTotals} colTotals={data.heat.colTotals} total={data.heat.total} measure={data.heat.measure} unit={MEASURES.find((m) => m.value === data.heat.measure)!.unit} weekday={selection.weekday} hour={selection.hour} onPick={(weekday, hour) => select({ ...selection, weekday, hour })} />
         </BentoCard>
       </div>
 
@@ -268,8 +277,8 @@ export function WorkspacePage() {
         onClearAll={clearAll}
       />
 
-      <EvidenceSheet open={evidence} onOpenChange={setEvidence} result={data.result} facts={facts} onApply={explore} />
-      <SourceNote>NTT FIBER 2025.xlsx and NTT FIBER 2026.xlsx: Exchange and Type of Incident fields, alarm start time, Duration 2 and #MASS</SourceNote>
+      <FindingsSheet open={findingsOpen} onOpenChange={setFindingsOpen} result={data.result} facts={facts} onApply={explore} />
+      <SourceNote>{`TM NTT FIBER ${YEARS.join(' and ')}: exchange, NE ID, type of incident, alarm start time, Duration 2 and #MASS`}</SourceNote>
     </div>
   );
 }

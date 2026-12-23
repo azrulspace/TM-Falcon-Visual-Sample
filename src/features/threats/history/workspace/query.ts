@@ -3,8 +3,10 @@
  * filters, plus the temporary selection made by clicking a chart. Both live in the address, so a
  * link reproduces the view. Presets are ready-made queries. Pure, reached by tests.
  */
-import { ANIMALS, MONTH_COUNTS, type AnimalNamed, type AreaKind, type Placement } from '../tickets.ts';
+import { ANIMALS, type AnimalNamed, type AreaKind, type Placement } from '../tickets.ts';
 import { ticketExchangeByCode, ticketStateById } from '../places.ts';
+import { FIRST_MONTH, LAST_FULL_MONTH, LAST_MONTH, LAST_YEAR, yearOfMonth } from './range.ts';
+import { DATA_SOURCES, SOURCE_MISSING, type DataSources } from './sources.ts';
 import { RAIN_IDS, rainLabel, type RainBand, type RainWindow } from './weather.ts';
 
 export type Measure = 'count' | 'rate' | 'restore' | 'repeat' | 'impact';
@@ -13,7 +15,7 @@ export type Compare = 'none' | 'rain2' | 'rainBands' | 'year' | 'placement' | 'b
 export type ChartKind = 'auto' | 'line' | 'bars';
 
 export interface HistoryFilters {
-  /** Month index, 0 = January 2025, 22 = November 2026 (to day 11). */
+  /** Month index since January of the first year of data (`range.ts`). */
   from: number;
   to: number;
   state: string | null;
@@ -41,24 +43,34 @@ export interface HistoryQuery {
 export interface Selection {
   group: string | null;
   weekday: number | null;
+  /** Start of a time block of the heatmap (0, 3 … 21): that hour and the next two. */
   hour: number | null;
 }
 
-export const LAST_MONTH = MONTH_COUNTS.length - 1;
+/** Hours in one time block of the heatmap. */
+export const BLOCK_HOURS = 3;
+export const blockOf = (hour: number) => hour - (hour % BLOCK_HOURS);
+export const inBlock = (hour: number, start: number) => hour >= start && hour < start + BLOCK_HOURS;
+export const blockLabel = (start: number) => `${hourLabel(start)}–${hourLabel((start + BLOCK_HOURS) % 24)}`;
+
+export { FIRST_MONTH, LAST_MONTH } from './range.ts';
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'] as const;
-export const monthName = (index: number) => `${MONTH_NAMES[index % 12]} ${2025 + Math.floor(index / 12)}`;
+export const monthName = (index: number) => `${MONTH_NAMES[index % 12]} ${yearOfMonth(index)}`;
 /** Short axis label; January carries its year, so "Jan '26" never reads as a day of the month. */
-export const monthShort = (index: number) => (index % 12 === 0 ? `Jan '${25 + Math.floor(index / 12)}` : MONTH_NAMES[index % 12]);
+export const monthShort = (index: number) => (index % 12 === 0 ? `Jan '${String(yearOfMonth(index)).slice(2)}` : MONTH_NAMES[index % 12]);
 export const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 export const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 export const PLACEMENTS: readonly Placement[] = ['Overhead', 'Underground', 'Both'];
 export const AREAS: readonly AreaKind[] = ['Urban', 'Suburban', 'Rural'];
 
+/** A repeat fault: another ticket on the same element within this many days before. */
+export const REPEAT_DAYS = 90;
+
 export const MEASURES: ReadonlyArray<{ value: Measure; label: string; unit: string; definition: string }> = [
   { value: 'count', label: 'Fault count', unit: 'tickets', definition: 'Distinct animal tickets, by alarm start time.' },
-  { value: 'rate', label: 'Fault rate', unit: 'per 100,000 asset-hours', definition: 'Faults divided by the hours in-service elements were monitored in the same places, period and condition, times 100,000. Includes hours without faults. Sample coverage.' },
+  { value: 'rate', label: 'Fault rate', unit: 'per 100,000 asset-hours', definition: 'Faults for every 100,000 hours that in-service elements were monitored, in the same places, period and rain condition. Hours without faults count too, so a bigger or wetter place does not look worse just for having more hours. One asset-hour is one element in service for one hour.' },
   { value: 'restore', label: 'Restoration time', unit: 'hours, median', definition: 'Alarm start to restoration (TM Duration 2). Half of the tickets were restored within this time.' },
-  { value: 'repeat', label: 'Repeat faults', unit: 'tickets', definition: 'Tickets on a network element that had another animal ticket in the 90 days before.' },
+  { value: 'repeat', label: 'Repeat faults', unit: 'tickets', definition: `Tickets on a network element that had another animal ticket in the ${REPEAT_DAYS} days before.` },
   { value: 'impact', label: 'Customer impact', unit: 'services cut', definition: "Sum of TM's #MASS on the tickets. A service cut twice counts twice." },
 ];
 
@@ -74,16 +86,19 @@ export const GROUPS: ReadonlyArray<{ value: GroupBy; label: string; kind: 'time'
   { value: 'rain', label: 'Rain band', kind: 'weather' },
 ];
 
-export const COMPARES: ReadonlyArray<{ value: Compare; label: string }> = [
-  { value: 'none', label: 'No comparison' },
-  { value: 'rain2', label: 'Rainy vs dry' },
-  { value: 'rainBands', label: 'Rain bands' },
-  { value: 'year', label: '2026 vs 2025' },
-  { value: 'placement', label: 'Overhead vs underground' },
-  { value: 'baseline', label: 'Against the baseline' },
+/** The two most recent years of data, newest first: "2026 vs 2025". */
+const YEAR_LABEL = `${LAST_YEAR} vs ${LAST_YEAR - 1}`;
+
+export const COMPARES: ReadonlyArray<{ value: Compare; label: string; hint: string }> = [
+  { value: 'none', label: 'No comparison', hint: 'One value per group.' },
+  { value: 'rain2', label: 'Rainy vs dry', hint: 'Splits each group into tickets in rain and tickets in dry weather, matched by the rain window.' },
+  { value: 'rainBands', label: 'Rain bands', hint: 'Splits each group by how hard it rained: none, light, moderate, heavy, very heavy.' },
+  { value: 'year', label: YEAR_LABEL, hint: 'The same month of each year side by side. Months outside the period have no bar.' },
+  { value: 'placement', label: 'Overhead vs underground', hint: 'Splits each group by where the cable runs.' },
+  { value: 'baseline', label: 'Against the baseline', hint: 'Each group next to the same question one level up: the state for an exchange, Malaysia for a state. Counts are scaled to this total.' },
 ];
 
-export const DEFAULT_FILTERS: HistoryFilters = { from: 0, to: LAST_MONTH, state: null, exchange: null, hours: null, weekdays: [], rain: [], placement: [], area: [], animal: [] };
+export const DEFAULT_FILTERS: HistoryFilters = { from: FIRST_MONTH, to: LAST_MONTH, state: null, exchange: null, hours: null, weekdays: [], rain: [], placement: [], area: [], animal: [] };
 export const DEFAULT_QUERY: HistoryQuery = { measure: 'count', groupBy: 'month', compare: 'none', chart: 'auto', window: 'day', filters: DEFAULT_FILTERS };
 export const NO_SELECTION: Selection = { group: null, weekday: null, hour: null };
 
@@ -108,16 +123,26 @@ export const PRESETS: readonly Preset[] = [
   preset('rain', 'Rain bands', 'Do animal faults happen more often on rainy days?', { measure: 'rate', groupBy: 'rain' }),
   preset('rain-exchange', 'Rainy vs dry by place', 'Within each place, is the fault rate higher on rainy days than on dry days?', { measure: 'rate', groupBy: 'place', compare: 'rain2' }),
   preset('slow', 'Slow restores', 'Where do animal faults take longest to restore?', { measure: 'restore', groupBy: 'area' }),
-  preset('year', '2026 vs 2025', 'Are there more animal tickets this year, month by month?', { groupBy: 'month', compare: 'year' }, { to: 21 }),
+  preset('year', YEAR_LABEL, `Are there more animal tickets in ${LAST_YEAR} than in ${LAST_YEAR - 1}, month by month?`, { groupBy: 'month', compare: 'year' }, { from: Math.max(FIRST_MONTH, LAST_MONTH - 12 - (LAST_MONTH % 12)), to: LAST_FULL_MONTH }),
   preset('impact', 'Biggest impact', 'Which places cut the most customer services?', { measure: 'impact', groupBy: 'place' }),
 ];
 
 /** Why the fault rate is not available for a query, or null when it is. */
-export function rateUnavailable(query: HistoryQuery): string | null {
+export function rateUnavailable(query: HistoryQuery, sources: DataSources = DATA_SOURCES): string | null {
+  if (sources.coverage === 'missing') return SOURCE_MISSING.coverage;
   if (query.groupBy === 'place' && query.filters.exchange) return 'Rate not available at element level: coverage is known per exchange only.';
   if (['elementType', 'placement', 'area', 'animal'].includes(query.groupBy)) return `Rate not available by ${GROUPS.find((g) => g.value === query.groupBy)!.label.toLowerCase()}: no monitored hours are kept for it.`;
   if (query.compare === 'placement') return 'Rate not available by cable placement: no monitored hours are kept for it.';
   return null;
+}
+
+/** Whether a query looks at rain: grouped, compared or filtered by it. */
+export const usesRain = (query: HistoryQuery) => query.groupBy === 'rain' || query.compare === 'rain2' || query.compare === 'rainBands' || query.filters.rain.length > 0;
+
+/** Why a query cannot be drawn with the data connected, or null when it can. */
+export function viewUnavailable(query: HistoryQuery, sources: DataSources = DATA_SOURCES): string | null {
+  if (usesRain(query) && sources.weather === 'missing') return SOURCE_MISSING.weather;
+  return query.measure === 'rate' ? rateUnavailable(query, sources) : null;
 }
 
 /** The chart drawn for a query: the manual choice when it fits, otherwise the automatic one. */
@@ -128,7 +153,8 @@ export function resolvedChart(query: HistoryQuery): 'line' | 'bars' | 'grouped' 
   if (query.chart === 'bars') return 'bars';
   return query.groupBy === 'month' ? 'line' : 'bars';
 }
-export const chartChoices = (query: HistoryQuery): ChartKind[] => (query.compare !== 'none' && query.compare !== 'baseline' ? ['auto'] : query.groupBy === 'month' || query.groupBy === 'hour' ? ['auto', 'line', 'bars'] : ['auto', 'bars']);
+// Location without a comparison is always the trend of the top places, so there is nothing to choose.
+export const chartChoices = (query: HistoryQuery): ChartKind[] => ((query.compare !== 'none' && query.compare !== 'baseline') || (query.groupBy === 'place' && query.compare === 'none') ? ['auto'] : query.groupBy === 'month' || query.groupBy === 'hour' ? ['auto', 'line', 'bars'] : ['auto', 'bars']);
 
 const pick = <T extends string>(value: string | null, options: readonly T[], fallback: T): T => (options.includes(value as T) ? (value as T) : fallback);
 const list = <T extends string>(value: string | null, options: readonly T[]): T[] => (value ? value.split(',').filter((item): item is T => options.includes(item as T)) : []);
@@ -142,7 +168,7 @@ const intOrNull = (value: string | null, min: number, max: number) => (value ===
 export function parseWorkspace(params: URLSearchParams): { query: HistoryQuery; selection: Selection } {
   const exchange = ticketExchangeByCode(params.get('exchange'))?.code ?? null;
   const state = exchange ? ticketExchangeByCode(exchange)!.stateId : (ticketStateById(params.get('state'))?.id ?? null);
-  const from = int(params.get('from'), 0, LAST_MONTH, 0);
+  const from = int(params.get('from'), FIRST_MONTH, LAST_MONTH, FIRST_MONTH);
   const to = Math.max(from, int(params.get('to'), 0, LAST_MONTH, LAST_MONTH));
   const hours = params.get('hours')?.match(/^(\d{1,2})-(\d{1,2})$/);
   const range: [number, number] | null = hours && Number(hours[1]) < Number(hours[2]) && Number(hours[2]) <= 24 ? [Number(hours[1]), Number(hours[2])] : null;
@@ -165,7 +191,8 @@ export function parseWorkspace(params: URLSearchParams): { query: HistoryQuery; 
       animal: list(params.get('an'), ANIMALS),
     },
   };
-  const selection: Selection = { group: params.get('sg'), weekday: intOrNull(params.get('sw'), 0, 6), hour: intOrNull(params.get('sh'), 0, 23) };
+  const sh = intOrNull(params.get('sh'), 0, 23);
+  const selection: Selection = { group: params.get('sg'), weekday: intOrNull(params.get('sw'), 0, 6), hour: sh === null ? null : blockOf(sh) };
   return { query, selection };
 }
 
@@ -179,7 +206,7 @@ export function workspaceParams(query: HistoryQuery, selection: Selection = NO_S
   set('ch', query.chart, 'auto');
   set('w', query.window, 'day');
   const f = query.filters;
-  set('from', String(f.from), '0');
+  set('from', String(f.from), String(FIRST_MONTH));
   set('to', String(f.to), String(LAST_MONTH));
   if (f.exchange) params.set('exchange', f.exchange);
   else if (f.state) params.set('state', f.state);
@@ -201,7 +228,7 @@ export const hasSelection = (selection: Selection) => selection.group !== null |
 /** One removable chip per active filter, in reading order. */
 export function filterChips(filters: HistoryFilters): Array<{ id: string; label: string; clear: (f: HistoryFilters) => HistoryFilters }> {
   const chips: Array<{ id: string; label: string; clear: (f: HistoryFilters) => HistoryFilters }> = [];
-  if (filters.from !== 0 || filters.to !== LAST_MONTH) chips.push({ id: 'period', label: filters.from === filters.to ? monthName(filters.from) : `${monthName(filters.from)} – ${monthName(filters.to)}`, clear: (f) => ({ ...f, from: 0, to: LAST_MONTH }) });
+  if (filters.from !== FIRST_MONTH || filters.to !== LAST_MONTH) chips.push({ id: 'period', label: filters.from === filters.to ? monthName(filters.from) : `${monthName(filters.from)} – ${monthName(filters.to)}`, clear: (f) => ({ ...f, from: FIRST_MONTH, to: LAST_MONTH }) });
   if (filters.state) chips.push({ id: 'state', label: ticketStateById(filters.state)?.name ?? filters.state, clear: (f) => ({ ...f, state: null, exchange: null }) });
   if (filters.exchange) chips.push({ id: 'exchange', label: filters.exchange, clear: (f) => ({ ...f, exchange: null }) });
   if (filters.hours) chips.push({ id: 'hours', label: `${hourLabel(filters.hours[0])}–${hourLabel(filters.hours[1] % 24)}`, clear: (f) => ({ ...f, hours: null }) });

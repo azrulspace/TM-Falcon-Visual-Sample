@@ -1,15 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_QUERY, NO_SELECTION, parseWorkspace, PRESETS, rateUnavailable, workspaceParams, type HistoryQuery } from '../features/threats/history/workspace/query.ts';
+import { DEFAULT_QUERY, NO_SELECTION, parseWorkspace, PRESETS, rateUnavailable, viewUnavailable, workspaceParams, type HistoryQuery } from '../features/threats/history/workspace/query.ts';
+import { DATA_SOURCES, SOURCE_MISSING } from '../features/threats/history/workspace/sources.ts';
 import { bandShare, dayBand, dayRain } from '../features/threats/history/workspace/weather.ts';
-import { groupRows, heatmap, markRepeats, placeTrends, rankedRows, ticketsFor, totalOf } from '../features/threats/history/workspace/aggregate.ts';
+import { groupRows, heatmap, markRepeats, placeTrends, rankedRows, recordsOf, sortRecords, ticketsFor, totalOf } from '../features/threats/history/workspace/aggregate.ts';
+import { FIRST_DATE, LAST_DATE, LAST_FULL_MONTH, LAST_MONTH, LAST_MONTH_PARTIAL, monthIndex, PARTIAL_NOTE, RANGE_LABEL } from '../features/threats/history/workspace/range.ts';
 import { findPatterns, RAIN_CAVEAT } from '../features/threats/history/workspace/patterns.ts';
 
 const q = (change: Partial<HistoryQuery>, filters: Partial<HistoryQuery['filters']> = {}): HistoryQuery => ({ ...DEFAULT_QUERY, ...change, filters: { ...DEFAULT_QUERY.filters, ...filters } });
 
 test('every preset survives the address round trip', () => {
   for (const preset of PRESETS) {
-    const selection = { group: '3', weekday: 2, hour: 7 };
+    const selection = { group: '3', weekday: 2, hour: 6 };
     assert.deepEqual(parseWorkspace(workspaceParams(preset.query, selection)), { query: preset.query, selection });
   }
 });
@@ -53,7 +55,7 @@ test('the chart, heatmap and table add up to the same tickets', () => {
       const query = q({ groupBy }, filters);
       const total = ticketsFor(query, NO_SELECTION).length;
       assert.equal(groupRows(query, NO_SELECTION).reduce((s, r) => s + r.count, 0), total, `${groupBy} chart`);
-      assert.equal(heatmap(query, NO_SELECTION).counts.flat().reduce((s, n) => s + n, 0), total, `${groupBy} heatmap`);
+      assert.equal(heatmap(query, NO_SELECTION).cells.flat().reduce((s, n) => s + n, 0), total, `${groupBy} heatmap`);
       assert.equal(rankedRows(query, NO_SELECTION).reduce((s, r) => s + r.count, 0), total, `${groupBy} table`);
     }
   }
@@ -92,6 +94,8 @@ test('the heatmap totals and the place trends add up to the view', () => {
   const heat = heatmap(query, NO_SELECTION);
   assert.equal(heat.rowTotals.reduce((s, n) => s + n, 0), total);
   assert.equal(heat.colTotals.reduce((s, n) => s + n, 0), total);
+  assert.equal(heat.colTotals.length, 8);
+  assert.equal(heat.total, total);
   const { months, lines } = placeTrends(query, NO_SELECTION);
   assert.equal(lines.length, 5);
   assert.equal(months.at(-1)!.partial, true);
@@ -103,4 +107,64 @@ test('a selected place outside the top five still gets its line', () => {
   const query = q({ groupBy: 'place' }, { state: 'selangor' });
   const last = groupRows(query, NO_SELECTION).at(-1)!.key;
   assert.ok(placeTrends(query, { ...NO_SELECTION, group: last }).lines.some((line) => line.key === last));
+});
+
+test('a heatmap selection is a 3-hour block', () => {
+  assert.equal(parseWorkspace(new URLSearchParams('sh=7')).selection.hour, 6);
+  const query = q({});
+  const block = ticketsFor(query, { ...NO_SELECTION, hour: 6 });
+  assert.ok(block.length > 0 && block.every((t) => t.hour >= 6 && t.hour < 9));
+  assert.equal(block.length, ticketsFor(query, NO_SELECTION).filter((t) => t.hour >= 6 && t.hour < 9).length);
+  // The rate keeps its own hour inside the block: grouped by hour, 07:00 is one hour, not three.
+  const byHour = groupRows(q({ measure: 'rate', groupBy: 'hour' }), { ...NO_SELECTION, hour: 6 });
+  assert.ok(byHour[7].value !== null && byHour[7].value > 0);
+});
+
+test('the date range comes from the tickets', () => {
+  const dates = ticketsFor(DEFAULT_QUERY, NO_SELECTION).map((t) => t.date).sort();
+  assert.equal(FIRST_DATE, dates[0]);
+  assert.equal(LAST_DATE, dates.at(-1));
+  assert.equal(LAST_MONTH, monthIndex(LAST_DATE));
+  // Today's data stops on 11 November 2026, part way through the month.
+  assert.equal(RANGE_LABEL, 'January 2025 to 11 November 2026');
+  assert.equal(LAST_MONTH_PARTIAL, true);
+  assert.equal(LAST_FULL_MONTH, LAST_MONTH - 1);
+  assert.equal(PARTIAL_NOTE, 'Nov 2026 runs to the 11th');
+});
+
+test('ticket records sort by any column, empty values last', () => {
+  const records = recordsOf(q({ groupBy: 'place' }), NO_SELECTION, 'selangor');
+  const restore = sortRecords(records, 'restore', 'desc', 'day').map((t) => t.restoreHours);
+  assert.deepEqual(restore, [...restore].sort((a, b) => b - a));
+  const cabinets = sortRecords(records, 'cabinet', 'asc', 'day').map((t) => t.cabinet);
+  const firstEmpty = cabinets.indexOf(null);
+  assert.ok(firstEmpty > 0 && cabinets.slice(firstEmpty).every((c) => c === null));
+  assert.equal(sortRecords(records, 'alarm', 'desc', 'day')[0].date, records[0].date);
+  assert.equal(sortRecords(records, 'services', 'asc', 'day').length, records.length);
+});
+
+test('a missing source turns off what needs it, with the reason', () => {
+  const noCoverage = { ...DATA_SOURCES, coverage: 'missing' as const };
+  const noWeather = { ...DATA_SOURCES, weather: 'missing' as const };
+  assert.equal(rateUnavailable(q({ measure: 'rate' }), noCoverage), SOURCE_MISSING.coverage);
+  assert.equal(viewUnavailable(q({ groupBy: 'rain' }), noWeather), SOURCE_MISSING.weather);
+  assert.equal(viewUnavailable(q({}, { rain: ['heavy'] }), noWeather), SOURCE_MISSING.weather);
+  assert.equal(viewUnavailable(q({ groupBy: 'month' }), noWeather), null);
+  // The rain finding needs both: with either missing it is never proposed.
+  const rainView = q({ measure: 'rate', groupBy: 'rain' });
+  const ids = (sources = DATA_SOURCES) => { const r = findPatterns(rainView, NO_SELECTION, sources); return [r.top, ...r.others].filter(Boolean).map((p) => p!.id); };
+  assert.ok(ids().some((id) => id.startsWith('rain')));
+  assert.ok(!ids(noWeather).some((id) => id.startsWith('rain')));
+  assert.ok(!ids(noCoverage).some((id) => id.startsWith('rain')));
+});
+
+test('finding sentences come from the data, not fixed text', () => {
+  // Whether a peak passes the threshold depends on the data, so look for one in any state.
+  const peak = ['sabah', 'selangor', 'sarawak', 'pahang', 'perak', 'kelantan', 'kedah', 'johor']
+    .map((state) => findPatterns(q({ groupBy: 'hour' }, { state }), NO_SELECTION))
+    .flatMap((r) => [r.top, ...r.others])
+    .find((p) => p?.id === 'peak');
+  assert.ok(peak, 'a peak in some state');
+  assert.match(peak!.sentence, /^\d{2}:00–\d{2}:00 holds \d+% of these tickets/);
+  assert.ok(!peak!.sentence.includes('24:00'));
 });

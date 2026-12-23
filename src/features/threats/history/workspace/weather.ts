@@ -5,6 +5,7 @@
  * the matching window and the fault rate can be tried end to end. Every figure from here is sample.
  * Pure, reached by tests.
  */
+import { FIRST_DATE, LAST_DATE } from './range.ts';
 import { mulberry32 } from '../../../../data/eventSeed.ts';
 import { dayNumber } from '../tickets.ts';
 import { ticketExchanges } from '../places.ts';
@@ -79,8 +80,8 @@ export const hourBand = (stateId: string, date: string, hour: number) => hourBan
 
 const zero = (): Record<RainBand, number> => ({ none: 0, light: 0, moderate: 0, heavy: 0, veryHeavy: 0, unknown: 0 });
 const shareCache = new Map<string, Record<RainBand, number>>();
-const FIRST_DAY = dayNumber('2025-01-01');
-const LAST_DAY = dayNumber('2026-11-11');
+const FIRST_DAY = dayNumber(FIRST_DATE);
+const LAST_DAY = dayNumber(LAST_DATE);
 const dateOf = (day: number) => new Date(day * 86_400_000).toISOString().slice(0, 10);
 
 /** Share of the monitored time in each band, for one state and window, over the whole data period. */

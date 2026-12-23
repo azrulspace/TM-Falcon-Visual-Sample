@@ -4,11 +4,20 @@
  * shown, the others wait in the evidence panel. Thresholds live in PATTERN_CFG so the joint review
  * can agree when a pattern deserves a finding. Pure, reached by tests.
  */
+import { FIRST_YEAR, LAST_FULL_MONTH, LAST_YEAR, longMonthName } from './range.ts';
 import { ticketExchangeByCode } from '../places.ts';
 import { median } from '../summary.ts';
 import { exposureHours, groupKeyOf, PLACE_NOUN, placeDomain, placeLevel, rainOf, selectionScope, ticketsFor, type WsTicket } from './aggregate.ts';
-import { COMPARES, filterChips, GROUPS, hourLabel, MEASURES, sameQuery, type HistoryQuery, type Selection } from './query.ts';
+import { BLOCK_HOURS, blockLabel, blockOf, COMPARES, filterChips, GROUPS, MEASURES, REPEAT_DAYS, sameQuery, type HistoryQuery, type Selection } from './query.ts';
+import { DATA_SOURCES, type DataSources } from './sources.ts';
 import { isRainy, RAIN_IDS } from './weather.ts';
+
+const MONTH_LONG = Array.from({ length: 12 }, (_, m) => longMonthName(m));
+
+/** What is known about the source files of two years, shown with a comparison of those years. */
+export const SOURCE_YEAR_NOTES: Readonly<Record<string, string>> = {
+  '2025-2026': 'TM filtered the 2025 and 2026 files differently, so part of the change may come from the files.',
+};
 
 export const PATTERN_CFG = {
   /** Below this many tickets no pattern is pointed out. */
@@ -25,6 +34,12 @@ export const PATTERN_CFG = {
   slowRatio: 1.3,
   /** A pattern about what the view already looks at wins over a stronger one elsewhere. */
   relevanceBoost: 2,
+  /** Concentration: needs this many places, and compares the top share of them (at most `concentrationTopMax`). */
+  concentrationMinPlaces: 5,
+  concentrationTopShare: 0.1,
+  concentrationTopMax: 5,
+  /** Repeating elements: needs this many elements with a ticket. */
+  elementsMinCount: 10,
 } as const;
 
 /** When a pattern answers the question the view asks. */
@@ -95,8 +110,8 @@ function countBy(tickets: readonly WsTicket[], key: (t: WsTicket) => string) {
 function concentration(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<Pattern, 'changes'> | null {
   const level = placeLevel(query.filters);
   const groups = [...countBy(tickets, (t) => groupKeyOf(t, query, 'place'))].sort((a, b) => b[1].length - a[1].length);
-  if (groups.length < 5) return null;
-  const k = Math.min(5, Math.max(1, Math.ceil(groups.length * 0.1)));
+  if (groups.length < PATTERN_CFG.concentrationMinPlaces) return null;
+  const k = Math.min(PATTERN_CFG.concentrationTopMax, Math.max(1, Math.ceil(groups.length * PATTERN_CFG.concentrationTopShare)));
   const held = groups.slice(0, k).reduce((sum, [, own]) => sum + own.length, 0);
   const share = held / tickets.length;
   if (share < PATTERN_CFG.concentrationShare) return null;
@@ -122,7 +137,7 @@ function concentration(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<
 function elementShare(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<Pattern, 'changes'> | null {
   if (query.filters.exchange) return null;
   const counts = [...countBy(tickets.filter((t) => t.element), (t) => t.element!).values()].map((own) => own.length);
-  if (counts.length < 10) return null;
+  if (counts.length < PATTERN_CFG.elementsMinCount) return null;
   const all = counts.reduce((sum, n) => sum + n, 0);
   const multi = counts.filter((n) => n > 1);
   const held = multi.reduce((sum, n) => sum + n, 0);
@@ -145,25 +160,27 @@ function elementShare(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<P
   };
 }
 
-function peak(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<Pattern, 'changes'> | null {
-  if (query.filters.hours) return null;
-  const hours = Array.from({ length: 24 }, () => 0);
-  tickets.forEach((t) => hours[t.hour]++);
-  let best = 0;
-  for (let h = 1; h <= 21; h++) if (hours[h] + hours[h + 1] + hours[h + 2] > hours[best] + hours[best + 1] + hours[best + 2]) best = h;
-  const held = hours[best] + hours[best + 1] + hours[best + 2];
-  const ratio = held / tickets.length / (3 / 24);
+/** The busiest of the heatmap's 3-hour blocks. Not when the hours are already narrowed: the answer would be the narrowing. */
+function peak(query: HistoryQuery, selection: Selection, tickets: readonly WsTicket[]): Omit<Pattern, 'changes'> | null {
+  if (query.filters.hours || selection.hour !== null) return null;
+  const blocks = Array.from({ length: 24 / BLOCK_HOURS }, () => 0);
+  tickets.forEach((t) => blocks[blockOf(t.hour) / BLOCK_HOURS]++);
+  const top = blocks.indexOf(Math.max(...blocks));
+  const best = top * BLOCK_HOURS;
+  const held = blocks[top];
+  const even = BLOCK_HOURS / 24;
+  const ratio = held / tickets.length / even;
   if (ratio < PATTERN_CFG.peakRatio) return null;
   return {
     id: 'peak',
     kind: 'peak',
-    sentence: `The 3 hours from ${hourLabel(best)} hold ${pct(held, tickets.length)}% of these tickets, ${times(ratio)} an even spread.`,
+    sentence: `${blockLabel(best)} holds ${pct(held, tickets.length)}% of these tickets, ${times(ratio)} an even spread.`,
     evidence: [
-      { label: `${hourLabel(best)}–${hourLabel(best + 3)}`, value: `${held} tickets` },
+      { label: blockLabel(best), value: `${held} tickets` },
       { label: 'Rest of the day', value: `${tickets.length - held} tickets` },
-      { label: 'Even spread', value: '12.5% per 3 hours' },
+      { label: 'Even spread', value: `${Math.round(even * 1000) / 10}% per ${BLOCK_HOURS} hours` },
     ],
-    apply: { ...query, groupBy: 'place', filters: { ...query.filters, hours: [best, best + 3] } },
+    apply: { ...query, groupBy: 'place', filters: { ...query.filters, hours: [best, best + BLOCK_HOURS] } },
     score: ratio / PATTERN_CFG.peakRatio,
   };
 }
@@ -187,15 +204,16 @@ function repeatSpike(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<Pa
     evidence: [
       { label: `${best.code} repeat faults`, value: `${best.repeats} of ${best.own}` },
       { label: 'All these tickets', value: `${Math.round(overall * 100)}% repeat` },
-      { label: 'Repeat fault', value: 'same element, 1 to 90 days after another' },
+      { label: 'Repeat fault', value: `same element, 1 to ${REPEAT_DAYS} days after another` },
     ],
     apply: { ...query, measure: 'repeat', groupBy: 'place', filters: { ...query.filters, exchange: best.code, state: ticketExchangeByCode(best.code)?.stateId ?? null } },
     score: best.share / overall / PATTERN_CFG.repeatRatio,
   };
 }
 
-function rainComparison(query: HistoryQuery, selection: Selection, tickets: readonly WsTicket[]): Omit<Pattern, 'changes'> | null {
-  if (query.filters.rain.length) return null;
+/** Rainy against dry, as a rate: needs both weather and asset coverage, or there is no fair comparison. */
+function rainComparison(query: HistoryQuery, selection: Selection, tickets: readonly WsTicket[], sources: DataSources): Omit<Pattern, 'changes'> | null {
+  if (query.filters.rain.length || sources.weather === 'missing' || sources.coverage === 'missing') return null;
   const rainy = tickets.filter((t) => isRainy(rainOf(t, query.window))).length;
   const dry = tickets.filter((t) => rainOf(t, query.window) === 'none').length;
   if (rainy < PATTERN_CFG.minGroup || dry < PATTERN_CFG.minGroup) return null;
@@ -236,10 +254,14 @@ function rainComparison(query: HistoryQuery, selection: Selection, tickets: read
 }
 
 function yearChange(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<Pattern, 'changes'> | null {
-  // Compare the same months of both years only.
-  // November 2026 stops on day 11, so both years run January to October.
-  const before = tickets.filter((t) => t.month < 10).length;
-  const afterSame = tickets.filter((t) => t.month >= 12 && t.month < 22).length;
+  // The same complete months of the last two years: January to the last full month of the newest year.
+  const year = LAST_YEAR;
+  const start = (year - FIRST_YEAR) * 12;
+  const end = LAST_FULL_MONTH - start;
+  if (year - 1 < FIRST_YEAR || end < 0) return null;
+  const span = end === 0 ? MONTH_LONG[0] : `${MONTH_LONG[0]} to ${MONTH_LONG[end]}`;
+  const before = tickets.filter((t) => t.month >= start - 12 && t.month <= end + start - 12).length;
+  const afterSame = tickets.filter((t) => t.month >= start && t.month <= LAST_FULL_MONTH).length;
   if (before < PATTERN_CFG.minGroup || afterSame < PATTERN_CFG.minGroup) return null;
   const ratio = afterSame / before;
   const strength = Math.max(ratio, 1 / ratio);
@@ -247,13 +269,13 @@ function yearChange(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<Pat
   return {
     id: 'year',
     kind: 'comparison',
-    sentence: `From January to October, tickets ${ratio > 1 ? 'rose' : 'fell'} ${Math.abs(Math.round((ratio - 1) * 100))}% from 2025 to 2026.`,
+    sentence: `From ${span}, tickets ${ratio > 1 ? 'rose' : 'fell'} ${Math.abs(Math.round((ratio - 1) * 100))}% from ${year - 1} to ${year}.`,
     evidence: [
-      { label: 'Jan to Oct 2025', value: `${before} tickets` },
-      { label: 'Jan to Oct 2026', value: `${afterSame} tickets` },
+      { label: `${span} ${year - 1}`, value: `${before} tickets` },
+      { label: `${span} ${year}`, value: `${afterSame} tickets` },
     ],
-    caveat: `TM filtered the 2025 and 2026 files differently, so part of the change may come from the files. ${CAUSE_CAVEAT}`,
-    apply: { ...query, groupBy: 'month', compare: 'year', filters: { ...query.filters, from: 0, to: 21 } },
+    caveat: [SOURCE_YEAR_NOTES[`${year - 1}-${year}`], CAUSE_CAVEAT].filter(Boolean).join(' '),
+    apply: { ...query, groupBy: 'month', compare: 'year', filters: { ...query.filters, from: start - 12, to: LAST_FULL_MONTH } },
     score: strength / PATTERN_CFG.yearRatio,
   };
 }
@@ -282,11 +304,11 @@ function slowRestores(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<P
 }
 
 /** The finding of a view: empty, too few tickets, nothing that stands out, or the strongest pattern. */
-export function findPatterns(query: HistoryQuery, selection: Selection): PatternResult {
+export function findPatterns(query: HistoryQuery, selection: Selection, sources: DataSources = DATA_SOURCES): PatternResult {
   const tickets = ticketsFor(query, selection);
   if (!tickets.length) return { state: 'empty', count: 0, others: [] };
   if (tickets.length < PATTERN_CFG.minTickets) return { state: 'few', count: tickets.length, others: [] };
-  const found = [concentration(query, tickets), elementShare(query, tickets), peak(query, tickets), repeatSpike(query, tickets), rainComparison(query, selection, tickets), yearChange(query, tickets), slowRestores(query, tickets)]
+  const found = [concentration(query, tickets), elementShare(query, tickets), peak(query, selection, tickets), repeatSpike(query, tickets), rainComparison(query, selection, tickets, sources), yearChange(query, tickets), slowRestores(query, tickets)]
     .filter((p): p is Omit<Pattern, 'changes'> => p !== null && !sameQuery(p.apply, query))
     .map((p) => ({ ...p, changes: describeChanges(query, p.apply), score: p.score * (RELEVANT[p.id]?.(query) ? PATTERN_CFG.relevanceBoost : 1) }))
     .sort((a, b) => b.score - a.score);

@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 import { READ_WITH_CARE } from '../findings';
+import { END_SENTENCE } from './range';
 import { PATTERN_CFG, type Pattern, type PatternResult } from './patterns';
 import type { HistoryQuery } from './query';
 
@@ -52,7 +53,7 @@ function Investigate({ pattern, onApply, label = 'Investigate' }: { pattern: Pat
 }
 
 /** The one finding of the view, above the charts, or why there is none. */
-export function FindingBar({ result, onApply, onEvidence, onClearAll }: { result: PatternResult; onApply: (query: HistoryQuery) => void; onEvidence: () => void; onClearAll: () => void }) {
+export function FindingBar({ result, onApply, onFindings, onClearAll }: { result: PatternResult; onApply: (query: HistoryQuery) => void; onFindings: () => void; onClearAll: () => void }) {
   const { isTablet } = useUiMode();
   const { state, top, count } = result;
   const icon = state === 'found' ? Lightbulb : state === 'empty' ? SearchX : CircleSlash;
@@ -81,14 +82,9 @@ export function FindingBar({ result, onApply, onEvidence, onClearAll }: { result
               Clear filters and selection
             </Button>
           ) : (
-            <Button variant="outline" size="sm" className={cn('gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')} onClick={onEvidence}>
+            <Button variant="outline" size="sm" className={cn('gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')} onClick={onFindings}>
               <PanelRightOpen className="size-3.5" />
-              Evidence
-              {result.others.length > 0 && (
-                <span className="rounded-full bg-muted px-1.5 font-mono text-xs tabular-nums text-muted-foreground" aria-label={`${result.others.length} more findings`}>
-                  +{result.others.length}
-                </span>
-              )}
+              {result.others.length > 0 ? `All findings (${result.others.length + 1})` : 'How it is counted'}
             </Button>
           )}
           {top && <Investigate pattern={top} onApply={onApply} />}
@@ -99,7 +95,7 @@ export function FindingBar({ result, onApply, onEvidence, onClearAll }: { result
 }
 
 /** The numbers behind the finding, the other findings, and what the data can and cannot say. */
-export function EvidenceSheet({
+export function FindingsSheet({
   open,
   onOpenChange,
   result,
@@ -121,15 +117,15 @@ export function EvidenceSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={isTablet ? 'bottom' : 'right'} className={cn('flex flex-col gap-0 overflow-y-auto p-0', isTablet ? 'max-h-[85vh]' : 'w-[440px] sm:max-w-[440px]')}>
         <SheetHeader className="border-b border-border px-5 py-4">
-          <SheetTitle className="text-sm font-semibold text-foreground">Evidence</SheetTitle>
-          <SheetDescription className="text-xs text-muted-foreground">The counts behind this view, and every pattern it shows.</SheetDescription>
+          <SheetTitle className="text-sm font-semibold text-foreground">Findings in this view</SheetTitle>
+          <SheetDescription className="text-xs text-muted-foreground">The numbers behind each finding, the other findings, and what this data can and cannot say.</SheetDescription>
         </SheetHeader>
         <div className="flex flex-col gap-5 px-5 py-4 text-xs">
           <Block title="This view">
             <Facts rows={facts} />
           </Block>
           {result.top && (
-            <Block title="Finding">
+            <Block title="Shown above the charts">
               <p className="text-sm font-semibold text-foreground">{result.top.sentence}</p>
               <Facts rows={result.top.evidence} />
               {result.top.caveat && <p className="text-muted-foreground">{result.top.caveat}</p>}
@@ -153,7 +149,8 @@ export function EvidenceSheet({
           )}
           <Block title="About this data">
             <ul className="flex list-disc flex-col gap-1.5 pl-4 text-muted-foreground">
-              {READ_WITH_CARE.map((line) => (
+              {/* The shared notes, with the end of the data read from the tickets rather than written in. */}
+              {[...READ_WITH_CARE.filter((line) => !line.startsWith('The data stops')), END_SENTENCE].map((line) => (
                 <li key={line}>{line}</li>
               ))}
               <li>Rain is sample data by state and day. Falcon will match CHIRPS v3 daily rainfall to each asset; the same hour window needs hourly rainfall, which CHIRPS does not give.</li>
@@ -182,7 +179,7 @@ function Facts({ rows }: { rows: ReadonlyArray<{ label: string; value: string }>
       {rows.map((row) => (
         <div key={row.label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-3 py-2">
           <dt className="text-muted-foreground">{row.label}</dt>
-          <dd className="text-right font-mono tabular-nums text-foreground">{row.value}</dd>
+          <dd className={cn('text-right tabular-nums text-foreground', /^\d/.test(row.value) && 'font-mono')}>{row.value.replace(/\b\d{4,}\b/g, (n) => Number(n).toLocaleString('en-US'))}</dd>
         </div>
       ))}
     </dl>

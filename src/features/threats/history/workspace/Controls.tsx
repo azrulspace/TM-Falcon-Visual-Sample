@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Bookmark, ChevronDown, Plus, RotateCcw, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { CardSelect } from '@/components/common/CardSelect';
 import { InfoTip } from '@/components/common/Bento';
+import { SearchSelect } from '@/components/common/SearchSelect';
 import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -12,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { TICKET_STATES } from '../places';
 import { exchangesOf } from '../summary';
 import { ANIMALS } from '../tickets';
-import { AREAS, chartChoices, COMPARES, filterChips, GROUPS, hourLabel, LAST_MONTH, MEASURES, monthName, PLACEMENTS, PRESETS, resolvedChart, sameQuery, WEEKDAY_NAMES, type HistoryFilters, type HistoryQuery } from './query';
+import { AREAS, chartChoices, FIRST_MONTH, COMPARES, filterChips, GROUPS, hourLabel, LAST_MONTH, MEASURES, monthName, PLACEMENTS, PRESETS, resolvedChart, sameQuery, WEEKDAY_NAMES, type HistoryFilters, type HistoryQuery } from './query';
 import { RAIN_BANDS, type RainBand } from './weather';
 import { FieldGroup, ToggleChip } from './parts';
 import type { SavedView } from './savedViews';
@@ -51,9 +52,8 @@ export function PresetStrip({ query, onPreset, views, onLoadView, onDeleteView, 
           );
         })}
       </div>
-      <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-border xl:block" />
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="outline" size="sm" className={cn('gap-1.5', control)} />}>
+        <DropdownMenuTrigger render={<Button variant="outline" size="sm" className={cn('ml-auto gap-1.5', control)} />}>
           <Bookmark className="size-3.5" />
           My views{views.length ? ` (${views.length})` : ''}
           <ChevronDown className="size-3.5 text-muted-foreground" />
@@ -117,7 +117,9 @@ export function QueryBar({ query, onChange, mine, onReturn, weather }: { query: 
   const control = useControl();
   const measure = MEASURES.find((m) => m.value === query.measure)!;
   const resolved = resolvedChart(query);
-  const chartLabel = (value: string) => (value === 'auto' ? `Auto (${resolved === 'grouped' ? 'grouped bars' : resolved})` : value === 'line' ? 'Line' : 'Bars');
+  // Line or bars only for a time axis; the default stays 'auto' so presets still match.
+  const autoChart = resolvedChart({ ...query, chart: 'auto' });
+  const pickChart = (value: 'line' | 'bars') => onChange({ ...query, chart: value === autoChart ? 'auto' : value });
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <Labelled label="Measure">
@@ -132,10 +134,13 @@ export function QueryBar({ query, onChange, mine, onReturn, weather }: { query: 
       </Labelled>
       <Labelled label="Compare">
         <CardSelect label="Compare" value={query.compare} onChange={(value) => onChange({ ...query, compare: value, chart: 'auto' })} options={COMPARES.map((c) => ({ value: c.value, label: c.label }))} />
+        <InfoTip label="the comparison">
+          <p>{COMPARES.find((c) => c.value === query.compare)!.hint}</p>
+        </InfoTip>
       </Labelled>
-      {chartChoices(query).length > 1 && (
+      {chartChoices(query).includes('line') && (
         <Labelled label="Chart">
-          <SegmentedRadio label="Chart" value={query.chart} onChange={(value) => onChange({ ...query, chart: value })} options={chartChoices(query).map((value) => ({ value, label: chartLabel(value) }))} />
+          <SegmentedRadio label="Chart" value={resolved as 'line' | 'bars'} onChange={pickChart} options={[{ value: 'line', label: 'Line' }, { value: 'bars', label: 'Bars' }]} />
         </Labelled>
       )}
       {weather && (
@@ -149,10 +154,13 @@ export function QueryBar({ query, onChange, mine, onReturn, weather }: { query: 
         </Labelled>
       )}
       {mine && !sameQuery(mine, query) && (
-        <Button variant="outline" size="sm" className={cn('ml-auto gap-1.5', control)} onClick={onReturn}>
-          <RotateCcw className="size-3.5" />
-          Return to my view
-        </Button>
+        <Tooltip>
+          <TooltipTrigger render={<Button variant="outline" size="sm" className={cn('ml-auto gap-1.5', control)} onClick={onReturn} />}>
+            <RotateCcw className="size-3.5" />
+            Return to my view
+          </TooltipTrigger>
+          <TooltipContent className="max-w-64 text-xs">Investigate, a place name in the table or a link changed this view. This brings back the view you set yourself.</TooltipContent>
+        </Tooltip>
       )}
     </div>
   );
@@ -167,19 +175,39 @@ function Labelled({ label, children }: { label: string; children: React.ReactNod
   );
 }
 
+/** Where the view looks: Malaysia, one state or one exchange. Always visible, so a place is one choice away, not a scroll to the table. */
+export function PlacePicker({ filters, onChange }: { filters: HistoryFilters; onChange: (filters: HistoryFilters) => void }) {
+  const exchanges = filters.state ? exchangesOf(filters.state) : [];
+  return (
+    <Labelled label="Location">
+      <SearchSelect compact label="State" placeholder="Search states" emptyText="No state matches." value={filters.state ?? 'all'} onChange={(v) => onChange({ ...filters, state: v === 'all' ? null : v, exchange: null })} options={[{ value: 'all', label: 'All of Malaysia' }, ...TICKET_STATES.map((s) => ({ value: s.id, label: s.name }))]} />
+      {filters.state && <SearchSelect compact label="Exchange" placeholder="Search by code or area" emptyText="No exchange matches." value={filters.exchange ?? 'all'} onChange={(v) => onChange({ ...filters, exchange: v === 'all' ? null : v })} options={[{ value: 'all', label: 'All exchanges' }, ...exchanges.map((e) => ({ value: e.code, label: e.code, detail: e.area }))]} />}
+    </Labelled>
+  );
+}
+
+/** The months the view covers, always visible: the one filter almost every review changes. */
+export function PeriodPicker({ filters, onChange }: { filters: HistoryFilters; onChange: (filters: HistoryFilters) => void }) {
+  const months = Array.from({ length: LAST_MONTH - FIRST_MONTH + 1 }, (_, i) => ({ value: String(FIRST_MONTH + i), label: monthName(FIRST_MONTH + i) }));
+  return (
+    <Labelled label="Period">
+      <CardSelect label="From month" value={String(filters.from)} onChange={(v) => onChange({ ...filters, from: Number(v), to: Math.max(Number(v), filters.to) })} options={months} />
+      <span className="text-xs text-muted-foreground">to</span>
+      <CardSelect label="To month" value={String(filters.to)} onChange={(v) => onChange({ ...filters, to: Number(v), from: Math.min(Number(v), filters.from) })} options={months} />
+    </Labelled>
+  );
+}
+
 const toggle = <T,>(list: readonly T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
 /** Active filters as removable chips, and the popover that adds or changes them. */
 export function FilterBar({ filters, onChange }: { filters: HistoryFilters; onChange: (filters: HistoryFilters) => void }) {
   const control = useControl();
-  const chips = filterChips(filters);
-  const months = Array.from({ length: LAST_MONTH + 1 }, (_, i) => ({ value: String(i), label: monthName(i) }));
+  // Location and period have their own pickers, so they are not chips here.
+  const chips = filterChips(filters).filter((chip) => chip.id !== 'state' && chip.id !== 'exchange' && chip.id !== 'period');
   const hours = Array.from({ length: 25 }, (_, h) => ({ value: String(h), label: hourLabel(h % 24) + (h === 24 ? ' (end)' : '') }));
-  const exchanges = filters.state ? exchangesOf(filters.state) : [];
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="text-xs font-semibold text-muted-foreground">Filters</span>
-      {chips.length === 0 && <span className="text-xs text-muted-foreground">All of Malaysia, January 2025 to 11 November 2026</span>}
       {chips.map((chip) => (
         <span key={chip.id} className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card pl-2.5 pr-1 text-xs font-medium text-foreground">
           {chip.label}
@@ -191,18 +219,9 @@ export function FilterBar({ filters, onChange }: { filters: HistoryFilters; onCh
       <Popover>
         <PopoverTrigger render={<Button variant="ghost" size="sm" className={cn('gap-1.5 text-link', control)} />}>
           <SlidersHorizontal className="size-3.5" />
-          {chips.length ? 'Change filters' : 'Add filter'}
+          {chips.length ? 'Change filters' : 'More filters'}
         </PopoverTrigger>
         <PopoverContent align="start" className="flex max-h-[70vh] w-[26rem] flex-col gap-4 overflow-y-auto border border-border p-4 text-xs">
-          <FieldGroup label="Period">
-            <CardSelect label="From month" value={String(filters.from)} onChange={(v) => onChange({ ...filters, from: Number(v), to: Math.max(Number(v), filters.to) })} options={months} />
-            <span className="self-center text-muted-foreground">to</span>
-            <CardSelect label="To month" value={String(filters.to)} onChange={(v) => onChange({ ...filters, to: Number(v), from: Math.min(Number(v), filters.from) })} options={months} />
-          </FieldGroup>
-          <FieldGroup label="Location">
-            <CardSelect label="State" value={filters.state ?? 'all'} onChange={(v) => onChange({ ...filters, state: v === 'all' ? null : v, exchange: null })} options={[{ value: 'all', label: 'All states' }, ...TICKET_STATES.map((s) => ({ value: s.id, label: s.name }))]} />
-            {filters.state && <CardSelect label="Exchange" value={filters.exchange ?? 'all'} onChange={(v) => onChange({ ...filters, exchange: v === 'all' ? null : v })} options={[{ value: 'all', label: 'All exchanges' }, ...exchanges.map((e) => ({ value: e.code, label: `${e.code} · ${e.area}` }))]} />}
-          </FieldGroup>
           <FieldGroup label="Time of day">
             <CardSelect label="From hour" value={String(filters.hours?.[0] ?? 0)} onChange={(v) => onChange({ ...filters, hours: rangeOf(Number(v), filters.hours?.[1] ?? 24) })} options={hours.slice(0, 24)} />
             <span className="self-center text-muted-foreground">to</span>
@@ -247,7 +266,7 @@ export function FilterBar({ filters, onChange }: { filters: HistoryFilters; onCh
         </PopoverContent>
       </Popover>
       {chips.length > 0 && (
-        <Button variant="ghost" size="sm" className={cn('text-muted-foreground', control)} onClick={() => onChange({ ...filters, from: 0, to: LAST_MONTH, state: null, exchange: null, hours: null, weekdays: [], rain: [], placement: [], area: [], animal: [] })}>
+        <Button variant="ghost" size="sm" className={cn('text-muted-foreground', control)} onClick={() => onChange({ ...filters, hours: null, weekdays: [], rain: [], placement: [], area: [], animal: [] })}>
           Clear all
         </Button>
       )}

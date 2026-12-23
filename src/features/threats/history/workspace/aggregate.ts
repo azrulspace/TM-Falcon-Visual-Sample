@@ -3,10 +3,11 @@
  * heatmap, the ranked table and the finding always agree. Each view skips the part of the selection
  * it made itself (the main chart keeps all its bars, the heatmap all its cells). Pure, reached by tests.
  */
-import { animalTickets, dayNumber, LAST_DATA_DAY, monthIndexOf, weekdayOf, type AnimalTicket } from '../tickets.ts';
+import { animalTickets, dayNumber, weekdayOf, type AnimalTicket } from '../tickets.ts';
+import { daysWithData, FIRST_YEAR, LAST_MONTH_PARTIAL, LAST_DAY, monthIndex, YEARS } from './range.ts';
 import { ticketExchangeByCode, ticketExchanges, ticketStateById } from '../places.ts';
 import { elementKind, median } from '../summary.ts';
-import { AREAS, LAST_MONTH, monthName, monthShort, hourLabel, PLACEMENTS, WEEKDAY_NAMES, type GroupBy, type HistoryQuery, type Measure, type Selection } from './query.ts';
+import { AREAS, BLOCK_HOURS, REPEAT_DAYS, blockOf, inBlock, LAST_MONTH, monthName, monthShort, hourLabel, PLACEMENTS, WEEKDAY_NAMES, type GroupBy, type HistoryQuery, type Measure, type Selection } from './query.ts';
 import { assetsOf, bandShare, dayBand, hourBand, isRainy, RAIN_BANDS, RAIN_IDS, type RainBand } from './weather.ts';
 import { ANIMALS } from '../tickets.ts';
 
@@ -15,7 +16,7 @@ export interface WsTicket extends AnimalTicket {
   weekday: number;
   rainDay: RainBand;
   rainHour: RainBand;
-  /** Another animal ticket on the same element in the 90 days before. */
+  /** Another animal ticket on the same element in the REPEAT_DAYS days before. */
   repeat: boolean;
   /** Dealt from the national counts, not a staging record (only AAR and TPG are). */
   sample: boolean;
@@ -28,7 +29,6 @@ function push<T>(map: Map<string, T[]>, key: string, item: T) {
 }
 
 const LISTED = new Set(['AAR', 'TPG']);
-const REPEAT_DAYS = 90;
 let enriched: WsTicket[] | null = null;
 
 /** The tickets with their month, weekday, rain bands and repeat flag. Built once. */
@@ -36,7 +36,7 @@ export function workspaceTickets(): readonly WsTicket[] {
   if (enriched) return enriched;
   const list: WsTicket[] = animalTickets().map((ticket) => ({
     ...ticket,
-    month: monthIndexOf(ticket.date),
+    month: monthIndex(ticket.date),
     weekday: weekdayOf(ticket.date),
     rainDay: dayBand(ticket.stateId, ticket.date),
     rainHour: hourBand(ticket.stateId, ticket.date, ticket.hour),
@@ -47,7 +47,7 @@ export function workspaceTickets(): readonly WsTicket[] {
   return (enriched = list);
 }
 
-/** Sets `repeat` on every ticket whose element had another ticket 1 to 90 days earlier. */
+/** Sets `repeat` on every ticket whose element had another ticket 1 to REPEAT_DAYS days earlier. */
 export function markRepeats(list: Array<{ element: string | null; date: string; repeat: boolean }>): void {
   const byElement = new Map<string, typeof list>();
   for (const ticket of list) if (ticket.element) push(byElement, ticket.element, ticket);
@@ -128,7 +128,7 @@ export function ticketsFor(query: HistoryQuery, selection: Selection, skip: Read
   const weekday = skip.includes('weekday') ? null : selection.weekday;
   const hour = skip.includes('hour') ? null : selection.hour;
   if (group === null && weekday === null && hour === null) return base;
-  return base.filter((t) => (group === null || groupKeyOf(t, query) === group) && (weekday === null || t.weekday === weekday) && (hour === null || t.hour === hour));
+  return base.filter((t) => (group === null || groupKeyOf(t, query) === group) && (weekday === null || t.weekday === weekday) && (hour === null || inBlock(t.hour, hour)));
 }
 
 /** The value of a measure for some tickets. `hours` is their monitored asset-hours, for the rate. */
@@ -152,9 +152,10 @@ export interface Scope {
   place?: { level: PlaceLevel; key: string };
   month?: number;
   monthOfYear?: number;
-  year?: '2025' | '2026';
+  year?: string;
   weekday?: number;
-  hour?: number;
+  /** Start and end hour (exclusive). */
+  hours?: readonly [number, number];
   bands?: readonly RainBand[];
 }
 
@@ -173,16 +174,15 @@ function exchangeWeights(window: HistoryQuery['window']) {
   return list;
 }
 
-const daysIn = (month: number) => (month === LAST_MONTH ? LAST_DATA_DAY : new Date(Date.UTC(2025, month + 1, 0)).getUTCDate());
 
 /** Sample monitored asset-hours: elements in service in the places, times the hours that match every limit. */
 export function exposureHours(query: HistoryQuery, scope: Scope = {}): number {
   const f = query.filters;
   const months = Array.from({ length: f.to - f.from + 1 }, (_, i) => f.from + i).filter(
-    (m) => (scope.month === undefined || m === scope.month) && (scope.monthOfYear === undefined || m % 12 === scope.monthOfYear) && (!scope.year || String(2025 + Math.floor(m / 12)) === scope.year),
+    (m) => (scope.month === undefined || m === scope.month) && (scope.monthOfYear === undefined || m % 12 === scope.monthOfYear) && (!scope.year || String(FIRST_YEAR + Math.floor(m / 12)) === scope.year),
   );
-  const hours = months.reduce((sum, m) => sum + daysIn(m) * 24, 0);
-  const inHour = (h: number) => (!f.hours || (h >= f.hours[0] && h < f.hours[1])) && (scope.hour === undefined || h === scope.hour);
+  const hours = months.reduce((sum, m) => sum + daysWithData(m) * 24, 0);
+  const inHour = (h: number) => (!f.hours || (h >= f.hours[0] && h < f.hours[1])) && (!scope.hours || (h >= scope.hours[0] && h < scope.hours[1]));
   const hourShare = Array.from({ length: 24 }, (_, h) => h).filter(inHour).length / 24;
   const inDay = (d: number) => (!f.weekdays.length || f.weekdays.includes(d)) && (scope.weekday === undefined || d === scope.weekday);
   const dayShare = Array.from({ length: 7 }, (_, d) => d).filter(inDay).length / 7;
@@ -204,7 +204,7 @@ function scopeOf(query: HistoryQuery, key: string, by: GroupBy = query.groupBy):
     case 'weekday':
       return { weekday: Number(key) };
     case 'hour':
-      return { hour: Number(key) };
+      return { hours: [Number(key), Number(key) + 1] };
     case 'place':
       return { place: { level: placeLevel(query.filters), key } };
     case 'rain':
@@ -220,7 +220,7 @@ export interface Domain {
   /** Longer name, for tooltips and the table. */
   title: string;
   note?: string;
-  /** Only part of the period is in the data (November 2026 stops on day 11). */
+  /** Only part of the month is in the data (the last month stops on its last day with data). */
   partial?: boolean;
 }
 
@@ -233,7 +233,7 @@ export function domainOf(query: HistoryQuery, tickets: readonly WsTicket[], by: 
         const seen = [...new Set(Array.from({ length: f.to - f.from + 1 }, (_, i) => (f.from + i) % 12))].sort((a, b) => a - b);
         return seen.map((m) => ({ key: String(m), label: monthName(m).split(' ')[0], title: monthName(m).split(' ')[0] }));
       }
-      return Array.from({ length: f.to - f.from + 1 }, (_, i) => f.from + i).map((m) => (m === LAST_MONTH ? { key: String(m), label: monthShort(m), title: `${monthName(m)} (to day ${LAST_DATA_DAY})`, partial: true } : { key: String(m), label: monthShort(m), title: monthName(m) }));
+      return Array.from({ length: f.to - f.from + 1 }, (_, i) => f.from + i).map((m) => (m === LAST_MONTH && LAST_MONTH_PARTIAL ? { key: String(m), label: monthShort(m), title: `${monthName(m)} (to day ${LAST_DAY})`, partial: true } : { key: String(m), label: monthShort(m), title: monthName(m) }));
     case 'weekday':
       return WEEKDAY_NAMES.map((name, d) => ({ key: String(d), label: name, title: name }));
     case 'hour':
@@ -288,7 +288,8 @@ export function seriesOf(query: HistoryQuery): Series[] {
     case 'rainBands':
       return RAIN_BANDS.filter((b) => b.id !== 'unknown').map((b) => ({ key: b.id, label: b.label, swatch: b.swatch, keep: (t) => rain(t) === b.id, scope: { bands: [b.id] } }));
     case 'year':
-      return (['2025', '2026'] as const).map((y, i) => ({ key: y, label: y, swatch: i ? 'bg-primary' : 'bg-category-slate', keep: (t) => t.date.startsWith(y), scope: { year: y } }));
+      // The two most recent years of data.
+      return YEARS.slice(-2).map((y, i) => ({ key: y, label: y, swatch: i ? 'bg-primary' : 'bg-category-slate', keep: (t) => t.date.startsWith(y), scope: { year: y } }));
     case 'placement':
       return (['Overhead', 'Underground'] as const).map((p, i) => ({ key: p, label: p, swatch: i ? 'bg-category-amber' : 'bg-primary', keep: (t) => t.placement === p, scope: {} }));
     default:
@@ -296,7 +297,12 @@ export function seriesOf(query: HistoryQuery): Series[] {
   }
 }
 
-const merge = (a: Scope, b: Scope): Scope => ({ ...a, ...b, bands: a.bands && b.bands ? a.bands.filter((x) => b.bands!.includes(x)) : (a.bands ?? b.bands) });
+const merge = (a: Scope, b: Scope): Scope => ({
+  ...a,
+  ...b,
+  bands: a.bands && b.bands ? a.bands.filter((x) => b.bands!.includes(x)) : (a.bands ?? b.bands),
+  hours: a.hours && b.hours ? [Math.max(a.hours[0], b.hours[0]), Math.min(a.hours[1], b.hours[1])] : (a.hours ?? b.hours),
+});
 
 export interface GroupRow extends Domain {
   value: number | null;
@@ -309,9 +315,11 @@ export function selectionScope(query: HistoryQuery, selection: Selection, skip: 
   let scope: Scope = {};
   if (!skip.includes('group') && selection.group !== null) scope = merge(scope, scopeOf(query, selection.group));
   if (!skip.includes('weekday') && selection.weekday !== null) scope = merge(scope, { weekday: selection.weekday });
-  if (!skip.includes('hour') && selection.hour !== null) scope = merge(scope, { hour: selection.hour });
+  if (!skip.includes('hour') && selection.hour !== null) scope = merge(scope, { hours: [selection.hour, selection.hour + BLOCK_HOURS] });
   return scope;
 }
+
+const inPeriod = (query: HistoryQuery, month: number) => month >= query.filters.from && month <= query.filters.to;
 
 /** The main chart: one row per group, with the comparison series when one is on. */
 export function groupRows(query: HistoryQuery, selection: Selection): GroupRow[] {
@@ -333,27 +341,36 @@ export function groupRows(query: HistoryQuery, selection: Selection): GroupRow[]
       value: measureOf(own, query.measure, query.measure === 'rate' ? exposureHours(query, scope) : null),
       series: series.map((s) => {
         const part = own.filter(s.keep);
-        return { key: s.key, label: s.label, swatch: s.swatch, count: part.length, value: measureOf(part, query.measure, query.measure === 'rate' ? exposureHours(query, merge(scope, s.scope)) : null) };
+        // A year's month outside the period has no data at all: no value, not zero.
+        const outside = query.groupBy === 'month' && s.scope.year !== undefined && !inPeriod(query, (Number(s.scope.year) - FIRST_YEAR) * 12 + Number(d.key));
+        return { key: s.key, label: s.label, swatch: s.swatch, count: part.length, value: outside ? null : measureOf(part, query.measure, query.measure === 'rate' ? exposureHours(query, merge(scope, s.scope)) : null) };
       }),
     };
   });
   return query.groupBy === 'place' ? rows.sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || b.count - a.count) : rows;
 }
 
-/** Weekday by hour. Follows the measure, except the rate, which needs hourly coverage: then it counts. */
-export function heatmap(query: HistoryQuery, selection: Selection): { cells: number[][]; counts: number[][]; rowTotals: number[]; colTotals: number[]; measure: Measure; note: string | null } {
+/** Fewest tickets behind a median restoration time in one heatmap cell. */
+export const HEAT_MIN_TICKETS = 5;
+
+/** Weekday by 3-hour block. Follows the measure, except the rate, which needs hourly coverage: then it counts. */
+export function heatmap(query: HistoryQuery, selection: Selection): { cells: number[][]; counts: number[][]; rowTotals: number[]; colTotals: number[]; total: number; measure: Measure; note: string | null } {
   const tickets = ticketsFor(query, selection, ['weekday', 'hour']);
   const measure: Measure = query.measure === 'rate' ? 'count' : query.measure;
-  const buckets = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => [] as WsTicket[]));
-  for (const t of tickets) buckets[t.weekday][t.hour].push(t);
+  const blocks = 24 / BLOCK_HOURS;
+  const buckets = Array.from({ length: 7 }, () => Array.from({ length: blocks }, () => [] as WsTicket[]));
+  for (const t of tickets) buckets[t.weekday][blockOf(t.hour) / BLOCK_HOURS].push(t);
+  const value = (list: WsTicket[]) => measureOf(list, measure) ?? 0;
   return {
-    cells: buckets.map((row) => row.map((cell) => measureOf(cell, measure) ?? 0)),
-    counts: buckets.map((row) => row.map((cell) => cell.length)),
+    // A median of a handful of tickets is noise, so such a cell stays empty.
+    cells: buckets.map((row) => row.map((cell) => (measure === 'restore' && cell.length < HEAT_MIN_TICKETS ? 0 : value(cell)))),
     // Totals of the same measure: a median is taken over the whole row or column, not summed.
-    rowTotals: buckets.map((row) => measureOf(row.flat(), measure) ?? 0),
-    colTotals: Array.from({ length: 24 }, (_, h) => measureOf(buckets.map((row) => row[h]).flat(), measure) ?? 0),
+    counts: buckets.map((row) => row.map((cell) => cell.length)),
+    rowTotals: buckets.map((row) => value(row.flat())),
+    colTotals: Array.from({ length: blocks }, (_, b) => value(buckets.map((row) => row[b]).flat())),
+    total: value(tickets as WsTicket[]),
     measure,
-    note: query.measure === 'rate' ? 'Shows the fault count: a rate by hour needs hourly coverage.' : null,
+    note: query.measure === 'rate' ? 'Fault count by local alarm start time, in 3-hour blocks. A rate by time of day needs hourly coverage.' : null,
   };
 }
 
@@ -437,6 +454,36 @@ export function recordsOf(query: HistoryQuery, selection: Selection, key: string
   return ticketsFor(query, selection)
     .filter((t) => groupKeyOf(t, query, 'place') === key)
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.hour - a.hour));
+}
+
+export type RecordSort = 'alarm' | 'element' | 'cabinet' | 'restore' | 'services' | 'placement' | 'rain' | 'data';
+/** Numbers and time start with the largest or newest; names start from A. */
+export const RECORD_SORT_START: Record<RecordSort, 'asc' | 'desc'> = { alarm: 'desc', element: 'asc', cabinet: 'asc', restore: 'desc', services: 'desc', placement: 'asc', rain: 'desc', data: 'asc' };
+
+/** Ticket records in a column's order. Ties fall back to the newest first; an empty value always goes last. */
+export function sortRecords(records: readonly WsTicket[], key: RecordSort, direction: 'asc' | 'desc', window: HistoryQuery['window']): WsTicket[] {
+  const sign = direction === 'asc' ? 1 : -1;
+  const newest = (a: WsTicket, b: WsTicket) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.hour - a.hour);
+  // Rain sorts by how hard it rained, unknown below no rain.
+  const rainRank = (t: WsTicket) => { const band = rainOf(t, window); return band === 'unknown' ? null : RAIN_IDS.indexOf(band); };
+  const value = (t: WsTicket): string | number | null => {
+    switch (key) {
+      case 'alarm': return `${t.date} ${String(t.hour).padStart(2, '0')}`;
+      case 'element': return t.element;
+      case 'cabinet': return t.cabinet;
+      case 'restore': return t.restoreHours;
+      case 'services': return t.services;
+      case 'placement': return t.placement;
+      case 'rain': return rainRank(t);
+      case 'data': return t.sample ? 'Sample' : 'Staging';
+    }
+  };
+  return [...records].sort((a, b) => {
+    const x = value(a);
+    const y = value(b);
+    if (x === null || y === null) return x === y ? newest(a, b) : x === null ? 1 : -1;
+    return (x < y ? -1 : x > y ? 1 : 0) * sign || newest(a, b);
+  });
 }
 
 /** The baseline: the same question one level up the trail, every other filter kept. */

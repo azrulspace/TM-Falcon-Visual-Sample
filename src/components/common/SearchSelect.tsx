@@ -27,6 +27,7 @@ export function SearchSelect({
   emptyText = 'Nothing matches.',
   error,
   disabled,
+  compact = false,
 }: {
   label: string;
   value: string;
@@ -37,6 +38,8 @@ export function SearchSelect({
   emptyText?: string;
   error?: string;
   disabled?: boolean;
+  /** Toolbar size: the label is read out but not shown, and the trigger matches `CardSelect`. */
+  compact?: boolean;
 }) {
   const id = useId();
   const { isTablet } = useUiMode();
@@ -63,8 +66,8 @@ export function SearchSelect({
   };
 
   return (
-    <div className="space-y-1.5">
-      <span id={`${id}-label`} className="block font-semibold text-foreground">
+    <div className={compact ? 'contents' : 'space-y-1.5'}>
+      <span id={`${id}-label`} className={compact ? 'sr-only' : 'block font-semibold text-foreground'}>
         {label}
       </span>
       <Popover
@@ -84,8 +87,9 @@ export function SearchSelect({
               aria-invalid={Boolean(error)}
               aria-describedby={error ? `${id}-error` : undefined}
               className={cn(
-                'flex w-full items-center justify-between gap-2 rounded-md border bg-background px-3 text-left text-xs focus:outline-hidden focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60',
-                isTablet ? 'h-11 text-sm' : 'h-9',
+                'flex items-center justify-between gap-2 border text-left focus:outline-hidden focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60',
+                compact ? 'w-auto rounded-lg bg-transparent font-medium whitespace-nowrap' : 'w-full rounded-md bg-background px-3 text-xs',
+                compact ? (isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs') : isTablet ? 'h-11 text-sm' : 'h-9',
                 error ? 'border-destructive' : 'border-input',
               )}
             />
