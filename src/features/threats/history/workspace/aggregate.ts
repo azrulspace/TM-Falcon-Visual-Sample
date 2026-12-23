@@ -353,9 +353,24 @@ export function groupRows(query: HistoryQuery, selection: Selection): GroupRow[]
 /** Fewest tickets behind a median restoration time in one heatmap cell. */
 export const HEAT_MIN_TICKETS = 5;
 
-/** Weekday by 3-hour block. Follows the measure, except the rate, which needs hourly coverage: then it counts. */
-export function heatmap(query: HistoryQuery, selection: Selection): { cells: number[][]; counts: number[][]; rowTotals: number[]; colTotals: number[]; total: number; measure: Measure; note: string | null } {
-  const tickets = ticketsFor(query, selection, ['weekday', 'hour']);
+/**
+ * Months of the year (0 to 11) that every compared year has in full inside the period. The heatmap of one
+ * year counts only these, so two years are compared on the same months, never 12 months against 10.
+ */
+export function sharedMonths(query: HistoryQuery): number[] {
+  const years = seriesOf({ ...query, compare: 'year' }).map((s) => Number(s.key));
+  const has = (index: number) => index >= query.filters.from && index <= query.filters.to && !(index === LAST_MONTH && LAST_MONTH_PARTIAL);
+  return Array.from({ length: 12 }, (_, m) => m).filter((m) => years.every((y) => has((y - FIRST_YEAR) * 12 + m)));
+}
+
+/**
+ * Weekday by 3-hour block. Follows the measure, except the rate, which needs hourly coverage: then it counts.
+ * With a `year`, only that year's tickets in the months shared by the compared years (`sharedMonths`).
+ */
+export function heatmap(query: HistoryQuery, selection: Selection, year?: string): { cells: number[][]; counts: number[][]; rowTotals: number[]; colTotals: number[]; total: number; measure: Measure; note: string | null; months: number[] | null } {
+  const months = year ? sharedMonths(query) : null;
+  const all = ticketsFor(query, selection, ['weekday', 'hour']);
+  const tickets = months ? all.filter((t) => t.date.startsWith(year!) && months.includes(t.month % 12)) : all;
   const measure: Measure = query.measure === 'rate' ? 'count' : query.measure;
   const blocks = 24 / BLOCK_HOURS;
   const buckets = Array.from({ length: 7 }, () => Array.from({ length: blocks }, () => [] as WsTicket[]));
@@ -371,6 +386,7 @@ export function heatmap(query: HistoryQuery, selection: Selection): { cells: num
     total: value(tickets as WsTicket[]),
     measure,
     note: query.measure === 'rate' ? 'Fault count by local alarm start time, in 3-hour blocks. A rate by time of day needs hourly coverage.' : null,
+    months,
   };
 }
 

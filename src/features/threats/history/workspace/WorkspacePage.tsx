@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BarChart3, Grid3x3, MapPinned, TrendingUp } from 'lucide-react';
 import { BentoCard, SourceNote } from '@/components/common/Bento';
+import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useUiMode } from '@/hooks/useUiMode';
 import { getServerNow } from '@/lib/dateTime';
@@ -14,7 +15,7 @@ import { FilterBar, PeriodPicker, PlacePicker, PresetStrip, QueryBar, SelectionB
 import { FindingsSheet, FindingBar } from './Finding';
 import { LayoutSwitch } from './LayoutSwitch';
 import { findPatterns } from './patterns';
-import { DEFAULT_FILTERS, GROUPS, hasSelection, LAST_MONTH, blockLabel, MEASURES, NO_SELECTION, parseWorkspace, resolvedChart, usesRain, viewUnavailable, WEEKDAY_NAMES, workspaceParams, type HistoryQuery, type Selection } from './query';
+import { DEFAULT_FILTERS, GROUPS, hasSelection, LAST_MONTH, blockLabel, MEASURES, monthName, NO_SELECTION, parseWorkspace, resolvedChart, usesRain, viewUnavailable, WEEKDAY_NAMES, workspaceParams, type HistoryQuery, type Selection } from './query';
 import { PARTIAL_NOTE, RANGE_LABEL, YEARS } from './range';
 import { RankedTable } from './RankedTable';
 import { DATA_SOURCES } from './sources';
@@ -54,6 +55,13 @@ function withBaseline(query: HistoryQuery, selection: Selection, rows: GroupRow[
   };
 }
 
+const shortMonth = (m: number) => monthName(m).split(' ')[0];
+/** Which months the heatmap of one year counts, so both years read on the same months. */
+const sharedNote = (months: number[], picked: string | null) =>
+  picked !== null && !months.includes(Number(picked))
+    ? `${shortMonth(Number(picked))} is not in both years in this period, so there is nothing to compare.`
+    : months.length === 0 ? 'No month is in both years in this period, so there is nothing to compare.' : months.length === 12 ? 'Whole year.' : `${shortMonth(months[0])} to ${shortMonth(months[months.length - 1])}, the months both years have.`;
+
 /**
  * History and patterns as one linked workspace: presets, the question (measure, group by, compare,
  * filters), one finding, the main chart beside the weekday-by-hour heatmap, and the ranked table
@@ -77,7 +85,6 @@ export function WorkspacePage() {
       rows,
       baseline: withBaseline(query, selection, rows),
       trend: query.groupBy === 'place' && query.compare === 'none' ? placeTrends(query, selection) : null,
-      heat: heatmap(query, selection),
       ranked: rankedRows(query, selection),
       total: totalOf(query, selection),
       result: findPatterns(query, selection),
@@ -86,6 +93,12 @@ export function WorkspacePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const selection = data.selection;
+  // Comparing years: the heatmap shows one year at a time, on the months both years have.
+  const years = query.compare === 'year' ? YEARS.slice(-2) : [];
+  const [heatPick, setHeatPick] = useState<string | null>(null);
+  const heatYear = years.length > 1 ? (heatPick !== null && years.includes(heatPick) ? heatPick : years[years.length - 1]) : undefined;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const heat = useMemo(() => heatmap(query, selection, heatYear), [key, heatYear]);
   const [mine, setMine] = useState<HistoryQuery | null>(() => readMine() ?? query);
   const [views, setViews] = useState<SavedView[]>(listViews);
   const [findingsOpen, setFindingsOpen] = useState(false);
@@ -118,7 +131,7 @@ export function WorkspacePage() {
 
 
   const measure = MEASURES.find((m) => m.value === query.measure)!;
-  const heatMeasure = MEASURES.find((m) => m.value === data.heat.measure)!;
+  const heatMeasure = MEASURES.find((m) => m.value === heat.measure)!;
   const group = GROUPS.find((g) => g.value === query.groupBy)!;
   const f = query.filters;
   const level = placeLevel(f);
@@ -256,9 +269,10 @@ export function WorkspacePage() {
           className="xl:col-span-5"
           title="Day of week and time"
           icon={Grid3x3}
-          description={data.heat.note ?? `${heatMeasure.label}${heatMeasure.value === 'count' ? '' : ` (${heatMeasure.unit})`} by local alarm start time, in 3-hour blocks.`}
+          description={`${heat.note ?? `${heatMeasure.label}${heatMeasure.value === 'count' ? '' : ` (${heatMeasure.unit})`} by local alarm start time, in 3-hour blocks.`}${heat.months && heatYear ? ` ${heatYear}: ${sharedNote(heat.months, selection.group)}` : ''}`}
+          action={heatYear && <SegmentedRadio label="Year on the heatmap" options={years.map((y) => ({ value: y, label: y }))} value={heatYear} onChange={setHeatPick} />}
         >
-          <WeekHourHeatmap cells={data.heat.cells} counts={data.heat.counts} rowTotals={data.heat.rowTotals} colTotals={data.heat.colTotals} total={data.heat.total} measure={data.heat.measure} unit={MEASURES.find((m) => m.value === data.heat.measure)!.unit} weekday={selection.weekday} hour={selection.hour} onPick={(weekday, hour) => select({ ...selection, weekday, hour })} />
+          <WeekHourHeatmap cells={heat.cells} counts={heat.counts} rowTotals={heat.rowTotals} colTotals={heat.colTotals} total={heat.total} measure={heat.measure} unit={MEASURES.find((m) => m.value === heat.measure)!.unit} weekday={selection.weekday} hour={selection.hour} onPick={(weekday, hour) => select({ ...selection, weekday, hour })} />
         </BentoCard>
       </div>
 

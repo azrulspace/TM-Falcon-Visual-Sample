@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DEFAULT_QUERY, NO_SELECTION, parseWorkspace, PRESETS, rateUnavailable, viewUnavailable, workspaceParams, type HistoryQuery } from '../features/threats/history/workspace/query.ts';
 import { DATA_SOURCES, SOURCE_MISSING } from '../features/threats/history/workspace/sources.ts';
 import { bandShare, dayBand, dayRain } from '../features/threats/history/workspace/weather.ts';
-import { groupRows, heatmap, markRepeats, placeTrends, rankedRows, recordsOf, sortRecords, ticketsFor, totalOf } from '../features/threats/history/workspace/aggregate.ts';
+import { groupRows, heatmap, markRepeats, sharedMonths, placeTrends, rankedRows, recordsOf, sortRecords, ticketsFor, totalOf } from '../features/threats/history/workspace/aggregate.ts';
 import { FIRST_DATE, LAST_DATE, LAST_FULL_MONTH, LAST_MONTH, LAST_MONTH_PARTIAL, monthIndex, PARTIAL_NOTE, RANGE_LABEL } from '../features/threats/history/workspace/range.ts';
 import { findPatterns, RAIN_CAVEAT } from '../features/threats/history/workspace/patterns.ts';
 
@@ -167,4 +167,17 @@ test('finding sentences come from the data, not fixed text', () => {
   assert.ok(peak, 'a peak in some state');
   assert.match(peak!.sentence, /^\d{2}:00–\d{2}:00 holds \d+% of these tickets/);
   assert.ok(!peak!.sentence.includes('24:00'));
+});
+
+test('the year heatmap counts one year on the months both years have', () => {
+  const query = PRESETS.find((p) => p.id === 'year')!.query;
+  const months = sharedMonths(query);
+  // The last month is partial, so it is never shared; every shared month is in the period in both years.
+  assert.ok(months.length > 0);
+  if (LAST_MONTH_PARTIAL) assert.ok(!months.includes(LAST_MONTH % 12));
+  const [older, newer] = groupRows(query, NO_SELECTION)[0].series.map((s) => s.key);
+  const sum = (year: string) => groupRows(query, NO_SELECTION).filter((r) => months.includes(Number(r.key))).reduce((n, r) => n + r.series.find((s) => s.key === year)!.count, 0);
+  assert.equal(heatmap(query, NO_SELECTION, older).total, sum(older));
+  assert.equal(heatmap(query, NO_SELECTION, newer).total, sum(newer));
+  assert.equal(heatmap(query, NO_SELECTION).months, null);
 });
