@@ -37,20 +37,19 @@ export interface ExTicket extends WsTicket {
   restoreBand: string;
   action: string;
   delay: string;
-  contractor: string;
   sa: string;
   segment: string;
 }
 
 /** Shares of TM's 2025 and 2026 files, for the fields dealt until the import. */
 const ACTIONS: ReadonlyArray<readonly [string, number]> = [['Re-splice', 72], ['Pull and splice', 22], ['Transfer core', 6]];
+/** Pulling new cable takes longer than splicing, so long repairs lean to it. */
+const ACTIONS_SLOW: ReadonlyArray<readonly [string, number]> = [['Re-splice', 40], ['Pull and splice', 48], ['Transfer core', 12]];
 const SA: ReadonlyArray<readonly [string, number]> = [['Service affecting', 90], ['Not service affecting', 10]];
 const SEGMENTS: ReadonlyArray<readonly [string, number]> = [['Mass', 83], ['Manage', 11], ['Mix', 2], ['Not recorded', 4]];
 /** Delay reasons lean on how long the repair took, as they do in TM's files. */
 const DELAY_FAST: ReadonlyArray<readonly [string, number]> = [['No delay', 80], ['Severe damage', 10], ['Another fault first', 5], ['Safety issue', 3], ['Other', 2]];
 const DELAY_SLOW: ReadonlyArray<readonly [string, number]> = [['No delay', 15], ['Severe damage', 35], ['Another fault first', 22], ['Safety issue', 18], ['Other', 10]];
-/** Contractors per state: TM gives each region its own few. */
-const CONTRACTORS_PER_STATE = 3;
 
 const dealt = (list: ReadonlyArray<readonly [string, number]>, r: number) => {
   let left = r * list.reduce((sum, [, w]) => sum + w, 0);
@@ -68,15 +67,13 @@ const byTicket = new WeakMap<WsTicket, ExTicket>();
 export function explorerTickets(): readonly ExTicket[] {
   if (exTickets) return exTickets;
   const rand = mulberry32(20261224);
-  const states = [...new Set(workspaceTickets().map((t) => t.stateId))].sort();
   exTickets = workspaceTickets().map((t) => {
     const ex: ExTicket = {
       ...t,
       block: blockOf(t.hour),
       restoreBand: restoreBandOf(t.restoreHours),
-      action: dealt(ACTIONS, rand()),
+      action: dealt(t.restoreHours > 12 ? ACTIONS_SLOW : ACTIONS, rand()),
       delay: dealt(t.restoreHours > 8 ? DELAY_SLOW : DELAY_FAST, rand()),
-      contractor: `Contractor ${String(states.indexOf(t.stateId) * CONTRACTORS_PER_STATE + 1 + Math.floor(rand() ** 1.4 * CONTRACTORS_PER_STATE)).padStart(2, '0')}`,
       sa: dealt(SA, rand()),
       segment: dealt(SEGMENTS, rand()),
     };
@@ -88,7 +85,7 @@ export function explorerTickets(): readonly ExTicket[] {
 
 /* ---------- Fields ---------- */
 
-export type FieldId = 'month' | 'weekday' | 'block' | 'year' | 'location' | 'placement' | 'area' | 'cableType' | 'restoreBand' | 'action' | 'delay' | 'contractor' | 'sa' | 'segment' | 'rain';
+export type FieldId = 'month' | 'weekday' | 'block' | 'year' | 'location' | 'placement' | 'area' | 'cableType' | 'restoreBand' | 'action' | 'delay' | 'sa' | 'segment' | 'rain';
 export type FieldGroup = 'Time' | 'Place' | 'Network' | 'Repair' | 'Impact' | 'Weather';
 export const FIELD_GROUPS: readonly FieldGroup[] = ['Time', 'Place', 'Network', 'Repair', 'Impact', 'Weather'];
 
@@ -103,7 +100,7 @@ export interface Field {
   label: string;
   /** The key of a ticket under this field. */
   keyOf: (t: ExTicket, q: ExploreQuery) => string;
-  /** Every value, in reading order. Some depend on the view (months of the period, places of the level, contractors seen). */
+  /** Every value, in reading order. Some depend on the view (months of the period, places of the level). */
   values: (q: ExploreQuery, tickets: readonly ExTicket[]) => FieldValue[];
   /** Where the rate can be worked out: the monitored hours of one value. */
   scope?: (key: string, q: ExploreQuery) => Scope;
@@ -112,7 +109,6 @@ export interface Field {
 }
 
 const fixed = (list: readonly string[]) => () => list.map((v) => ({ key: v, label: v }));
-const seen = (keyOf: (t: ExTicket) => string) => (_q: ExploreQuery, tickets: readonly ExTicket[]) => [...new Set(tickets.map(keyOf))].sort().map((v) => ({ key: v, label: v }));
 
 export const FIELDS: readonly Field[] = [
   {
@@ -157,7 +153,6 @@ export const FIELDS: readonly Field[] = [
   { id: 'restoreBand', group: 'Repair', label: 'Restoration time', keyOf: (t) => t.restoreBand, values: fixed(RESTORE_BANDS) },
   { id: 'action', group: 'Repair', label: 'Repair action', keyOf: (t) => t.action, values: fixed(ACTIONS.map(([v]) => v)) },
   { id: 'delay', group: 'Repair', label: 'Delay reason', keyOf: (t) => t.delay, values: fixed(DELAY_FAST.map(([v]) => v)) },
-  { id: 'contractor', group: 'Repair', label: 'Contractor', keyOf: (t) => t.contractor, values: seen((t) => t.contractor) },
   { id: 'sa', group: 'Impact', label: 'Service affecting', keyOf: (t) => t.sa, values: fixed(SA.map(([v]) => v)) },
   { id: 'segment', group: 'Impact', label: 'Mass or Manage', keyOf: (t) => t.segment, values: fixed(SEGMENTS.map(([v]) => v)) },
   {
@@ -339,7 +334,9 @@ export function chartRows(q: ExploreQuery, s: ExploreSelection): ExploreRow[] {
   const groups = new Map<string, ExTicket[]>();
   for (const t of tickets) {
     const key = show.keyOf(t, q);
-    groups.set(key, [...(groups.get(key) ?? []), t]);
+    const list = groups.get(key);
+    if (list) list.push(t);
+    else groups.set(key, [t]);
   }
   const keptShow = q.filters[q.showBy];
   const keptCmp = q.compare ? q.filters[q.compare] : undefined;
@@ -409,41 +406,51 @@ export interface ExploreFinding {
 export const FINDING_MIN = 30;
 /** Times the rest a group must reach to be a finding. */
 export const FINDING_RATIO = 1.3;
-const CANDIDATES: readonly FieldId[] = ['placement', 'area', 'cableType', 'action', 'delay', 'contractor', 'sa', 'segment', 'rain'];
+const CANDIDATES: readonly FieldId[] = ['placement', 'area', 'cableType', 'action', 'delay', 'sa', 'segment', 'rain'];
 
 /**
  * The strongest differences in the view: for each field, the value whose tickets take longest to
- * restore, or repeat most often, against the rest. Investigate shows that field by itself.
+ * restore, or repeat most often, against the whole view. One pass per field. Investigate shows that
+ * field by itself.
  */
 export function exploreFindings(q: ExploreQuery): ExploreFinding[] {
   const tickets = viewTickets(q);
   const found: ExploreFinding[] = [];
+  if (tickets.length < FINDING_MIN * 2) return found;
   const hours = (list: readonly ExTicket[]) => median(list.map((t) => t.restoreHours));
   const repeatShare = (list: readonly ExTicket[]) => list.filter((t) => t.repeat).length / list.length;
+  const allHours = hours(tickets);
+  const allRepeat = repeatShare(tickets);
   for (const id of CANDIDATES) {
     if (q.filters[id]?.length === 1) continue;
     const field = FIELD[id];
+    const groups = new Map<string, ExTicket[]>();
+    for (const t of tickets) {
+      const key = field.keyOf(t, q);
+      const list = groups.get(key);
+      if (list) list.push(t);
+      else groups.set(key, [t]);
+    }
     for (const v of valuesOf(field, q)) {
-      const own = tickets.filter((t) => field.keyOf(t, q) === v.key);
-      const rest = tickets.filter((t) => field.keyOf(t, q) !== v.key);
-      if (own.length < FINDING_MIN || rest.length < FINDING_MIN) continue;
+      const own = groups.get(v.key) ?? [];
+      if (own.length < FINDING_MIN || own.length > tickets.length - FINDING_MIN) continue;
       // A delay reason is given because the repair was slow, so it is not a finding about restore time.
-      const slow = id === 'delay' ? 0 : hours(own) / hours(rest);
+      const slow = id === 'delay' ? 0 : hours(own) / allHours;
       if (slow >= FINDING_RATIO) {
         found.push({
           id: `restore-${id}-${v.key}`,
-          sentence: `${field.label}: ${v.label} takes ${slow.toFixed(1)} times as long to restore as the rest.`,
-          detail: `Median ${hours(own).toFixed(1)} h against ${hours(rest).toFixed(1)} h, ${own.length.toLocaleString('en-US')} tickets.`,
+          sentence: `${field.label}: ${v.label} takes ${slow.toFixed(1)} times as long to restore as the average.`,
+          detail: `Median ${hours(own).toFixed(1)} h against ${allHours.toFixed(1)} h, ${own.length.toLocaleString('en-US')} tickets.`,
           apply: settle({ ...q, measure: 'restore', showBy: id, compare: null }),
           ratio: slow,
         });
       }
-      const again = repeatShare(rest) ? repeatShare(own) / repeatShare(rest) : 0;
+      const again = allRepeat ? repeatShare(own) / allRepeat : 0;
       if (again >= FINDING_RATIO) {
         found.push({
           id: `repeat-${id}-${v.key}`,
-          sentence: `${field.label}: ${v.label} repeats ${again.toFixed(1)} times as often as the rest.`,
-          detail: `${Math.round(repeatShare(own) * 100)}% of its tickets were repeats, against ${Math.round(repeatShare(rest) * 100)}%.`,
+          sentence: `${field.label}: ${v.label} repeats ${again.toFixed(1)} times as often as the average.`,
+          detail: `${Math.round(repeatShare(own) * 100)}% of its tickets were repeats, against ${Math.round(allRepeat * 100)}%.`,
           apply: settle({ ...q, measure: 'repeat', showBy: id, compare: null }),
           ratio: again,
         });

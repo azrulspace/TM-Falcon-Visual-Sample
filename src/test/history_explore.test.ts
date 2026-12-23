@@ -16,7 +16,7 @@ test('a field used one way is not offered the others, and says why', () => {
   assert.match(blocked('placement', 'showBy', view)!, /Already compared/);
   assert.match(blocked('area', 'compare', view)!, /columns/);
   assert.match(blocked('placement', 'filter', view)!, /Already compared/);
-  assert.match(blocked('contractor', 'compare', view)!, /too many/);
+  assert.match(blocked('month', 'compare', view)!, /too many/);
   assert.match(blocked('placement', 'compare', q({ filters: { placement: ['Overhead'] } }))!, /one value/);
   assert.match(blocked('action', 'showBy', q({ measure: 'rate' }))!, /no rate/);
   assert.equal(blocked('rain', 'showBy', q({ measure: 'rate' })), null);
@@ -29,7 +29,7 @@ test('a change that uses a field twice settles back to a valid view', () => {
 });
 
 test('the address round trip keeps the view and the picks', () => {
-  const view = q({ measure: 'restore', showBy: 'area', compare: 'placement', filters: { contractor: ['Contractor 04', 'Contractor 07'] } });
+  const view = q({ measure: 'restore', showBy: 'area', compare: 'placement', filters: { action: ['Re-splice', 'Transfer core'] } });
   const pick = { bar: 'Rural', weekday: 2, block: 9 };
   const params = exploreParams(view, pick, workspaceParams(asHistory(view)));
   const { query: f } = parseWorkspace(params);
@@ -37,7 +37,7 @@ test('the address round trip keeps the view and the picks', () => {
 });
 
 test('the chart, heatmap and table add up to the same tickets', () => {
-  for (const view of [q({}), q({ showBy: 'placement', compare: 'area' }), q({ showBy: 'contractor', filters: { sa: ['Service affecting'] } })]) {
+  for (const view of [q({}), q({ showBy: 'placement', compare: 'area' }), q({ showBy: 'delay', filters: { sa: ['Service affecting'] } })]) {
     const total = viewTickets(view).length;
     assert.equal(chartRows(view, NO_PICK).reduce((s, r) => s + r.count, 0), total, `${view.showBy} chart`);
     assert.equal(exploreHeatmap(view, NO_PICK).total, total, `${view.showBy} heatmap`);

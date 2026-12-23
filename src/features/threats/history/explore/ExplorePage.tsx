@@ -33,15 +33,20 @@ export function ExplorePage() {
   const history = parseWorkspace(params).query;
   const { query, selection: asked } = parseExplore(params, history.filters);
   const key = exploreParams(query, asked, workspaceParams(asHistory(query))).toString();
+  // Findings depend on the filters, not on the chart picks, so a click never recounts them.
+  const viewKey = exploreParams(query, NO_PICK, workspaceParams(asHistory(query))).toString();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const findings = useMemo(() => exploreFindings(query), [viewKey]);
 
   const data = useMemo(() => {
     const rows = chartRows(query, asked);
     // A pick that is not a column any more (an old link) is ignored.
     const selection = asked.bar === null || rows.some((r) => r.key === asked.bar) ? asked : { ...asked, bar: null };
-    return { rows, selection, heat: exploreHeatmap(query, selection), total: pickedTickets(query, selection).length, findings: exploreFindings(query) };
+    const level = rankLevel(asHistory(query));
+    return { rows, selection, heat: exploreHeatmap(query, selection), total: pickedTickets(query, selection).length, ranked: exploreRanked(query, selection, level) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  const { rows, selection, heat, findings } = data;
+  const { rows, selection, heat } = data;
 
   const go = (next: ExploreQuery, pick: ExploreSelection = NO_PICK, push = false) => {
     const out = exploreParams(next, pick, workspaceParams(asHistory(next)));
@@ -183,7 +188,7 @@ export function ExplorePage() {
 
       <RankedTable
         key={`${rank}`}
-        rows={exploreRanked(query, selection, rank)}
+        rows={data.ranked}
         level={rank}
         levels={rankChoices(f)}
         onRank={(next) => go({ ...query, rank: next })}
