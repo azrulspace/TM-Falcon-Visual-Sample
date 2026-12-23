@@ -89,13 +89,13 @@ Selection:   Selected: [Mar 2026 ×] [TPG ×]                                   
 │ Trail: Malaysia › Selangor › TPG                                                      │
 │ Rank · Place · measure (bar) · share · vs baseline · [+ expand records] · Open in map   │
 │   └ expanded: ticket records of that row (date, hour, element, restore, services,     │
-│     rain band, window)                                                                │
+│     rain band)                                                                        │
 └──────────────────────────────────────────────────────────────────────────────────────┘
 Source note · Sample data pill (when weather or rate is used)
 ```
 
 The evidence side panel is a right `Sheet` (a bottom sheet on tablet). It contains the underlying
-counts, the comparison table, other findings, the weather matching window and "About this data"
+counts, the comparison table, other findings and "About this data"
 (today's "Read with care" lines).
 
 ### 5.2 Query model (one object, held in the URL)
@@ -106,7 +106,6 @@ interface HistoryQuery {
   groupBy: 'month' | 'week' | 'weekday' | 'hour' | 'place' | 'elementType' | 'placement' | 'area' | 'animal' | 'rain';
   compare: 'none' | 'rain2' | 'rainBands' | 'year' | 'placement' | 'baseline';
   chart: 'auto' | 'line' | 'bars' | 'grouped' | 'stacked';
-  window: 'day' | 'hour';            // weather matching window
   filters: { from; to; state; exchange; element; hours: [from, to] | null; weekdays; rain: RainBand[]; placement; area; animal };
 }
 interface Selection { month?; weekday?; hour?; place?; group? }   // linked selection, also in the URL
@@ -135,28 +134,27 @@ exposure figure exists for those). When rate coverage is missing for a selection
 
 Weather is a **category** to group, compare and filter by, not a measured quantity.
 
-| Band | Daily window (mm per day, MET Malaysia) | Hourly window (mm per hour) |
-| --- | --- | --- |
-| No rain | < 1 | < 0.1 |
-| Light | 1–10 | 0.1–2.5 |
-| Moderate | 11–30 | 2.5–7.6 |
-| Heavy | 31–60 | 7.6–20 |
-| Very heavy | > 60 | > 20 |
-| Unknown | missing or unmatched | missing or unmatched |
+| Band | mm per day (MET Malaysia) |
+| --- | --- |
+| No rain | < 1 |
+| Light | 1–10 |
+| Moderate | 11–30 |
+| Heavy | 31–60 |
+| Very heavy | > 60 |
+| Unknown | missing or unmatched |
 
 - "Rainy vs dry" (`compare: 'rain2'`) merges Light to Very heavy into Rainy. Unknown always stays
   separate and its count is shown.
-- **Window** switch: "Whole day" (the asset's local calendar day) or "Same hour" (the hour of the
-  fault). The active window is shown next to every weather result.
-- Later source: CHIRPS v3 is **daily** (about 5 km grid), so it supports only "Whole day". "Same hour"
-  will need GPM IMERG or MET Malaysia stations; until then it shows "Not available yet: needs
-  hourly rainfall". The prototype's sample data fills both windows.
+- Rain is matched on the asset's **local calendar day** of the fault, and every weather result says so.
+- Source: CHIRPS v3 is **daily** (about 5 km grid). *Decision (23 Dec 2026):* the "Same hour" window
+  was removed, because no hourly rainfall source is chosen and the prototype only had invented hourly
+  rain. It can return once an hourly source (for example GPM IMERG or MET Malaysia stations) is agreed.
 - Sample generator (`weatherSample.ts`, deterministic seed): a daily rainfall per (state, date) with
   Malaysian monsoon seasonality (wetter in Nov–Jan on the east coast, two inter-monsoon peaks on the
-  west coast), an hourly split that favours afternoon storms, and about 3% Unknown. Each ticket takes
+  west coast) and about 3% Unknown. Each ticket takes
   its band from its state (exchange coordinates are not in the data).
 - Sample asset-hours: in-service assets per exchange (derived from exchange size) × hours, split by
-  each band's share of hours, so rates by band are possible.
+  each band's share of days, so rates by band are possible.
 
 ### 5.5 Charts
 
@@ -220,7 +218,7 @@ and the other candidates ranked in the side panel. There are three states beside
 | Overview (default) | count · month · no compare |
 | Morning peak | count · place · filter hours 06–09 · heatmap selects 06–09 |
 | Repeat elements | repeat · place (opens at element level when an exchange is set) |
-| Rain bands | rate · rain · window whole day |
+| Rain bands | rate · rain |
 | Rainy vs dry by exchange | rate · place · compare rain2 (the brief's worked example) |
 | Slow restores | restore · area |
 | 2026 vs 2025 | count · month · compare year (Jan–Oct for both, labelled) |
@@ -260,7 +258,7 @@ camera events, filters by preset periods, and history tickets have no coordinate
 src/features/threats/history/workspace/
   query.ts          HistoryQuery, Selection, defaults, parse/build URL, PRESETS, equality
   aggregate.ts      ticketsFor(query, selection), measure values per group, heatmap matrix, ranked rows
-  weatherSample.ts  rain bands, sample daily and hourly rainfall, sample asset-hours, coverage
+  weatherSample.ts  rain bands, sample daily rainfall, sample asset-hours, coverage
   patterns.ts       finding rules + PATTERN_CFG thresholds
   savedViews.ts     localStorage store
   WorkspacePage.tsx, PresetStrip.tsx, QueryBar.tsx, FilterChips.tsx, FindingBar.tsx,

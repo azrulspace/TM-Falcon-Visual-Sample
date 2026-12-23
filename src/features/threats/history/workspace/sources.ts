@@ -8,7 +8,7 @@ export type SourceState = 'connected' | 'sample' | 'missing';
 export interface DataSources {
   /** In-service elements per exchange over time: the asset-hours of the fault rate. */
   coverage: SourceState;
-  /** Rain at each asset by day (CHIRPS v3) and by hour (the "Same hour" window). */
+  /** Rain at each asset by day (CHIRPS v3). There is no hourly rainfall, so rain is matched by day. */
   weather: SourceState;
 }
 

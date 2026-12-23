@@ -173,7 +173,7 @@ export function WorkspacePage() {
     { label: 'Tickets in this view', value: data.total.count.toLocaleString('en-US') },
     { label: `${measure.label} (${measure.unit})`, value: formatValue(data.total.value, query.measure) },
     ...(data.parent ? [{ label: `Baseline: ${data.parent.label}`, value: formatValue(data.parent.value, query.measure) }] : []),
-    ...(weather || query.measure === 'rate' ? [{ label: 'Rain window', value: query.window === 'day' ? 'Whole day' : 'Same hour' }, { label: 'Unknown rain, kept apart', value: `${data.total.unknownRain} tickets` }] : []),
+    ...(weather || query.measure === 'rate' ? [{ label: 'Rain matched on', value: 'The local day of the fault' }, { label: 'Unknown rain, kept apart', value: `${data.total.unknownRain} tickets` }] : []),
   ];
 
   const chartProps = { rows, measure: query.measure, unit: measure.unit, selected: selection.group, onPick: (k: string) => select({ ...selection, group: selection.group === k ? null : k }) };
@@ -215,7 +215,7 @@ export function WorkspacePage() {
           <PeriodPicker filters={f} onChange={(filters) => choose({ ...query, filters })} />
           <FilterBar filters={f} onChange={(filters) => choose({ ...query, filters })} />
         </div>
-        <QueryBar query={query} onChange={choose} mine={mine} onReturn={() => mine && go(mine, NO_SELECTION, { push: true })} weather={weather || query.measure === 'rate'} />
+        <QueryBar query={query} onChange={choose} mine={mine} onReturn={() => mine && go(mine, NO_SELECTION, { push: true })} />
       </div>
 
       <SelectionBar chips={selectionChips} onClear={() => select(NO_SELECTION)} />
@@ -274,7 +274,7 @@ export function WorkspacePage() {
               ) : query.groupBy === 'place' ? <RankedBars {...chartProps} /> : chart === 'line' ? <LineChart {...chartProps} /> : chart === 'grouped' ? <GroupedColumns {...chartProps} /> : <Columns {...chartProps} />}
               {(weather || query.measure === 'rate') && (
                 <p className="text-xs text-muted-foreground">
-                  Rain matched on the {query.window === 'day' ? "asset's whole local day" : 'hour of the fault'}. {data.total.unknownRain} tickets with unknown rain are kept apart{query.groupBy === 'rain' ? ' in their own column' : ''}.
+                  Rain matched on the asset&apos;s whole local day. {data.total.unknownRain} tickets with unknown rain are kept apart{query.groupBy === 'rain' ? ' in their own column' : ''}.
                 </p>
               )}
             </>

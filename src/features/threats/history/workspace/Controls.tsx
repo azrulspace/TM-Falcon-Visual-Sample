@@ -112,8 +112,8 @@ export function PresetStrip({ query, onPreset, views, onLoadView, onDeleteView, 
   );
 }
 
-/** Measure, group by, compare, chart and weather window, plus the way back to my view. */
-export function QueryBar({ query, onChange, mine, onReturn, weather }: { query: HistoryQuery; onChange: (query: HistoryQuery) => void; mine: HistoryQuery | null; onReturn: () => void; weather: boolean }) {
+/** Measure, group by, compare and chart, plus the way back to my view. */
+export function QueryBar({ query, onChange, mine, onReturn }: { query: HistoryQuery; onChange: (query: HistoryQuery) => void; mine: HistoryQuery | null; onReturn: () => void }) {
   const control = useControl();
   const measure = MEASURES.find((m) => m.value === query.measure)!;
   const resolved = resolvedChart(query);
@@ -141,16 +141,6 @@ export function QueryBar({ query, onChange, mine, onReturn, weather }: { query: 
       {chartChoices(query).includes('line') && (
         <Labelled label="Chart">
           <SegmentedRadio label="Chart" value={resolved as 'line' | 'bars'} onChange={pickChart} options={[{ value: 'line', label: 'Line' }, { value: 'bars', label: 'Bars' }]} />
-        </Labelled>
-      )}
-      {weather && (
-        <Labelled label="Rain window">
-          <SegmentedRadio label="Rain window" value={query.window} onChange={(value) => onChange({ ...query, window: value })} options={[{ value: 'day', label: 'Whole day' }, { value: 'hour', label: 'Same hour' }]} />
-          <InfoTip label="rain window">
-            <p className="text-foreground">Whole day: the rain on the asset's local calendar day. A fault at 10:15 falls on a rainy day if rain first fell at 16:00.</p>
-            <p>Same hour: the observation covering the hour of the fault. CHIRPS v3 is daily, so this window will need hourly rainfall later.</p>
-            <p>Unknown: a missing observation. Kept apart, and its count is shown.</p>
-          </InfoTip>
         </Labelled>
       )}
       {mine && !sameQuery(mine, query) && (

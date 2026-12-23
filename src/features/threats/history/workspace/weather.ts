@@ -1,8 +1,9 @@
 /**
  * Sample rain for the History workspace. Falcon will match each ticket to rainfall at the asset's
  * place and time (CHIRPS v3 gives daily totals, about 5 km). Until then this module deals a
- * deterministic sample per state and day, with the monsoon seasons of Malaysia, so the rain bands,
- * the matching window and the fault rate can be tried end to end. Every figure from here is sample.
+ * deterministic sample per state and day, with the monsoon seasons of Malaysia, so the rain bands
+ * and the fault rate can be tried end to end. Rain is matched by day only: CHIRPS v3 has no hourly
+ * rainfall, so there is no "same hour" match. Every figure from here is sample.
  * Pure, reached by tests.
  */
 import { FIRST_DATE, LAST_DATE } from './range.ts';
@@ -11,16 +12,15 @@ import { dayNumber } from '../tickets.ts';
 import { ticketExchanges } from '../places.ts';
 
 export type RainBand = 'none' | 'light' | 'moderate' | 'heavy' | 'veryHeavy' | 'unknown';
-export type RainWindow = 'day' | 'hour';
 
-/** MET Malaysia daily bands (mm per day) and the usual hourly intensity bands (mm per hour). */
-export const RAIN_BANDS: ReadonlyArray<{ id: RainBand; label: string; day: string; hour: string; swatch: string }> = [
-  { id: 'none', label: 'No rain', day: 'under 1 mm', hour: 'under 0.1 mm', swatch: 'bg-category-slate' },
-  { id: 'light', label: 'Light', day: '1–10 mm', hour: '0.1–2.5 mm', swatch: 'bg-category-aqua' },
-  { id: 'moderate', label: 'Moderate', day: '11–30 mm', hour: '2.5–7.6 mm', swatch: 'bg-category-blue' },
-  { id: 'heavy', label: 'Heavy', day: '31–60 mm', hour: '7.6–20 mm', swatch: 'bg-category-purple' },
-  { id: 'veryHeavy', label: 'Very heavy', day: 'over 60 mm', hour: 'over 20 mm', swatch: 'bg-category-red' },
-  { id: 'unknown', label: 'Unknown', day: 'no observation', hour: 'no observation', swatch: 'bg-border-strong' },
+/** MET Malaysia daily bands, in mm per day. */
+export const RAIN_BANDS: ReadonlyArray<{ id: RainBand; label: string; day: string; swatch: string }> = [
+  { id: 'none', label: 'No rain', day: 'under 1 mm', swatch: 'bg-category-slate' },
+  { id: 'light', label: 'Light', day: '1–10 mm', swatch: 'bg-category-aqua' },
+  { id: 'moderate', label: 'Moderate', day: '11–30 mm', swatch: 'bg-category-blue' },
+  { id: 'heavy', label: 'Heavy', day: '31–60 mm', swatch: 'bg-category-purple' },
+  { id: 'veryHeavy', label: 'Very heavy', day: 'over 60 mm', swatch: 'bg-category-red' },
+  { id: 'unknown', label: 'Unknown', day: 'no observation', swatch: 'bg-border-strong' },
 ];
 export const RAIN_IDS = RAIN_BANDS.map((band) => band.id);
 export const rainLabel = (band: RainBand) => RAIN_BANDS.find((item) => item.id === band)!.label;
@@ -54,29 +54,7 @@ export function dayBandOf(mm: number | null): RainBand {
   if (mm === null) return 'unknown';
   return mm < 1 ? 'none' : mm <= 10 ? 'light' : mm <= 30 ? 'moderate' : mm <= 60 ? 'heavy' : 'veryHeavy';
 }
-export function hourBandOf(mm: number | null): RainBand {
-  if (mm === null) return 'unknown';
-  return mm < 0.1 ? 'none' : mm <= 2.5 ? 'light' : mm <= 7.6 ? 'moderate' : mm <= 20 ? 'heavy' : 'veryHeavy';
-}
-
 export const dayBand = (stateId: string, date: string) => dayBandOf(dayRain(stateId, date));
-
-/** Rain is mostly an afternoon storm: the share of a wet day's rain that can fall in each hour. */
-const HOUR_WEIGHT = Array.from({ length: 24 }, (_, hour) => 0.25 + Math.exp(-((hour - 16) ** 2) / 8) * 2.2);
-
-/** Rainfall in mm in one hour of a day, or null when missing. */
-export function hourRain(stateId: string, date: string, hour: number): number | null {
-  const day = dayRain(stateId, date);
-  if (day === null) return null;
-  const rand = mulberry32(seedOf(`${stateId}|${date}|${hour}`));
-  if (rand() < UNKNOWN / 2) return null;
-  if (day < 1) return 0;
-  // A wet day rains in a few hours only; those hours share the day's total.
-  const chance = Math.min(0.95, (HOUR_WEIGHT[hour] / 3) * (0.4 + Math.min(day, 60) / 60));
-  return rand() < chance ? (day * HOUR_WEIGHT[hour] * (0.5 + rand())) / 6 : 0;
-}
-
-export const hourBand = (stateId: string, date: string, hour: number) => hourBandOf(hourRain(stateId, date, hour));
 
 const zero = (): Record<RainBand, number> => ({ none: 0, light: 0, moderate: 0, heavy: 0, veryHeavy: 0, unknown: 0 });
 const shareCache = new Map<string, Record<RainBand, number>>();
@@ -84,28 +62,18 @@ const FIRST_DAY = dayNumber(FIRST_DATE);
 const LAST_DAY = dayNumber(LAST_DATE);
 const dateOf = (day: number) => new Date(day * 86_400_000).toISOString().slice(0, 10);
 
-/** Share of the monitored time in each band, for one state and window, over the whole data period. */
-export function bandShare(stateId: string, window: RainWindow): Record<RainBand, number> {
-  const key = `${stateId}|${window}`;
-  const saved = shareCache.get(key);
+/** Share of the days in each band, for one state, over the whole data period. */
+export function bandShare(stateId: string): Record<RainBand, number> {
+  const saved = shareCache.get(stateId);
   if (saved) return saved;
   const counts = zero();
   let total = 0;
   for (let day = FIRST_DAY; day <= LAST_DAY; day++) {
-    const date = dateOf(day);
-    if (window === 'day') {
-      counts[dayBand(stateId, date)]++;
-      total++;
-    } else {
-      // Every third hour keeps it quick; the sample is smooth enough for shares.
-      for (let hour = 1; hour < 24; hour += 3) {
-        counts[hourBand(stateId, date, hour)]++;
-        total++;
-      }
-    }
+    counts[dayBand(stateId, dateOf(day))]++;
+    total++;
   }
   for (const band of RAIN_IDS) counts[band] /= total;
-  shareCache.set(key, counts);
+  shareCache.set(stateId, counts);
   return counts;
 }
 

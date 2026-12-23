@@ -8,14 +8,14 @@ import { daysWithData, FIRST_YEAR, LAST_MONTH_PARTIAL, LAST_DAY, monthIndex, YEA
 import { ticketExchangeByCode, ticketExchanges, ticketStateById } from '../places.ts';
 import { elementKind, median } from '../summary.ts';
 import { AREAS, BLOCK_HOURS, REPEAT_DAYS, blockOf, inBlock, LAST_MONTH, monthName, monthShort, hourLabel, PLACEMENTS, WEEKDAY_NAMES, type GroupBy, type HistoryQuery, type Measure, type Selection } from './query.ts';
-import { assetsOf, bandShare, dayBand, hourBand, isRainy, RAIN_BANDS, RAIN_IDS, type RainBand } from './weather.ts';
+import { assetsOf, bandShare, dayBand, isRainy, RAIN_BANDS, RAIN_IDS, type RainBand } from './weather.ts';
 import { ANIMALS } from '../tickets.ts';
 
 export interface WsTicket extends AnimalTicket {
   month: number;
   weekday: number;
-  rainDay: RainBand;
-  rainHour: RainBand;
+  /** Rain at the ticket's state on its local day. */
+  rain: RainBand;
   /** Another animal ticket on the same element in the REPEAT_DAYS days before. */
   repeat: boolean;
   /** Dealt from the national counts, not a staging record (only AAR and TPG are). */
@@ -38,8 +38,7 @@ export function workspaceTickets(): readonly WsTicket[] {
     ...ticket,
     month: monthIndex(ticket.date),
     weekday: weekdayOf(ticket.date),
-    rainDay: dayBand(ticket.stateId, ticket.date),
-    rainHour: hourBand(ticket.stateId, ticket.date, ticket.hour),
+    rain: dayBand(ticket.stateId, ticket.date),
     repeat: false,
     sample: !LISTED.has(ticket.exchange),
   }));
@@ -62,7 +61,7 @@ export function markRepeats(list: Array<{ element: string | null; date: string; 
   }
 }
 
-export const rainOf = (ticket: WsTicket, window: HistoryQuery['window']) => (window === 'day' ? ticket.rainDay : ticket.rainHour);
+export const rainOf = (ticket: WsTicket) => ticket.rain;
 
 export type PlaceLevel = 'state' | 'exchange' | 'element';
 export const placeLevel = (filters: HistoryQuery['filters']): PlaceLevel => (filters.exchange ? 'element' : filters.state ? 'exchange' : 'state');
@@ -90,7 +89,7 @@ export function groupKeyOf(ticket: WsTicket, query: HistoryQuery, by: GroupBy = 
     case 'animal':
       return ticket.animal;
     case 'rain':
-      return rainOf(ticket, query.window);
+      return rainOf(ticket);
   }
 }
 
@@ -98,7 +97,7 @@ const baseCache = new Map<string, WsTicket[]>();
 
 /** The tickets of the filters alone, scanned once per view and kept for the next calls. */
 export function filteredTickets(query: HistoryQuery): WsTicket[] {
-  const key = `${query.window}|${query.groupBy}|${query.compare}|${JSON.stringify(query.filters)}`;
+  const key = `${query.groupBy}|${query.compare}|${JSON.stringify(query.filters)}`;
   const saved = baseCache.get(key);
   if (saved) return saved;
   const f = query.filters;
@@ -110,7 +109,7 @@ export function filteredTickets(query: HistoryQuery): WsTicket[] {
       (f.exchange ? t.exchange === f.exchange : !f.state || t.stateId === f.state) &&
       (!f.hours || (t.hour >= f.hours[0] && t.hour < f.hours[1])) &&
       (!f.weekdays.length || f.weekdays.includes(t.weekday)) &&
-      (!rain.size || rain.has(rainOf(t, query.window))) &&
+      (!rain.size || rain.has(rainOf(t))) &&
       (!f.placement.length || f.placement.includes(t.placement)) &&
       (!f.area.length || f.area.includes(t.area)) &&
       (!f.animal.length || f.animal.includes(t.animal)),
@@ -159,18 +158,17 @@ export interface Scope {
   bands?: readonly RainBand[];
 }
 
-const weightCache = new Map<string, Array<{ code: string; stateId: string; byBand: Record<RainBand, number> }>>();
+let weightCache: Array<{ code: string; stateId: string; byBand: Record<RainBand, number> }> | null = null;
 
-/** Each exchange's sample assets split by the share of time in each rain band. Built once per window. */
-function exchangeWeights(window: HistoryQuery['window']) {
-  const saved = weightCache.get(window);
-  if (saved) return saved;
+/** Each exchange's sample assets split by the share of days in each rain band. Built once. */
+function exchangeWeights() {
+  if (weightCache) return weightCache;
   const list = ticketExchanges().map((exchange) => {
-    const share = bandShare(exchange.stateId, window);
+    const share = bandShare(exchange.stateId);
     const assets = assetsOf(exchange.code);
     return { code: exchange.code, stateId: exchange.stateId, byBand: Object.fromEntries(RAIN_IDS.map((b) => [b, assets * share[b]])) as Record<RainBand, number> };
   });
-  weightCache.set(window, list);
+  weightCache = list;
   return list;
 }
 
@@ -188,7 +186,7 @@ export function exposureHours(query: HistoryQuery, scope: Scope = {}): number {
   const dayShare = Array.from({ length: 7 }, (_, d) => d).filter(inDay).length / 7;
   const bands = RAIN_IDS.filter((b) => (!f.rain.length || f.rain.includes(b)) && (!scope.bands || scope.bands.includes(b)));
   let assets = 0;
-  for (const exchange of exchangeWeights(query.window)) {
+  for (const exchange of exchangeWeights()) {
     if (f.exchange ? exchange.code !== f.exchange : f.state && exchange.stateId !== f.state) continue;
     if (scope.place && (scope.place.level === 'state' ? exchange.stateId !== scope.place.key : scope.place.level === 'exchange' ? exchange.code !== scope.place.key : true)) continue;
     for (const b of bands) assets += exchange.byBand[b];
@@ -249,7 +247,7 @@ export function domainOf(query: HistoryQuery, tickets: readonly WsTicket[], by: 
     case 'animal':
       return ANIMALS.map((k) => ({ key: k, label: k === 'Animal, type not named' ? 'Not named' : k, title: k }));
     case 'rain':
-      return RAIN_BANDS.map((b) => ({ key: b.id, label: b.label, title: `${b.label} (${query.window === 'day' ? b.day : b.hour}${b.id === 'unknown' ? '' : query.window === 'day' ? ' a day' : ' an hour'})` }));
+      return RAIN_BANDS.map((b) => ({ key: b.id, label: b.label, title: `${b.label} (${b.day}${b.id === 'unknown' ? '' : ' a day'})` }));
   }
 }
 
@@ -278,7 +276,7 @@ const RAINY = RAIN_IDS.filter(isRainy);
 
 /** The side-by-side groups of a comparison. Unknown rain is never a series; its count is shown apart. */
 export function seriesOf(query: HistoryQuery): Series[] {
-  const rain = (t: WsTicket) => rainOf(t, query.window);
+  const rain = (t: WsTicket) => rainOf(t);
   switch (query.compare) {
     case 'rain2':
       return [
@@ -485,11 +483,11 @@ export type RecordSort = 'alarm' | 'element' | 'cabinet' | 'restore' | 'services
 export const RECORD_SORT_START: Record<RecordSort, 'asc' | 'desc'> = { alarm: 'desc', element: 'asc', cabinet: 'asc', restore: 'desc', services: 'desc', placement: 'asc', rain: 'desc', data: 'asc' };
 
 /** Ticket records in a column's order. Ties fall back to the newest first; an empty value always goes last. */
-export function sortRecords(records: readonly WsTicket[], key: RecordSort, direction: 'asc' | 'desc', window: HistoryQuery['window']): WsTicket[] {
+export function sortRecords(records: readonly WsTicket[], key: RecordSort, direction: 'asc' | 'desc'): WsTicket[] {
   const sign = direction === 'asc' ? 1 : -1;
   const newest = (a: WsTicket, b: WsTicket) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.hour - a.hour);
   // Rain sorts by how hard it rained, unknown below no rain.
-  const rainRank = (t: WsTicket) => { const band = rainOf(t, window); return band === 'unknown' ? null : RAIN_IDS.indexOf(band); };
+  const rainRank = (t: WsTicket) => { const band = rainOf(t); return band === 'unknown' ? null : RAIN_IDS.indexOf(band); };
   const value = (t: WsTicket): string | number | null => {
     switch (key) {
       case 'alarm': return `${t.date} ${String(t.hour).padStart(2, '0')}`;
@@ -526,7 +524,7 @@ export function totalOf(query: HistoryQuery, selection: Selection): { count: num
   return {
     count: tickets.length,
     value: measureOf(tickets, query.measure, query.measure === 'rate' ? exposureHours(query, selectionScope(query, selection, [])) : null),
-    unknownRain: tickets.filter((t) => rainOf(t, query.window) === 'unknown').length,
+    unknownRain: tickets.filter((t) => rainOf(t) === 'unknown').length,
     sample: tickets.some((t) => t.sample),
   };
 }

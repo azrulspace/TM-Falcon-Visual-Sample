@@ -87,7 +87,6 @@ export function describeChanges(from: HistoryQuery, to: HistoryQuery): string[] 
   const lines: string[] = [];
   if (from.measure !== to.measure) lines.push(`Measure: ${MEASURES.find((m) => m.value === to.measure)!.label.toLowerCase()}`);
   if (from.groupBy !== to.groupBy) lines.push(`Group by: ${GROUPS.find((g) => g.value === to.groupBy)!.label.toLowerCase()}`);
-  if (from.window !== to.window) lines.push(`Weather window: ${to.window === 'day' ? 'whole day' : 'same hour'}`);
   if (from.compare !== to.compare) lines.push(`Compare: ${COMPARES.find((c) => c.value === to.compare)!.label.toLowerCase()}`);
   const before = new Map(filterChips(from.filters).map((chip) => [chip.id, chip.label]));
   const after = new Map(filterChips(to.filters).map((chip) => [chip.id, chip.label]));
@@ -214,8 +213,8 @@ function repeatSpike(query: HistoryQuery, tickets: readonly WsTicket[]): Omit<Pa
 /** Rainy against dry, as a rate: needs both weather and asset coverage, or there is no fair comparison. */
 function rainComparison(query: HistoryQuery, selection: Selection, tickets: readonly WsTicket[], sources: DataSources): Omit<Pattern, 'changes'> | null {
   if (query.filters.rain.length || sources.weather === 'missing' || sources.coverage === 'missing') return null;
-  const rainy = tickets.filter((t) => isRainy(rainOf(t, query.window))).length;
-  const dry = tickets.filter((t) => rainOf(t, query.window) === 'none').length;
+  const rainy = tickets.filter((t) => isRainy(rainOf(t))).length;
+  const dry = tickets.filter((t) => rainOf(t) === 'none').length;
   if (rainy < PATTERN_CFG.minGroup || dry < PATTERN_CFG.minGroup) return null;
   const scope = selectionScope(query, selection, []);
   const rainyHours = exposureHours(query, { ...scope, bands: RAIN_IDS.filter(isRainy) });
@@ -223,29 +222,28 @@ function rainComparison(query: HistoryQuery, selection: Selection, tickets: read
   if (!rainyHours || !dryHours) return null;
   const ratio = rainy / rainyHours / (dry / dryHours);
   const strength = Math.max(ratio, 1 / ratio);
-  const window = query.window === 'day' ? 'days' : 'hours';
   const evidence = [
-    { label: `Rainy ${window}`, value: `${rainy} tickets, ${((rainy / rainyHours) * 100_000).toFixed(1)} per 100,000 asset-hours` },
-    { label: `Dry ${window}`, value: `${dry} tickets, ${((dry / dryHours) * 100_000).toFixed(1)} per 100,000 asset-hours` },
+    { label: 'Rainy days', value: `${rainy} tickets, ${((rainy / rainyHours) * 100_000).toFixed(1)} per 100,000 asset-hours` },
+    { label: 'Dry days', value: `${dry} tickets, ${((dry / dryHours) * 100_000).toFixed(1)} per 100,000 asset-hours` },
   ];
   if (strength < PATTERN_CFG.comparisonRatio) {
     // No difference is a finding too, when the view asks about rain.
     if (!RELEVANT.rain(query)) return null;
-    const other = query.window === 'day' ? 'hour' : 'day';
     return {
       id: 'rain-flat',
       kind: 'comparison',
-      sentence: `The fault rate barely changes with rain: ${((rainy / rainyHours) * 100_000).toFixed(1)} in rainy ${window} against ${((dry / dryHours) * 100_000).toFixed(1)} in dry ${window}, per 100,000 asset-hours.`,
+      sentence: `The fault rate barely changes with rain: ${((rainy / rainyHours) * 100_000).toFixed(1)} on rainy days against ${((dry / dryHours) * 100_000).toFixed(1)} on dry days, per 100,000 asset-hours.`,
       evidence,
       caveat: RAIN_CAVEAT,
-      apply: query.compare === 'rain2' ? { ...query, window: other } : { ...query, measure: 'rate', compare: 'rain2', groupBy: query.groupBy === 'rain' ? 'place' : query.groupBy },
+      // Already rainy against dry: look for places (or cable placements) where rain does matter.
+      apply: query.compare === 'rain2' ? { ...query, groupBy: query.groupBy === 'place' ? 'placement' : 'place' } : { ...query, measure: 'rate', compare: 'rain2', groupBy: query.groupBy === 'rain' ? 'place' : query.groupBy },
       score: 1,
     };
   }
   return {
     id: 'rain',
     kind: 'comparison',
-    sentence: `The fault rate was ${times(strength)} as high in ${ratio > 1 ? 'rainy' : 'dry'} ${window} as in ${ratio > 1 ? 'dry' : 'rainy'} ${window}.`,
+    sentence: `The fault rate was ${times(strength)} as high on ${ratio > 1 ? 'rainy' : 'dry'} days as on ${ratio > 1 ? 'dry' : 'rainy'} days.`,
     evidence,
     caveat: RAIN_CAVEAT,
     apply: { ...query, measure: 'rate', compare: 'rain2', groupBy: query.groupBy === 'rain' ? 'place' : query.groupBy },

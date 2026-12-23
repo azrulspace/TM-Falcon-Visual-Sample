@@ -7,7 +7,7 @@ import { ANIMALS, type AnimalNamed, type AreaKind, type Placement } from '../tic
 import { ticketExchangeByCode, ticketStateById } from '../places.ts';
 import { FIRST_MONTH, LAST_FULL_MONTH, LAST_MONTH, LAST_YEAR, yearOfMonth } from './range.ts';
 import { DATA_SOURCES, SOURCE_MISSING, type DataSources } from './sources.ts';
-import { RAIN_IDS, rainLabel, type RainBand, type RainWindow } from './weather.ts';
+import { RAIN_IDS, rainLabel, type RainBand } from './weather.ts';
 
 export type Measure = 'count' | 'rate' | 'restore' | 'repeat' | 'impact';
 export type GroupBy = 'month' | 'weekday' | 'hour' | 'place' | 'elementType' | 'placement' | 'area' | 'animal' | 'rain';
@@ -35,7 +35,6 @@ export interface HistoryQuery {
   groupBy: GroupBy;
   compare: Compare;
   chart: ChartKind;
-  window: RainWindow;
   filters: HistoryFilters;
 }
 
@@ -92,7 +91,7 @@ const YEAR_LABEL = `${LAST_YEAR} vs ${LAST_YEAR - 1}`;
 
 export const COMPARES: ReadonlyArray<{ value: Compare; label: string; hint: string }> = [
   { value: 'none', label: 'No comparison', hint: 'One value per group.' },
-  { value: 'rain2', label: 'Rainy vs dry', hint: 'Splits each group into tickets in rain and tickets in dry weather, matched by the rain window.' },
+  { value: 'rain2', label: 'Rainy vs dry', hint: 'Splits each group into tickets on rainy days and tickets on dry days, by the rain on the local day of the fault.' },
   { value: 'rainBands', label: 'Rain bands', hint: 'Splits each group by how hard it rained: none, light, moderate, heavy, very heavy.' },
   { value: 'year', label: YEAR_LABEL, hint: 'The same month of each year side by side. Months outside the period have no bar.' },
   { value: 'placement', label: 'Overhead vs underground', hint: 'Splits each group by where the cable runs.' },
@@ -109,7 +108,7 @@ export const PERIODS: ReadonlyArray<{ id: string; label: string; from: number; t
 ].filter((p) => p.to >= p.from);
 
 export const DEFAULT_FILTERS: HistoryFilters = { from: FIRST_MONTH, to: LAST_MONTH, state: null, exchange: null, hours: null, weekdays: [], rain: [], placement: [], area: [], animal: [] };
-export const DEFAULT_QUERY: HistoryQuery = { measure: 'count', groupBy: 'month', compare: 'none', chart: 'auto', window: 'day', filters: DEFAULT_FILTERS };
+export const DEFAULT_QUERY: HistoryQuery = { measure: 'count', groupBy: 'month', compare: 'none', chart: 'auto', filters: DEFAULT_FILTERS };
 export const NO_SELECTION: Selection = { group: null, weekday: null, hour: null };
 
 export interface Preset {
@@ -187,7 +186,6 @@ export function parseWorkspace(params: URLSearchParams): { query: HistoryQuery; 
     groupBy: pick(params.get('g'), GROUPS.map((g) => g.value), 'month'),
     compare: pick(params.get('c'), COMPARES.map((c) => c.value), 'none'),
     chart: pick(params.get('ch'), ['auto', 'line', 'bars'] as const, 'auto'),
-    window: pick(params.get('w'), ['day', 'hour'] as const, 'day'),
     filters: {
       from,
       to,
@@ -214,7 +212,6 @@ export function workspaceParams(query: HistoryQuery, selection: Selection = NO_S
   set('g', query.groupBy, 'month');
   set('c', query.compare, 'none');
   set('ch', query.chart, 'auto');
-  set('w', query.window, 'day');
   const f = query.filters;
   set('from', String(f.from), String(FIRST_MONTH));
   set('to', String(f.to), String(LAST_MONTH));

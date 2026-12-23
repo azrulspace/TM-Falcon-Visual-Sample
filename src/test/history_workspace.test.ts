@@ -30,11 +30,9 @@ test('the rate says why it is unavailable', () => {
 
 test('sample rain is stable, seasonal and mostly known', () => {
   assert.equal(dayRain('kelantan', '2025-12-03'), dayRain('kelantan', '2025-12-03'));
-  for (const window of ['day', 'hour'] as const) {
-    const share = bandShare('selangor', window);
-    assert.ok(Math.abs(Object.values(share).reduce((a, b) => a + b, 0) - 1) < 1e-9);
-    assert.ok(share.unknown > 0.01 && share.unknown < 0.06, `unknown ${share.unknown}`);
-  }
+  const share = bandShare('selangor');
+  assert.ok(Math.abs(Object.values(share).reduce((a, b) => a + b, 0) - 1) < 1e-9);
+  assert.ok(share.unknown > 0.01 && share.unknown < 0.06, `unknown ${share.unknown}`);
   const rainy = (month: string) => Array.from({ length: 28 }, (_, d) => dayBand('kelantan', `2025-${month}-${String(d + 1).padStart(2, '0')}`)).filter((b) => b !== 'none' && b !== 'unknown').length;
   assert.ok(rainy('12') > rainy('06'));
 });
@@ -134,13 +132,13 @@ test('the date range comes from the tickets', () => {
 
 test('ticket records sort by any column, empty values last', () => {
   const records = recordsOf(q({ groupBy: 'place' }), NO_SELECTION, 'selangor');
-  const restore = sortRecords(records, 'restore', 'desc', 'day').map((t) => t.restoreHours);
+  const restore = sortRecords(records, 'restore', 'desc').map((t) => t.restoreHours);
   assert.deepEqual(restore, [...restore].sort((a, b) => b - a));
-  const cabinets = sortRecords(records, 'cabinet', 'asc', 'day').map((t) => t.cabinet);
+  const cabinets = sortRecords(records, 'cabinet', 'asc').map((t) => t.cabinet);
   const firstEmpty = cabinets.indexOf(null);
   assert.ok(firstEmpty > 0 && cabinets.slice(firstEmpty).every((c) => c === null));
-  assert.equal(sortRecords(records, 'alarm', 'desc', 'day')[0].date, records[0].date);
-  assert.equal(sortRecords(records, 'services', 'asc', 'day').length, records.length);
+  assert.equal(sortRecords(records, 'alarm', 'desc')[0].date, records[0].date);
+  assert.equal(sortRecords(records, 'services', 'asc').length, records.length);
 });
 
 test('a missing source turns off what needs it, with the reason', () => {
@@ -197,4 +195,11 @@ test('the two year heatmaps share one shade scale', () => {
   assert.equal(a.scaleMax, busiest);
   assert.equal(b.scaleMax, busiest);
   assert.equal(heatmap(query, NO_SELECTION).scaleMax, null);
+});
+
+test('rain is matched by day only, and an old hourly link falls back to it', () => {
+  const { query } = parseWorkspace(new URLSearchParams('w=hour&compare=rain2'));
+  assert.equal('window' in query, false);
+  assert.equal(workspaceParams(query).has('w'), false);
+  for (const t of ticketsFor(query, NO_SELECTION).slice(0, 50)) assert.equal(t.rain, dayBand(t.stateId, t.date));
 });

@@ -217,9 +217,8 @@ function Records({ query, selection, placeKey, viewKey }: { query: HistoryQuery;
   // The query objects are rebuilt from the address on every render, so the view key decides when to recount.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const all = useMemo(() => recordsOf(query, selection, placeKey), [viewKey, placeKey]);
-  const window = query.window;
   const [sort, setSort] = useState<{ key: RecordSort; direction: 'asc' | 'desc' }>({ key: 'alarm', direction: 'desc' });
-  const records = useMemo(() => sortRecords(all, sort.key, sort.direction, window), [all, sort, window]);
+  const records = useMemo(() => sortRecords(all, sort.key, sort.direction), [all, sort]);
   // A new order starts at page 1.
   const paging = usePage(`${placeKey}|${records.length}|${sort.key}|${sort.direction}`, records.length, RECORD_PAGE);
   const first = (paging.page - 1) * paging.size;
@@ -231,7 +230,7 @@ function Records({ query, selection, placeKey, viewKey }: { query: HistoryQuery;
     ['restore', 'Restore time'],
     ['services', 'Services cut'],
     ['placement', 'Placement'],
-    ['rain', `Rain (${window === 'day' ? 'whole day' : 'same hour'})`],
+    ['rain', 'Rain that day'],
     ['data', 'Source'],
   ];
   return (
@@ -255,7 +254,7 @@ function Records({ query, selection, placeKey, viewKey }: { query: HistoryQuery;
               <td className={cn('px-3 font-mono tabular-nums', t.restoreHours > 24 && 'font-semibold text-status-warning')}>{hoursLabel(t.restoreHours)}</td>
               <td className="px-3 font-mono tabular-nums">{t.services.toLocaleString('en-US')}</td>
               <td className="px-3">{t.placement}</td>
-              <td className="px-3">{rainLabel(rainOf(t, window))}</td>
+              <td className="px-3">{rainLabel(rainOf(t))}</td>
               <td className="px-3 text-muted-foreground">{t.sample ? 'Sample' : 'Staging'}</td>
             </tr>
           ))}
