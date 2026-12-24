@@ -104,11 +104,20 @@ work first. Every figure is worked out from the stores or data files, never type
    - Late installations: how many, how late, which team. With none late: how many are scheduled. Opens
      Requests at Approved.
    - Cameras online, out of all. Opens Live camera.
-2. **What the patterns show**, "From TM fault tickets, up to 11 November 2026"
-   - Busiest time for faults: the 3-hour block with the most tickets, all of Malaysia. Opens History.
-   - Cabinet with the most fault tickets, and how many tickets have no cabinet. Opens Hotspots on it.
-   - Fault tickets expected next month, and the chance of at least one. Opens Predictive.
-   Each figure says whether it covers Malaysia or the site.
+2. **What the patterns show**, for one place at a time. The heading names the place, the number of fault
+   tickets and the period. A switch picks the place; all of Malaysia is kept in the address as
+   `scope=national`. Only this card follows the site of the header; the rest of the page does not yet.
+   - **The site picked in the page header** (first, the default): the busiest time (History), the
+     cabinet with the most fault tickets and how many name none (Hotspots), and the tickets expected next month (Predictive). The forecast says its own, shorter period.
+     A site without fault tickets (Bukit Raja) says so and never shows another site's figures.
+   - **All of Malaysia:** the busiest time, the state and the exchange with the most fault tickets. Each opens
+     History on that filter. It is not in the header picker, because the asset pages need one real site.
+   - Busiest time is the 3-hour block with the most tickets, joined with the next block when it has as many.
+
+   *Owner's rule, 24 Dec 2026:* a person who may view all sites gets the switch; a person with one site sees that
+   site only. **Accounts do not carry their sites yet, so everyone gets the switch.** The limit has to be a rule of
+   the whole system, because History and Predictive show other places too. To confirm with TM: does an account have
+   a list of sites, and may a person with one site still see national totals?
 
 A figure the role may not view is left out. A zero is said plainly. The facts are one pure function with a
 test. No charts and no more strips.

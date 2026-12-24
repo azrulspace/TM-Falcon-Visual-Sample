@@ -1,28 +1,67 @@
+import { useSearchParams } from 'react-router-dom';
 import { ListChecks, TrendingUp } from 'lucide-react';
-import { MetricStrip, type MetricItem } from '@/components/common/Bento';
+import { BentoCard, MetricStrip, type MetricItem } from '@/components/common/Bento';
+import { SegmentedRadio } from '@/components/common/SegmentedRadio';
+import { useAppContext } from '@/contexts/AppContext';
 import type { FalconEvent } from '@/data/events';
-import { useSiteLabel } from '@/features/assets/hooks';
 import { todayMyt } from '@/features/preventive/rules';
 import type { InstallationRequest } from '@/features/preventive/types';
+import { useSites } from '@/features/sites/hooks';
 import { getServerNow } from '@/lib/dateTime';
 import type { UserRole } from '@/lib/permissions';
-import { BLOCK_HOURS, hourLabel } from '../history/explore/query';
+import { hourLabel } from '../history/explore/query';
 import { RANGE_LABEL } from '../history/explore/range';
-import { summaryFacts } from '../summary';
+import { parseSummaryScope, summaryFacts, type SummaryFacts, type SummaryScope } from '../summary';
 import { ThreatPageBar } from '../ThreatPageBar';
 
 const number = (value: number) => value.toLocaleString('en-US');
 const count = (value: number, one: string) => `${number(value)} ${value === 1 ? one : `${one}s`}`;
-const lastDay = RANGE_LABEL.split(' to ')[1];
+const MALAYSIA = 'All of Malaysia';
+const CHANGE_SITE = 'Change the site at the top of the page.';
 
 /** "15 and 7 days", or the longest when the list would not read well. */
 const lateBy = (days: readonly number[]) => (days.length > 3 ? `up to ${count(days[0], 'day')}` : days.length === 1 ? count(days[0], 'day') : `${days.slice(0, -1).join(', ')} and ${count(days.at(-1)!, 'day')}`);
 
-/** Summary: where an operator starts. What needs attention first, then what the patterns show. Every figure opens the page behind it. Facts and rules are in `summary.ts`. */
-export function SummaryPage({ events, requests, devices, role, siteId, description }: { events: readonly FalconEvent[]; requests: readonly InstallationRequest[]; devices: ReadonlyArray<{ type: string; connectivityState: string }>; role: UserRole; siteId: string; description: string }) {
-  const site = useSiteLabel()(siteId);
-  const { patterns, events: review, cameras, protection } = summaryFacts({ role, events, requests, devices, today: todayMyt(getServerNow()) });
+type Patterns = NonNullable<SummaryFacts['patterns']>;
 
+const busiestItem = ({ busiest, tickets }: Patterns['national'] | NonNullable<Patterns['site']>): MetricItem => ({
+  key: 'busiest',
+  label: 'Busiest time for faults',
+  value: `${hourLabel(busiest.start)} to ${hourLabel(busiest.end % 24)}`,
+  caption: `${number(busiest.tickets)} of ${count(tickets, 'ticket')} started then`,
+  to: busiest.to,
+});
+
+const nationalItems = (facts: Patterns['national']): MetricItem[] => [
+  busiestItem(facts),
+  { key: 'state', label: 'State with the most fault tickets', value: facts.state.name, caption: count(facts.state.tickets, 'ticket'), to: facts.state.to },
+  { key: 'exchange', label: 'Exchange with the most fault tickets', value: facts.exchange.name, caption: `${facts.exchange.code}, ${count(facts.exchange.tickets, 'ticket')}`, to: facts.exchange.to },
+];
+
+const siteItems = (facts: NonNullable<Patterns['site']>): MetricItem[] => [
+  busiestItem(facts),
+  { key: 'cabinet', label: 'Cabinet with the most fault tickets', value: <span className="font-mono">{facts.cabinet.id}</span>, caption: `${count(facts.cabinet.tickets, 'ticket')}. ${facts.cabinet.noCabinet} of ${facts.tickets} name no cabinet`, to: facts.cabinet.to },
+  ...(facts.forecast ? [{ key: 'forecast', label: 'Fault tickets expected next month', value: facts.forecast.about, caption: `${facts.forecast.chance} chance of at least one. From ${count(facts.forecast.tickets, 'ticket')}, ${facts.forecast.period}`, to: facts.forecast.to }] : []),
+];
+
+/** Summary: where an operator starts. What needs attention first, then what the patterns show. Every figure opens the page behind it. Facts and rules are in `summary.ts`. */
+export function SummaryPage({ events, requests, devices, role, description }: { events: readonly FalconEvent[]; requests: readonly InstallationRequest[]; devices: ReadonlyArray<{ type: string; connectivityState: string }>; role: UserRole; description: string }) {
+  // The site tab follows the site picked in the page header.
+  const { selectedSite: site } = useAppContext();
+  const { sites } = useSites();
+  const [params, setParams] = useSearchParams();
+  const scope = parseSummaryScope(params);
+  const { patterns, events: review, cameras, protection } = summaryFacts({ role, events, requests, devices, today: todayMyt(getServerNow()), siteId: sites.find((item) => item.name === site)?.id });
+
+  const shown = patterns?.[scope];
+  const card = {
+    title: 'What the patterns show',
+    icon: TrendingUp,
+    // On a phone the switch goes under the title: beside it, it covers the text.
+    className: 'max-sm:[&>div:first-child]:flex-col',
+    // ponytail: every role gets both scopes. Leave the switch out for an account with one site once accounts carry their sites.
+    action: <SegmentedRadio<SummaryScope> label="Place of the patterns" options={[{ value: 'site', label: site }, { value: 'national', label: MALAYSIA }]} value={scope} onChange={(next) => setParams(next === 'national' ? { scope: next } : {}, { replace: true })} />,
+  };
   const attention: MetricItem[] = [];
   if (review)
     attention.push(
@@ -54,30 +93,21 @@ export function SummaryPage({ events, requests, devices, role, siteId, descripti
     <div className="flex flex-col gap-4">
       <ThreatPageBar description={description} />
       {attention.length > 0 && <MetricStrip title="Needs attention" icon={ListChecks} description="Open work now. Each figure opens its list, already filtered." items={attention} />}
-      {patterns && (
-        <MetricStrip
-          title="What the patterns show"
-          icon={TrendingUp}
-          description={`From TM fault tickets, up to ${lastDay}.`}
-          items={[
-            {
-              key: 'block',
-              label: 'Busiest time for faults',
-              value: `${hourLabel(patterns.block.start)} to ${hourLabel((patterns.block.start + BLOCK_HOURS) % 24)}`,
-              caption: `${number(patterns.block.tickets)} of ${count(patterns.block.total, 'ticket')}, all of Malaysia`,
-              to: patterns.block.to,
-            },
-            {
-              key: 'cabinet',
-              label: 'Cabinet with the most fault tickets',
-              value: <span className="font-mono">{patterns.cabinet.id}</span>,
-              caption: `${patterns.cabinet.tickets} of ${patterns.cabinet.total} at ${site}. ${patterns.cabinet.noCabinet} have no cabinet`,
-              to: patterns.cabinet.to,
-            },
-            ...(patterns.forecast ? [{ key: 'forecast', label: 'Fault tickets expected next month', value: patterns.forecast.about, caption: `${patterns.forecast.chance} chance of at least one at ${site}`, to: patterns.forecast.to }] : []),
-          ]}
-        />
-      )}
+      {patterns &&
+        (shown ? (
+          <MetricStrip
+            {...card}
+            description={`${scope === 'site' ? site : MALAYSIA}, ${count(shown.tickets, 'fault ticket')} from ${RANGE_LABEL}.${scope === 'site' ? ` ${CHANGE_SITE}` : ''}`}
+            items={'cabinet' in shown ? siteItems(shown) : nationalItems(shown)}
+          />
+        ) : (
+          <BentoCard {...card} description={CHANGE_SITE}>
+            <p role="status" className="py-6 text-center text-xs text-muted-foreground">
+              <span className="mb-1 block text-sm font-semibold text-foreground">No fault ticket data for this site yet</span>
+              All of Malaysia still shows the national patterns.
+            </p>
+          </BentoCard>
+        ))}
     </div>
   );
 }

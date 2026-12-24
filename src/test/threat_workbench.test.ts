@@ -7,11 +7,15 @@ import { sampleNote, type ImpactRow } from '../features/deterrent/impact.ts';
 import { buildPreventiveSeed } from '../features/preventive/seed.ts';
 import { parseRequestView, requestsInOrder } from '../features/preventive/rules.ts';
 import type { InstallationRequest, RequestStage } from '../features/preventive/types.ts';
+import { DEFAULT_SITE_ID } from '../features/sites/config.ts';
+import { BUKIT_RAJA_SITE_ID } from '../features/sites/seed.ts';
 import { eventListOrigin } from '../features/threats/eventOrigin.ts';
+import { parseExplore, viewTickets } from '../features/threats/history/explore/model.ts';
+import { parseHistory } from '../features/threats/history/explore/query.ts';
 import { hotspotPath, parseHotspotTarget } from '../features/threats/hotspots/zones.ts';
 import { movedThreatPath } from '../features/threats/moved.ts';
 import { canThreat, eventListPath, firstPage, groupCount, preventiveStart, threatPage, threatPagePath, threatSections, threatsWith, usesWorkbench } from '../features/threats/rules.ts';
-import { summaryFacts } from '../features/threats/summary.ts';
+import { busiestTime, parseSummaryScope, summaryFacts } from '../features/threats/summary.ts';
 import type { ThreatId } from '../features/threats/types.ts';
 
 const A = '/threats/animal';
@@ -156,13 +160,23 @@ test('hotspots open on a level and place from the address', () => {
 
 const requests = buildPreventiveSeed(new Date('2026-12-24T10:00:00+08:00'), { theft: [] }).requests;
 const cameras = [{ type: 'Camera', connectivityState: 'online' }, { type: 'Camera', connectivityState: 'offline' }, { type: 'Sensor', connectivityState: 'online' }];
-const facts = (over: Partial<Parameters<typeof summaryFacts>[0]> = {}) => summaryFacts({ role: 'Operator', events: animalEvents, requests, devices: cameras, today: '2026-12-24', ...over });
+const facts = (over: Partial<Parameters<typeof summaryFacts>[0]> = {}) => summaryFacts({ role: 'Operator', events: animalEvents, requests, devices: cameras, today: '2026-12-24', siteId: DEFAULT_SITE_ID, ...over });
 
 test('summary: the figures and where they lead', () => {
   const { patterns, events: review, cameras: watching, protection } = facts();
-  assert.deepEqual(patterns?.block, { start: 9, tickets: 1995, total: 10103, to: `${A}/patterns/history?sh=9` });
-  assert.deepEqual(patterns?.cabinet, { id: 'TPG_C022', tickets: 4, noCabinet: 12, total: 28, to: hotspotPath('ticketCabinets', 'TPG_C022') });
-  assert.deepEqual(patterns?.forecast, { about: 'About 1', chance: '69%', to: `${A}/patterns/predictive` });
+  // Each scope keeps to one place, and its links open History, Hotspots and Predictive on that place.
+  assert.deepEqual(patterns?.national, {
+    tickets: 10103,
+    busiest: { start: 9, end: 12, tickets: 1995, to: `${A}/patterns/history?f.block=9` },
+    state: { name: 'Sabah', tickets: 2778, to: `${A}/patterns/history?state=sabah` },
+    exchange: { code: 'KGU', name: 'Keningau', tickets: 246, to: `${A}/patterns/history?exchange=KGU` },
+  });
+  assert.deepEqual(patterns?.site, {
+    tickets: 28,
+    busiest: { start: 6, end: 12, tickets: 16, to: `${A}/patterns/history?exchange=TPG&f.block=6%7C9` },
+    cabinet: { id: 'TPG_C022', tickets: 4, noCabinet: 12, to: hotspotPath('ticketCabinets', 'TPG_C022') },
+    forecast: { about: 'About 1', chance: '69%', tickets: 15, period: 'Nov 2025 to Oct 2026', to: `${A}/patterns/predictive` },
+  });
   assert.deepEqual(review, { highPending: 2, pending: 487, total: 490, toHigh: `${A}/events/list?risk=high&ack=pending`, toPending: `${A}/events/list?ack=pending` });
   assert.deepEqual(watching, { online: 1, total: 2, to: `${A}/events/live` });
   assert.deepEqual(protection, { late: { count: 2, days: [15, 7], teams: ['Field Team Alpha'] }, scheduled: 2, toApproved: `${A}/protection/requests?stage=Approved` });
@@ -173,6 +187,38 @@ test('summary: nothing to do, no team and no camera are said as they are', () =>
   assert.deepEqual([none.events?.pending, none.protection?.late.count, none.protection?.scheduled, none.cameras?.total], [0, 0, 0, 0]);
   const noTeam = facts({ requests: requests.map((r) => ({ ...r, assignedTeam: undefined })) });
   assert.deepEqual(noTeam.protection?.late, { count: 2, days: [15, 7], teams: [] });
+});
+
+test('every pattern link to History opens the tickets of its figure', () => {
+  const { national, site } = facts().patterns!;
+  for (const { tickets, to } of [national.busiest, national.state, national.exchange, site!.busiest]) {
+    const params = new URLSearchParams(to.split('?')[1]);
+    const { query } = parseExplore(params, parseHistory(params).query.filters);
+    assert.equal(viewTickets(query).length, tickets, to);
+  }
+});
+
+test('busiest time joins blocks next to each other with the same count', () => {
+  const at = (...hours: number[]) => hours.map((hour) => ({ hour }));
+  assert.deepEqual(busiestTime(at(7, 8, 10, 11, 20)), { start: 6, end: 12, tickets: 4 });
+  assert.deepEqual(busiestTime(at(1, 9, 10)), { start: 9, end: 12, tickets: 2 });
+  assert.deepEqual(busiestTime(at(22, 23)), { start: 21, end: 24, tickets: 2 });
+  // Two separate peaks are not one time: the first is named.
+  assert.deepEqual(busiestTime(at(1, 9)), { start: 0, end: 3, tickets: 1 });
+});
+
+test('summary scope: the site of the header unless the address asks for all of Malaysia', () => {
+  assert.equal(parseSummaryScope(new URLSearchParams()), 'site');
+  assert.equal(parseSummaryScope(new URLSearchParams('scope=national')), 'national');
+  assert.equal(parseSummaryScope(new URLSearchParams('scope=nope')), 'site');
+});
+
+test('a site without fault tickets never shows the figures of another site', () => {
+  for (const siteId of [BUKIT_RAJA_SITE_ID, undefined]) {
+    const { patterns } = facts({ siteId });
+    assert.equal(patterns?.site, null);
+    assert.equal(patterns?.national.tickets, 10103);
+  }
 });
 
 test('effectiveness says when its figures come from sample checks', () => {

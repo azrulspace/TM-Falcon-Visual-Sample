@@ -213,7 +213,7 @@ export default function ThreatPage() {
         {!allowed ? (
           <ThreatEmptyState locked title="No access" message={THREAT_MESSAGES.pageLocked(currentPage.label, threat.name)} />
         ) : currentPage.id === 'summary' ? (
-          <SummaryPage events={threatEvents} requests={requests} devices={devices} role={role} siteId={siteId} description={currentPage.description} />
+          <SummaryPage events={threatEvents} requests={requests} devices={devices} role={role} description={currentPage.description} />
         ) : currentPage.id === 'live' ? (
           <LiveCameraPage threat={threat} devices={devices} events={threatEvents} description={currentPage.description} />
         ) : currentPage.id === 'events' || currentPage.id === 'list' ? (
