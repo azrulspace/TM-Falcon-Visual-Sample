@@ -163,9 +163,11 @@ export default function App() {
                       <Route path="/threats" element={<Navigate to="/overview" replace />} />
                       <Route path="/threats/:threatId" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
                       <Route path="/threats/:threatId/:section" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
-                      <Route path="/threats/animal/deterrent/effectiveness/:rollerCode" element={<ProtectedRoute><InstallationImpactPage /></ProtectedRoute>} />
-                      <Route path="/threats/animal/preventive/requests/:requestId" element={<ProtectedRoute><RequestRecordPage /></ProtectedRoute>} />
-                      <Route path="/threats/animal/preventive/requests/:requestId/record" element={<ProtectedRoute><RecordInstallationPage /></ProtectedRoute>} />
+                      <Route path="/threats/animal/protection/effectiveness/:rollerCode" element={<ProtectedRoute><InstallationImpactPage /></ProtectedRoute>} />
+                      <Route path="/threats/animal/protection/requests/:requestId" element={<ProtectedRoute><RequestRecordPage /></ProtectedRoute>} />
+                      <Route path="/threats/animal/protection/requests/:requestId/record" element={<ProtectedRoute><RecordInstallationPage /></ProtectedRoute>} />
+                      {/* Before the pages moved. The shorter old addresses reach ThreatPage below, which sends them on. */}
+                      <Route path="/threats/:threatId/:section/:page/:reference/record" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
                       <Route path="/threats/:threatId/:section/:page/:reference" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
                       <Route path="/threats/:threatId/:section/:page" element={<ProtectedRoute><ThreatPage /></ProtectedRoute>} />
 

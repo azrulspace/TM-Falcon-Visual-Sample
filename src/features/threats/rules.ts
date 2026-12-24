@@ -3,7 +3,7 @@
  * may do per threat. No React, testable. The frontend uses `canThreat`; a backend repeats it on save.
  */
 import { DEVICE_THREATS, EARLIER_DEVICE_THREATS, SEED_DEVICES_BY_THREAT, THREAT_TAG_IDS, THREAT_ROLE_GRANTS, THREAT_STRUCTURE, THREATS, THREAT_IDS } from './config.ts';
-import type { ThreatDefinition, ThreatFunction, ThreatId, ThreatPageDefinition, ThreatSection, ThreatSectionDefinition } from './types.ts';
+import type { ThreatDefinition, ThreatFunction, ThreatId, ThreatPageDefinition, ThreatPageId, ThreatSection, ThreatSectionDefinition } from './types.ts';
 import type { UserRole } from '../../lib/permissions.ts';
 
 export const isThreatId = (value: unknown): value is ThreatId => typeof value === 'string' && (THREAT_IDS as readonly string[]).includes(value);
@@ -98,9 +98,20 @@ export function firstPage(role: UserRole, threatId: ThreatId, section: ThreatSec
 /** Route of a page. */
 export const threatPath = (threatId: ThreatId, section: ThreatSection, page?: string) => `/threats/${threatId}/${section}${page ? `/${page}` : ''}`;
 
+/** Route of a page by its id, in whichever section of the threat holds it. The threat itself when it has no such page. */
+export function threatPagePath(threatId: ThreatId, pageId: ThreatPageId): string {
+  const section = THREAT_STRUCTURE[threatId].find((item) => item.pages.some((page) => page.id === pageId));
+  return section ? threatPath(threatId, section.id, pageId) : `/threats/${threatId}`;
+}
+
+const hasPage = (threatId: ThreatId, pageId: ThreatPageId) => THREAT_STRUCTURE[threatId].some((item) => item.pages.some((page) => page.id === pageId));
+
+/** Route of the event list of a threat. */
+export const eventListPath = (threatId: ThreatId) => threatPagePath(threatId, hasPage(threatId, 'list') ? 'list' : 'events');
+
 /** The page where preventive work of a threat starts from an event, or null when it has none. */
 export const preventiveStart = (threatId: ThreatId): 'requests' | 'workflow' | null =>
-  threatPage(threatId, 'preventive', 'requests') ? 'requests' : threatPage(threatId, 'preventive', 'workflow') ? 'workflow' : null;
+  hasPage(threatId, 'requests') ? 'requests' : hasPage(threatId, 'workflow') ? 'workflow' : null;
 
 /** Whether work on an event of this threat continues in a case. Animal and rodent events lead to a protection request instead. */
 export const usesCases = (threatId: ThreatId | null | undefined) => threatId !== 'animal';

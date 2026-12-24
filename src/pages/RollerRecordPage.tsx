@@ -22,7 +22,7 @@ import { deterrentBlocked } from '@/features/deterrent/RollerInventoryPage';
 import { inspectionsOf, latestInspection, openInspection } from '@/features/deterrent/rules';
 import { useDeterrent, useImpact, useRollers } from '@/features/deterrent/store';
 import { EventReference, PersonLine } from '@/features/preventive/EventReference';
-import { ANIMAL_HOME, impactPath, INVENTORY_PATH, requestPath } from '@/features/preventive/paths';
+import { ANIMAL_HOME, impactPath, INVENTORY_PATH, requestPath, REQUESTS_PATH } from '@/features/preventive/paths';
 import { usePreventive } from '@/features/preventive/store';
 import { useFieldInspections } from '@/features/field/hooks';
 import { checklistSummary, fieldChecklistOf, type FieldInspection } from '@/features/field/inspections';
@@ -125,7 +125,7 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
     <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-5 pb-8 animate-in fade-in duration-200">
       <RecordHeader
         title={record.code}
-        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Deterrent', to: '/threats/animal/deterrent' }, { label: 'Rollers and cables', to: INVENTORY_PATH }, { label: record.code }]}
+        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Protection', to: REQUESTS_PATH }, { label: 'Rollers and cables', to: INVENTORY_PATH }, { label: record.code }]}
         badges={
           <span className="flex flex-wrap items-center gap-2 text-sm">
             {condition}

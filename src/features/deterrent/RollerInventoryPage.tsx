@@ -1,13 +1,10 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Cable, ClipboardCheck, ClipboardList, Cylinder, GitCompareArrows, ListChecks } from 'lucide-react';
+import { Cable, ClipboardCheck, ClipboardList, Cylinder, GitCompareArrows, ListChecks } from 'lucide-react';
 import { MetricStrip } from '@/components/common/Bento';
-import { ResponsiveDialogContent } from '@/components/common/ResponsiveDialogContent';
 import { SearchField } from '@/components/common/SearchField';
 import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { TablePagination } from '@/components/common/TableParts';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useSiteLabel } from '@/features/assets/hooks';
 import { cablePath, rollerPath } from '@/features/assets/paths';
 import { FIELD_MESSAGES } from '@/features/field/config';
@@ -42,32 +39,6 @@ const PAGE_NAME = 'Rollers and cables';
 
 /** Why a role cannot ask for an inspection or record a check, if it cannot. */
 export const deterrentBlocked = (role: UserRole) => (!deterrentApi.available ? DETERRENT_MESSAGES.notAvailable : !canThreat(role, 'animal', 'deterrent.observe') ? DETERRENT_MESSAGES.forbidden : undefined);
-
-/** Says that the requests live in another section, before it opens, and keeps the way back. */
-function LeaveForPreventiveDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const navigate = useNavigate();
-  const { pathname, search } = useLocation();
-  const state: CameFrom = { from: { label: PAGE_NAME, to: `${pathname}${search}` } };
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="text-sm font-semibold text-foreground">Go to the Preventive tab?</DialogTitle>
-          <DialogDescription className="text-xs">Installation requests are part of Preventive. You can come back here with the link at the top of that page.</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} className="h-9 px-3.5 text-xs">
-            Stay here
-          </Button>
-          <Button onClick={() => navigate(REQUESTS_PATH, { state })} className="h-9 gap-1.5 px-4 text-xs font-semibold">
-            Go to Preventive
-            <ArrowRight className="size-3.5" />
-          </Button>
-        </DialogFooter>
-      </ResponsiveDialogContent>
-    </Dialog>
-  );
-}
 
 /** One row per roller: where it is, when and why it was installed, and its condition. */
 function RollersTable({ rollers, role, onAsk, onOpenInspection }: { rollers: RollerRow[]; role: UserRole; onAsk: (key: string) => void; onOpenInspection: (key: string) => void }) {
@@ -282,11 +253,12 @@ function CablesTable({ rollers }: { rollers: RollerRow[] }) {
  */
 export function RollerInventoryPage({ role, description }: { role: UserRole; description: string }) {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const rollers = useRollers();
   const { inspections } = useDeterrent();
   const [asking, setAsking] = useState(false);
   const [editingChecklist, setEditingChecklist] = useState(false);
-  const [leaving, setLeaving] = useState(false);
   /** The roller whose open inspection is shown. */
   const [inspecting, setInspecting] = useState<string | null>(null);
   /** The roller of the row that asked, or null from the page button. */
@@ -296,15 +268,14 @@ export function RollerInventoryPage({ role, description }: { role: UserRole; des
     setAsking(true);
   };
   const view = params.get('view') === 'cables' ? 'cables' : 'rollers';
-  const requests = <ActionButton variant="outline" label="Installation requests" icon={ClipboardList} onClick={() => setLeaving(true)} />;
-  const leaveDialog = <LeaveForPreventiveDialog open={leaving} onOpenChange={setLeaving} />;
+  const requests = <ActionButton variant="outline" label="Requests" icon={ClipboardList} onClick={() => navigate(REQUESTS_PATH, { state: { from: { label: PAGE_NAME, to: `${pathname}${search}` } } satisfies CameFrom })} />;
 
   if (!rollers.length)
     return (
       <div className="flex flex-col gap-4">
         <ThreatPageBar description={description} actions={requests} />
         <ThreatEmptyState title="No rollers" message={THREAT_MESSAGES.noRollers} />
-        {leaveDialog}
+        
       </div>
     );
 
@@ -352,7 +323,7 @@ export function RollerInventoryPage({ role, description }: { role: UserRole; des
         <RollersTable key={params.get('q') ?? ''} rollers={rollers} role={role} onAsk={ask} onOpenInspection={setInspecting} />
       )}
 
-      {leaveDialog}
+      
       <ChecklistDialog open={editingChecklist} onOpenChange={setEditingChecklist} />
       <RequestInspectionDialog open={asking} onOpenChange={setAsking} rollers={rollers} rollerKey={askFor} />
       {inspected && (

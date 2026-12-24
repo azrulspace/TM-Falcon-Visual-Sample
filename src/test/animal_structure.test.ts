@@ -121,10 +121,10 @@ test('the zone belongs to the camera place only', () => {
 test('the header names the list by its sidebar item and a record by its code', () => {
   const names: Record<string, string> = { 'cable-1': 'FD4', 'roller-1': 'ROL-0004', 'uuid-1': 'EVT-1059' };
   const title = (path: string) => pageTitle(path, { section: 'Animal and rodent', name: (_kind, id) => names[id] });
-  assert.deepEqual(title('/threats/animal/deterrent/design/roller'), { title: 'Animal and rodent', record: false });
-  assert.deepEqual(title('/threats/animal/preventive/requests'), { title: 'Animal and rodent', record: false });
-  assert.deepEqual(title('/threats/animal/preventive/requests/PPR-0001'), { title: 'PPR-0001', record: true });
-  assert.deepEqual(title('/threats/animal/preventive/requests/PPR-0002/record'), { title: 'Record installation for PPR-0002', record: true });
+  assert.deepEqual(title('/threats/animal/protection/design/roller'), { title: 'Animal and rodent', record: false });
+  assert.deepEqual(title('/threats/animal/protection/requests'), { title: 'Animal and rodent', record: false });
+  assert.deepEqual(title('/threats/animal/protection/requests/PPR-0001'), { title: 'PPR-0001', record: true });
+  assert.deepEqual(title('/threats/animal/protection/requests/PPR-0002/record'), { title: 'Record installation for PPR-0002', record: true });
   assert.deepEqual(title('/cables/cable-1'), { title: 'FD4', record: true });
   assert.deepEqual(title('/assets/rollers/roller-1'), { title: 'ROL-0004', record: true });
   assert.equal(title('/assets/rollers/roller-1/edit').title, 'Edit ROL-0004');

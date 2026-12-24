@@ -75,7 +75,7 @@ export default function RequestRecordPage() {
         title="This request does not exist."
         action={
           <Button variant="outline" size="sm" className="h-8 px-3 text-xs" onClick={() => navigate(REQUESTS_PATH)}>
-            Back to Installation requests
+            Back to Requests
           </Button>
         }
       />
@@ -121,7 +121,7 @@ export default function RequestRecordPage() {
     <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-5 pb-8 animate-in fade-in duration-200">
       <RecordHeader
         title={request.id}
-        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Preventive', to: '/threats/animal/preventive' }, { label: 'Installation requests', to: REQUESTS_PATH }, { label: request.id }]}
+        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Protection', to: REQUESTS_PATH }, { label: 'Requests', to: REQUESTS_PATH }, { label: request.id }]}
         badges={<StageBadge stage={request.stage} />}
       />
 

@@ -15,7 +15,7 @@ import { EventTagsDialog } from '@/features/tags/event/EventTagsCard';
 import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
 import { useCan, useEventTags } from '@/features/tags/hooks';
 import { tagsApi } from '@/features/tags/store';
-import { canThreat, preventiveStart, threatPath } from '@/features/threats/rules';
+import { canThreat, preventiveStart, threatPagePath } from '@/features/threats/rules';
 import { formatEventDate, formatOverviewRelativeMYT } from '@/lib/dateTime';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import type { ResolvedEntity } from '@/lib/selection';
@@ -75,7 +75,7 @@ export function EventPopupContent({ entity, onClose }: EventPopupContentProps) {
   const protect = () => {
     if (!threatId) return;
     const page = preventiveStart(threatId);
-    if (page) openPage(`${threatPath(threatId, 'preventive', page)}?${page === 'requests' ? 'new=1&' : ''}event=${entity.id}`);
+    if (page) openPage(`${threatPagePath(threatId, page)}?${page === 'requests' ? 'new=1&' : ''}event=${entity.id}`);
   };
 
   return (

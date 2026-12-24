@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ChevronRight, ListChecks, Plus } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { canThreat, hasWorkflow, threatPage, threatPath } from '@/features/threats/rules';
+import { canThreat, hasWorkflow, preventiveStart, threatPagePath } from '@/features/threats/rules';
 import type { CameFrom } from '@/features/threats/ThreatPageBar';
 import type { ThreatId } from '@/features/threats/types';
 import type { UserRole } from '@/lib/permissions';
@@ -25,9 +25,9 @@ interface Entry {
 export function EventPreventiveCard({ eventId, threatId, role }: { eventId: string; threatId: ThreatId; role: UserRole }) {
   const preventive = usePreventive();
   const { pathname } = useLocation();
-  const byRequest = Boolean(threatPage(threatId, 'preventive', 'requests'));
+  const byRequest = preventiveStart(threatId) === 'requests';
   if ((!byRequest && !hasWorkflow(threatId)) || !canThreat(role, threatId, 'preventive.view')) return null;
-  const list = threatPath(threatId, 'preventive', byRequest ? 'requests' : 'workflow');
+  const list = threatPagePath(threatId, byRequest ? 'requests' : 'workflow');
   const items: Entry[] = byRequest
     ? preventive.requests.filter((item) => item.event.id === eventId).map((item) => ({ id: item.id, title: item.reason, stage: item.stage, to: requestPath(item.id) }))
     : preventive.workflow.filter((item) => item.sourceEventId === eventId).map((item) => ({ id: item.id, title: item.title, stage: item.stage, to: list }));

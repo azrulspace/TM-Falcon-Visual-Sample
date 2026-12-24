@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hotspotEvents } from '../features/threats/hotspots/zones.ts';
 import { readFileSync } from 'node:fs';
-import { threatPage } from '../features/threats/rules.ts';
+import { threatPage, threatSections } from '../features/threats/rules.ts';
 import { dueState } from '../features/preventive/rules.ts';
 import { matchesQuery, nextSort, sortRows } from '../features/threats/tabs/tableRules.ts';
 
@@ -25,8 +25,12 @@ test('schedule: an approved request past its date is overdue', () => {
 });
 
 test('links between the deterrent pages name a page that exists', () => {
-  for (const name of ['RollerInventoryPage', 'EffectivenessPage'])
-    for (const [, section, page] of readFileSync(`src/features/deterrent/${name}.tsx`, 'utf8').matchAll(/threatPath\(\s*["']animal["'],\s*["'](\w+)["'],\s*["'](\w+)["']/g)) assert.ok(threatPage('animal', section, page), `${name}: ${section}/${page}`);
+  const known = threatSections('animal').flatMap((section) => section.pages.map((page) => page.id as string));
+  for (const name of ['RollerInventoryPage', 'EffectivenessPage', 'DesignReferencesPage']) {
+    const source = readFileSync(`src/features/deterrent/${name}.tsx`, 'utf8');
+    for (const [, section, page] of source.matchAll(/threatPath\(\s*["']animal["'],\s*["'](\w+)["'],\s*["'](\w+)["']/g)) assert.ok(threatPage('animal', section, page), `${name}: ${section}/${page}`);
+    for (const [, page] of source.matchAll(/threatPagePath\(\s*["']animal["'],\s*["'](\w+)["']/g)) assert.ok(known.includes(page), `${name}: ${page}`);
+  }
 });
 
 test('hotspot events keep the period and risk level that were chosen', () => {

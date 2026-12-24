@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, ClipboardCheck, Hammer, ScanEye, Settings2, TriangleAlert } from 'lucide-react';
 import { PanelHeader } from '@/components/overview/panels/PanelHeader';
-import { requestPath, SCHEDULE_PATH } from '@/features/preventive/paths';
+import { INVENTORY_PATH, requestPath, SCHEDULE_PATH } from '@/features/preventive/paths';
 import { cn } from '@/lib/utils';
 import { AREA_LEVEL_LABEL } from './config';
 import { useAiInsights, useFieldSettings, useSession, useTasks } from './hooks';
@@ -14,7 +14,7 @@ import type { Task } from './types';
 const ICON = { installation: Hammer, inspection: ClipboardCheck, verify_event: ScanEye } as const;
 const ROWS = 5;
 
-const taskTarget = (task: Task) => (task.type === 'installation' ? requestPath(task.sourceId) : task.type === 'verify_event' ? `/events/${task.sourceId}` : '/threats/animal/deterrent');
+const taskTarget = (task: Task) => (task.type === 'installation' ? requestPath(task.sourceId) : task.type === 'verify_event' ? `/events/${task.sourceId}` : INVENTORY_PATH);
 
 /**
  * Overview panel of the field teams: tasks running, scheduled and done, read from the same records

@@ -1,13 +1,17 @@
 /** Threat types of TFV 357. Every device, event and case belongs to exactly one threat. */
 export type ThreatId = 'animal' | 'construction' | 'theft';
 
-/** The three sections of a threat page (structure agreed with the developers, Dec 2026). */
-export type ThreatSection = 'analysis' | 'deterrent' | 'preventive';
+/**
+ * The sections of a threat page. Animal and rodent is grouped by the work of an operator (patterns,
+ * events, protection); the other threats keep the structure agreed with the developers (Dec 2026).
+ */
+export type ThreatSection = 'analysis' | 'deterrent' | 'preventive' | 'patterns' | 'events' | 'protection';
 
 /** The pages inside a section. Each threat uses only the ones its structure lists. */
 export type ThreatPageId =
   | 'live'
   | 'events'
+  | 'list'
   | 'history'
   | 'hotspots'
   | 'predictive'

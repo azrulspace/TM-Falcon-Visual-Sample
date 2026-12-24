@@ -12,7 +12,7 @@ import { buildPredictiveSearchParams, monthLabel, parsePredictiveUrlState, PAST_
 import { HorizonSwitch } from '@/features/predictive/parts';
 import { PredictiveDetail } from '@/features/predictive/PredictiveDetail';
 import { NoPrediction } from '@/features/predictive/ThreatPredictivePage';
-import { isThreatId, threatById, threatPath, threatsWith } from '@/features/threats/rules';
+import { isThreatId, threatById, threatPagePath, threatsWith } from '@/features/threats/rules';
 import type { ThreatId } from '@/features/threats/types';
 import { useUiMode } from '@/hooks/useUiMode';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
@@ -51,7 +51,7 @@ export default function Predictive() {
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <span>Threats</span>
           <ChevronRight className="size-3" />
-          <Link to={threatPath(threat.id, 'analysis', 'predictive')} className="rounded transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
+          <Link to={threatPagePath(threat.id, 'predictive')} className="rounded transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
             {threat.name}
           </Link>
           <ChevronRight className="size-3" />
@@ -98,7 +98,7 @@ export default function Predictive() {
             </span>
           </>
         )}
-        <Link to={threatPath(threat.id, 'analysis', 'predictive')} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'ml-auto gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
+        <Link to={threatPagePath(threat.id, 'predictive')} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'ml-auto gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
           <ArrowLeft className="size-3.5" />
           Back to {threat.name}
         </Link>

@@ -42,9 +42,10 @@ test('event to workflow: theft work must name its event, animal work may not', (
   assert.equal(validateWorkflow({ ...base, threatId: 'animal', sourceEventId: null }).sourceEventId, undefined);
 });
 
-test('every defined section is one of the three shared sections, in order', () => {
+test('every defined section is one of the known sections of its layout, in order', () => {
+  assert.deepEqual(threatSections('animal').map((section) => section.id), ['patterns', 'events', 'protection']);
   const order = ['analysis', 'deterrent', 'preventive'];
-  for (const threatId of ['animal', 'theft', 'construction'] as const) {
+  for (const threatId of ['theft', 'construction'] as const) {
     const ids = threatSections(threatId).map((section) => section.id);
     assert.deepEqual(ids, order.filter((id) => ids.includes(id as never)));
   }

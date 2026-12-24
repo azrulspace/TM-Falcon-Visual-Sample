@@ -153,7 +153,7 @@ export default function RecordInstallationPage() {
       <RecordHeader
         title="Record installation"
         documentTitle={title}
-        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Preventive', to: '/threats/animal/preventive' }, fromSchedule ? { label: 'Schedule', to: SCHEDULE_PATH } : { label: 'Installation requests', to: REQUESTS_PATH }, { label: request.id, to: requestPath(request.id) }, { label: 'Record installation' }]}
+        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Protection', to: REQUESTS_PATH }, fromSchedule ? { label: 'Schedule', to: SCHEDULE_PATH } : { label: 'Requests', to: REQUESTS_PATH }, { label: request.id, to: requestPath(request.id) }, { label: 'Record installation' }]}
         badges={
           <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <StageBadge stage={request.stage} />

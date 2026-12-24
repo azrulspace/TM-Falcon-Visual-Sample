@@ -1,3 +1,4 @@
+import { movedThreatPath } from './moved.ts';
 import { threatPage, threatPath, threatSection } from './rules.ts';
 import { THREATS } from './config.ts';
 
@@ -15,8 +16,11 @@ const INBOX: EventListOrigin = { label: 'Event inbox', to: '/events', crumbs: [{
  * The event list an event was opened from, out of the last list address of the session. An event
  * opened from a threat page goes back to that page, not to the Event inbox of all threats.
  */
-export function eventListOrigin(stored: string | null): EventListOrigin {
-  if (!stored) return INBOX;
+export function eventListOrigin(saved: string | null): EventListOrigin {
+  if (!saved) return INBOX;
+  const [savedPath, query] = saved.split('?');
+  // A session from before the pages moved still holds the old address.
+  const stored = movedThreatPath(savedPath, query ?? '') ?? saved;
   const [path] = stored.split('?');
   if (path === '/events') return { ...INBOX, to: stored, crumbs: [{ label: INBOX.label, to: stored }] };
   const [, root, threatId, section, page] = path.split('/');

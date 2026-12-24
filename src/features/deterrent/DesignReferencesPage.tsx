@@ -3,7 +3,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { ChevronRight, FileText } from 'lucide-react';
 import { BENTO_HEAD, BENTO_PANEL, BENTO_SHELL } from '@/components/common/Bento';
 import { cn } from '@/lib/utils';
-import { threatPath } from '@/features/threats/rules';
+import { threatPagePath } from '@/features/threats/rules';
 import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
 import { InstallationGuide } from './design/InstallationGuide';
 import { ModelCanvas } from './design/ModelCanvas';
@@ -16,7 +16,7 @@ const DESIGNS = [
   { id: 'guide', title: 'Installation guide', text: 'Step-by-step installation for the roller and stopper.' },
 ] as const;
 
-const HOME = threatPath('animal', 'deterrent', 'design');
+const HOME = threatPagePath('animal', 'design');
 
 /** Design references: one card per design, and the page of the one that is open. */
 export function DesignReferencesPage({ reference, description }: { reference?: string; description: string }) {

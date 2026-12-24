@@ -15,7 +15,7 @@ import { crossingsPerHour, IMPACT_CFG, isBefore, type ImpactRow } from '@/featur
 import { deterrentBlocked } from '@/features/deterrent/RollerInventoryPage';
 import { useImpact, useRollers } from '@/features/deterrent/store';
 import type { CrossingObservation } from '@/features/deterrent/types';
-import { ANIMAL_HOME, EFFECTIVENESS_PATH, requestPath } from '@/features/preventive/paths';
+import { ANIMAL_HOME, EFFECTIVENESS_PATH, requestPath, REQUESTS_PATH } from '@/features/preventive/paths';
 import { usePreventive } from '@/features/preventive/store';
 import { ActionButton } from '@/features/threats/ActionButton';
 import { calendarDate } from '@/features/threats/calendarDate';
@@ -139,7 +139,7 @@ function Impact({ row }: { row: ImpactRow }) {
     <div className="mx-auto flex w-full min-w-0 max-w-[1400px] flex-col gap-5 pb-8 animate-in fade-in duration-200">
       <RecordHeader
         title={`Before and after ${roller.code}`}
-        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Deterrent', to: '/threats/animal/deterrent' }, { label: 'Effectiveness', to: EFFECTIVENESS_PATH }, { label: roller.code }]}
+        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Protection', to: REQUESTS_PATH }, { label: 'Effectiveness', to: EFFECTIVENESS_PATH }, { label: roller.code }]}
         badges={
           <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <ImpactBadge result={result} />

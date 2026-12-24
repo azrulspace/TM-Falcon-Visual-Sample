@@ -130,8 +130,8 @@ export function InstallationGuide() {
         <p><strong className="font-semibold">Layout:</strong> the cable passes through all 15 rollers. A stopper grips the cable at each end of the row. Point the L-shaped legs of both stoppers toward the rollers. Start the row just after the cable attachment on the pole, with the first stopper nearest the pole. Leave enough space between the parts and the pole attachment for the rollers to turn freely. The cable continues to the house attachment, then down the wall.</p>
         <Fine>This 3D view uses the tested roller and stopper models. The pole, house, cable curve, gaps and part positions are examples. They do not show a measured site or predict how the cable carries weight. The 15 roller bodies are each 200 mm long, giving a total of 3,000 mm before gaps and stoppers. Check the available length, gaps, cable fit and tie tightening method at the site. The metal ties shown are examples.</Fine>
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          <Link className={LINK} to="/threats/animal/deterrent/design/roller">Open the roller design and CAD files</Link>
-          <Link className={LINK} to="/threats/animal/deterrent/design/stopper">Open the stopper design and CAD files</Link>
+          <Link className={LINK} to="/threats/animal/protection/design/roller">Open the roller design and CAD files</Link>
+          <Link className={LINK} to="/threats/animal/protection/design/stopper">Open the stopper design and CAD files</Link>
         </div>
       </DesignCard>
 

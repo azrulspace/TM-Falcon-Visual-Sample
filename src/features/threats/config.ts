@@ -44,33 +44,30 @@ export const THREAT_TAG_IDS: Readonly<Record<ThreatId, string>> = {
 const PAGE: Record<string, ThreatPageDefinition> = {
   live: { id: 'live', label: 'Live camera', description: 'Cameras that watch for this threat, with their latest event.', requires: 'events.view' },
   events: { id: 'events', label: 'Camera and manual events', description: 'Every event of this threat, from cameras and from operators.', requires: 'events.view' },
-  history: { id: 'history', label: 'History and patterns', description: 'Past incidents and peak hours.', requires: 'analytics.view' },
+  list: { id: 'list', label: 'Event list', description: 'Every event of this threat, from cameras and from people.', requires: 'events.view' },
+  history: { id: 'history', label: 'History', description: 'Past incidents and peak hours.', requires: 'analytics.view' },
   hotspots: { id: 'hotspots', label: 'Hotspots', description: 'Places where animal events repeat.', requires: 'analytics.view' },
   predictive: { id: 'predictive', label: 'Predictive', description: 'How many fault tickets to expect, and where to look first.', requires: 'analytics.view' },
   inventory: { id: 'inventory', label: 'Rollers and cables', description: 'Every installed roller, the cable it protects and its condition.', requires: 'deterrent.view' },
   effectiveness: { id: 'effectiveness', label: 'Effectiveness', description: 'Animals crossing before and after each installation.', requires: 'deterrent.view' },
   design: { id: 'design', label: 'Design references', description: 'The protection designs used against animals and rodents, with their 3D models and specs.', requires: 'deterrent.view' },
   methods: { id: 'methods', label: 'Deterrent methods', description: 'The deterrents in place for this threat.', requires: 'deterrent.view' },
-  requests: { id: 'requests', label: 'Installation requests', description: 'Roller installation requests, from the field team request to the completed installation.', requires: 'preventive.view' },
+  requests: { id: 'requests', label: 'Requests', description: 'Roller installation requests, from the request to the completed installation.', requires: 'preventive.view' },
   schedule: { id: 'schedule', label: 'Schedule', description: 'Installation dates of the approved requests.', requires: 'preventive.view' },
   workflow: { id: 'workflow', label: 'Workflow', description: 'Preventive work started from events, tracked from to do to done.', requires: 'preventive.view' },
 };
 
 /**
- * The structure of each threat page. Animal and rodent follows staging (17 Dec 2026), with Predictive added;
+ * The structure of each threat page. Animal and rodent is grouped by the work of an operator: find the
+ * pattern, check the events, act on it. Old addresses are mapped in `moved.ts`.
  * Theft and vandalism has events, deterrent methods and an event to workflow; the Construction
  * structure is not defined yet, so it shows its events and prediction.
  */
 export const THREAT_STRUCTURE: Readonly<Record<ThreatId, readonly ThreatSectionDefinition[]>> = {
   animal: [
-    { id: 'analysis', label: 'Analysis', description: 'Understand monkey activity and behaviour.', pages: [PAGE.history, PAGE.hotspots, PAGE.predictive, { ...PAGE.events, label: 'Events' }, PAGE.live] },
-    { id: 'deterrent', label: 'Deterrent', description: 'Manage physical protection and evaluate its effectiveness.', pages: [PAGE.inventory, PAGE.effectiveness, PAGE.design] },
-    {
-      id: 'preventive',
-      label: 'Preventive',
-      description: 'Coordinate actions to prevent animal related fibre damage.',
-      pages: [PAGE.requests, PAGE.schedule],
-    },
+    { id: 'patterns', label: 'Patterns', pages: [PAGE.hotspots, PAGE.history, PAGE.predictive] },
+    { id: 'events', label: 'Events', pages: [PAGE.list, PAGE.live] },
+    { id: 'protection', label: 'Protection', pages: [PAGE.requests, PAGE.schedule, PAGE.inventory, PAGE.effectiveness, PAGE.design] },
   ],
   theft: [
     { id: 'analysis', label: 'Analysis', pages: [{ ...PAGE.events, label: 'Events' }, PAGE.predictive] },

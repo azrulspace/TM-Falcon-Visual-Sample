@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, CalendarDays, ClipboardList, ListChecks, Lock, Plus, ShieldAlert, Video } from 'lucide-react';
 import { AccessDenied } from '@/components/common/AccessDenied';
 import { TabNav } from '@/components/common/TabNav';
@@ -26,9 +26,10 @@ import { eventsOfThreat, threatAnalytics } from '@/features/threats/analytics';
 import { getServerNow } from '@/lib/dateTime';
 import { ThreatPredictivePage } from '@/features/predictive/ThreatPredictivePage';
 import { THREAT_MESSAGES } from '@/features/threats/config';
+import { movedThreatPath } from '@/features/threats/moved';
 import { DeterrentMethodsPage } from '@/features/threats/pages/DeterrentMethodsPage';
 import { LiveCameraPage } from '@/features/threats/pages/LiveCameraPage';
-import { canOpenPage, canThreat, canViewThreat, firstPage, isThreatId, threatById, threatOfDevice, threatPage, threatPath, threatSection, threatSections } from '@/features/threats/rules';
+import { canOpenPage, canThreat, canViewThreat, eventListPath, firstPage, isThreatId, threatById, threatOfDevice, threatPage, threatPagePath, threatPath, threatSection, threatSections } from '@/features/threats/rules';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
 import { ThreatPageBar, ThreatPageTitle } from '@/features/threats/ThreatPageBar';
 import { ThreatPageSteps, type ThreatStep } from '@/features/threats/ThreatPageSteps';
@@ -55,9 +56,6 @@ const LEGACY: Record<string, [string, string]> = {
   protections: ['deterrent', 'inventory'],
 };
 
-/** Pages that were joined into Rollers and cables (Dec 2026). Their old addresses still open. */
-const JOINED: Record<string, string> = { installations: '', cables: '?view=cables' };
-
 /**
  * Threat page (structure agreed with the developers, Dec 2026): Analysis, Deterrent and
  * Preventive, each with its own pages. Every page reads records by the threat kept on them.
@@ -66,6 +64,7 @@ const JOINED: Record<string, string> = { installations: '', cables: '?view=cable
 export default function ThreatPage() {
   const { threatId, section, page, reference } = useParams<{ threatId: string; section?: string; page?: string; reference?: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { accountLabel } = useAppContext();
   const role = getRoleFromAccountLabel(accountLabel);
   const { isTablet } = useUiMode();
@@ -88,6 +87,8 @@ export default function ThreatPage() {
   if (!valid || !threat) return <AccessDenied pageTitle="Threat" message="This threat does not exist." />;
   if (!canViewThreat(role, threat.id)) return <AccessDenied pageTitle={threat.name} message={THREAT_MESSAGES.noAccess} />;
   const id: ThreatId = threat.id;
+  const moved = movedThreatPath(location.pathname, location.search);
+  if (moved) return <Navigate to={moved} state={location.state} replace />;
   const sections = threatSections(id);
   if (section && LEGACY[section] && !threatSection(id, section)) {
     const [toSection, toPage] = LEGACY[section];
@@ -97,7 +98,6 @@ export default function ThreatPage() {
   const current = threatSection(id, section);
   if (!current) return <Navigate to={threatPath(id, sections[0].id, firstPage(role, id, sections[0]).id)} replace />;
   const currentPage = threatPage(id, current.id, page);
-  if (!currentPage && page && page in JOINED && threatPage(id, 'deterrent', 'inventory')) return <Navigate to={`${threatPath(id, 'deterrent', 'inventory')}${JOINED[page]}`} replace />;
   if (!currentPage) return <Navigate to={threatPath(id, current.id, firstPage(role, id, current).id)} replace />;
 
   const allowed = canOpenPage(role, id, currentPage);
@@ -105,17 +105,17 @@ export default function ThreatPage() {
   const cameras = devices.filter((device) => device.type === 'Camera');
   const cells: ThreatSummaryCell[] = [];
   if (canThreat(role, id, 'events.view')) {
-    cells.push({ key: 'pending', label: 'Not acknowledged', value: String(threatEvents.filter((event) => event.state === 'New').length), to: `${threatPath(id, 'analysis', 'events')}?ack=pending`, icon: AlertCircle, tone: 'warning', hint: 'Waiting for an operator' });
-    cells.push({ key: 'high', label: 'High risk', value: String(threatEvents.filter((event) => effectiveRiskKey(event) === 'high').length), to: `${threatPath(id, 'analysis', 'events')}?risk=high`, icon: ShieldAlert, tone: 'critical', hint: 'AI or acknowledged level' });
-    cells.push({ key: 'cameras', label: 'Cameras online', value: `${cameras.filter((device) => device.connectivityState === 'online').length} of ${cameras.length}`, to: has('live') ? threatPath(id, 'analysis', 'live') : threatPath(id, 'analysis', 'events'), icon: Video, tone: 'online', hint: 'Watching for this threat' });
+    cells.push({ key: 'pending', label: 'Not acknowledged', value: String(threatEvents.filter((event) => event.state === 'New').length), to: `${eventListPath(id)}?ack=pending`, icon: AlertCircle, tone: 'warning', hint: 'Waiting for an operator' });
+    cells.push({ key: 'high', label: 'High risk', value: String(threatEvents.filter((event) => effectiveRiskKey(event) === 'high').length), to: `${eventListPath(id)}?risk=high`, icon: ShieldAlert, tone: 'critical', hint: 'AI or acknowledged level' });
+    cells.push({ key: 'cameras', label: 'Cameras online', value: `${cameras.filter((device) => device.connectivityState === 'online').length} of ${cameras.length}`, to: has('live') ? threatPagePath(id, 'live') : eventListPath(id), icon: Video, tone: 'online', hint: 'Watching for this threat' });
   }
   if (canThreat(role, id, 'preventive.view') && has('requests'))
-    cells.push({ key: 'requests', label: 'Open installation requests', value: String(requests.filter(isOpenRequest).length), to: threatPath(id, 'preventive', 'requests'), icon: ClipboardList, tone: 'info', hint: 'Requested or approved' });
+    cells.push({ key: 'requests', label: 'Open installation requests', value: String(requests.filter(isOpenRequest).length), to: threatPagePath(id, 'requests'), icon: ClipboardList, tone: 'info', hint: 'Requested or approved' });
   else if (canThreat(role, id, 'preventive.view') && has('workflow'))
-    cells.push({ key: 'workflow', label: 'Open preventive work', value: String(workflow.filter((item) => item.stage !== 'Done').length), to: threatPath(id, 'preventive', 'workflow'), icon: ListChecks, tone: 'info', hint: 'To do or in progress' });
+    cells.push({ key: 'workflow', label: 'Open preventive work', value: String(workflow.filter((item) => item.stage !== 'Done').length), to: threatPagePath(id, 'workflow'), icon: ListChecks, tone: 'info', hint: 'To do or in progress' });
   else if (canThreat(role, id, 'events.view'))
     // No preventive section yet: the fourth cell keeps the strip at four, with a count that is computed, not invented.
-    cells.push({ key: 'week', label: 'Events, last 7 days', value: String(threatAnalytics(threatEvents, [], getServerNow()).last7d), to: `${threatPath(id, 'analysis', 'events')}?time=7d`, icon: CalendarDays, tone: 'info', hint: 'Camera and manual events' });
+    cells.push({ key: 'week', label: 'Events, last 7 days', value: String(threatAnalytics(threatEvents, [], getServerNow()).last7d), to: `${eventListPath(id)}?time=7d`, icon: CalendarDays, tone: 'info', hint: 'Camera and manual events' });
 
   // Open work per page, shown on the page tab so it matches the header cell it explains.
   const pageCount = (pageId: string) => {
@@ -144,7 +144,7 @@ export default function ThreatPage() {
         <TabNav
           label={`${threat.name} sections`}
           activeKey={current.id}
-          tabs={ALL_SECTIONS.map(({ id: sectionId, label }) => {
+          tabs={(sections.some((item) => item.id === 'patterns') ? sections : ALL_SECTIONS).map(({ id: sectionId, label }) => {
             const defined = sections.find((item) => item.id === sectionId);
             return defined
               ? { key: sectionId, label, route: threatPath(id, sectionId, firstPage(role, id, defined).id) }
@@ -187,7 +187,7 @@ export default function ThreatPage() {
           <ThreatEmptyState locked title="No access" message={THREAT_MESSAGES.pageLocked(currentPage.label, threat.name)} />
         ) : currentPage.id === 'live' ? (
           <LiveCameraPage threat={threat} devices={devices} events={threatEvents} description={currentPage.description} />
-        ) : currentPage.id === 'events' ? (
+        ) : currentPage.id === 'events' || currentPage.id === 'list' ? (
           <div className="flex flex-col gap-4">
             <ThreatPageBar
               description={currentPage.description}

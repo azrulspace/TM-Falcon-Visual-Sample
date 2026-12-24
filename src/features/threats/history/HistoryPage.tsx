@@ -7,7 +7,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
-import { threatPath } from '../rules';
+import { threatPagePath } from '../rules';
 import { ThreatPageBar } from '../ThreatPageBar';
 import { measureOf } from './explore/aggregate';
 import { PeriodPicker, PlacePicker, SavedViewsMenu } from './explore/ScopeControls';
@@ -199,7 +199,7 @@ export function HistoryPage() {
     out.set('via', 'history');
     const onCable = level === 'cable' ? placeKey : cable;
     if (onCable) out.set('elements', onCable);
-    return `${threatPath('animal', 'analysis', 'hotspots')}?${out.toString()}`;
+    return `${threatPagePath('animal', 'hotspots')}?${out.toString()}`;
   };
 
   // The chart: Auto picks a line for months and bars for the rest; the switch overrides it where both fit.

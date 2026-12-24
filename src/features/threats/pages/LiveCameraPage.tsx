@@ -16,7 +16,7 @@ import { cn, EMPTY_VALUE } from "@/lib/utils";
 import type { FalconEvent } from "@/data/events";
 import type { DeviceWithRelations } from "@/types/devices";
 import { THREAT_MESSAGES } from "../config";
-import { threatPath } from "../rules";
+import { eventListPath } from "../rules";
 import { ThreatPageBar } from "../ThreatPageBar";
 import { ThreatEmptyState } from "../ThreatEmptyState";
 import type { ThreatDefinition } from "../types";
@@ -208,7 +208,7 @@ export function LiveCameraPage({
                       )}
                     </Tooltip>
                     <Link
-                      to={`${threatPath(threat.id, "analysis", "events")}?device=${encodeURIComponent(camera.identifier)}`}
+                      to={`${eventListPath(threat.id)}?device=${encodeURIComponent(camera.identifier)}`}
                       className={cn(
                         buttonVariants({ size: "sm", variant: "ghost" }),
                         control,

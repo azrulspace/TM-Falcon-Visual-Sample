@@ -10,7 +10,7 @@ import type { FalconEvent } from '@/data/events';
 import { useUiMode } from '@/hooks/useUiMode';
 import { getServerNow } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
-import { threatPath } from '../rules';
+import { eventListPath, threatPagePath } from '../rules';
 import { matchesQuery } from '../tabs/tableRules';
 import { ThreatPageBar } from '../ThreatPageBar';
 import { FromHistoryNote } from '../history/explore/FromHistoryNote';
@@ -148,11 +148,11 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
         meta={`${filtered ? `${events.length.toLocaleString('en-US')} of ${all.length}` : all.length} events, ${TICKET_CABINETS.rows.length} ticket cabinets.`}
         actions={
           <>
-            <Link to={threatPath('animal', 'analysis', 'history')} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), button)}>
+            <Link to={threatPagePath('animal', 'history')} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), button)}>
               <History className="size-3.5" />
               National history
             </Link>
-            <Link to={threatPath('animal', 'analysis', 'events')} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), button)}>
+            <Link to={eventListPath('animal')} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), button)}>
               <ListOrdered className="size-3.5" />
               Open events
             </Link>
