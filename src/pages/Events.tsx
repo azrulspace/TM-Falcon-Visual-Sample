@@ -9,7 +9,7 @@ import { BulkActionBar } from '@/components/events/BulkActionBar';
 import { useAppContext } from '@/contexts/AppContext';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { canAcknowledge } from '@/features/eventRisk/rules';
-import { canThreat, hasWorkflow, threatPath } from '@/features/threats/rules';
+import { canThreat, hasWorkflow, threatPath, usesWorkbench } from '@/features/threats/rules';
 import type { ThreatId } from '@/features/threats/types';
 import { CreateCaseDialog } from '@/components/events/dialogs/CreateCaseDialog';
 import { DismissEventDialog } from '@/components/events/dialogs/DismissEventDialog';
@@ -45,6 +45,8 @@ export interface EventInboxProps {
 
 /** Threat pages have no cases (Dec 2026 structure), so their inbox drops the Case column. */
 const THREAT_COLUMNS = { ...defaultColumnVisibility, case: false };
+/** The animal list names the camera under the event id, so it has no Device column. */
+const SOURCE_COLUMNS = { ...THREAT_COLUMNS, device: false };
 
 /**
  * The Event inbox. Without `threatId` it is the consolidated inbox; with it, the same screen
@@ -55,6 +57,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
   const role = getRoleFromAccountLabel(accountLabel);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const bySource = threatId !== undefined && usesWorkbench(threatId);
   const { events: allEvents, bulkAcknowledge } = useEvents();
   // Only events of threats the role may see; one threat on a threat page.
   const events = useMemo(
@@ -440,6 +443,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
           tagFilterIds={urlTags.valid}
           siteId={siteParam.site?.id}
           scoped={Boolean(threatId)}
+          sourceEvents={bySource ? events : undefined}
         />
         </div>
 
@@ -492,7 +496,8 @@ export function EventInbox({ threatId }: EventInboxProps) {
             <div>
               <EventTableView
                 showThreat={!threatId}
-                columns={threatId ? THREAT_COLUMNS : undefined}
+                columns={bySource ? SOURCE_COLUMNS : threatId ? THREAT_COLUMNS : undefined}
+                bySource={bySource}
                 events={filteredEvents}
                 selectedIds={selectedIds}
                 onToggleSelect={handleToggleSelect}

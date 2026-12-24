@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { events, type FalconEvent } from '../data/events.ts';
+import { camerasOf, eventSourceText, matchEvent, sourceCounts } from '../data/eventSelectors.ts';
 import { parseRequestView, requestsInOrder } from '../features/preventive/rules.ts';
 import type { InstallationRequest, RequestStage } from '../features/preventive/types.ts';
 import { eventListOrigin } from '../features/threats/eventOrigin.ts';
@@ -107,4 +109,24 @@ test('group tabs count open work and stay quiet at zero', () => {
   assert.equal(groupCount('patterns', { pending: 487, openRequests: 2 }), undefined);
   assert.equal(groupCount('events', { pending: 0, openRequests: 0 }), undefined);
   assert.deepEqual((['animal', 'theft', 'construction'] as const).map(usesWorkbench), [true, false, false]);
+});
+
+const animalEvents = events.filter((e) => e.threatId === 'animal');
+
+test('the line under an event id says where the event came from', () => {
+  assert.equal(eventSourceText({ origin: 'camera', source: 'Edge service', device: 'DEV-001' }), 'Camera DEV-001');
+  assert.equal(eventSourceText({ origin: 'manual', source: 'Manual', device: '' }), 'Reported by a person');
+  assert.equal(eventSourceText({ origin: 'manual', source: 'Field report', device: '' }), 'Field report');
+  assert.equal(eventSourceText({ origin: undefined, source: 'Edge service', device: '' }), 'Camera');
+});
+
+test('people holds manual events and field reports', () => {
+  assert.deepEqual(sourceCounts(animalEvents), { all: 490, camera: 485, manual: 5 });
+  const field = { ...animalEvents[0], origin: 'manual', source: 'Field report' } as FalconEvent;
+  assert.ok(matchEvent(field, { origin: 'manual' }) && matchEvent(field, { origin: 'field' }) && !matchEvent(field, { origin: 'camera' }));
+});
+
+test('the camera filter needs two cameras', () => {
+  assert.deepEqual(camerasOf(animalEvents), ['DEV-001']);
+  assert.deepEqual(camerasOf([...animalEvents, { ...animalEvents[0], device: 'DEV-003' }]), ['DEV-001', 'DEV-003']);
 });

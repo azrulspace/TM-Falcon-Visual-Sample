@@ -48,6 +48,7 @@ import { cn, EMPTY_VALUE, formatId } from '@/lib/utils';
 import { formatTimelineWindowStart, getCapturedInstant } from '@/lib/dateTime';
 import { threatById } from '@/features/threats/rules';
 import type { FalconEvent } from '@/data/events';
+import { eventSourceText } from '@/data/eventSelectors';
 export interface ColumnVisibility {
   event?: boolean;
   captured?: boolean;
@@ -98,6 +99,8 @@ export interface EventTableViewProps extends Partial<PinnedColumns> {
   onOpenLightbox?: (event: FalconEvent) => void;
   /** Consolidated inbox: show the threat of each event under its activity. */
   showThreat?: boolean;
+  /** Name the source of each event under its id (with a link to the camera) instead of a street. */
+  bySource?: boolean;
   /** Threat pages have no cases: the row menu drops Create case. */
   hideCreateCase?: boolean;
   /** Event to workflow: given on threats with a workflow page, for roles that may start one. */
@@ -152,6 +155,25 @@ function ManualMark({ event }: { event: FalconEvent }) {
   return <span className="shrink-0 rounded border border-status-info-border bg-status-info-tint px-1 font-sans text-xs font-medium text-status-info">{event.source === 'Field report' ? 'Field report' : 'Manual'}</span>;
 }
 
+/** The source of an event as one line. The camera id opens the camera. */
+function SourceLine({ event }: { event: FalconEvent }) {
+  const camera = event.origin !== 'manual' && event.device;
+  return (
+    <span className="truncate text-xs text-muted-foreground">
+      {camera ? (
+        <>
+          Camera{' '}
+          <Link to={`/assets/inventory/devices/${encodeURIComponent(event.device!)}`} onClick={(e) => e.stopPropagation()} className={cn(ID_LINK, 'font-medium')}>
+            {event.device}
+          </Link>
+        </>
+      ) : (
+        eventSourceText(event)
+      )}
+    </span>
+  );
+}
+
 function CaseChip({ caseId }: { caseId: string }) {
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
@@ -189,6 +211,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
   onOpenCreateCaseDialog,
   onOpenLightbox,
   showThreat = false,
+  bySource = false,
   hideCreateCase = false,
   onStartWorkflow,
   pinLeft = PIN_LEFT,
@@ -244,7 +267,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
     <div className="flex flex-col rounded-xl border border-border bg-card shadow-xs overflow-hidden">
       {/* Scrollable Table Container with Sticky Header (Desktop >= 1024px & Tablet Landscape) */}
       <PinnedScroll label="Events table, scrolls sideways" {...pins} className={cn("min-h-[340px] max-h-[calc(100vh-320px)] overflow-y-auto", isTabletPortrait ? "hidden" : "hidden lg:block")}>
-        <table className={cn('pin_table pin_table_strong w-full table-fixed text-left text-xs', columns.case ? 'min-w-[1436px]' : 'min-w-[1326px]')}>
+        <table className={cn('pin_table pin_table_strong w-full table-fixed text-left text-xs', columns.case ? 'min-w-[1436px]' : columns.device ? 'min-w-[1326px]' : 'min-w-[1190px]')}>
           {/* Sticky Header */}
           <thead className="sticky top-0 z-20 bg-accent">
             <tr>
@@ -326,11 +349,15 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                             <Link to={eventPath(event)} onClick={(e) => e.stopPropagation()} className={ID_LINK}>
                               {formatId(event.id)}
                             </Link>
-                            <ManualMark event={event} />
+                            {!bySource && <ManualMark event={event} />}
                           </div>
-                          <span className="truncate text-xs text-muted-foreground" title={placeOf(event)}>
-                            {placeOf(event)}
-                          </span>
+                          {bySource ? (
+                            <SourceLine event={event} />
+                          ) : (
+                            <span className="truncate text-xs text-muted-foreground" title={placeOf(event)}>
+                              {placeOf(event)}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -348,10 +375,12 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                         <span className="truncate font-medium text-foreground" title={event.type}>
                           {event.type}
                         </span>
-                        <span className="truncate text-muted-foreground">
-                          {sourceOf(event)}
-                          {showThreat && event.threatId && ` · ${threatById(event.threatId).name}`}
-                        </span>
+                        {!bySource && (
+                          <span className="truncate text-muted-foreground">
+                            {sourceOf(event)}
+                            {showThreat && event.threatId && ` · ${threatById(event.threatId).name}`}
+                          </span>
+                        )}
                       </div>
                     </td>
                   )}
@@ -621,7 +650,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                     <Link to={eventPath(event)} onClick={(e) => e.stopPropagation()} className={ID_LINK}>
                       {formatId(event.id)}
                     </Link>
-                    <ManualMark event={event} />
+                    {!bySource && <ManualMark event={event} />}
                   </div>
 
                   <div className="flex items-center gap-1.5">
@@ -715,13 +744,14 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                 <div className="text-xs font-medium text-foreground truncate mt-0.5">
                   {event.type}
                 </div>
+                {bySource && <SourceLine event={event} />}
                 {tagsPreview && <EventTagSummary eventId={event.id} className="mt-1" />}
 
                 <div className="flex items-center gap-1.5 flex-wrap mt-2">
                   <EventRiskLevel event={event} />
                   <StatusBadge status={event.state} size="sm" tone="neutral" />
                   {event.caseId && <CaseChip caseId={event.caseId} />}
-                  {event.device && <DeviceChip deviceId={event.device} status={event.deviceStatus} />}
+                  {!bySource && event.device && <DeviceChip deviceId={event.device} status={event.deviceStatus} />}
                   {event.asset && <AssetChip assetId={event.asset} type={event.assetType} />}
                 </div>
               </div>

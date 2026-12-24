@@ -1,15 +1,19 @@
 import { useLocation } from 'react-router-dom';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Filter, LayoutGrid, Search, Table as TableIcon, X } from 'lucide-react';
+import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { filterChipClass } from '@/components/common/filterChip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useEvents } from '@/contexts/EventsContext';
+import type { FalconEvent } from '@/data/events';
 import { cn } from '@/lib/utils';
 import {
   ACK_OPTIONS,
   ORIGIN_OPTIONS,
   CASE_OPTIONS,
   RISK_OPTIONS,
+  camerasOf,
+  sourceCounts,
   TIME_OPTIONS,
   filterEvents,
   type InboxAck,
@@ -61,6 +65,8 @@ export interface InboxToolbarProps {
   siteId?: string;
   /** Inside a threat page: Risk, Acknowledgement, Time and Source only, always as a table. */
   scoped?: boolean;
+  /** Choose the source with a switch, counted over these events, and a camera filter when there are several cameras. */
+  sourceEvents?: readonly FalconEvent[];
 }
 
 interface ChipProps<T extends string> {
@@ -118,7 +124,7 @@ function FilterChip<T extends string>({ label, anyLabel, value, options, onChang
 }
 
 /** Event inbox toolbar (staging): search with the "/" shortcut, then Risk, Case, Acknowledgement and Time. */
-export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters, filteredCount, viewMode, setViewMode, tagFilterIds = [], siteId, scoped = false }) => {
+export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters, filteredCount, viewMode, setViewMode, tagFilterIds = [], siteId, scoped = false, sourceEvents }) => {
   const location = useLocation();
   const openRequest = (location.state as { openTagFilter?: boolean } | null)?.openTagFilter ? location.key : null;
   // Kept in state: the page rewrites the URL after mounting, which clears the navigation state.
@@ -173,15 +179,32 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
   }, [events, filters, tagDoc, siteId]);
 
   const set = <K extends keyof InboxFilters>(key: K, value: InboxFilters[K]) => setFilters((prev) => ({ ...prev, [key]: value }));
-  const clearAll = () => setFilters((prev) => ({ ...EMPTY_INBOX_FILTERS, device: prev.device, asset: prev.asset, capturedBefore: prev.capturedBefore, fromEventId: prev.fromEventId }));
+  const clearAll = () => setFilters((prev) => ({ ...EMPTY_INBOX_FILTERS, device: sourceEvents ? undefined : prev.device, asset: prev.asset, capturedBefore: prev.capturedBefore, fromEventId: prev.fromEventId }));
+
+  const sources = sourceCounts(sourceEvents ?? []);
+  const cameras = camerasOf(sourceEvents ?? []);
+  const filtered = hasInboxFilters(filters) || Boolean(sourceEvents && filters.device);
 
   const searchHeight = isTablet ? 'h-11' : 'h-9';
 
   return (
-    <div className={cn('flex flex-col', scoped && !hasInboxFilters(filters) && 'mb-3')}>
+    <div className={cn('flex flex-col', scoped && !filtered && 'mb-3')}>
       {/* Row 1: filters on the left, search and view toggle on the right */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          {sourceEvents && (
+            <SegmentedRadio
+              label="Source"
+              className={isTablet ? undefined : 'h-9'}
+              value={filters.origin === 'field' ? 'manual' : (filters.origin ?? 'all')}
+              onChange={(next) => set('origin', next === 'all' ? undefined : next)}
+              options={[
+                { value: 'all', label: `All ${sources.all}` },
+                { value: 'camera', label: `Cameras ${sources.camera}` },
+                { value: 'manual', label: `People ${sources.manual}` },
+              ]}
+            />
+          )}
           <span className="flex shrink-0 items-center gap-1.5 pr-1 font-medium text-muted-foreground">
             <Filter className="size-3.5" />
             <span>Filter:</span>
@@ -190,7 +213,17 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
           {!scoped && <FilterChip label="Case" anyLabel="Any" value={filters.caseFilter} options={CASE_OPTIONS} onChange={(v) => set('caseFilter', v)} />}
           <FilterChip label="Acknowledgement" anyLabel="Any acknowledgement" value={filters.ack} options={ACK_OPTIONS} onChange={(v) => set('ack', v)} />
           <FilterChip label="Time" anyLabel="Any time" value={filters.timeRange} options={TIME_OPTIONS} onChange={(v) => set('timeRange', v)} />
-          <FilterChip label="Source" anyLabel="Any" value={filters.origin} options={ORIGIN_OPTIONS} onChange={(v) => set('origin', v)} />
+          {!sourceEvents && <FilterChip label="Source" anyLabel="Any" value={filters.origin} options={ORIGIN_OPTIONS} onChange={(v) => set('origin', v)} />}
+          {sourceEvents && (cameras.length > 1 || filters.device) && (
+            <FilterChip label="Camera" anyLabel="Any camera" value={filters.device} options={cameras.map((id) => ({ value: id, label: id }))} onChange={(v) => set('device', v)} />
+          )}
+          {/* Only an older link narrows to field reports; the switch says People. */}
+          {sourceEvents && filters.origin === 'field' && (
+            <button type="button" aria-label="Remove filter Field report" onClick={() => set('origin', 'manual')} className={filterChipClass(true, isTablet)}>
+              Field report
+              <X className="size-3.5 opacity-70" />
+            </button>
+          )}
           {!scoped && <SiteFilterPill value={siteId} onChange={(id) => set('siteId', id)} />}
           {tagsPreview && !scoped && (
             <TagFilter
@@ -264,11 +297,11 @@ export const InboxToolbar: React.FC<InboxToolbarProps> = ({ filters, setFilters,
       </div>
 
       {/* Row 2: count and Clear filters */}
-      <div className={cn('mb-2 mt-3 flex h-6 items-center gap-3 text-xs text-muted-foreground', scoped && !hasInboxFilters(filters) && 'sr-only')}>
+      <div className={cn('mb-2 mt-3 flex h-6 items-center gap-3 text-xs text-muted-foreground', scoped && !filtered && 'sr-only')}>
         <span className="tabular-nums" aria-live="polite">
           {filteredCount} {filteredCount === 1 ? 'event' : 'events'}
         </span>
-        {hasInboxFilters(filters) && (
+        {filtered && (
           <button type="button" onClick={clearAll} className="font-medium text-primary hover:underline">
             Clear filters
           </button>

@@ -37,6 +37,22 @@ export const ORIGIN_OPTIONS: ReadonlyArray<{ value: InboxOrigin; label: string }
   { value: 'field', label: 'Field report' },
 ];
 
+/** Where an event came from, in the words of an operator. A camera event names its camera, never a place it cannot know. */
+export function eventSourceText(event: Pick<FalconEvent, 'origin' | 'source' | 'device'>): string {
+  if (event.origin === 'manual') return event.source === 'Field report' ? 'Field report' : 'Reported by a person';
+  return event.device ? `Camera ${event.device}` : 'Camera';
+}
+
+/** Events per source. Field reports are manual events, so people holds both. */
+export function sourceCounts(events: readonly FalconEvent[]): { all: number; camera: number; manual: number } {
+  const manual = events.filter((event) => event.origin === 'manual').length;
+  return { all: events.length, camera: events.length - manual, manual };
+}
+
+/** The cameras behind a list of events, by id. */
+export const camerasOf = (events: readonly FalconEvent[]): string[] =>
+  [...new Set(events.flatMap((event) => (event.origin !== 'manual' && event.device ? [event.device] : [])))].sort();
+
 export type InboxRisk = 'high' | 'medium' | 'low' | 'none';
 export type InboxAck = 'pending' | 'acknowledged' | 'dismissed';
 export type InboxCase = 'with' | 'none';
