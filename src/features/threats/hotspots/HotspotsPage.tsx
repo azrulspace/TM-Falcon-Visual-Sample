@@ -172,27 +172,6 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
       />
       <FromHistoryNote pickedTicketZone={selected?.level === 'ticketCabinets' || selected?.level === 'ticketFeeders'} />
 
-      <MetricStrip
-        title="What the map can place"
-        description="How many events and tickets have a zone to count under."
-        icon={MapPinned}
-        items={[
-          { key: 'areas', label: 'Events placed in an area', value: `${tables.areas.assigned} of ${tables.areas.assigned + tables.areas.unassigned.events}`, caption: count(tables.areas.rows.length, 'cabinet area'), info: <p>Each event counts under the cabinet of its nearest NEPS distribution point. Events past 150 m from any point, corrected to no cabinet, or under a cabinet with no area yet are left unassigned.</p> },
-          { key: 'streets', label: 'Street zones', value: '1,904', caption: `${count(tables.streets.unassigned.events, 'event')} near no named street`, info: <p>Each event counts under the nearest named street within 40 m. Main roads and streets over 4 km come in 500 m stretches. Streets © OpenStreetMap contributors.</p> },
-          { key: 'cables', label: 'Events on distribution cables', value: String(events.length), caption: '0 on drop fibres, 0 on a feeder', info: <p>Drop fibre means no NEPS cable within 15 m of the event.</p> },
-          { key: 'tickets', label: 'Fault tickets at the site', value: '28', caption: '15.1 a year, matched to NEPS cabinets', tone: 'warning', info: <p>Tickets from NTT FIBER 2025 and 2026, matched to cabinets and feeders by the FALCON PoC analysis (run 12 Dec 2026).</p> },
-        ]}
-      />
-
-      <Details title="How the zones are built">
-        <p>
-          A cabinet area is the ground nearest to the points of that cabinet. Street boxes show the same events by the distribution point each one joined. Street zones count each event under the nearest named street within 40 m, from one end of the
-          street to the other.
-        </p>
-        <p>Cabinet areas built Dec 14, 2026, 11:25 AM, from the NEPS points then; each NEPS import rebuilds them. NEPS points that TM&apos;s file puts in two places place no events until TM corrects them.</p>
-        <p>1904 street zones built Dec 14, 2026, 11:27 AM. Main roads and streets over 4 km come in 500 m stretches.</p>
-      </Details>
-
       <section aria-label="Map levels" className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-1.5 shadow-xs">
         <span className="flex items-center gap-1 pl-2 pr-1 text-xs font-medium text-muted-foreground">
           Levels on the map
@@ -333,6 +312,27 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
           </div>
         </BentoCard>
       </div>
+
+      <MetricStrip
+        title="What the map can place"
+        description="How many events and tickets have a zone to count under."
+        icon={MapPinned}
+        items={[
+          { key: 'areas', label: 'Events placed in an area', value: `${tables.areas.assigned} of ${tables.areas.assigned + tables.areas.unassigned.events}`, caption: count(tables.areas.rows.length, 'cabinet area'), info: <p>Each event counts under the cabinet of its nearest NEPS distribution point. Events past 150 m from any point, corrected to no cabinet, or under a cabinet with no area yet are left unassigned.</p> },
+          { key: 'streets', label: 'Street zones', value: '1,904', caption: `${count(tables.streets.unassigned.events, 'event')} near no named street`, info: <p>Each event counts under the nearest named street within 40 m. Main roads and streets over 4 km come in 500 m stretches. Streets © OpenStreetMap contributors.</p> },
+          { key: 'cables', label: 'Events on distribution cables', value: String(events.length), caption: '0 on drop fibres, 0 on a feeder', info: <p>Drop fibre means no NEPS cable within 15 m of the event.</p> },
+          { key: 'tickets', label: 'Fault tickets at the site', value: '28', caption: '15.1 a year, matched to NEPS cabinets', tone: 'warning', info: <p>Tickets from NTT FIBER 2025 and 2026, matched to cabinets and feeders by the FALCON PoC analysis (run 12 Dec 2026).</p> },
+        ]}
+      />
+
+      <Details title="How the zones are built">
+        <p>
+          A cabinet area is the ground nearest to the points of that cabinet. Street boxes show the same events by the distribution point each one joined. Street zones count each event under the nearest named street within 40 m, from one end of the
+          street to the other.
+        </p>
+        <p>Cabinet areas built Dec 14, 2026, 11:25 AM, from the NEPS points then; each NEPS import rebuilds them. NEPS points that TM&apos;s file puts in two places place no events until TM corrects them.</p>
+        <p>1904 street zones built Dec 14, 2026, 11:27 AM. Main roads and streets over 4 km come in 500 m stretches.</p>
+      </Details>
 
       <BentoHeading title="Events by zone" description="One level at a time. Show on map zooms the map to the zone; the last row holds the events no zone could take." />
       <EventZoneTable

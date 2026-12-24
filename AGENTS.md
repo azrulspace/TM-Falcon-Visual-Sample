@@ -510,7 +510,7 @@ Hooks (`hooks.ts`): `useTags`, `useTagUsage`, `useEventTags`, `useTagAudit`, `us
 | Component | Use for |
 | --- | --- |
 | `TagChip` | **The only tag chip.** Details popover, optional remove and saving state. |
-| `TagCell` (`EventTagCell`) | The only Tags table cell: fixed width, two chips plus "+N", popover with all tags. |
+| `TagCell` (`EventTagCell`) | The only Tags table cell: fixed width, two chips plus "+N", popover with all tags. `hideTagId` leaves out a tag that every row shares (`hideTagId` on `EventTableView` for the animal list). |
 | `TagStatusBadge`, `TagUsageButton` | Tag status pill; events count that opens the events dialog. |
 | `TagEventsDialog`, `openTagEvents` | The events of one tag, mounted once by `AppShell`. Open it, never build another event list dialog. |
 | `TagPicker` | Event tag picking. Built on `TagCombobox`, the reference keyboard combobox. |
@@ -549,10 +549,10 @@ Read records by the threat on the record (`eventsOfThreat`), never by a UI filte
 | --- | --- |
 | `ThreatChip`, `ThreatIcon` | The threat of a record, and the one icon per threat. |
 | `ThreatCompactHeader`, `groupCount` | Header of Animal and rodent: the name and Create event (Patterns and Events only). Its group tabs count open work ("487 new"). |
-| `SummaryPage`, `summaryFacts` (`summary.ts`) | First page of Animal and rodent: three blocks, every line a link. The facts are pure and tested. Never add up events and fault tickets, never count a sample check, no charts and no fourth block. |
+| `SummaryPage`, `summaryFacts` (`summary.ts`) | First page of Animal and rodent: two `MetricStrip`s, Needs attention and What the patterns show, every figure a link. The facts are pure and tested. Never add up events and fault tickets, no charts and no third strip. |
 | `ThreatPageHeader` | Header of the other threats: full breadcrumb (threat, section, page, each a link back), name, description and the "At a glance" metrics strip. |
 | `ThreatPageBar`, `ThreatPageTitle` | First row of every threat page: page title (from the `ThreatPageTitle` context), description and live meta on the left, page actions on the right. A link that leaves a section passes `CameFrom` router state, and the bar then starts with "Back to X". |
-| `ThreatPageSteps` | Previous and next page cards at the foot of a threat page, across sections. |
+| `ThreatPageSteps` | Previous and next page cards at the bottom of the pages of the other threats. Not on Animal and rodent: its pages are tools, not steps. |
 | `ThreatEmptyState` | Empty or locked page. |
 | `HistoryPage`, `HotspotsPage`, `LiveCameraPage`, `DeterrentMethodsPage` | Threat pages. |
 | `TableCard`, `TableHeadRow`, `CODE_LINK`, `usePage` (`tabs/`) | Table frame of the threat pages (pass `title` and `icon` for the bento frame), the head row with column info tips, the record code link, and paging. |

@@ -95,29 +95,36 @@ record page routes and breadcrumbs, and the event list kept in the session for "
 
 ## Summary
 
-Three blocks. Every line is worked out from the stores or data files, never typed in, and links on.
+*Changed after the owner's review of the built page, 24 Dec 2026.* Two strips of figures (`MetricStrip`), urgent
+work first. Every figure is worked out from the stores or data files, never typed in, and opens its page.
 
-1. **What the patterns show**, "From TM fault tickets, up to 11 November 2026"
-   - When do faults start? The 3-hour block with the most tickets, all of Malaysia. Opens History.
-   - Which cabinet has the most? The first row of the ticket cabinets, and how many tickets have no
-     cabinet. Opens Hotspots with Ticket cabinets on and that cabinet chosen.
-   - What should we expect next month? The site forecast and the chance of at least one. Opens Predictive.
-   Each line says whether it covers Malaysia or the site.
-2. **Events to review**
+1. **Needs attention**
    - High risk events not acknowledged. Opens Event list with both filters set.
-   - All events not acknowledged, and how many events come from cameras and from people. Opens Event list.
-3. **Protection under way**
-   - Late installations: how many, how late, which team. With none late: how many are scheduled.
-     Opens Requests at Approved.
-   - Completed installations, and what recorded checks say. Without a recorded check: "No checks
-     recorded yet, so results are unknown". Opens Effectiveness.
+   - Events not acknowledged, out of all. Opens Event list.
+   - Late installations: how many, how late, which team. With none late: how many are scheduled. Opens
+     Requests at Approved.
+   - Cameras online, out of all. Opens Live camera.
+2. **What the patterns show**, "From TM fault tickets, up to 11 November 2026"
+   - Busiest time for faults: the 3-hour block with the most tickets, all of Malaysia. Opens History.
+   - Cabinet with the most fault tickets, and how many tickets have no cabinet. Opens Hotspots on it.
+   - Fault tickets expected next month, and the chance of at least one. Opens Predictive.
+   Each figure says whether it covers Malaysia or the site.
 
-A block the role may not view is left out. A zero is said plainly ("No events to review"). The facts are
-one pure function with a test. No charts and no more blocks.
+A figure the role may not view is left out. A zero is said plainly. The facts are one pure function with a
+test. No charts and no more strips.
+
+## After the review
+
+- No previous and next bar: the pages are tools, not steps. The other threats keep theirs, at the bottom.
+- The page name is not repeated under its selected tab (it stays for screen readers).
+- Hotspots starts with the levels and the map. The figures on what the map can place come below it.
+- Event list leaves out the tag of the threat, and the column reads "Other tags".
+- Effectiveness says when its figures come from sample checks.
+- Rollers and cables has no Requests button, and shows Inspection checklist only to a role that may edit it.
 
 ## Hotspots
 
-Unchanged: five levels with Street zones on at the start, period and risk filters, map, list and tables.
+The same content: five levels with Street zones on at the start, period and risk filters, map, list and tables.
 *My call:* the level and chosen place can also come from the address, which the Summary link needs. The
 page keeps them only in its own state today.
 

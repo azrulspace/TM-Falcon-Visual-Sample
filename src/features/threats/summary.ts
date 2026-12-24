@@ -1,12 +1,11 @@
 /**
- * The facts of the Animal and rodent Summary: what the patterns show, which events wait and how the
- * protection work stands. Every figure is worked out from the data files and stores, and every fact says
- * where it leads. Pure. Events and fault tickets stay apart, and sample checks are never counted.
+ * The facts of the Animal and rodent Summary: which events and installations wait, whether the cameras
+ * watch, and what the patterns show. Every figure is worked out from the data files and stores, and every fact says
+ * where it leads. Pure. Events and fault tickets stay apart.
  */
 import type { FalconEvent } from '../../data/events.ts';
-import { ackStateOf, effectiveRiskKey, sourceCounts } from '../../data/eventSelectors.ts';
+import { ackStateOf, effectiveRiskKey } from '../../data/eventSelectors.ts';
 import type { UserRole } from '../../lib/permissions.ts';
-import { impactSummary, type ImpactRow } from '../deterrent/impact.ts';
 import { aboutTickets, percent, predictionOf, siteForecast } from '../predictive/model.ts';
 import { dueState, scheduledRequests } from '../preventive/rules.ts';
 import type { InstallationRequest } from '../preventive/types.ts';
@@ -16,7 +15,7 @@ import { FAULT_TICKETS, TICKET_CABINETS } from './hotspots/faultTickets.ts';
 import { hotspotPath } from './hotspots/zones.ts';
 import { canThreat, eventListPath, threatPagePath } from './rules.ts';
 
-/** A block is null when the role may not view it. */
+/** A part is null when the role may not view it. */
 export interface SummaryFacts {
   /** From TM fault tickets. The block covers Malaysia; the cabinet and the forecast cover the site. */
   patterns: {
@@ -24,16 +23,13 @@ export interface SummaryFacts {
     cabinet: { id: string; tickets: number; noCabinet: number; total: number; to: string };
     forecast: { about: string; chance: string; to: string } | null;
   } | null;
-  events: { highPending: number; pending: number; camera: number; people: number; toHigh: string; toPending: string } | null;
+  events: { highPending: number; pending: number; total: number; toHigh: string; toPending: string } | null;
+  cameras: { online: number; total: number; to: string } | null;
   protection: {
     /** Approved installations past their date: how many days each is late, the most late first. */
     late: { count: number; days: number[]; teams: string[] };
     scheduled: number;
-    completed: number;
-    /** Rollers with a recorded comparison. Samples never count. */
-    checks: { compared: number; working: number };
     toApproved: string;
-    toEffectiveness: string;
   } | null;
 }
 
@@ -52,27 +48,23 @@ function patternFacts(): NonNullable<SummaryFacts['patterns']> {
   };
 }
 
-/** `events` and `requests` are those of Animal and rodent; `today` is a calendar date in MYT. */
-export function summaryFacts({ role, events, requests, impact, today }: { role: UserRole; events: readonly FalconEvent[]; requests: readonly InstallationRequest[]; impact: readonly ImpactRow[]; today: string }): SummaryFacts {
+/** `events`, `requests` and `devices` are those of Animal and rodent; `today` is a calendar date in MYT. */
+export function summaryFacts({ role, events, requests, devices, today }: { role: UserRole; events: readonly FalconEvent[]; requests: readonly InstallationRequest[]; devices: ReadonlyArray<{ type: string; connectivityState: string }>; today: string }): SummaryFacts {
   const pending = events.filter((event) => ackStateOf(event) === 'pending');
-  const sources = sourceCounts(events);
   const list = eventListPath('animal');
+  const cameras = devices.filter((device) => device.type === 'Camera');
   const scheduled = scheduledRequests([...requests]);
   const late = scheduled.filter((item) => dueState(item.plannedFor!, today).state === 'overdue');
-  const { compared, working } = impactSummary(impact.filter((row) => !row.sample));
+  const seesEvents = canThreat(role, 'animal', 'events.view');
   return {
     patterns: canThreat(role, 'animal', 'analytics.view') ? patternFacts() : null,
-    events: canThreat(role, 'animal', 'events.view')
-      ? { highPending: pending.filter((event) => effectiveRiskKey(event) === 'high').length, pending: pending.length, camera: sources.camera, people: sources.manual, toHigh: `${list}?risk=high&ack=pending`, toPending: `${list}?ack=pending` }
-      : null,
+    events: seesEvents ? { highPending: pending.filter((event) => effectiveRiskKey(event) === 'high').length, pending: pending.length, total: events.length, toHigh: `${list}?risk=high&ack=pending`, toPending: `${list}?ack=pending` } : null,
+    cameras: seesEvents ? { online: cameras.filter((camera) => camera.connectivityState === 'online').length, total: cameras.length, to: threatPagePath('animal', 'live') } : null,
     protection: canThreat(role, 'animal', 'preventive.view')
       ? {
           late: { count: late.length, days: late.map((item) => dueState(item.plannedFor!, today).days), teams: [...new Set(late.flatMap((item) => item.assignedTeam ?? []))] },
           scheduled: scheduled.length,
-          completed: requests.filter((item) => item.stage === 'Completed').length,
-          checks: { compared, working },
           toApproved: `${threatPagePath('animal', 'requests')}?stage=Approved`,
-          toEffectiveness: threatPagePath('animal', 'effectiveness'),
         }
       : null,
   };

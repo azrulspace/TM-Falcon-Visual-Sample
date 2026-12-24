@@ -31,8 +31,8 @@ header, and its group tabs count open work ("487 new", "2 open"). The other two 
 and "At a glance"; a section that is not defined yet stays visible but disabled, with the hint "Not defined for
 this threat yet."
 
-**Summary** opens first. Its three blocks (what the patterns show, events to review, protection under way) come from
-one pure function, `summaryFacts`. It keeps events and fault tickets apart and never counts a sample check.
+**Summary** opens first. Its two strips of figures (needs attention, what the patterns show) come from one pure
+function, `summaryFacts`. It keeps events and fault tickets apart.
 
 **Event list** names the source of an event ("Camera DEV-001", "Reported by a person", "Field report") and not a
 street, because a camera event only holds the place of its camera.

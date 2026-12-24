@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { events, type FalconEvent } from '../data/events.ts';
 import { camerasOf, eventSourceText, matchEvent, sourceCounts } from '../data/eventSelectors.ts';
-import type { ImpactRow } from '../features/deterrent/impact.ts';
+import { sampleNote, type ImpactRow } from '../features/deterrent/impact.ts';
 import { buildPreventiveSeed } from '../features/preventive/seed.ts';
 import { parseRequestView, requestsInOrder } from '../features/preventive/rules.ts';
 import type { InstallationRequest, RequestStage } from '../features/preventive/types.ts';
@@ -155,26 +155,33 @@ test('hotspots open on a level and place from the address', () => {
 });
 
 const requests = buildPreventiveSeed(new Date('2026-12-24T10:00:00+08:00'), { theft: [] }).requests;
-const facts = (over: Partial<Parameters<typeof summaryFacts>[0]> = {}) => summaryFacts({ role: 'Operator', events: animalEvents, requests, impact: [], today: '2026-12-24', ...over });
+const cameras = [{ type: 'Camera', connectivityState: 'online' }, { type: 'Camera', connectivityState: 'offline' }, { type: 'Sensor', connectivityState: 'online' }];
+const facts = (over: Partial<Parameters<typeof summaryFacts>[0]> = {}) => summaryFacts({ role: 'Operator', events: animalEvents, requests, devices: cameras, today: '2026-12-24', ...over });
 
 test('summary: the figures and where they lead', () => {
-  const { patterns, events: review, protection } = facts();
+  const { patterns, events: review, cameras: watching, protection } = facts();
   assert.deepEqual(patterns?.block, { start: 9, tickets: 1995, total: 10103, to: `${A}/patterns/history?sh=9` });
   assert.deepEqual(patterns?.cabinet, { id: 'TPG_C022', tickets: 4, noCabinet: 12, total: 28, to: hotspotPath('ticketCabinets', 'TPG_C022') });
   assert.deepEqual(patterns?.forecast, { about: 'About 1', chance: '69%', to: `${A}/patterns/predictive` });
-  assert.deepEqual(review, { highPending: 2, pending: 487, camera: 485, people: 5, toHigh: `${A}/events/list?risk=high&ack=pending`, toPending: `${A}/events/list?ack=pending` });
-  assert.deepEqual(protection?.late, { count: 2, days: [15, 7], teams: ['Field Team Alpha'] });
-  assert.deepEqual([protection?.scheduled, protection?.completed, protection?.toApproved, protection?.toEffectiveness], [2, 4, `${A}/protection/requests?stage=Approved`, `${A}/protection/effectiveness`]);
+  assert.deepEqual(review, { highPending: 2, pending: 487, total: 490, toHigh: `${A}/events/list?risk=high&ack=pending`, toPending: `${A}/events/list?ack=pending` });
+  assert.deepEqual(watching, { online: 1, total: 2, to: `${A}/events/live` });
+  assert.deepEqual(protection, { late: { count: 2, days: [15, 7], teams: ['Field Team Alpha'] }, scheduled: 2, toApproved: `${A}/protection/requests?stage=Approved` });
 });
 
-test('summary: nothing to do, no team and sample checks are said as they are', () => {
-  const none = facts({ events: [], requests: [] });
-  assert.deepEqual([none.events?.pending, none.protection?.late.count, none.protection?.scheduled], [0, 0, 0]);
+test('summary: nothing to do, no team and no camera are said as they are', () => {
+  const none = facts({ events: [], requests: [], devices: [] });
+  assert.deepEqual([none.events?.pending, none.protection?.late.count, none.protection?.scheduled, none.cameras?.total], [0, 0, 0, 0]);
   const noTeam = facts({ requests: requests.map((r) => ({ ...r, assignedTeam: undefined })) });
   assert.deepEqual(noTeam.protection?.late, { count: 2, days: [15, 7], teams: [] });
-  const row = (sample: boolean) => ({ result: 'working', next: null, sample }) as ImpactRow;
-  assert.deepEqual(facts({ impact: [row(true)] }).protection?.checks, { compared: 0, working: 0 });
-  assert.deepEqual(facts({ impact: [row(true), row(false)] }).protection?.checks, { compared: 1, working: 1 });
+});
+
+test('effectiveness says when its figures come from sample checks', () => {
+  const row = (sample: boolean, result = 'working') => ({ result, next: null, sample }) as ImpactRow;
+  assert.equal(sampleNote([row(true), row(true)]), 'Sample figures: no real check is recorded yet.');
+  assert.equal(sampleNote([row(true), row(false)]), '1 of 2 compared installations uses sample counts.');
+  assert.equal(sampleNote([row(true), row(true), row(false)]), '2 of 3 compared installations use sample counts.');
+  assert.equal(sampleNote([row(false)]), null);
+  assert.equal(sampleNote([]), null);
 });
 
 test('animal opens on Summary for every role that may see it', () => {

@@ -197,11 +197,13 @@ export default function ThreatPage() {
           </div>
         )}
 
-        <ThreatPageTitle.Provider value={currentPage.label}>
+        {/* The selected page tab already shows the name, so here it is for screen readers only. */}
+        {workbench && <h2 className="sr-only">{currentPage.label}</h2>}
+        <ThreatPageTitle.Provider value={workbench ? null : currentPage.label}>
         {!allowed ? (
           <ThreatEmptyState locked title="No access" message={THREAT_MESSAGES.pageLocked(currentPage.label, threat.name)} />
         ) : currentPage.id === 'summary' ? (
-          <SummaryPage events={threatEvents} requests={requests} role={role} siteId={siteId} description={currentPage.description} />
+          <SummaryPage events={threatEvents} requests={requests} devices={devices} role={role} siteId={siteId} description={currentPage.description} />
         ) : currentPage.id === 'live' ? (
           <LiveCameraPage threat={threat} devices={devices} events={threatEvents} description={currentPage.description} />
         ) : currentPage.id === 'events' || currentPage.id === 'list' ? (
@@ -235,7 +237,8 @@ export default function ThreatPage() {
         </ThreatPageTitle.Provider>
       </div>
 
-      {at >= 0 && <ThreatPageSteps previous={steps[at - 1] ?? null} next={steps[at + 1] ?? null} />}
+      {/* The pages of the workbench are tools, not steps: the tabs and the links in the content lead on. */}
+      {at >= 0 && !workbench && <ThreatPageSteps previous={steps[at - 1] ?? null} next={steps[at + 1] ?? null} />}
     </div>
   );
 }

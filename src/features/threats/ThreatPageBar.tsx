@@ -1,8 +1,9 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
+import { cn } from '@/lib/utils';
 
-/** The name of the open threat page, set by ThreatPage so every page bar can show it. */
+/** The name of the open threat page, set by ThreatPage so every page bar can show it. Null where the selected tab already says it (Animal and rodent). */
 export const ThreatPageTitle = createContext<string | null>(null);
 
 /** Router state of a link that leaves a section: the page to go back to. */
@@ -20,7 +21,7 @@ export function ThreatPageBar({ description, meta, actions }: { description: str
   // Read once: a filter replaces the address and would drop the way back.
   const [from] = useState(() => (state as Partial<CameFrom> | null)?.from);
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+    <div className={cn('flex flex-wrap justify-between gap-x-4 gap-y-3', title ? 'items-end' : 'items-center')}>
       <div className="flex min-w-0 flex-col gap-1">
         {from && (
           <Link to={from.to} className="mb-1 inline-flex min-h-6 w-fit items-center gap-1.5 rounded text-xs font-medium text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
