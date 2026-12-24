@@ -261,8 +261,7 @@ export const usesRain = (q: ExploreQuery) => q.groupBy === 'rain' || q.compare =
 /** Why the fault rate cannot be worked out for this view, or null. It needs monitored hours for every filter. */
 export function rateBlocked(q: ExploreQuery): string | null {
   const noHours = (Object.keys(q.filters) as FieldId[]).find((id) => q.filters[id]?.length && !FIELD[id].scope);
-  if (noHours) return `Filtered by ${FIELD[noHours].label.toLowerCase()}: assets are not counted by it, so there are no monitored hours`;
-  return null;
+  return noHours ? `Not with the ${FIELD[noHours].label.toLowerCase()} filter` : null;
 }
 
 /**

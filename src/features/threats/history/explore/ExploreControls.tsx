@@ -22,7 +22,7 @@ function Trigger({ name, value }: { name: string; value: string }) {
   );
 }
 
-/** Measure: each one with its unit and definition. The rate says why when the view cannot have it. */
+/** Measure: each one with a short line; the full definition and unit are on the card. The rate says why when the view cannot have it. */
 export function MeasureMenu({ query, onChange }: { query: ExploreQuery; onChange: Change }) {
   const control = useControl();
   const current = MEASURES.find((m) => m.value === query.measure)!;
@@ -31,17 +31,15 @@ export function MeasureMenu({ query, onChange }: { query: ExploreQuery; onChange
       <DropdownMenuTrigger render={<Button variant="outline" size="sm" className={cn('gap-1.5 font-medium', control)} />}>
         <Trigger name="Measure" value={current.label} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-80">
+      <DropdownMenuContent align="start" className="w-72">
         {MEASURES.map((m) => {
           const why = m.value === 'rate' ? rateBlocked(query) : null;
           return (
             <DropdownMenuItem key={m.value} disabled={why !== null} className="items-start text-xs" onClick={() => onChange(settle({ ...query, measure: m.value }))}>
               <Check className={cn('mt-0.5 size-3.5 shrink-0', query.measure !== m.value && 'invisible')} />
-              <span className="flex flex-col gap-0.5">
-                <span className="font-medium text-foreground">
-                  {m.label} <span className="font-normal text-muted-foreground">· {m.unit}</span>
-                </span>
-                <span className="text-muted-foreground">{why ?? m.definition}</span>
+              <span className="flex flex-col">
+                <span className="font-medium text-foreground">{m.label}</span>
+                <span className="text-muted-foreground">{why ?? m.short}</span>
               </span>
             </DropdownMenuItem>
           );

@@ -275,7 +275,10 @@ export function ExplorePage() {
           description={`${measure.unit === 'tickets' ? '' : `${measure.unit[0].toUpperCase()}${measure.unit.slice(1)} · `}${data.total.toLocaleString('en-US')} tickets`}
           info={
             <>
-              <p>{measure.definition}</p>
+              <p>
+                <span className="font-semibold">{measure.label}</span> ({measure.unit}). {measure.definition}
+              </p>
+              {query.measure !== 'rate' && <p>Fault rate needs the hours assets were in service, so it is off with a filter that assets are not counted by, such as repair action.</p>}
               <p>Group by sets the bars or points. Compare splits each one: by another field, by the years you pick, or against the place one level up.</p>
               <p>Click a bar, a point or a line to narrow the heatmap and the table. Click it again, or press Esc, to clear it.</p>
             </>
