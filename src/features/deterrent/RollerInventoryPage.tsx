@@ -1,16 +1,15 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Cable, ClipboardCheck, ClipboardList, Cylinder, GitCompareArrows, ListChecks } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Cable, ClipboardCheck, Cylinder, GitCompareArrows, ListChecks } from 'lucide-react';
 import { MetricStrip } from '@/components/common/Bento';
 import { SearchField } from '@/components/common/SearchField';
 import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { TablePagination } from '@/components/common/TableParts';
 import { useSiteLabel } from '@/features/assets/hooks';
 import { cablePath, rollerPath } from '@/features/assets/paths';
-import { FIELD_MESSAGES } from '@/features/field/config';
 import { canEditFieldSettings } from '@/features/field/settings';
 import { ChecklistDialog } from '@/features/field/SettingsDialogs';
-import { impactPath, REQUESTS_PATH, requestPath } from '@/features/preventive/paths';
+import { impactPath, requestPath } from '@/features/preventive/paths';
 import { ActionButton } from '@/features/threats/ActionButton';
 import { calendarDate } from '@/features/threats/calendarDate';
 import { THREAT_MESSAGES } from '@/features/threats/config';
@@ -19,7 +18,7 @@ import { ROW, ROW_STATIC, TD } from '@/features/threats/tabs/table';
 import { ActionCell, CODE_LINK, NoMatchRow, RowMenu, TableCard, TableToolbar } from '@/features/threats/tabs/TableCard';
 import { useTableView } from '@/features/threats/tabs/usePage';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
-import { ThreatPageBar, type CameFrom } from '@/features/threats/ThreatPageBar';
+import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
 import { useUiMode } from '@/hooks/useUiMode';
 import type { UserRole } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
@@ -35,7 +34,6 @@ const VIEWS = [
   { value: 'rollers' as const, label: 'By roller' },
   { value: 'cables' as const, label: 'By cable' },
 ];
-const PAGE_NAME = 'Rollers and cables';
 
 /** Why a role cannot ask for an inspection or record a check, if it cannot. */
 export const deterrentBlocked = (role: UserRole) => (!deterrentApi.available ? DETERRENT_MESSAGES.notAvailable : !canThreat(role, 'animal', 'deterrent.observe') ? DETERRENT_MESSAGES.forbidden : undefined);
@@ -253,8 +251,6 @@ function CablesTable({ rollers }: { rollers: RollerRow[] }) {
  */
 export function RollerInventoryPage({ role, description }: { role: UserRole; description: string }) {
   const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
-  const { pathname, search } = useLocation();
   const rollers = useRollers();
   const { inspections } = useDeterrent();
   const [asking, setAsking] = useState(false);
@@ -268,14 +264,12 @@ export function RollerInventoryPage({ role, description }: { role: UserRole; des
     setAsking(true);
   };
   const view = params.get('view') === 'cables' ? 'cables' : 'rollers';
-  const requests = <ActionButton variant="outline" label="Requests" icon={ClipboardList} onClick={() => navigate(REQUESTS_PATH, { state: { from: { label: PAGE_NAME, to: `${pathname}${search}` } } satisfies CameFrom })} />;
 
   if (!rollers.length)
     return (
       <div className="flex flex-col gap-4">
-        <ThreatPageBar description={description} actions={requests} />
+        <ThreatPageBar description={description} />
         <ThreatEmptyState title="No rollers" message={THREAT_MESSAGES.noRollers} />
-        
       </div>
     );
 
@@ -291,8 +285,7 @@ export function RollerInventoryPage({ role, description }: { role: UserRole; des
         description={description}
         actions={
           <>
-            <ActionButton variant="outline" label="Inspection checklist" icon={ListChecks} disabledReason={canEditFieldSettings(role) ? undefined : FIELD_MESSAGES.settingsForbidden} onClick={() => setEditingChecklist(true)} />
-            {requests}
+            {canEditFieldSettings(role) && <ActionButton variant="outline" label="Inspection checklist" icon={ListChecks} onClick={() => setEditingChecklist(true)} />}
             <ActionButton label="Request inspection" icon={ClipboardCheck} disabledReason={deterrentBlocked(role)} onClick={() => ask(null)} />
           </>
         }
@@ -323,7 +316,6 @@ export function RollerInventoryPage({ role, description }: { role: UserRole; des
         <RollersTable key={params.get('q') ?? ''} rollers={rollers} role={role} onAsk={ask} onOpenInspection={setInspecting} />
       )}
 
-      
       <ChecklistDialog open={editingChecklist} onOpenChange={setEditingChecklist} />
       <RequestInspectionDialog open={asking} onOpenChange={setAsking} rollers={rollers} rollerKey={askFor} />
       {inspected && (
