@@ -150,7 +150,7 @@ export default function ThreatPage() {
   ];
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-6 pb-8 animate-in fade-in duration-200">
+    <div className="mx-auto flex w-full min-w-0 max-w-[1920px] shrink-0 grow flex-col gap-6 pb-8 animate-in fade-in duration-200">
       {/* Protection pages have their own main action, so Create event shows with Patterns and Events only. */}
       {workbench ? <ThreatCompactHeader name={threat.name} action={current.id !== 'protection' && createEvent} /> : <ThreatPageHeader threat={threat} crumbs={crumbs} cells={cells} />}
 

@@ -15,7 +15,7 @@ const CARD = 'group flex min-w-0 flex-1 items-center gap-3 rounded-xl border bor
 export function ThreatPageSteps({ previous, next }: { previous: ThreatStep | null; next: ThreatStep | null }) {
   if (!previous && !next) return null;
   return (
-    <nav aria-label="Previous and next page" className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row">
+    <nav aria-label="Previous and next page" className="mt-auto flex flex-col gap-3 border-t border-border pt-5 sm:flex-row">
       {previous ? (
         <Link to={previous.to} className={CARD}>
           <ArrowLeft aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-x-0.5" />
