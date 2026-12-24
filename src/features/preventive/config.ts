@@ -30,7 +30,7 @@ export const PREVENTIVE_MESSAGES = {
 
 /** Captions of the request steps, as staging words them. */
 export const STEP_SHORT: Record<(typeof PREVENTIVE_CFG.requestSteps)[number], string> = {
-  Requested: 'Field team requests',
+  Requested: 'Rollers requested',
   Approved: 'Operator approves and sets the date',
   Completed: 'Installation done',
 };

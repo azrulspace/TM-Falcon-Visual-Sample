@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { eventListOrigin } from '../features/threats/eventOrigin.ts';
 import { movedThreatPath } from '../features/threats/moved.ts';
-import { eventListPath, preventiveStart, threatPagePath, threatSections } from '../features/threats/rules.ts';
+import { canThreat, eventListPath, preventiveStart, threatPagePath, threatSections, threatsWith } from '../features/threats/rules.ts';
 import type { ThreatId } from '../features/threats/types.ts';
 
 const A = '/threats/animal';
@@ -63,4 +63,12 @@ test('back to the event list works from an address saved before the move', () =>
   const origin = eventListOrigin(`${A}/analysis/events?risk=high`);
   assert.equal(origin.to, `${A}/events/list?risk=high`);
   assert.deepEqual(origin.crumbs.map((c) => c.label), ['Animal and rodent', 'Events', 'Event list']);
+});
+
+test('an operator requests rollers for animal only, and may approve', () => {
+  assert.deepEqual(threatsWith('Operator', 'preventive.request'), ['animal']);
+  assert.ok(canThreat('Operator', 'animal', 'preventive.approve'));
+  assert.ok(!canThreat('Operator', 'animal', 'preventive.record'));
+  assert.deepEqual(threatsWith('Viewer', 'preventive.request'), []);
+  assert.deepEqual(threatsWith('Field', 'preventive.request'), ['animal']);
 });

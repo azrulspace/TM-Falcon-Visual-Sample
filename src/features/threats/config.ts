@@ -84,12 +84,13 @@ const ALL: ThreatFunction[] = [...OPERATE, 'deterrent.manage', 'preventive.reque
 /**
  * Grants per role, by threat (`*` means every threat). The installation request steps follow the
  * staging flow: the field team requests, the operator approves and sets the date, the admin records
- * the installation. Field also shows the review example: manage Animal and rodent work, only view
- * Theft and vandalism events.
+ * the installation. An operator can also request rollers for Animal and rodent, from an event (Dec
+ * 2026); TM still has to confirm this against the roles in sysadmin. Field also shows the review
+ * example: manage Animal and rodent work, only view Theft and vandalism events.
  */
 export const THREAT_ROLE_GRANTS: Record<UserRole, Partial<Record<ThreatId | '*', readonly ThreatFunction[]>>> = {
   Admin: { '*': ALL },
-  Operator: { '*': OPERATE },
+  Operator: { '*': OPERATE, animal: ['preventive.request'] },
   System: { '*': VIEW },
   Viewer: { '*': VIEW },
   Field: {

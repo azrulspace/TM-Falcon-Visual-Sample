@@ -131,7 +131,7 @@ export function RequestsPage({
   const blocked = !preventiveApi.available
     ? PREVENTIVE_MESSAGES.notAvailable
     : !canThreat(role, threat.id, "preventive.request")
-      ? "Requests come from the field team. Your role cannot send one."
+      ? "Your role cannot send a request."
       : undefined;
   const newButton = (
     <ActionButton

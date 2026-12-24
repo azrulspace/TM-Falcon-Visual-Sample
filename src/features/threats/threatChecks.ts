@@ -75,11 +75,12 @@ export function runThreatChecks(now: Date = NOW): EventCheck[] {
       const keys = JSON.stringify(Object.keys(threatAnalytics(eventsOfThreat(events, 'animal'), [], now)));
       return !/forecast|predict|projected/i.test(keys) && THREAT_MESSAGES.predictionNotAvailable.startsWith('Not available yet') ? true : keys;
     }),
-    check('T9', 'Installation flow roles: Field requests, Operator approves with a date, Admin and Field record', () => {
+    check('T9', 'Installation flow roles: Field and Operator request, Operator approves with a date, Admin and Field record', () => {
       const request = { threatId: 'animal' as const, stage: 'Requested' as const };
       const ok =
         canThreat('Field', 'animal', 'preventive.request') &&
-        !canThreat('Operator', 'animal', 'preventive.request') &&
+        canThreat('Operator', 'animal', 'preventive.request') &&
+        !canThreat('Operator', 'theft', 'preventive.request') &&
         canTakeAction('Operator', request, 'approve') &&
         !canTakeAction('Field', request, 'approve') &&
         canTakeAction('Admin', { ...request, stage: 'Approved' }, 'record') &&
