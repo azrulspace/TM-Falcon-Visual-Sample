@@ -28,13 +28,6 @@ export const PREVENTIVE_MESSAGES = {
   eventRequired: 'Choose the event this work comes from.',
 } as const;
 
-/** Captions of the request steps, as staging words them. */
-export const STEP_SHORT: Record<(typeof PREVENTIVE_CFG.requestSteps)[number], string> = {
-  Requested: 'Rollers requested',
-  Approved: 'Operator approves and sets the date',
-  Completed: 'Installation done',
-};
-
 /** Where a request came from, as its chip reads. Staging requests have no source. */
 export const REQUEST_SOURCE_LABEL: Record<import('./types.ts').RequestSource, string> = {
   field_report: 'Field report',

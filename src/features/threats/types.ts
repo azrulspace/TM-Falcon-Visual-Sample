@@ -20,7 +20,6 @@ export type ThreatPageId =
   | 'design'
   | 'methods'
   | 'requests'
-  | 'schedule'
   | 'workflow';
 
 /** Functions a role can hold per threat (permissions by threat and by function). */

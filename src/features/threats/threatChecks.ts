@@ -47,7 +47,7 @@ export function runThreatChecks(now: Date = NOW): EventCheck[] {
     }),
     check('T2', 'Animal and rodent: Patterns, Events and Protection with every page', () => {
       const want =
-        'Patterns: Hotspots, History, Predictive | Events: Event list, Live camera | Protection: Requests, Schedule, Rollers and cables, Effectiveness, Design references';
+        'Patterns: Hotspots, History, Predictive | Events: Event list, Live camera | Protection: Requests, Rollers and cables, Effectiveness, Design references';
       return shape('animal') === want ? true : shape('animal');
     }),
     check('T3', 'Theft and vandalism: Analysis (events and prediction), Deterrent without installation records, Preventive (event to workflow)', () => {

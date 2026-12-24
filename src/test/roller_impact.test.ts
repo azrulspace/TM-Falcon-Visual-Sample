@@ -85,7 +85,7 @@ test('a roller can be inspected again once the open inspection is closed', async
 });
 
 test('one page lists rollers and cables, and animal events have no cases', () => {
-  assert.deepEqual(threatSections('animal').find((item) => item.id === 'protection')?.pages.map((page) => page.id), ['requests', 'schedule', 'inventory', 'effectiveness', 'design']);
+  assert.deepEqual(threatSections('animal').find((item) => item.id === 'protection')?.pages.map((page) => page.id), ['requests', 'inventory', 'effectiveness', 'design']);
   assert.ok(!threatPage('animal', 'protection', 'cables') && !threatPage('animal', 'protection', 'installations'));
   assert.deepEqual([usesCases('animal'), usesCases('theft')], [false, true]);
   assert.equal(eventListOrigin('/threats/animal/events/list?risk=high').to, '/threats/animal/events/list?risk=high');

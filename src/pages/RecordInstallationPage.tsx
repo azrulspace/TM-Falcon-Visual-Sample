@@ -21,7 +21,7 @@ import { deterrentApi, useDeterrent } from '@/features/deterrent/store';
 import { EvidencePicker } from '@/features/manualEvents/EvidencePicker';
 import type { EvidenceFile } from '@/features/manualEvents/types';
 import { PREVENTIVE_MESSAGES } from '@/features/preventive/config';
-import { ANIMAL_HOME, REQUESTS_PATH, requestPath, SCHEDULE_PATH } from '@/features/preventive/paths';
+import { ANIMAL_HOME, REQUESTS_PATH, requestPath } from '@/features/preventive/paths';
 import { canTakeAction, todayMyt } from '@/features/preventive/rules';
 import { StageBadge } from '@/features/preventive/StageBadge';
 import { preventiveApi, usePreventive } from '@/features/preventive/store';
@@ -138,8 +138,7 @@ export default function RecordInstallationPage() {
   const title = `Record installation for ${requestId}`;
   const site = useSiteLabel();
   const origin = (useLocation().state as Partial<CameFrom> | null)?.from;
-  const fromSchedule = origin?.to === SCHEDULE_PATH;
-  // Cancel goes back to where the form was opened: the schedule, or the request.
+  // Cancel goes back to where the form was opened, or to the request.
   const from = origin ?? { label: requestId ?? '', to: requestPath(requestId ?? '') };
 
   if (!request) return <Navigate to={REQUESTS_PATH} replace />;
@@ -153,7 +152,7 @@ export default function RecordInstallationPage() {
       <RecordHeader
         title="Record installation"
         documentTitle={title}
-        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Protection', to: REQUESTS_PATH }, fromSchedule ? { label: 'Schedule', to: SCHEDULE_PATH } : { label: 'Requests', to: REQUESTS_PATH }, { label: request.id, to: requestPath(request.id) }, { label: 'Record installation' }]}
+        crumbs={[{ label: 'Animal and rodent', to: ANIMAL_HOME }, { label: 'Protection', to: REQUESTS_PATH }, { label: 'Requests', to: REQUESTS_PATH }, { label: request.id, to: requestPath(request.id) }, { label: 'Record installation' }]}
         badges={
           <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <StageBadge stage={request.stage} />

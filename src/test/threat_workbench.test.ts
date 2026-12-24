@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { parseRequestView, requestsInOrder } from '../features/preventive/rules.ts';
+import type { InstallationRequest, RequestStage } from '../features/preventive/types.ts';
 import { eventListOrigin } from '../features/threats/eventOrigin.ts';
 import { movedThreatPath } from '../features/threats/moved.ts';
 import { canThreat, eventListPath, preventiveStart, threatPagePath, threatSections, threatsWith } from '../features/threats/rules.ts';
@@ -9,7 +11,7 @@ const A = '/threats/animal';
 
 test('animal has three groups, the other threats keep theirs', () => {
   const shape = (id: ThreatId) => threatSections(id).map((s) => `${s.id}:${s.pages.map((p) => p.id)}`);
-  assert.deepEqual(shape('animal'), ['patterns:hotspots,history,predictive', 'events:list,live', 'protection:requests,schedule,inventory,effectiveness,design']);
+  assert.deepEqual(shape('animal'), ['patterns:hotspots,history,predictive', 'events:list,live', 'protection:requests,inventory,effectiveness,design']);
   assert.deepEqual(shape('theft'), ['analysis:events,predictive', 'deterrent:methods', 'preventive:workflow']);
   assert.deepEqual(shape('construction'), ['analysis:events,predictive']);
   assert.deepEqual([preventiveStart('animal'), preventiveStart('theft')], ['requests', 'workflow']);
@@ -35,7 +37,7 @@ const MOVED: Array<[string, string]> = [
   ['preventive/requests?new=1', 'protection/requests?new=1'],
   ['preventive/requests/PPR-0002', 'protection/requests/PPR-0002'],
   ['preventive/requests/PPR-0002/record', 'protection/requests/PPR-0002/record'],
-  ['preventive/schedule', 'protection/schedule'],
+  ['preventive/schedule', 'protection/requests?view=calendar'],
   ['deterrent', 'protection/requests'],
   ['preventive', 'protection/requests'],
   ['analytics', 'patterns/history'],
@@ -71,4 +73,30 @@ test('an operator requests rollers for animal only, and may approve', () => {
   assert.ok(!canThreat('Operator', 'animal', 'preventive.record'));
   assert.deepEqual(threatsWith('Viewer', 'preventive.request'), []);
   assert.deepEqual(threatsWith('Field', 'preventive.request'), ['animal']);
+});
+
+const req = (id: string, stage: RequestStage, requestedAt: string, plannedFor?: string) => ({ id, stage, requestedAt, plannedFor }) as InstallationRequest;
+
+test('requests: waiting for approval, then the most late, then the rest newest first', () => {
+  const list = [
+    req('done-old', 'Completed', '2026-12-08T14:25:00+08:00', '2026-12-09'),
+    req('soon', 'Approved', '2026-12-16T16:42:00+08:00', '2026-12-17'),
+    // 23:00 on the 14th in UTC is 07:00 on the 15th in MYT, so it is newer than 06:00 MYT.
+    req('utc', 'Rejected', '2026-12-14T23:00:00.000Z'),
+    req('myt', 'Completed', '2026-12-15T06:00:00+08:00', '2026-12-17'),
+    req('late', 'Approved', '2026-12-08T14:30:00+08:00', '2026-12-09'),
+    req('new', 'Requested', '2026-12-20T09:00:00+08:00'),
+  ];
+  assert.deepEqual(requestsInOrder(list).map((r) => r.id), ['new', 'late', 'soon', 'utc', 'myt', 'done-old']);
+});
+
+test('the requests address: unknown values fall back to the full list', () => {
+  const read = (q: string) => parseRequestView(new URLSearchParams(q));
+  assert.deepEqual(read('stage=Approved'), { view: 'list', stage: 'Approved' });
+  assert.deepEqual(read('view=calendar'), { view: 'calendar', stage: null });
+  assert.deepEqual(read('stage=Late&view=map'), { view: 'list', stage: null });
+});
+
+test('an old schedule link opens the calendar and keeps its query', () => {
+  assert.equal(movedThreatPath(`${A}/preventive/schedule`, '?from=mail'), `${A}/protection/requests?view=calendar&from=mail`);
 });

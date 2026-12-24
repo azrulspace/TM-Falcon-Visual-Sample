@@ -18,7 +18,6 @@ import { DesignReferencesPage } from '@/features/deterrent/DesignReferencesPage'
 import { EffectivenessPage } from '@/features/deterrent/EffectivenessPage';
 import { RollerInventoryPage } from '@/features/deterrent/RollerInventoryPage';
 import { RequestsPage } from '@/features/preventive/RequestsPage';
-import { SchedulePage } from '@/features/preventive/SchedulePage';
 import { isOpenRequest } from '@/features/preventive/rules';
 import { usePreventive } from '@/features/preventive/store';
 import { WorkflowPage } from '@/features/preventive/WorkflowPage';
@@ -215,8 +214,6 @@ export default function ThreatPage() {
           <EffectivenessPage role={role} description={currentPage.description} />
         ) : currentPage.id === 'design' ? (
           <DesignReferencesPage reference={reference} description={currentPage.description} />
-        ) : currentPage.id === 'schedule' ? (
-          <SchedulePage requests={requests} role={role} description={currentPage.description} />
         ) : currentPage.id === 'methods' ? (
           <DeterrentMethodsPage threat={threat} description={currentPage.description} />
         ) : currentPage.id === 'requests' ? (

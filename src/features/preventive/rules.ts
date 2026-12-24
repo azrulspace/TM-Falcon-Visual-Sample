@@ -33,6 +33,24 @@ export const isOpenRequest = (request: Pick<InstallationRequest, 'stage'>) => re
 export const scheduledRequests = (requests: InstallationRequest[]) =>
   requests.filter((item) => item.stage === 'Approved').sort((a, b) => (a.plannedFor ?? '').localeCompare(b.plannedFor ?? '') || a.id.localeCompare(b.id));
 
+const STAGE_ORDER: Record<RequestStage, number> = { Requested: 0, Approved: 1, Completed: 2, Rejected: 2 };
+
+/** Requests in the order an operator works: to approve first, then by installation date (late work leads), then the rest, newest first. */
+export const requestsInOrder = (requests: readonly InstallationRequest[]): InstallationRequest[] =>
+  [...requests].sort(
+    (a, b) =>
+      STAGE_ORDER[a.stage] - STAGE_ORDER[b.stage] ||
+      (a.stage === 'Approved' ? (a.plannedFor ?? '').localeCompare(b.plannedFor ?? '') : 0) ||
+      Date.parse(b.requestedAt) - Date.parse(a.requestedAt) ||
+      b.id.localeCompare(a.id),
+  );
+
+/** What the Requests page shows, from its address. Unknown values are ignored. */
+export function parseRequestView(params: URLSearchParams): { view: 'list' | 'calendar'; stage: RequestStage | null } {
+  const stage = params.get('stage');
+  return { view: params.get('view') === 'calendar' ? 'calendar' : 'list', stage: stage && Object.hasOwn(STAGE_ORDER, stage) ? (stage as RequestStage) : null };
+}
+
 export function validateNewRequest(input: NewRequestInput): Partial<Record<'event' | 'reason', string>> {
   const errors: Partial<Record<'event' | 'reason', string>> = {};
   if (!input.event) errors.event = PREVENTIVE_MESSAGES.requestEventRequired;

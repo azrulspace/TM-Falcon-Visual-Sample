@@ -2,24 +2,23 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Check,
-  ChevronRight,
+  CalendarDays,
   ClipboardList,
   Cylinder,
   GitCompareArrows,
   Plus,
-  Workflow,
   Wrench,
   X,
 } from "lucide-react";
-import { BentoCard } from "@/components/common/Bento";
-import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/common/SearchField";
+import { SegmentedRadio } from "@/components/common/SegmentedRadio";
 import { TablePagination } from "@/components/common/TableParts";
 import type { FalconEvent } from "@/data/events";
 import { ActionButton } from "@/features/threats/ActionButton";
 import { calendarDate } from "@/features/threats/calendarDate";
 import { THREAT_MESSAGES } from "@/features/threats/config";
 import { canThreat } from "@/features/threats/rules";
+import { Section } from "@/features/threats/tabs/Section";
 import { ROW, TD } from "@/features/threats/tabs/table";
 import {
   ActionCell,
@@ -37,18 +36,23 @@ import { ThreatEmptyState } from "@/features/threats/ThreatEmptyState";
 import { ThreatPageBar } from "@/features/threats/ThreatPageBar";
 import type { ThreatDefinition } from "@/features/threats/types";
 import { useUiMode } from "@/hooks/useUiMode";
+import { getServerNow } from "@/lib/dateTime";
 import type { UserRole } from "@/lib/permissions";
 import { cn, EMPTY_VALUE } from "@/lib/utils";
-import { PREVENTIVE_CFG, PREVENTIVE_MESSAGES, REQUEST_SOURCE_LABEL, STEP_SHORT } from "./config";
+import { PREVENTIVE_MESSAGES, REQUEST_SOURCE_LABEL } from "./config";
 import { NewRequestDialog } from "./NewRequestDialog";
 import { DecisionDialog } from "./DecisionDialog";
 import { impactPath, recordInstallationPath, requestPath } from "./paths";
-import { availableActions } from "./rules";
-import { StageBadge } from "./StageBadge";
+import { availableActions, dueState, parseRequestView, requestsInOrder, scheduledRequests, todayMyt } from "./rules";
+import { ScheduleCalendar } from "./ScheduleCalendar";
+import { DueBadge, StageBadge } from "./StageBadge";
 import { preventiveApi } from "./store";
 import type { InstallationRequest, RequestStage } from "./types";
 
-/** Installation requests: the three steps with their counts, which filter the table below. */
+/** The step tabs, in the order of the work. Null shows every request. */
+const STAGE_TABS: ReadonlyArray<RequestStage | null> = [null, "Requested", "Approved", "Completed", "Rejected"];
+
+/** Requests: a list with one tab per step, or a calendar of the approved ones. What shows lives in the address. */
 export function RequestsPage({
   threat,
   requests,
@@ -68,24 +72,11 @@ export function RequestsPage({
   const [params, setParams] = useSearchParams();
   const { isTablet } = useUiMode();
   const [newOpen, setNewOpen] = useState(params.get("new") === "1");
-  const stage = params.get("stage") as RequestStage | null;
-  const counts = useMemo(
-    () =>
-      Object.fromEntries(
-        [...PREVENTIVE_CFG.requestSteps, "Rejected"].map((step) => [
-          step,
-          requests.filter((item) => item.stage === step).length,
-        ]),
-      ),
-    [requests],
-  );
-  const shown = useMemo(
-    () =>
-      requests
-        .filter((item) => !stage || item.stage === stage)
-        .sort((a, b) => b.id.localeCompare(a.id)),
-    [requests, stage],
-  );
+  const { view, stage } = parseRequestView(params);
+  const today = todayMyt(getServerNow());
+  const scheduled = scheduledRequests(requests);
+  const late = scheduled.filter((item) => dueState(item.plannedFor!, today).state === "overdue").length;
+  const shown = useMemo(() => requestsInOrder(requests).filter((item) => !stage || item.stage === stage), [requests, stage]);
   const rollers = useRollers();
   /** The span is known once the installation is recorded. */
   const { cables } = useAssetsSnapshot();
@@ -95,7 +86,7 @@ export function RequestsPage({
     (item.cableId ? cables.find((cable) => cable.id === item.cableId)?.spanLabel : null) ||
     null;
   const { rows, footer, sort, query, search } = useTableView(shown, {
-    fields: (item) => [item.id, item.reason, item.event.id, spanOf(item), item.requestedBy, item.source ? REQUEST_SOURCE_LABEL[item.source] : null],
+    fields: (item) => [item.id, item.reason, item.event.id, spanOf(item), item.requestedBy, item.assignedTeam, item.source ? REQUEST_SOURCE_LABEL[item.source] : null],
     values: {
       request: (item) => item.id,
       date: (item) => item.plannedFor,
@@ -121,10 +112,10 @@ export function RequestsPage({
         : []),
     ];
   };
-  const setStage = (value: string | null) => {
+  const setParam = (key: "stage" | "view", value: string | null) => {
     const next = new URLSearchParams(params);
-    if (value) next.set("stage", value);
-    else next.delete("stage");
+    if (value) next.set(key, value);
+    else next.delete(key);
     setParams(next, { replace: true });
     footer.onPage(1);
   };
@@ -146,123 +137,59 @@ export function RequestsPage({
     <div className="flex flex-col gap-4">
       <ThreatPageBar
         description={description}
-        meta={
+        meta={`${requests.length} ${requests.length === 1 ? "request" : "requests"}${late ? `, ${late} ${late === 1 ? "installation" : "installations"} late` : ""}.`}
+        actions={
           <>
-            {`${requests.length} ${requests.length === 1 ? "request" : "requests"}, `}
-            {counts.Rejected ? (
-              <button
-                type="button"
-                onClick={() => setStage("Rejected")}
-                className="text-link hover:underline"
-              >
-                {counts.Rejected} rejected
-              </button>
-            ) : (
-              "0 rejected"
-            )}
-            .
-            {stage && (
-              <>
-                {` ${shown.length} ${stage.toLowerCase()} shown. `}
-                <button
-                  type="button"
-                  onClick={() => setStage(null)}
-                  className="font-medium text-link hover:underline"
-                >
-                  Show all
-                </button>
-              </>
-            )}
+            <SegmentedRadio
+              label="Show requests as"
+              value={view}
+              onChange={(next) => setParam("view", next === "calendar" ? next : null)}
+              options={[
+                { value: "list", label: "List" },
+                { value: "calendar", label: "Calendar" },
+              ]}
+            />
+            {newButton}
           </>
         }
-        actions={newButton}
       />
 
-      {/* The flow as one stepper. Each step filters the table; the count is the requests at that step. */}
-      <BentoCard
-        flush
-        title="Installation flow"
-        icon={Workflow}
-        description="Every request moves left to right. Choose a step to see the requests at it."
-        action={
-          stage && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setStage(null)}
-              className={cn(
-                "gap-1.5",
-                isTablet ? "h-11 px-4 text-sm" : "h-8 px-3 text-xs",
-              )}
-            >
-              <X className="size-3.5" />
-              Show all
-            </Button>
-          )
-        }
-      >
-        <ol
-          aria-label="Installation flow"
-          className="flex overflow-x-auto no-scrollbar"
-        >
-          {PREVENTIVE_CFG.requestSteps.map((step, index) => {
+      {view === "list" && (
+        <div role="tablist" aria-label="Request step" className="flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-muted p-0.5 no-scrollbar">
+          {STAGE_TABS.map((step) => {
             const active = stage === step;
-            const last = index === PREVENTIVE_CFG.requestSteps.length - 1;
             return (
-              <li
-                key={step}
+              <button
+                key={step ?? "All"}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setParam("stage", step)}
                 className={cn(
-                  "relative min-w-60 flex-1 border-border",
-                  index > 0 && "border-l",
+                  "flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary",
+                  isTablet ? "h-11 px-4 text-sm" : "h-8 px-3 text-xs",
+                  active ? "bg-segment-active font-semibold text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <button
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setStage(active ? null : step)}
-                  className={cn(
-                    "flex h-full w-full items-center gap-3 py-3 pl-5 pr-5 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary",
-                    isTablet && "min-h-16",
-                    active
-                      ? "bg-status-info-tint ring-1 ring-inset ring-status-info-border"
-                      : "hover:bg-muted",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-xs",
-                      active
-                        ? "border-status-info-border text-status-info"
-                        : "border-border text-muted-foreground",
-                    )}
-                  >
-                    {index + 1}
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-sm font-semibold text-foreground">
-                      {step}
-                    </span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {STEP_SHORT[step]}
-                    </span>
-                  </span>
-                  <span className="type-24 font-semibold tabular-nums text-foreground">
-                    {counts[step]}
-                  </span>
-                </button>
-                {!last && (
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -right-2 top-1/2 z-10 size-4 -translate-y-1/2 rounded-full border border-border bg-card p-0.5 text-muted-foreground"
-                  />
-                )}
-              </li>
+                {step ?? "All"}
+                <span className="rounded-md bg-background px-1.5 font-mono text-xs tabular-nums text-muted-foreground">
+                  {step ? requests.filter((item) => item.stage === step).length : requests.length}
+                </span>
+              </button>
             );
           })}
-        </ol>
-      </BentoCard>
+        </div>
+      )}
 
-      {!shown.length ? (
+      {view === "calendar" ? (
+        scheduled.length ? (
+          <Section title="Installation calendar" icon={CalendarDays} description="Each approved installation on its date with the field team. Late ones are marked.">
+            <ScheduleCalendar scheduled={scheduled} today={today} />
+          </Section>
+        ) : (
+          <ThreatEmptyState icon={CalendarDays} title="No installations scheduled" message="Approved requests show here with their installation date." />
+        )
+      ) : !shown.length ? (
         <ThreatEmptyState
           title="No requests"
           message={
@@ -292,10 +219,11 @@ export function RequestsPage({
           sort={sort}
           heads={[
             { label: "Request", sortKey: "request", first: "desc", className: "w-[14%]" },
-            { label: "Why and where", className: "w-[30%]" },
-            { label: "Event", className: "w-[16%]" },
-            { label: "Step", className: "w-[20%]" },
+            { label: "Why and where", className: "w-[26%]" },
+            { label: "Event", className: "w-[13%]" },
+            { label: "Step", className: "w-[21%]" },
             { label: "Installation date", sortKey: "date", first: "desc" },
+            { label: "Field team" },
             { label: "Actions", hidden: true, action: true },
           ]}
           footer={
@@ -304,7 +232,7 @@ export function RequestsPage({
         >
           {!rows.length && (
             <NoMatchRow
-              columns={6}
+              columns={7}
               message={`No request matches "${query}".`}
               onClear={() => search("")}
             />
@@ -361,14 +289,15 @@ export function RequestsPage({
               </td>
               <td className={`${TD} text-foreground`}>
                 {item.plannedFor ? (
-                  <span className="flex flex-col">
+                  <span className="flex flex-col items-start gap-1">
                     {calendarDate(item.plannedFor)}
-                    {item.assignedTeam && <span className="text-muted-foreground">{item.assignedTeam}</span>}
+                    {item.stage === "Approved" && <DueBadge plannedFor={item.plannedFor} today={today} />}
                   </span>
                 ) : (
                   <span className="text-muted-foreground">{EMPTY_VALUE}</span>
                 )}
               </td>
+              <td className={`${TD} text-foreground`}>{item.assignedTeam ?? <span className="text-muted-foreground">{EMPTY_VALUE}</span>}</td>
               <ActionCell>
                 <RowMenu name={item.id} items={rowMenu(item)} />
               </ActionCell>

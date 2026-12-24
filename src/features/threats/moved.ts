@@ -9,7 +9,7 @@ import type { ThreatPageId, ThreatSection } from './types.ts';
 const SECTIONS: Record<string, { to: ThreatSection; pages?: Record<string, ThreatPageId> }> = {
   analysis: { to: 'patterns', pages: { events: 'list', live: 'live' } },
   deterrent: { to: 'protection', pages: { installations: 'inventory', cables: 'inventory' } },
-  preventive: { to: 'protection' },
+  preventive: { to: 'protection', pages: { schedule: 'requests' } },
 };
 
 /** Tabs of the first structure (TFV 357), each one page now. */
@@ -23,7 +23,7 @@ const FIRST_TABS: Record<string, ThreatPageId> = {
 };
 
 /** What an old page adds to the query of its new page. */
-const ADDED: Record<string, string> = { 'deterrent/cables': 'view=cables' };
+const ADDED: Record<string, string> = { 'deterrent/cables': 'view=cables', 'preventive/schedule': 'view=calendar' };
 
 /** The new address of an old one, with its record id and query, or null when the address did not move. */
 export function movedThreatPath(pathname: string, search: string): string | null {

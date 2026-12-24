@@ -53,7 +53,6 @@ const PAGE: Record<string, ThreatPageDefinition> = {
   design: { id: 'design', label: 'Design references', description: 'The protection designs used against animals and rodents, with their 3D models and specs.', requires: 'deterrent.view' },
   methods: { id: 'methods', label: 'Deterrent methods', description: 'The deterrents in place for this threat.', requires: 'deterrent.view' },
   requests: { id: 'requests', label: 'Requests', description: 'Roller installation requests, from the request to the completed installation.', requires: 'preventive.view' },
-  schedule: { id: 'schedule', label: 'Schedule', description: 'Installation dates of the approved requests.', requires: 'preventive.view' },
   workflow: { id: 'workflow', label: 'Workflow', description: 'Preventive work started from events, tracked from to do to done.', requires: 'preventive.view' },
 };
 
@@ -67,7 +66,7 @@ export const THREAT_STRUCTURE: Readonly<Record<ThreatId, readonly ThreatSectionD
   animal: [
     { id: 'patterns', label: 'Patterns', pages: [PAGE.hotspots, PAGE.history, PAGE.predictive] },
     { id: 'events', label: 'Events', pages: [PAGE.list, PAGE.live] },
-    { id: 'protection', label: 'Protection', pages: [PAGE.requests, PAGE.schedule, PAGE.inventory, PAGE.effectiveness, PAGE.design] },
+    { id: 'protection', label: 'Protection', pages: [PAGE.requests, PAGE.inventory, PAGE.effectiveness, PAGE.design] },
   ],
   theft: [
     { id: 'analysis', label: 'Analysis', pages: [{ ...PAGE.events, label: 'Events' }, PAGE.predictive] },
