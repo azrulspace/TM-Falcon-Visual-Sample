@@ -9,6 +9,8 @@ export interface TabNavItem<K extends string = string> {
   label: string;
   route: string;
   count?: number;
+  /** Open work in words, for example "2 open". */
+  badge?: string;
   icon?: ReactNode;
   /** A tab that exists in the structure but cannot be opened yet. `hint` says why. */
   disabled?: boolean;
@@ -68,6 +70,7 @@ export function TabNav<K extends string>({ label, tabs, activeKey }: { label: st
                   {tab.count}
                 </span>
               )}
+              {tab.badge && <span className="rounded-md bg-muted px-1.5 font-mono text-xs font-medium tabular-nums text-muted-foreground">{tab.badge}</span>}
             </button>
           );
         })}

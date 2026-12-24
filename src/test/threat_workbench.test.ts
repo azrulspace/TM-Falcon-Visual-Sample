@@ -4,7 +4,7 @@ import { parseRequestView, requestsInOrder } from '../features/preventive/rules.
 import type { InstallationRequest, RequestStage } from '../features/preventive/types.ts';
 import { eventListOrigin } from '../features/threats/eventOrigin.ts';
 import { movedThreatPath } from '../features/threats/moved.ts';
-import { canThreat, eventListPath, preventiveStart, threatPagePath, threatSections, threatsWith } from '../features/threats/rules.ts';
+import { canThreat, eventListPath, groupCount, preventiveStart, threatPagePath, threatSections, threatsWith, usesWorkbench } from '../features/threats/rules.ts';
 import type { ThreatId } from '../features/threats/types.ts';
 
 const A = '/threats/animal';
@@ -99,4 +99,12 @@ test('the requests address: unknown values fall back to the full list', () => {
 
 test('an old schedule link opens the calendar and keeps its query', () => {
   assert.equal(movedThreatPath(`${A}/preventive/schedule`, '?from=mail'), `${A}/protection/requests?view=calendar&from=mail`);
+});
+
+test('group tabs count open work and stay quiet at zero', () => {
+  assert.equal(groupCount('events', { pending: 487, openRequests: 2 }), '487 new');
+  assert.equal(groupCount('protection', { pending: 487, openRequests: 2 }), '2 open');
+  assert.equal(groupCount('patterns', { pending: 487, openRequests: 2 }), undefined);
+  assert.equal(groupCount('events', { pending: 0, openRequests: 0 }), undefined);
+  assert.deepEqual((['animal', 'theft', 'construction'] as const).map(usesWorkbench), [true, false, false]);
 });

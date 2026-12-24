@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, CalendarDays, ClipboardList, ListChecks, Lock, Plus, ShieldAlert, Video } from 'lucide-react';
+import { AlertCircle, CalendarDays, ListChecks, Lock, Plus, ShieldAlert, Video } from 'lucide-react';
 import { AccessDenied } from '@/components/common/AccessDenied';
 import { TabNav } from '@/components/common/TabNav';
 import { Button } from '@/components/ui/button';
@@ -28,16 +28,17 @@ import { THREAT_MESSAGES } from '@/features/threats/config';
 import { movedThreatPath } from '@/features/threats/moved';
 import { DeterrentMethodsPage } from '@/features/threats/pages/DeterrentMethodsPage';
 import { LiveCameraPage } from '@/features/threats/pages/LiveCameraPage';
-import { canOpenPage, canThreat, canViewThreat, eventListPath, firstPage, isThreatId, threatById, threatOfDevice, threatPage, threatPagePath, threatPath, threatSection, threatSections } from '@/features/threats/rules';
+import { canOpenPage, canThreat, canViewThreat, eventListPath, firstPage, groupCount, isThreatId, threatById, threatOfDevice, threatPage, threatPagePath, threatPath, threatSection, threatSections, usesWorkbench } from '@/features/threats/rules';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
 import { ThreatPageBar, ThreatPageTitle } from '@/features/threats/ThreatPageBar';
 import { ThreatPageSteps, type ThreatStep } from '@/features/threats/ThreatPageSteps';
+import { ThreatCompactHeader } from '@/features/threats/ThreatCompactHeader';
 import { ThreatPageHeader, type ThreatSummaryCell } from '@/features/threats/ThreatPageHeader';
 import { HistoryPage } from '@/features/threats/history/HistoryPage';
 import { HotspotsPage } from '@/features/threats/hotspots/HotspotsPage';
 import type { ThreatId, ThreatSection } from '@/features/threats/types';
 
-/** The three sections of every threat page, in order (developer meeting, Dec 2026). */
+/** The three sections of Construction and Theft and vandalism, in order (developer meeting, Dec 2026). */
 const ALL_SECTIONS: ReadonlyArray<{ id: ThreatSection; label: string }> = [
   { id: 'analysis', label: 'Analysis' },
   { id: 'deterrent', label: 'Deterrent' },
@@ -56,8 +57,8 @@ const LEGACY: Record<string, [string, string]> = {
 };
 
 /**
- * Threat page (structure agreed with the developers, Dec 2026): Analysis, Deterrent and
- * Preventive, each with its own pages. Every page reads records by the threat kept on them.
+ * Threat page. Animal and rodent is grouped into Patterns, Events and Protection under a short
+ * header; the other threats have Analysis, Deterrent and Preventive (developers, Dec 2026). Every page reads records by the threat kept on them.
  * A role without access to the threat gets Access denied; locked pages say why.
  */
 export default function ThreatPage() {
@@ -108,9 +109,7 @@ export default function ThreatPage() {
     cells.push({ key: 'high', label: 'High risk', value: String(threatEvents.filter((event) => effectiveRiskKey(event) === 'high').length), to: `${eventListPath(id)}?risk=high`, icon: ShieldAlert, tone: 'critical', hint: 'AI or acknowledged level' });
     cells.push({ key: 'cameras', label: 'Cameras online', value: `${cameras.filter((device) => device.connectivityState === 'online').length} of ${cameras.length}`, to: has('live') ? threatPagePath(id, 'live') : eventListPath(id), icon: Video, tone: 'online', hint: 'Watching for this threat' });
   }
-  if (canThreat(role, id, 'preventive.view') && has('requests'))
-    cells.push({ key: 'requests', label: 'Open installation requests', value: String(requests.filter(isOpenRequest).length), to: threatPagePath(id, 'requests'), icon: ClipboardList, tone: 'info', hint: 'Requested or approved' });
-  else if (canThreat(role, id, 'preventive.view') && has('workflow'))
+  if (canThreat(role, id, 'preventive.view') && has('workflow'))
     cells.push({ key: 'workflow', label: 'Open preventive work', value: String(workflow.filter((item) => item.stage !== 'Done').length), to: threatPagePath(id, 'workflow'), icon: ListChecks, tone: 'info', hint: 'To do or in progress' });
   else if (canThreat(role, id, 'events.view'))
     // No preventive section yet: the fourth cell keeps the strip at four, with a count that is computed, not invented.
@@ -118,10 +117,20 @@ export default function ThreatPage() {
 
   // Open work per page, shown on the page tab so it matches the header cell it explains.
   const pageCount = (pageId: string) => {
-    const open = pageId === 'requests' ? requests.filter(isOpenRequest).length : pageId === 'workflow' ? workflow.filter((item) => item.stage !== 'Done').length : 0;
+    const open = pageId === 'workflow' ? workflow.filter((item) => item.stage !== 'Done').length : 0;
     return open || undefined;
   };
-  const canCreate = canCreateManualEvent(role) && manualEventsStore.available;
+  const workbench = usesWorkbench(id);
+  const openWork = {
+    pending: canThreat(role, id, 'events.view') ? threatEvents.filter((event) => event.state === 'New').length : 0,
+    openRequests: canThreat(role, id, 'preventive.view') ? requests.filter(isOpenRequest).length : 0,
+  };
+  const createEvent = canCreateManualEvent(role) && manualEventsStore.available && (
+    <Button size="sm" onClick={() => navigate(`/events/new?threat=${id}`)} className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
+      <Plus className={isTablet ? 'size-4' : 'size-3.5'} />
+      Create event
+    </Button>
+  );
 
   // Every page the role can open, in reading order, for the trail and the previous and next links.
   const steps: Array<ThreatStep & { key: string }> = sections.flatMap((item) =>
@@ -135,18 +144,19 @@ export default function ThreatPage() {
   ];
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-6 pb-8 animate-in fade-in duration-200">
-      <ThreatPageHeader threat={threat} crumbs={crumbs} cells={cells} />
+    <div className={cn('mx-auto flex w-full min-w-0 max-w-[1920px] flex-col pb-8 animate-in fade-in duration-200', workbench ? 'gap-2' : 'gap-6')}>
+      {/* Protection pages have their own main action, so Create event shows with Patterns and Events only. */}
+      {workbench ? <ThreatCompactHeader name={threat.name} action={current.id !== 'protection' && createEvent} /> : <ThreatPageHeader threat={threat} crumbs={crumbs} cells={cells} />}
 
       <div className="flex flex-col">
-        {/* Every threat shows the same three sections; one that is not defined yet stays visible but disabled. */}
+        {/* The other threats show the same three sections; one that is not defined yet stays visible but disabled. */}
         <TabNav
           label={`${threat.name} sections`}
           activeKey={current.id}
-          tabs={(sections.some((item) => item.id === 'patterns') ? sections : ALL_SECTIONS).map(({ id: sectionId, label }) => {
+          tabs={(workbench ? sections : ALL_SECTIONS).map(({ id: sectionId, label }) => {
             const defined = sections.find((item) => item.id === sectionId);
             return defined
-              ? { key: sectionId, label, route: threatPath(id, sectionId, firstPage(role, id, defined).id) }
+              ? { key: sectionId, label, route: threatPath(id, sectionId, firstPage(role, id, defined).id), badge: workbench ? groupCount(sectionId, openWork) : undefined }
               : { key: sectionId, label, route: '', disabled: true, hint: THREAT_MESSAGES.notDefined };
           })}
         />
@@ -191,14 +201,7 @@ export default function ThreatPage() {
             <ThreatPageBar
               description={currentPage.description}
               meta={`${threatEvents.length} ${threatEvents.length === 1 ? 'event' : 'events'}.`}
-              actions={
-                canCreate && (
-                  <Button size="sm" onClick={() => navigate(`/events/new?threat=${id}`)} className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
-                    <Plus className={isTablet ? 'size-4' : 'size-3.5'} />
-                    Create event
-                  </Button>
-                )
-              }
+              actions={!workbench && createEvent}
             />
             {threatEvents.length ? <EventInbox key={id} threatId={id} /> : <ThreatEmptyState title="No events" message={THREAT_MESSAGES.noEvents} />}
           </div>

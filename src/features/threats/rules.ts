@@ -109,6 +109,16 @@ const hasPage = (threatId: ThreatId, pageId: ThreatPageId) => THREAT_STRUCTURE[t
 /** Route of the event list of a threat. */
 export const eventListPath = (threatId: ThreatId) => threatPagePath(threatId, hasPage(threatId, 'list') ? 'list' : 'events');
 
+/** Whether a threat is grouped by the work of an operator (Patterns, Events, Protection) and has the short header. */
+export const usesWorkbench = (threatId: ThreatId) => Boolean(threatSection(threatId, 'patterns'));
+
+/** The open work a group tab names, or nothing when there is none. */
+export function groupCount(section: ThreatSection, { pending, openRequests }: { pending: number; openRequests: number }): string | undefined {
+  if (section === 'events' && pending) return `${pending} new`;
+  if (section === 'protection' && openRequests) return `${openRequests} open`;
+  return undefined;
+}
+
 /** The page where preventive work of a threat starts from an event, or null when it has none. */
 export const preventiveStart = (threatId: ThreatId): 'requests' | 'workflow' | null =>
   hasPage(threatId, 'requests') ? 'requests' : hasPage(threatId, 'workflow') ? 'workflow' : null;
