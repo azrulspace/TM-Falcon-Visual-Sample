@@ -109,3 +109,12 @@ export function impactSummary(rows: readonly Pick<ImpactRow, 'result' | 'next'>[
   const count = (...results: ImpactResult[]) => rows.filter((row) => results.includes(row.result)).length;
   return { total: rows.length, compared: count('working', 'partly', 'not_working'), working: count('working'), attention: count('partly', 'not_working'), overdue: rows.filter((row) => row.next?.overdue).length };
 }
+
+/** Said beside the figures while sample checks are counted in them, or null when every count is real. */
+export function sampleNote(rows: readonly Pick<ImpactRow, 'result' | 'sample'>[]): string | null {
+  const compared = rows.filter((row) => row.result === 'working' || row.result === 'partly' || row.result === 'not_working');
+  const samples = compared.filter((row) => row.sample).length;
+  if (!samples) return null;
+  if (samples === compared.length) return 'Sample figures: no real check is recorded yet.';
+  return `${samples} of ${compared.length} compared installations ${samples === 1 ? 'uses' : 'use'} sample counts.`;
+}

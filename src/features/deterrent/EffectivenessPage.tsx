@@ -19,7 +19,7 @@ import type { UserRole } from '@/lib/permissions';
 import { cn, EMPTY_VALUE } from '@/lib/utils';
 import { ImpactBadge, SampleBadge } from './badges';
 import { CheckDialog } from './dialogs';
-import { crossingsPerHour, IMPACT_CFG, impactSummary, RESULT_LABELS, type ImpactResult } from './impact';
+import { crossingsPerHour, IMPACT_CFG, impactSummary, RESULT_LABELS, sampleNote, type ImpactResult } from './impact';
 import { changeText, ImpactBars } from './ImpactBars';
 import { deterrentBlocked } from './RollerInventoryPage';
 import { successBySpan } from './rules';
@@ -44,6 +44,7 @@ export function EffectivenessPage({ role, description }: { role: UserRole; descr
   const [checking, setChecking] = useState<string | null | undefined>(undefined);
   const blocked = deterrentBlocked(role) ?? (rollers.length ? undefined : THREAT_MESSAGES.noRollers);
   const total = impactSummary(all);
+  const note = sampleNote(all);
   const samples = all.some((row) => row.sample);
   const max = Math.max(0, ...all.flatMap((row) => [row.before, row.after].map((check) => (check && crossingsPerHour(check)) || 0)));
   const { rows, footer, sort, query, search } = useTableView(
@@ -85,7 +86,8 @@ export function EffectivenessPage({ role, description }: { role: UserRole; descr
 
       <MetricStrip
         title="Do the rollers keep animals away?"
-        description="From the counts before and after each installation."
+        description={note ?? 'From the counts before and after each installation.'}
+        action={note && <SampleBadge />}
         icon={ShieldCheck}
         info={
           <>
