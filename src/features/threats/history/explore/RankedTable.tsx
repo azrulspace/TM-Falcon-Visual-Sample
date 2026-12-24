@@ -9,7 +9,7 @@ import { useUiMode } from '@/hooks/useUiMode';
 import { cn, EMPTY_VALUE } from '@/lib/utils';
 import { TD, TH } from '../../tabs/table';
 import { dateLabel, hoursLabel } from '../summary';
-import { formatValue, rainOf, type WsTicket, RECORD_SORT_START, recordsOf, sortRecords, type PlaceLevel, type RankRow, type RecordSort } from './aggregate';
+import { formatValue, rainOf, type HistoryTicket, RECORD_SORT_START, recordsOf, sortRecords, type PlaceLevel, type RankRow, type RecordSort } from './aggregate';
 import { hourLabel, MEASURES, PLACE_NOUN, placeNoun, type HistoryQuery, type Selection } from './query';
 import { rainLabel } from './weather';
 
@@ -65,8 +65,8 @@ export function RankedTable({
   mapLink: (key: string, level: PlaceLevel, cable?: string) => string;
   onDrill: (key: string) => void;
   onClearAll: () => void;
-  /** The ticket records of a row, when the view counts them itself (Explorer). Default: the workspace query. */
-  recordsFor?: (key: string) => WsTicket[];
+  /** The ticket records of a row, when the view counts them itself (Explorer). Default: the history query. */
+  recordsFor?: (key: string) => HistoryTicket[];
   /** A line under the trail, for example what a chart pick narrowed the table to. */
   notice?: ReactNode;
 }) {
@@ -246,7 +246,7 @@ export function RankedTable({
 }
 
 /** The ticket records of one row, newest first, ten to a page, with the rain matched to each. */
-function Records({ query, selection, placeKey, viewKey, recordsFor }: { query: HistoryQuery; selection: Selection; placeKey: string; viewKey: string; recordsFor?: (key: string) => WsTicket[] }) {
+function Records({ query, selection, placeKey, viewKey, recordsFor }: { query: HistoryQuery; selection: Selection; placeKey: string; viewKey: string; recordsFor?: (key: string) => HistoryTicket[] }) {
   // The query objects are rebuilt from the address on every render, so the view key decides when to recount.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const all = useMemo(() => (recordsFor ? recordsFor(placeKey) : recordsOf(query, selection, placeKey)), [viewKey, placeKey]);

@@ -2,13 +2,13 @@
  * The Explorer variation of History and patterns. The engineer builds the question: a measure, a
  * Group by field, an optional Compare (another field, years they pick, or a labelled baseline), a
  * chart type and filters. Every field comes from TM's tickets or the asset register. Counts come from
- * the workspace tickets, so every view agrees with the workspace. The repair and impact fields are
+ * the history tickets, so every view agrees. The repair and impact fields are
  * dealt from TM's value lists, and rain is sample, until the real files and weather are connected.
  * Pure, reached by tests.
  */
 import { mulberry32 } from '../../../../data/eventSeed.ts';
 import { elementKind, median } from '../summary.ts';
-import { exposureHours, filteredTickets, measureOf, placeDomain, placeKeyOf, rankTickets, workspaceTickets, type RankRow, type Scope, type WsTicket } from '../workspace/aggregate.ts';
+import { exposureHours, filteredTickets, measureOf, placeDomain, placeKeyOf, rankTickets, historyTickets, type RankRow, type Scope, type HistoryTicket } from './aggregate.ts';
 import {
   BLOCK_HOURS,
   blockLabel,
@@ -29,15 +29,15 @@ import {
   type HistoryQuery,
   type Measure,
   type PlaceLevel,
-} from '../workspace/query.ts';
-import { FIRST_YEAR, LAST_FULL_MONTH, YEARS } from '../workspace/range.ts';
-import { RAIN_BANDS, type RainBand } from '../workspace/weather.ts';
+} from './query.ts';
+import { FIRST_YEAR, LAST_FULL_MONTH, YEARS } from './range.ts';
+import { RAIN_BANDS, type RainBand } from './weather.ts';
 
 /* ---------- Tickets with every field ---------- */
 
 export type Wet = 'rainy' | 'dry' | 'unknown';
 
-export interface ExTicket extends WsTicket {
+export interface ExTicket extends HistoryTicket {
   block: number;
   restoreBand: string;
   action: string;
@@ -77,13 +77,13 @@ const WET_LEAN = 1.6;
 const HOUR_MISSING = 0.02;
 
 let exTickets: ExTicket[] | null = null;
-const byTicket = new WeakMap<WsTicket, ExTicket>();
+const byTicket = new WeakMap<HistoryTicket, ExTicket>();
 
-/** The workspace tickets with the Explorer fields. Same records on every load. */
+/** The history tickets with the Explorer fields. Same records on every load. */
 export function explorerTickets(): readonly ExTicket[] {
   if (exTickets) return exTickets;
   const rand = mulberry32(20261224);
-  exTickets = workspaceTickets().map((t) => {
+  exTickets = historyTickets().map((t) => {
     const hourRoll = rand();
     const ex: ExTicket = {
       ...t,
@@ -112,7 +112,7 @@ export interface FieldValue {
   label: string;
 }
 
-/** What a group is limited to for the rate: the workspace scope, plus wet or dry hours or days. */
+/** What a group is limited to for the rate: the history scope, plus wet or dry hours or days. */
 export interface ExScope extends Scope {
   wet?: 'rainy' | 'dry';
   /** Calendar quarter, 1 to 4: its three months of every year. */
@@ -257,7 +257,7 @@ export interface ExploreSelection {
 export const NO_PICK: ExploreSelection = { bar: null, series: null, weekday: null, block: null };
 export const DEFAULT_EXPLORE: ExploreQuery = { measure: 'count', groupBy: 'month', compare: null, years: [], chart: 'auto', rainWindow: 'hour', rank: null, where: { state: null, exchange: null, cable: null, cabinet: null }, from: FIRST_MONTH, to: LAST_MONTH, filters: {} };
 
-/** The workspace query with the same place and period, to reuse its pickers and counts. */
+/** The history query with the same place and period, to reuse its pickers and counts. */
 export const asHistory = (q: ExploreQuery): HistoryQuery => ({ ...DEFAULT_QUERY, measure: q.measure, rank: q.rank, filters: { ...DEFAULT_QUERY.filters, ...q.where, from: q.from, to: q.to } });
 export const fromHistory = (q: ExploreQuery, f: HistoryFilters): ExploreQuery => ({ ...q, where: { state: f.state, exchange: f.exchange, cable: f.cable, cabinet: f.cabinet }, from: f.from, to: f.to });
 
@@ -356,7 +356,7 @@ export function parseExplore(params: URLSearchParams, where: HistoryFilters): { 
   return { query, selection: { bar: params.get('sb'), series: params.get('ss'), weekday: int(params.get('sw'), 6), block: block === null ? null : blockOf(block) } };
 }
 
-/** The address of an Explorer view; the place and period use the workspace keys. Defaults are left out. */
+/** The address of an Explorer view; the place and period use the history keys. Defaults are left out. */
 export function exploreParams(q: ExploreQuery, s: ExploreSelection, placeAndPeriod: URLSearchParams): URLSearchParams {
   const out = new URLSearchParams(placeAndPeriod);
   if (q.measure !== 'count') out.set('m', q.measure);
@@ -485,7 +485,7 @@ export interface ExploreSeries {
   count: number;
 }
 
-/** One group of the main chart, shaped like the workspace chart rows so the same charts draw it. */
+/** One group of the main chart, shaped like `GroupRow` so the same charts draw it. */
 export interface ExploreRow {
   key: string;
   label: string;
@@ -610,7 +610,7 @@ export function exploreRanked(q: ExploreQuery, s: ExploreSelection, level: Place
 }
 
 /** Ticket records of one ranked row, newest first. */
-export function exploreRecords(q: ExploreQuery, s: ExploreSelection, level: PlaceLevel, key: string): WsTicket[] {
+export function exploreRecords(q: ExploreQuery, s: ExploreSelection, level: PlaceLevel, key: string): HistoryTicket[] {
   return pickedTickets(q, s)
     .filter((t) => placeKeyOf(t, level) === key)
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.hour - a.hour));

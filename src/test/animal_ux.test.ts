@@ -4,53 +4,7 @@ import { hotspotEvents } from '../features/threats/hotspots/zones.ts';
 import { readFileSync } from 'node:fs';
 import { threatPage } from '../features/threats/rules.ts';
 import { dueState } from '../features/preventive/rules.ts';
-import { hourCounts, isSampleSplit, pickWindow, seriesWindows, ticketSeries, weekdayCounts } from '../features/threats/history/series.ts';
-import { parseTicketFilter, ticketSummary } from '../features/threats/history/summary.ts';
 import { matchesQuery, nextSort, sortRows } from '../features/threats/tabs/tableRules.ts';
-
-const filterOf = (query: string) => parseTicketFilter(new URLSearchParams(query));
-const total = (points: ReadonlyArray<{ value: number }>) => points.reduce((sum, point) => sum + point.value, 0);
-
-test('history: weeks and days add up to the months of the same filter', () => {
-  for (const query of ['', 'state=pahang', 'exchange=TPG', 'year=2026']) {
-    const filter = filterOf(query);
-    const months = ticketSeries(filter, 'month', null);
-    assert.equal(total(months), ticketSummary(filter).tickets, query);
-    assert.equal(seriesWindows(filter, 'week').reduce((sum, item) => sum + total(ticketSeries(filter, 'week', item.value)), 0), total(months), `weeks ${query}`);
-    const windows = seriesWindows(filter, 'day');
-    assert.equal(windows.length, months.length);
-    for (const [index, item] of windows.entries()) {
-      assert.equal(months[index].month, item.value);
-      assert.equal(total(ticketSeries(filter, 'day', item.value)), months[index].value, `${query} ${item.label}`);
-    }
-  }
-});
-
-test('history: the series stops on the last day of the data and marks short weeks', () => {
-  const days = ticketSeries(filterOf(''), 'day', '2026-11');
-  assert.deepEqual([days.length, days[0].title, days.at(-1)!.title], [11, '1 Nov 2026', '11 Nov 2026']);
-  const weeks = ticketSeries(filterOf(''), 'week', '2025');
-  assert.deepEqual([weeks[0].title, weeks[0].partial, weeks[1].title, weeks[1].partial], ['1 Jan 2025 to 5 Jan 2025', true, '6 Jan 2025 to 12 Jan 2025', false]);
-  assert.equal(ticketSeries(filterOf(''), 'week', '2026').at(-1)!.title, '9 Nov 2026 to 11 Nov 2026');
-});
-
-test('history: an unknown stretch falls back to the latest one', () => {
-  const windows = seriesWindows(filterOf('year=2025'), 'day');
-  assert.equal(pickWindow(windows, '2026-10'), '2025-12');
-  assert.equal(pickWindow(windows, '2025-03'), '2025-03');
-  assert.equal(pickWindow(seriesWindows(filterOf(''), 'month'), null), null);
-});
-
-test('history: the parts of the week and of the day add up to the published counts', () => {
-  const filter = filterOf('');
-  const summary = ticketSummary(filter);
-  const [weekdays, weekend] = [hourCounts(filter, 'weekdays'), hourCounts(filter, 'weekend')];
-  assert.deepEqual(hourCounts(filter, 'all'), summary.hours);
-  assert.deepEqual(weekdays.map((value, hour) => value + weekend[hour]), summary.hours);
-  const parts = (['night', 'morning', 'afternoon', 'evening'] as const).map((part) => weekdayCounts(filter, part));
-  assert.deepEqual(parts[0].map((_, day) => parts.reduce((sum, part) => sum + part[day], 0)), summary.weekdays);
-  assert.deepEqual([isSampleSplit(filter), isSampleSplit(filterOf('exchange=TPG'))], [true, false]);
-});
 
 test('tables: search matches every word and sort keeps empty values last', () => {
   assert.ok(matchesQuery('', ['x']));

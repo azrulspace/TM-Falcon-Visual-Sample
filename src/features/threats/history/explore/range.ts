@@ -1,6 +1,6 @@
 /**
  * The span of the ticket data, read from the tickets themselves. Every date, year and "runs to"
- * label of the workspace comes from here, so new data moves them without a code change. Pure.
+ * label of History comes from here, so new data moves them without a code change. Pure.
  */
 import { animalTickets } from '../tickets.ts';
 
@@ -42,6 +42,3 @@ const longMonth = (index: number) => `${LONG[index % 12]} ${yearOfMonth(index)}`
 export const RANGE_LABEL = `${longMonth(FIRST_MONTH)} to ${LAST_MONTH_PARTIAL ? `${LAST_DAY} ` : ''}${longMonth(LAST_MONTH)}`;
 /** "Nov 2026 runs to the 11th", or null when the last month is complete. */
 export const PARTIAL_NOTE = LAST_MONTH_PARTIAL ? `${LONG[LAST_MONTH % 12].slice(0, 3)} ${LAST_YEAR} runs to the ${ordinal(LAST_DAY)}` : null;
-export const longMonthName = (index: number) => LONG[index % 12];
-/** For the notes on the data: where it stops, and whether that month is complete. */
-export const END_SENTENCE = `The data stops on ${LAST_DAY} ${longMonth(LAST_MONTH)}${LAST_MONTH_PARTIAL ? ', so that month is only partly there' : ''}.`;

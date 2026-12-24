@@ -4,8 +4,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
-import { MEASURES } from '../workspace/query';
-import { ToggleChip } from '../workspace/parts';
+import { MEASURES } from './query';
+import { ToggleChip } from './parts';
 import { blocked, compareLabel, FIELD, FIELD_GROUPS, FIELDS, rateBlocked, settle, valuesOf, yearsIn, type CompareBy, type ExploreQuery, type FieldId } from './model';
 
 const useControl = () => (useUiMode().isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs');

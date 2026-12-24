@@ -1,11 +1,11 @@
 /**
- * Saved views of the History workspace, kept in this browser (prototype). A view is a name and the
+ * Saved views of the History and patterns, kept in this browser (prototype). A view is a name and the
  * address of its query, so loading one is the same as opening a link.
  */
 export interface SavedView {
   id: string;
   name: string;
-  /** `workspaceParams(query)` as a string. */
+  /** `historyParams(query)` as a string. */
   params: string;
   savedAt: string;
 }

@@ -1,12 +1,11 @@
 /**
- * The question an engineer asks in the History workspace: measure, grouping, comparison, chart and
- * filters, plus the temporary selection made by clicking a chart. Both live in the address, so a
- * link reproduces the view. Presets are ready-made queries. Pure, reached by tests.
+ * The place, period and filters of History and patterns, and how they live in the address, so a
+ * link reproduces the view. The question itself (measure, group by, compare) is `ExploreQuery` in
+ * `model.ts`, which reads its place and period from here. Pure, reached by tests.
  */
 import { ANIMALS, type AnimalNamed, type AreaKind, type Placement } from '../tickets.ts';
 import { ticketExchangeByCode, ticketStateById } from '../places.ts';
-import { FIRST_MONTH, LAST_FULL_MONTH, LAST_MONTH, LAST_YEAR, yearOfMonth } from './range.ts';
-import { DATA_SOURCES, SOURCE_MISSING, type DataSources } from './sources.ts';
+import { FIRST_MONTH, LAST_MONTH, LAST_YEAR, yearOfMonth } from './range.ts';
 import { RAIN_IDS, rainLabel, type RainBand } from './weather.ts';
 
 export type Measure = 'count' | 'rate' | 'restore' | 'repeat' | 'impact';
@@ -87,30 +86,6 @@ export const MEASURES: ReadonlyArray<{ value: Measure; label: string; unit: stri
   { value: 'impact', label: 'Customer impact', unit: 'services cut', column: 'Services cut', short: 'Customer services cut by the faults', definition: "Sum of TM's #MASS on the tickets. A service cut twice counts twice." },
 ];
 
-export const GROUPS: ReadonlyArray<{ value: GroupBy; label: string; kind: 'time' | 'location' | 'asset' | 'weather' }> = [
-  { value: 'month', label: 'Month', kind: 'time' },
-  { value: 'weekday', label: 'Day of week', kind: 'time' },
-  { value: 'hour', label: 'Hour of day', kind: 'time' },
-  { value: 'place', label: 'Location', kind: 'location' },
-  { value: 'elementType', label: 'Cable type', kind: 'asset' },
-  { value: 'placement', label: 'Cable placement', kind: 'asset' },
-  { value: 'area', label: 'Area type', kind: 'location' },
-  { value: 'animal', label: 'Animal named', kind: 'asset' },
-  { value: 'rain', label: 'Rain band', kind: 'weather' },
-];
-
-/** The two most recent years of data, newest first: "2026 vs 2025". */
-const YEAR_LABEL = `${LAST_YEAR} vs ${LAST_YEAR - 1}`;
-
-export const COMPARES: ReadonlyArray<{ value: Compare; label: string; hint: string }> = [
-  { value: 'none', label: 'No comparison', hint: 'One value per group.' },
-  { value: 'rain2', label: 'Rainy vs dry', hint: 'Splits each group into tickets on rainy days and tickets on dry days, by the rain on the local day of the fault.' },
-  { value: 'rainBands', label: 'Rain bands', hint: 'Splits each group by how hard it rained: none, light, moderate, heavy, very heavy.' },
-  { value: 'year', label: YEAR_LABEL, hint: 'The same month of each year side by side. Months outside the period have no bar.' },
-  { value: 'placement', label: 'Overhead vs underground', hint: 'Splits each group by where the cable runs.' },
-  { value: 'baseline', label: 'Against the baseline', hint: 'Each group next to the same question one level up: the state for an exchange, Malaysia for a state. Counts are scaled to this total.' },
-];
-
 /** Quick periods beside the month pickers. Built from the last month of data, so they move with new data. */
 const YEAR_START = LAST_MONTH - (LAST_MONTH % 12);
 export const PERIODS: ReadonlyArray<{ id: string; label: string; from: number; to: number }> = [
@@ -124,49 +99,8 @@ export const DEFAULT_FILTERS: HistoryFilters = { from: FIRST_MONTH, to: LAST_MON
 export const DEFAULT_QUERY: HistoryQuery = { measure: 'count', groupBy: 'month', compare: 'none', chart: 'auto', rank: null, filters: DEFAULT_FILTERS };
 export const NO_SELECTION: Selection = { group: null, weekday: null, hour: null };
 
-export interface Preset {
-  id: string;
-  label: string;
-  question: string;
-  query: HistoryQuery;
-}
-
-const preset = (id: string, label: string, question: string, change: Partial<Omit<HistoryQuery, 'filters'>>, filters: Partial<HistoryFilters> = {}): Preset => ({
-  id,
-  label,
-  question,
-  query: { ...DEFAULT_QUERY, ...change, filters: { ...DEFAULT_FILTERS, ...filters } },
-});
-
-export const PRESETS: readonly Preset[] = [
-  preset('overview', 'Overview', 'How many animal tickets came in each month?', {}),
-  preset('morning', 'Morning peak', 'Is the morning peak spread across the region, or do the same few places keep failing?', { groupBy: 'place' }, { hours: [6, 9] }),
-  preset('repeat', 'Repeat cables', 'Which places have cables that fail again and again?', { measure: 'repeat', groupBy: 'place' }),
-  preset('rain', 'Rain bands', 'Do animal faults happen more often on rainy days?', { measure: 'rate', groupBy: 'rain' }),
-  preset('rain-exchange', 'Rainy vs dry by place', 'Within each place, is the fault rate higher on rainy days than on dry days?', { measure: 'rate', groupBy: 'place', compare: 'rain2' }),
-  preset('slow', 'Slow restores', 'Where do animal faults take longest to restore?', { measure: 'restore', groupBy: 'area' }),
-  preset('year', YEAR_LABEL, `Are there more animal tickets in ${LAST_YEAR} than in ${LAST_YEAR - 1}, month by month?`, { groupBy: 'month', compare: 'year' }, { from: Math.max(FIRST_MONTH, LAST_MONTH - 12 - (LAST_MONTH % 12)), to: LAST_FULL_MONTH }),
-  preset('impact', 'Biggest impact', 'Which places cut the most customer services?', { measure: 'impact', groupBy: 'place' }),
-];
-
-/** Why the fault rate is not available for a query, or null when it is. */
-export function rateUnavailable(query: HistoryQuery, sources: DataSources = DATA_SOURCES): string | null {
-  if (sources.coverage === 'missing') return SOURCE_MISSING.coverage;
-  if (query.filters.cable || query.filters.cabinet) return 'Rate not available inside a cable: coverage is known per exchange only.';
-  if (query.groupBy === 'place' && query.filters.exchange) return 'Rate not available by cable: coverage is known per exchange only.';
-  if (['elementType', 'placement', 'area', 'animal'].includes(query.groupBy)) return `Rate not available by ${GROUPS.find((g) => g.value === query.groupBy)!.label.toLowerCase()}: no monitored hours are kept for it.`;
-  if (query.compare === 'placement') return 'Rate not available by cable placement: no monitored hours are kept for it.';
-  return null;
-}
-
 /** Whether a query looks at rain: grouped, compared or filtered by it. */
 export const usesRain = (query: HistoryQuery) => query.groupBy === 'rain' || query.compare === 'rain2' || query.compare === 'rainBands' || query.filters.rain.length > 0;
-
-/** Why a query cannot be drawn with the data connected, or null when it can. */
-export function viewUnavailable(query: HistoryQuery, sources: DataSources = DATA_SOURCES): string | null {
-  if (usesRain(query) && sources.weather === 'missing') return SOURCE_MISSING.weather;
-  return query.measure === 'rate' ? rateUnavailable(query, sources) : null;
-}
 
 /** The chart drawn for a query: the manual choice when it fits, otherwise the automatic one. */
 export function resolvedChart(query: HistoryQuery): 'line' | 'bars' | 'grouped' {
@@ -176,9 +110,6 @@ export function resolvedChart(query: HistoryQuery): 'line' | 'bars' | 'grouped' 
   if (query.chart === 'bars') return 'bars';
   return query.groupBy === 'month' ? 'line' : 'bars';
 }
-// Location without a comparison is always the trend of the top places, so there is nothing to choose.
-export const chartChoices = (query: HistoryQuery): ChartKind[] => ((query.compare !== 'none' && query.compare !== 'baseline') || (query.groupBy === 'place' && query.compare === 'none') ? ['auto'] : query.groupBy === 'month' || query.groupBy === 'hour' ? ['auto', 'line', 'bars'] : ['auto', 'bars']);
-
 const pick = <T extends string>(value: string | null, options: readonly T[], fallback: T): T => (options.includes(value as T) ? (value as T) : fallback);
 const list = <T extends string>(value: string | null, options: readonly T[]): T[] => (value ? value.split(',').filter((item): item is T => options.includes(item as T)) : []);
 const int = (value: string | null, min: number, max: number, fallback: number) => {
@@ -226,7 +157,7 @@ export function upOne(f: HistoryFilters): HistoryFilters {
 export const placeName = (f: HistoryFilters) => f.cabinet ?? f.cable ?? f.exchange ?? (f.state ? (ticketStateById(f.state)?.name ?? f.state) : 'Malaysia');
 
 /** Reads the query and the selection from the address. Unknown values fall back to the defaults. */
-export function parseWorkspace(params: URLSearchParams): { query: HistoryQuery; selection: Selection } {
+export function parseHistory(params: URLSearchParams): { query: HistoryQuery; selection: Selection } {
   // A cable or cabinet names its exchange, so a link with only the cabinet still opens in full.
   const code = (value: string | null) => (value && /^[A-Z0-9]+[_-][A-Z0-9_ -]+$/i.test(value) ? value : null);
   const rawCabinet = code(params.get('cab'));
@@ -241,8 +172,8 @@ export function parseWorkspace(params: URLSearchParams): { query: HistoryQuery; 
   const range: [number, number] | null = hours && Number(hours[1]) < Number(hours[2]) && Number(hours[2]) <= 24 ? [Number(hours[1]), Number(hours[2])] : null;
   const query: HistoryQuery = {
     measure: pick(params.get('m'), MEASURES.map((m) => m.value), 'count'),
-    groupBy: pick(params.get('g'), GROUPS.map((g) => g.value), 'month'),
-    compare: pick(params.get('c'), COMPARES.map((c) => c.value), 'none'),
+    groupBy: pick(params.get('g'), ['month', 'weekday', 'hour', 'place', 'elementType', 'placement', 'area', 'animal', 'rain'] as const, 'month'),
+    compare: pick(params.get('c'), ['none', 'rain2', 'rainBands', 'year', 'placement', 'baseline'] as const, 'none'),
     chart: pick(params.get('ch'), ['auto', 'line', 'bars'] as const, 'auto'),
     rank: null,
     filters: {
@@ -269,7 +200,7 @@ export function parseWorkspace(params: URLSearchParams): { query: HistoryQuery; 
 }
 
 /** The address of a query and selection. Defaults are left out, so links stay short. */
-export function workspaceParams(query: HistoryQuery, selection: Selection = NO_SELECTION): URLSearchParams {
+export function historyParams(query: HistoryQuery, selection: Selection = NO_SELECTION): URLSearchParams {
   const params = new URLSearchParams();
   const set = (key: string, value: string, fallback: string) => value !== fallback && params.set(key, value);
   set('m', query.measure, 'count');
@@ -295,9 +226,6 @@ export function workspaceParams(query: HistoryQuery, selection: Selection = NO_S
   if (selection.hour !== null) params.set('sh', String(selection.hour));
   return params;
 }
-
-export const sameQuery = (a: HistoryQuery, b: HistoryQuery) => workspaceParams(a).toString() === workspaceParams(b).toString();
-export const hasSelection = (selection: Selection) => selection.group !== null || selection.weekday !== null || selection.hour !== null;
 
 /** One removable chip per active filter, in reading order. */
 export function filterChips(filters: HistoryFilters): Array<{ id: string; label: string; clear: (f: HistoryFilters) => HistoryFilters }> {

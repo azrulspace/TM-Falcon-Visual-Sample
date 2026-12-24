@@ -1,5 +1,5 @@
 /**
- * Sample rain for the History workspace. Falcon will match each ticket to rainfall at the asset's
+ * Sample rain for the History and patterns. Falcon will match each ticket to rainfall at the asset's
  * place and time (CHIRPS v3 gives daily totals, about 5 km). Until then this module deals a
  * deterministic sample per state and day, with the monsoon seasons of Malaysia, so the rain bands
  * and the fault rate can be tried end to end. Rain is matched by day only: CHIRPS v3 has no hourly

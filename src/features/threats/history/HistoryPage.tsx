@@ -1,547 +1,520 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowDownToLine, ArrowLeft, ArrowRight, CalendarClock, ChevronRight, Clock3, Flame, Gauge, Lightbulb, ListOrdered, MapPinned, Repeat2, Sparkles, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react';
-import { BENTO_HEAD, BENTO_PANEL, BENTO_SHELL, BentoCard, BentoHeading, Details, InfoTip, SourceNote, StatTile } from '@/components/common/Bento';
-import { CardSelect } from '@/components/common/CardSelect';
-import { SearchField } from '@/components/common/SearchField';
-import { TablePagination } from '@/components/common/TableParts';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { BarChart3, CircleSlash, Grid3x3, Lightbulb, MapPinned, PanelRightOpen, RotateCcw, SearchX, X } from 'lucide-react';
+import { BENTO_PANEL, BENTO_SHELL, BentoCard, SourceNote } from '@/components/common/Bento';
+import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 import { threatPath } from '../rules';
-import { ROW, ROW_STATIC, TD } from '../tabs/table';
-import { ActionCell, NoMatchRow, RowAction, TableHeadRow, TableToolbar } from '../tabs/TableCard';
-import { useTableView } from '../tabs/usePage';
 import { ThreatPageBar } from '../ThreatPageBar';
-import { CountBar, ShareBars } from './charts';
-import { FindingFigure } from './FindingFigures';
-import { FINDINGS, READ_WITH_CARE } from './findings';
-import { ticketExchangeByCode } from './places';
-import { HISTORY_SECTIONS, SectionNav } from './SectionNav';
-import { cabinetRows, dateLabel, FIBRE_TICKETS, hoursLabel, parseTicketFilter, ticketFilterParams, ticketSummary, type PlaceRow, type TicketFilter, type TicketSummary } from './summary';
-import { TicketFilters } from './TicketFilters';
-import type { AnimalTicket } from './tickets';
-import { TimeCharts } from './TimeCharts';
-import { LayoutSwitch, useHistoryLayout } from './workspace/LayoutSwitch';
-import { WorkspacePage } from './workspace/WorkspacePage';
-import { ExplorePage } from './explore/ExplorePage';
+import { formatValue, measureOf } from './explore/aggregate';
+import { PeriodPicker, PlacePicker, SavedViewsMenu } from './explore/ScopeControls';
+import { Block, Facts, ShowInCharts } from './explore/Finding';
+import { blockLabel, drillFilters, MEASURES, parseHistory, placeName, rankChoices, rankLevel, upOne, WEEKDAY_NAMES, historyParams, type PlaceLevel } from './explore/query';
+import { RANGE_LABEL, YEARS } from './explore/range';
+import { RankedTable } from './explore/RankedTable';
+import { deleteView, listViews, saveView, type SavedView } from './explore/savedViews';
+import { Columns, GroupedColumns, LineChart, RankedBars, TrendChart, WeekHourHeatmap } from './explore/Charts';
+import { FieldMenu, FilterChips, FilterPanel, MeasureMenu, NarrowedNote, YearPicker } from './explore/QuestionControls';
+import {
+  asHistory,
+  baselineRows,
+  chartRows,
+  compareLabel,
+  DEFAULT_EXPLORE,
+  exploreFindings,
+  exploreHeatmap,
+  exploreParams,
+  exploreRanked,
+  exploreRecords,
+  FIELD,
+  FINDING_MIN,
+  fromHistory,
+  hoursOf,
+  lineable,
+  NO_PICK,
+  parseExplore,
+  pickedTickets,
+  quarterCoverage,
+  resolvedChart,
+  seriesOf,
+  settle,
+  unknownRain,
+  usesRain,
+  type ChartKind,
+  type ExploreQuery,
+  type ExploreSelection,
+  type FindingResult,
+  type RainWindow,
+} from './explore/model';
 
-const TM = 'TM NTT FIBER 2025 and 2026';
-const number = (value: number) => value.toLocaleString('en-US');
-/** Days of a "20 days" gap; "one day" has no gap to sort by. */
-const gapDays = (gap: string) => (/^\d/.test(gap) ? parseInt(gap, 10) : null);
-const hour = (value: number) => `${String(value).padStart(2, '0')}:00`;
-/** One short name per "Read with care" line, in the same order. */
-const CARE_LABELS = ['Cause labels', 'Restoration time', 'Services cut', 'State boundaries', 'Partial final month'];
+/** More groups than this read better as ranked bars. */
+const RANKED_FROM = 13;
+const MINE_KEY = 'falcon_history_mine';
 
-/** A strip of small cells, the first `share` percent of them coloured: the hero figure's drawing. */
-function ShareStrip({ share }: { share: number }) {
-  const cells = 50;
-  const on = Math.round((share / 100) * cells);
-  return (
-    <span aria-hidden="true" className="mt-2 flex gap-0.5">
-      {Array.from({ length: cells }, (_, i) => (
-        <span key={i} className={cn('h-3 flex-1 rounded-[2px]', i < on ? 'bg-primary' : 'bg-border')} />
-      ))}
-    </span>
-  );
+/** "My view" kept in this tab: only for the same view (a reload) or the way back from Hotspots, never a stale one. */
+function restoreMine(viewKey: string, keepMine: boolean): string | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(MINE_KEY) ?? 'null') as { mine?: unknown; at?: unknown } | null;
+    if (!saved || typeof saved.mine !== 'string' || (saved.at !== viewKey && !keepMine)) return null;
+    return saved.mine === viewKey ? null : saved.mine;
+  } catch {
+    return null;
+  }
 }
 
-/** The figures a reader needs first: share, change, restore time and services cut. */
-function Overview({ summary }: { summary: TicketSummary }) {
-  const change = summary.before ? ((summary.after - summary.before) / summary.before) * 100 : 0;
-  const most = Math.max(summary.before, summary.after, 1);
-  const Trend = change < 0 ? TrendingDown : TrendingUp;
-  return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-12">
-      <StatTile
-        size="hero"
-        className="md:col-span-2 xl:col-span-5"
-        label="Share of fibre tickets that were animal related"
-        value={`${summary.sharePercent}%`}
-        hint={`${number(summary.tickets)} animal tickets in ${summary.place}, ${summary.years}. Nationally the share is 30%.`}
-        info={<p>TM&apos;s fibre fault tickets whose cause is an animal or rodent, out of every fibre fault ticket in the same place and years. Almost half of all tickets carry no cause, so the real share may be higher.</p>}
-        icon={Sparkles}
-        tone="link"
-      >
-        <ShareStrip share={summary.sharePercent} />
-      </StatTile>
-      <StatTile
-        className="xl:col-span-4"
-        label="Change in animal tickets, January to October"
-        value={summary.few || !summary.before ? 'Too few to tell' : `${change < 0 ? '−' : '+'}${Math.abs(change).toFixed(1)}%`}
-        icon={Trend}
-        info={<p>Tickets from January to October of each year, so the partial November 2026 does not skew the change. All fibre tickets grew 17.9% nationally over the same months.</p>}
-      >
-        <ul className="mt-2 flex flex-col gap-2 text-xs">
-          {[
-            { label: 'Jan to Oct 2025', value: summary.before, tone: 'bg-status-stale' },
-            { label: 'Jan to Oct 2026', value: summary.after, tone: 'bg-primary' },
-          ].map((row) => (
-            <li key={row.label} className="grid grid-cols-[6.5rem_minmax(0,1fr)_3rem] items-center gap-3">
-              <span className="text-muted-foreground">{row.label}</span>
-              <span aria-hidden="true" className="block h-2 overflow-hidden rounded-full bg-border">
-                <span className={cn('block h-full rounded-full', row.tone)} style={{ width: `${(row.value / most) * 100}%`, minWidth: row.value ? 3 : 0 }} />
-              </span>
-              <span className="text-right font-semibold tabular-nums text-foreground">{number(row.value)}</span>
-            </li>
-          ))}
-        </ul>
-      </StatTile>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:col-span-2 xl:col-span-3 xl:grid-cols-1">
-        <StatTile label="Median time to restore" value={summary.tickets ? hoursLabel(summary.medianRestore) : 'No tickets'} hint="5.9 h nationally" icon={Clock3} info={<p>Half of the tickets were back in service within this time. It runs from the alarm to restoration, so it includes travel and waiting for a crew.</p>} />
-        <StatTile label="Mass-market services cut" value={number(summary.servicesCut)} hint="TM #MASS, summed across tickets" icon={Gauge} info={<p>A service cut twice is counted twice. Business circuits are not part of #MASS.</p>} />
-      </div>
-    </div>
-  );
-}
-
-/** The lines the analysis picks out for this filter, as three small panels. */
-function Highlights({ lines }: { lines: string[] }) {
-  return (
-    <BentoCard title="What stands out here" icon={Lightbulb} description="What the tickets in this filter tell us, counted by the FALCON PoC analysis." source={TM}>
-      <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        {lines.map((line) => (
-          <li key={line} className="flex gap-2.5 rounded-lg bg-muted p-3 text-xs text-foreground">
-            <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary" />
-            {line}
-          </li>
-        ))}
-      </ul>
-    </BentoCard>
-  );
-}
-
-const PLACE_TEXT = {
-  state: { title: 'States and federal territories', column: 'State or territory', description: 'Ranked by animal tickets. Open a state to see its exchanges.', noun: ['state', 'states'], action: 'See exchanges', search: 'State name' },
-  exchange: { title: 'Exchanges', column: 'Exchange', description: 'Ranked by animal tickets. Open an exchange to see its network elements and every ticket.', noun: ['exchange', 'exchanges'], action: 'See elements', search: 'Code or area' },
-  element: { title: 'Cables', column: 'Cable', description: 'Ranked by animal tickets. Open a cable to see its cabinets.', noun: ['cable', 'cables'], action: 'See cabinets', search: 'Cable or kind' },
-  cabinet: { title: 'Cabinets', column: 'Cabinet', description: 'The cabinets on the tickets of this network element.', noun: ['cabinet', 'cabinets'], action: null, search: 'Cabinet code' },
-} as const;
-const ELEMENT_INFO = "The NE ID on TM's ticket. A feeder runs from the exchange to its cabinets, a junction cable joins two exchanges.";
-/** Fewer rows than this read at a glance, so a search box would only add noise. */
-const SEARCH_FROM = 8;
-
-type RankedPlace = PlaceRow & { rank: number };
-
-/** One level of places: search, sortable columns and the way down as a visible button. */
-function PlaceTable({ rows, level, onOpen }: { rows: PlaceRow[]; level: keyof typeof PLACE_TEXT; onOpen: (row: PlaceRow) => void }) {
-  const { isTablet } = useUiMode();
-  const text = PLACE_TEXT[level];
-  const max = Math.max(1, ...rows.map((row) => row.tickets));
-  const view = useTableView<RankedPlace>(
-    rows.map((row, index) => ({ ...row, rank: index + 1 })),
-    { fields: (row) => [row.label, row.note], values: { name: (row) => row.label, tickets: (row) => row.tickets, restore: (row) => row.medianRestore, gap: (row) => gapDays(row.gap) } },
-  );
-  return (
-    <>
-      {rows.length >= SEARCH_FROM && (
-        <TableToolbar count={`${number(view.footer.total)} of ${number(rows.length)} ${text.noun[1]}`}>
-          <SearchField label={`Search ${text.noun[1]}`} placeholder={text.search} value={view.query} onChange={view.search} />
-        </TableToolbar>
-      )}
-      <div className="overflow-x-auto overscroll-x-contain">
-        <table aria-label={text.title} className="w-full min-w-[820px] border-collapse text-xs">
-          <TableHeadRow
-            sort={view.sort}
-            heads={[
-              { label: 'Rank', className: 'w-14' },
-              { label: text.column, sortKey: 'name' },
-              { label: 'Animal tickets', className: 'w-[30%]', sortKey: 'tickets', first: 'desc' },
-              { label: 'Share of tickets', align: 'right' },
-              { label: 'Median restore', align: 'right', sortKey: 'restore', info: 'Half of the tickets here were back in service within this time.' },
-              { label: 'Typical gap', align: 'right', sortKey: 'gap', first: 'asc', info: 'The median number of days between two days with a ticket. A short gap means the place is hit often.' },
-              ...(text.action ? [{ label: 'Actions', hidden: true, action: true }] : []),
-            ]}
-          />
-          <tbody className="divide-y divide-border">
-            {!view.rows.length && <NoMatchRow columns={7} message={`No ${text.noun[0]} matches "${view.query}".`} onClear={() => view.search('')} />}
-            {view.rows.map((row) => {
-              const link = text.action !== null && row.key !== '';
-              return (
-                <tr key={row.key || 'none'} onClick={link ? () => onOpen(row) : undefined} className={cn(link ? ROW : ROW_STATIC, isTablet && 'h-14')}>
-                  <td className={cn(TD, 'tabular-nums text-muted-foreground')}>{row.rank}</td>
-                  <td className={TD}>
-                    <span className={cn('font-semibold text-foreground', level !== 'state' && row.key && 'font-mono')}>{row.label}</span>
-                    {row.note && <span className="ml-2 text-muted-foreground">{row.note}</span>}
-                  </td>
-                  <td className={TD}>
-                    <CountBar value={row.tickets} max={max} />
-                  </td>
-                  <td className={cn(TD, 'text-right tabular-nums text-foreground')}>{row.percent === 0 ? '<1%' : `${row.percent}%`}</td>
-                  <td className={cn(TD, 'text-right tabular-nums text-foreground')}>{hoursLabel(row.medianRestore)}</td>
-                  <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>{row.gap}</td>
-                  {text.action && <ActionCell>{link && <RowAction label={text.action} name={row.label} icon={ArrowRight} onClick={() => onOpen(row)} />}</ActionCell>}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      {rows.length > 25 && <TablePagination {...view.footer} noun={[...text.noun]} />}
-    </>
-  );
-}
-
-/** Ranked places, one level at a time (states, exchanges, network elements, cabinets), with the trail back up. */
-function Places({ summary, onFilter }: { summary: TicketSummary; onFilter: (filter: TicketFilter) => void }) {
-  const { isTablet } = useUiMode();
-  const [element, setElement] = useState<string | null>(null);
-  const level = element ? 'cabinet' : summary.level;
-  const text = PLACE_TEXT[level];
-  const rows: PlaceRow[] = element ? cabinetRows(summary.list ?? [], element) : summary.places;
-  const trail: Array<{ label: string; go?: () => void }> = [{ label: 'Malaysia', go: summary.state ? () => onFilter({ ...summary.filter, state: null, exchange: null }) : undefined }];
-  if (summary.state) trail.push({ label: summary.state.name, go: summary.exchange ? () => onFilter({ ...summary.filter, exchange: null }) : undefined });
-  if (summary.exchange) trail.push({ label: summary.exchange.code, go: element ? () => setElement(null) : undefined });
-  if (element) trail.push({ label: element });
-  const back = trail.length > 1 ? trail[trail.length - 2] : null;
-  const open = (row: PlaceRow) => {
-    if (level === 'state') onFilter({ ...summary.filter, state: row.key });
-    else if (level === 'exchange') onFilter({ ...summary.filter, exchange: row.key });
-    else if (level === 'element' && row.key) setElement(row.key);
-  };
-  return (
-    <BentoCard
-      flush
-      title={text.title}
-      icon={MapPinned}
-      description={text.description}
-      info={level === 'element' || level === 'cabinet' ? <p>{ELEMENT_INFO}</p> : <p>State assignments use the exchange and TM region. Klang Valley exchanges are placed from where their faults cluster (OpenStreetMap boundaries).</p>}
-      source={`${TM}: exchange, TM region, NE ID and cabinet; Klang Valley states from OpenStreetMap boundaries`}
-      action={
-        back?.go && (
-          <Button variant="outline" size="sm" onClick={back.go} className={cn('gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
-            <ArrowLeft className="size-3.5" />
-            Back to {back.label}
-          </Button>
-        )
-      }
-    >
-      <nav aria-label="Place trail" className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2.5 text-xs">
-        {trail.map((step, index) => (
-          <span key={step.label} className="flex items-center gap-1.5">
-            {index > 0 && <ChevronRight aria-hidden="true" className="size-3 text-muted-foreground" />}
-            {step.go ? (
-              <button type="button" onClick={step.go} className="rounded text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
-                {step.label}
-              </button>
-            ) : (
-              <span className={cn('font-semibold text-foreground', index > 1 && 'font-mono')}>{step.label}</span>
-            )}
-          </span>
-        ))}
-      </nav>
-      <PlaceTable key={element ?? 'places'} rows={rows} level={level} onOpen={open} />
-    </BentoCard>
-  );
-}
-
-/** The exchange at the head of an element name (TPG_F004, TPG-KLV48C_J). */
-const exchangeOfElement = (element: string) => ticketExchangeByCode(element.split(/[_-]/)[0]);
-
-function MostRepeated({ summary, onExchange, onTickets }: { summary: TicketSummary; onExchange: (code: string) => void; onTickets: (element: string) => void }) {
-  return (
-    <BentoCard flush title="Elements with the most tickets" icon={ListOrdered} description="Alarm days count separate dates: several tickets on one day may be the same incident." info={<p>{ELEMENT_INFO}</p>} source={`${TM}: NE ID and alarm start time`} className="xl:col-span-7">
-      {summary.mostRepeated.length ? (
-        <div className="overflow-x-auto overscroll-x-contain">
-          <table aria-label="Elements with the most tickets" className="w-full min-w-[620px] border-collapse text-xs">
-            <TableHeadRow heads={[{ label: 'Cable' }, { label: 'Tickets', align: 'right' }, { label: 'Alarm days', align: 'right' }, { label: 'First alarm' }, { label: 'Last alarm' }, { label: 'Actions', hidden: true, action: true }]} />
-            <tbody className="divide-y divide-border">
-              {summary.mostRepeated.map((row) => {
-                const exchange = exchangeOfElement(row.element);
-                return (
-                  <tr key={row.element} className={ROW_STATIC}>
-                    <td className={cn(TD, 'font-mono font-semibold text-foreground')}>{row.element}</td>
-                    <td className={cn(TD, 'text-right font-semibold tabular-nums text-foreground')}>{row.tickets}</td>
-                    <td className={cn(TD, 'text-right tabular-nums text-foreground')}>{row.days}</td>
-                    <td className={cn(TD, 'text-foreground')}>{dateLabel(row.first)}</td>
-                    <td className={cn(TD, 'text-foreground')}>{dateLabel(row.last)}</td>
-                    <ActionCell>
-                      {summary.exchange ? (
-                        <RowAction label="See tickets" name={row.element} icon={ArrowDownToLine} onClick={() => onTickets(row.element)} />
-                      ) : (
-                        exchange && <RowAction label={`Open ${exchange.code}`} name={`exchange of ${row.element}`} icon={ArrowRight} onClick={() => onExchange(exchange.code)} />
-                      )}
-                    </ActionCell>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="px-5 py-6 text-xs text-muted-foreground">No network element had more than one ticket.</p>
-      )}
-    </BentoCard>
-  );
-}
-
-const RESTORES = [
-  { value: 'all', label: 'Any restore time' },
-  { value: 'day', label: 'Within a day' },
-  { value: 'over', label: 'More than a day' },
-] as const;
-const CABLES = [
-  { value: 'all', label: 'Every cable location' },
-  { value: 'Overhead', label: 'Overhead' },
-  { value: 'Underground', label: 'Underground' },
-  { value: 'Both', label: 'Both' },
-] as const;
-
-/** Every ticket of one exchange, newest first, with search, filters and sortable columns. */
-function EveryTicket({ summary, element }: { summary: TicketSummary; /** Network element to search for at the start. */ element: string }) {
-  const [restore, setRestore] = useState<(typeof RESTORES)[number]['value']>('all');
-  const [cable, setCable] = useState<(typeof CABLES)[number]['value']>('all');
-  const list = summary.list ?? [];
-  const view = useTableView<AnimalTicket>(
-    list.filter((ticket) => (restore === 'all' || ticket.restoreHours > 24 === (restore === 'over')) && (cable === 'all' || ticket.placement === cable)),
-    {
-      initialQuery: element,
-      fields: (ticket) => [ticket.element, ticket.cabinet, ticket.animal, dateLabel(ticket.date)],
-      values: { alarm: (ticket) => `${ticket.date} ${String(ticket.hour).padStart(2, '0')}`, element: (ticket) => ticket.element, restore: (ticket) => ticket.restoreHours, services: (ticket) => ticket.services },
-    },
-  );
-  const clear = () => {
-    view.search('');
-    setRestore('all');
-    setCable('all');
-  };
-  return (
-    <BentoCard flush title={`Every animal ticket at ${summary.exchange!.code}`} icon={CalendarClock} description={`${summary.years}, newest first. Restores that took more than a day are marked.`} source={TM}>
-      <TableToolbar count={`${number(view.footer.total)} of ${number(list.length)} tickets`}>
-        <SearchField label="Search tickets" placeholder="Element, cabinet, animal or date" value={view.query} onChange={view.search} />
-        <CardSelect label="Restore time" value={restore} onChange={setRestore} options={RESTORES} />
-        <CardSelect label="Cable location" value={cable} onChange={setCable} options={CABLES} />
-      </TableToolbar>
-      <div className="overflow-x-auto overscroll-x-contain">
-        <table aria-label={`Every animal ticket at ${summary.exchange!.code}`} className="w-full min-w-[820px] border-collapse text-xs">
-          <TableHeadRow
-            sort={view.sort}
-            heads={[
-              { label: 'Alarm', sortKey: 'alarm', first: 'desc' },
-              { label: 'Cable', sortKey: 'element' },
-              { label: 'Cabinet' },
-              { label: 'Restore', align: 'right', sortKey: 'restore' },
-              { label: 'Services', align: 'right', sortKey: 'services', info: "TM's #MASS on the ticket: mass-market services that were cut." },
-              { label: 'Placement' },
-              { label: 'Animal named', info: 'The animal written in the ticket text, when there is one.' },
-            ]}
-          />
-          <tbody className="divide-y divide-border">
-            {!view.rows.length && <NoMatchRow columns={7} message="No ticket matches these filters." onClear={clear} />}
-            {view.rows.map((ticket, index) => (
-              <tr key={`${ticket.date}-${ticket.hour}-${ticket.element}-${index}`} className={ROW_STATIC}>
-                <td className={cn(TD, 'text-foreground')}>
-                  {dateLabel(ticket.date)} <span className="font-mono text-muted-foreground">{hour(ticket.hour)}</span>
-                </td>
-                <td className={cn(TD, ticket.element ? 'font-mono text-foreground' : 'text-muted-foreground')}>{ticket.element ?? 'Not on the ticket'}</td>
-                <td className={cn(TD, ticket.cabinet ? 'font-mono text-foreground' : 'text-muted-foreground')}>{ticket.cabinet ?? 'Not on the ticket'}</td>
-                <td className={cn(TD, 'text-right tabular-nums')}>
-                  <span className={cn(ticket.restoreHours > 24 ? 'inline-flex items-center gap-1 rounded-[6px] border border-status-warning-border bg-status-warning-tint px-1.5 py-0.5 font-semibold text-status-warning' : 'text-foreground')}>
-                    {ticket.restoreHours > 24 && <Flame aria-hidden="true" className="size-3" />}
-                    {hoursLabel(ticket.restoreHours)}
-                  </span>
-                </td>
-                <td className={cn(TD, 'text-right tabular-nums text-foreground')}>{number(ticket.services)}</td>
-                <td className={cn(TD, 'text-foreground')}>{ticket.placement}</td>
-                <td className={cn(TD, 'text-foreground')}>{ticket.animal}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {list.length > 10 && <TablePagination {...view.footer} noun={['ticket', 'tickets']} />}
-    </BentoCard>
-  );
-}
-
-/** A labelled group inside a card. */
-const Group = ({ title, children }: { title: string; children: ReactNode }) => (
-  <div className="flex flex-col gap-3">
-    <h3 className="text-xs font-semibold text-muted-foreground">{title}</h3>
-    {children}
-  </div>
-);
-
-/** The first sentence of a finding leads; the rest opens on demand. */
-function splitLead(text: string): [string, string] {
-  const match = text.match(/^(.+?[.!?])\s+(?=[A-Z0-9])/);
-  return match ? [match[1], text.slice(match[0].length)] : [text, ''];
-}
+/** A compared chart keeps about this many bars in all, so each bar stays wide enough to read. */
+const COMPARE_BARS = 60;
+const TIME_FIELDS = ['month', 'quarter', 'weekday', 'block', 'year'];
+/** The engineer's own last question, for "Return to my view". */
 
 /**
- * History and patterns: TM's fibre fault tickets caused by animals, filtered by state, exchange
- * and year, then the findings across the whole country. The filter lives in the address.
+ * History and patterns. The page is read top down: the scope (where, when,
+ * filters) applies to every card; one finding follows it; the question card is what the engineer
+ * builds (measure, group by, compare, chart); the heatmap and the ranked table follow the same
+ * measure. A click on any chart narrows the other cards, which say so. Show in charts and a drill in the
+ * table explore; only the engineer's own choices become "my view".
  */
 export function HistoryPage() {
-  const layout = useHistoryLayout();
-  return layout === 'workspace' ? <WorkspacePage /> : layout === 'explore' ? <ExplorePage /> : <CurrentHistoryPage />;
-}
-
-function CurrentHistoryPage() {
   const { isTablet } = useUiMode();
+  const control = isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs';
   const [params, setParams] = useSearchParams();
-  const filter = parseTicketFilter(params);
-  const summary = ticketSummary(filter);
-  const key = ticketFilterParams(filter).toString();
-  const change = (next: TicketFilter) => setParams(ticketFilterParams(next), { replace: true });
-  // Going into a place is a step the Back button can undo, and the reader lands on the table it opened.
-  const landOn = useRef<string | null>(null);
-  const drill = (next: TicketFilter) => {
-    landOn.current = 'places';
-    setParams(ticketFilterParams(next));
-  };
-  useEffect(() => {
-    if (landOn.current) document.getElementById(landOn.current)?.scrollIntoView({ block: 'start' });
-    landOn.current = null;
+  const placeAndPeriod = parseHistory(params).query.filters;
+  const { query, selection: asked } = parseExplore(params, placeAndPeriod);
+  const paramsOf = (q: ExploreQuery, s: ExploreSelection = NO_PICK) => exploreParams(q, s, historyParams(asHistory(q)));
+  const key = paramsOf(query, asked).toString();
+  // Findings depend on the question, not on the chart picks, so a click never recounts them.
+  const viewKey = paramsOf(query).toString();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const findings = useMemo(() => exploreFindings(query), [viewKey]);
+
+  const data = useMemo(() => {
+    const rows = chartRows(query, asked);
+    // A pick that is not on the chart any more (an old link) is ignored.
+    const series = seriesOf(query);
+    const selection = {
+      ...asked,
+      bar: asked.bar === null || rows.some((r) => r.key === asked.bar) ? asked.bar : null,
+      series: asked.series === null || series.some((x) => x.key === asked.series) ? asked.series : null,
+    };
+    const picked = pickedTickets(query, selection);
+    return {
+      rows,
+      series,
+      selection,
+      baseline: baselineRows(query, selection, rows),
+      heat: exploreHeatmap(query, selection),
+      total: picked.length,
+      value: measureOf(picked, query.measure, query.measure === 'rate' ? hoursOf(query, {}) : null),
+      unknown: unknownRain(query, selection),
+      ranked: exploreRanked(query, selection, rankLevel(asHistory(query))),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  const [element, setElement] = useState({ name: '', turn: 0 });
-  const showTickets = (name: string) => {
-    setElement({ name, turn: element.turn + 1 });
-    document.getElementById('tickets')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const { selection, heat } = data;
+
+  // "My view" (brief: restores the original measure, filters, breakdown and comparison, even after further
+  // exploration). Null until the engineer explores (Show in charts, a drill, a step up the trail); then it
+  // holds the view from before and stays put, whatever else changes, until Return to my view or a saved
+  // view. It survives a reload of the same view and the way back from Hotspots, so GIS needs no rebuild.
+  const location = useLocation();
+  const [mine, setMine] = useState<string | null>(() => restoreMine(viewKey, (location.state as { keepMine?: boolean } | null)?.keepMine === true));
+  useEffect(() => {
+    sessionStorage.setItem(MINE_KEY, JSON.stringify({ mine: mine ?? viewKey, at: viewKey }));
+  }, [mine, viewKey]);
+  const exploring = mine !== null && mine !== viewKey;
+  const [views, setViews] = useState<SavedView[]>(listViews);
+  const [findingsOpen, setFindingsOpen] = useState(false);
+
+  /** Every change of view goes through here. Exploring first keeps the current view as "my view". */
+  const go = (next: ExploreQuery, pick: ExploreSelection = NO_PICK, { push = false } = {}) => {
+    setParams(paramsOf(next, pick), { replace: !push });
   };
-  const link = cn('gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs');
+  const choose = (next: ExploreQuery) => go(next);
+  const explore = (next: ExploreQuery) => {
+    setMine((m) => m ?? viewKey);
+    go(next, NO_PICK, { push: true });
+  };
+  const pickChange = (pick: ExploreSelection) => go(query, pick);
+  const clearPicks = () => pickChange(NO_PICK);
+  const returnToMine = () => {
+    if (mine) setParams(new URLSearchParams(mine), { replace: false });
+    setMine(null);
+  };
+
+  useEffect(() => {
+    if (selection.bar === null && selection.series === null && selection.weekday === null && selection.block === null) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('[role="dialog"],[role="menu"]')) clearPicks();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  // The question of the chart card, apart from the scope: Reset chart brings these back and keeps where, when and the filters.
+  const QUESTION_KEYS = ['measure', 'groupBy', 'compare', 'years', 'chart', 'rainWindow'] as const;
+  const questionChanged = QUESTION_KEYS.some((k) => JSON.stringify(query[k]) !== JSON.stringify(DEFAULT_EXPLORE[k]));
+  const { measure: m, groupBy, compare, years, chart: ch, rainWindow } = DEFAULT_EXPLORE;
+  const resetQuestion = () => choose(settle({ ...query, measure: m, groupBy, compare, years, chart: ch, rainWindow }));
+  const measure = MEASURES.find((m) => m.value === query.measure)!;
+  const heatMeasure = MEASURES.find((m) => m.value === heat.measure)!;
+  const group = FIELD[query.groupBy];
+  const f = asHistory(query).filters;
+  const rank = rankLevel(asHistory(query));
+  const rain = usesRain(query);
+  const rainWindowText = query.rainWindow === 'hour' ? 'the hour of the fault' : 'the local day of the fault';
+
+  // What each pick is called, for the chips and the notes on the other cards.
+  const allRows = data.baseline?.rows ?? data.rows;
+  const COMPARE_TOP = Math.max(4, Math.min(12, Math.floor(COMPARE_BARS / Math.max(1, allRows[0]?.series.length ?? 1))));
+  // Side-by-side bars for many places cannot be read: keep the top ones, and say the table lists them all.
+  const trimmed = (query.compare !== null || data.baseline !== null) && !TIME_FIELDS.includes(query.groupBy) && allRows.length > COMPARE_TOP;
+  const rows = trimmed ? [...allRows].sort((a, b) => (b.value ?? -1) - (a.value ?? -1)).slice(0, COMPARE_TOP) : allRows;
+  const barLabel = selection.bar === null ? null : `${group.label}: ${rows.find((r) => r.key === selection.bar)?.label ?? selection.bar}`;
+  const seriesLabel = selection.series === null || !query.compare ? null : `${compareLabel(query.compare)}: ${data.series.find((s) => s.key === selection.series)?.label ?? selection.series}`;
+  const cellLabel = selection.weekday === null && selection.block === null ? null : [selection.weekday !== null ? WEEKDAY_NAMES[selection.weekday] : null, selection.block !== null ? blockLabel(selection.block) : null].filter(Boolean).join(' ');
+  const chartPicks = [barLabel, seriesLabel].filter((x): x is string => x !== null);
+
+  const trail: Array<{ label: string; go?: () => void }> = [];
+  for (let up = f; ; up = upOne(up)) {
+    const here = up;
+    trail.unshift({ label: placeName(here), go: here === f ? undefined : () => explore(settle(fromHistory({ ...query, rank: null }, here))) });
+    if (!here.state) break;
+  }
+  const drill = (placeKey: string) => explore(settle(fromHistory({ ...query, rank: null }, drillFilters(f, rank, placeKey))));
+  const mapLink = (placeKey?: string, level: PlaceLevel = rank, cable?: string) => {
+    const filters = placeKey && level !== 'dp' ? drillFilters(f, level, placeKey) : f;
+    // The whole question goes along, so the way back from Hotspots lands on it unchanged.
+    const out = paramsOf({ ...fromHistory(query, filters), rank: null });
+    out.set('via', 'history');
+    const onCable = level === 'cable' ? placeKey : cable;
+    if (onCable) out.set('elements', onCable);
+    return `${threatPath('animal', 'analysis', 'hotspots')}?${out.toString()}`;
+  };
+
+  // The chart: Auto picks a line for months and bars for the rest; the switch overrides it where both fit.
+  const kind = resolvedChart(query);
+  const coverage = quarterCoverage(query);
+  const chartProps = { rows, measure: query.measure, unit: measure.unit, selected: selection.bar, onPick: (k: string) => pickChange({ ...selection, bar: selection.bar === k ? null : k }) };
+  const split = rows[0]?.series.length ? rows[0].series : [];
+  let chart;
+  if (kind === 'line' && data.series.length) {
+    chart = (
+      <TrendChart
+        months={rows.map((r) => ({ key: r.key, label: r.label, title: r.title }))}
+        lines={data.series.map((s) => ({ key: s.key, label: s.label, swatch: s.swatch, stroke: s.stroke, points: rows.map((r) => r.series.find((x) => x.key === s.key)?.value ?? null) }))}
+        measure={query.measure}
+        unit={measure.unit}
+        selected={selection.series}
+        onPick={(k) => pickChange({ ...selection, series: selection.series === k ? null : k })}
+        hint={`Point at a ${query.compare === 'year' && query.groupBy === 'month' ? 'month' : group.label.toLowerCase()} to read every ${compareLabel(query.compare!).toLowerCase()}. Select one above to narrow the heatmap and the table.`}
+      />
+    );
+  } else if (kind === 'line') chart = <LineChart {...chartProps} />;
+  else if (split.length) chart = <GroupedColumns {...chartProps} />;
+  else if (rows.length >= RANKED_FROM && !TIME_FIELDS.includes(query.groupBy)) chart = <RankedBars {...chartProps} />;
+  else chart = <Columns {...chartProps} />;
+
+  const title =
+    query.compare === 'year'
+      ? `${measure.label} by ${group.label.toLowerCase()}, year against year`
+      : query.compare === 'baseline'
+        ? `${measure.label} by ${group.label.toLowerCase()}, against ${data.baseline?.label ?? 'the place above'}`
+        : `${measure.label} by ${group.label.toLowerCase()}${query.compare ? `, compared by ${FIELD[query.compare].label.toLowerCase()}` : ''}`;
+
+  const facts = [
+    { label: 'Tickets in this view', value: data.total.toLocaleString('en-US') },
+    { label: `${measure.label} (${measure.unit})`, value: formatValue(data.value, query.measure) },
+    ...(data.baseline ? [{ label: 'Baseline', value: data.baseline.label }] : []),
+    ...(rain ? [{ label: 'Rain matched on', value: rainWindowText }, { label: 'Unknown weather, kept apart', value: `${data.unknown} tickets` }] : []),
+  ];
 
   return (
     <div className="flex flex-col gap-4">
       <ThreatPageBar
-        description="TM's national fibre fault tickets from January 2025 to November 2026. Filter by state, exchange and year; every card below follows the filter."
-        meta={`${number(FIBRE_TICKETS)} fibre tickets, every state.`}
+        description={`TM's animal fault tickets, ${RANGE_LABEL}. Pick what to measure, group it by any field and compare it. Click a chart to narrow the others.`}
+        meta={`${data.total.toLocaleString('en-US')} tickets in this view.`}
         actions={
           <>
-            <LayoutSwitch />
-            <Link to={threatPath('animal', 'analysis', 'hotspots')} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), link)}>
+            <Link to={mapLink()} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5', control)}>
               <MapPinned className="size-3.5" />
               See hotspots
-            </Link>
-            <Link to={threatPath('animal', 'analysis', 'predictive')} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), link)}>
-              <TrendingUp className="size-3.5" />
-              See prediction
             </Link>
           </>
         }
       />
-      <TicketFilters filter={filter} onChange={change} />
-      <SectionNav place={summary.place} years={summary.years} tickets={summary.tickets} />
-      {summary.few && <p className="text-xs text-status-warning">Few tickets here: read the change as a rough guide only.</p>}
 
-      <span id={HISTORY_SECTIONS[0].id} className="sr-only scroll-mt-28" />
-      <Overview summary={summary} />
-      {summary.highlights.length > 0 && <Highlights lines={summary.highlights} />}
-
-      <BentoHeading id="when" title="When faults occur" description="Grouped by the local alarm start time: when the fibre went down, not when someone reported it." />
-      <TimeCharts key={`time-${key}`} filter={filter} />
-
-      <BentoHeading id="restore" title="Restoration and impact" description="Time from the alarm to restoration, the cables hit and the animal named on the ticket." />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <BentoCard
-          title="Time to restore service"
-          icon={Clock3}
-          description="Share of tickets in each of TM's restore-time bands."
-          info={<p>The thick bar is animal tickets, the thin grey bar other fibre faults in the same area, for comparison. Service impact uses Severity / Priority in 2025 and Severity in 2026.</p>}
-          source={`${TM}: Duration 2 and MTTR 2 (Alarm Start); service impact from Severity / Priority (2025) and Severity (2026)`}
-        >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <StatTile variant="inset" label="Took more than a day" value={`${summary.overDayPercent}%`} />
-            <StatTile variant="inset" label="Service affecting" value={`${summary.affectingPercent}%`} />
-            <StatTile variant="inset" label="Median services per cut" value={number(summary.medianServices)} />
+      {/* 1. Scope: which tickets every card counts. Chart picks sit on their own line. */}
+      <section aria-label="Which tickets" className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 shadow-xs">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <PlacePicker filters={f} onChange={(next) => choose(settle(fromHistory({ ...query, rank: null }, next)))} />
+          <PeriodPicker filters={f} onChange={(next) => choose(settle(fromHistory(query, next)))} />
+          <FilterPanel query={query} onChange={choose} />
+          <FilterChips query={query} onChange={choose} />
+          <div className="ml-auto flex items-center gap-2">
+            {exploring && (
+              <Button variant="outline" size="sm" className={cn('gap-1.5', control)} onClick={returnToMine}>
+                <RotateCcw className="size-3.5" />
+                Return to my view
+              </Button>
+            )}
+            <SavedViewsMenu
+              views={views}
+              onLoadView={(view) => {
+                const saved = new URLSearchParams(view.params);
+                // A saved view is a new starting point, not exploration.
+                setMine(null);
+                go(parseExplore(saved, parseHistory(saved).query.filters).query, NO_PICK, { push: true });
+              }}
+              onDeleteView={(id) => setViews(deleteView(id))}
+              onSave={(name) => {
+                setViews(saveView(name, paramsOf(query).toString(), new Date()));
+              }}
+            />
           </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="h-2 w-4 rounded-full bg-primary" />
-              Animal-related tickets
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="h-1 w-4 rounded-full bg-status-stale" />
-              Other fibre faults
-            </span>
-          </div>
-          <ShareBars className="flex-1 justify-between" rows={summary.bands.map((band) => ({ label: band.label, count: band.count, percent: band.percent, other: band.otherPercent }))} />
-        </BentoCard>
-        <BentoCard
-          title="What was affected"
-          icon={Gauge}
-          description="Recorded characteristics of the animal-related tickets."
-          info={<p>Cable location comes from # Cable Affected (2025) and Cause Code Category (2026), the area from Urban/Sub/Rural, and the animal from the ticket text. Shares are rounded to whole percentages.</p>}
-          source={`${TM}: # Cable Affected (2025), Cause Code Category (2026) and Urban/Sub/Rural; animal named in the ticket text`}
-        >
-          <div className="flex flex-col gap-5 divide-y divide-border [&>*+*]:pt-5">
-            <Group title="Cable location">
-              <ShareBars rows={summary.placements} />
-            </Group>
-            <Group title="Area type">
-              <ShareBars rows={summary.areas} />
-            </Group>
-            <Group title="Animal recorded in ticket">
-              <ShareBars rows={summary.animals} />
-            </Group>
-          </div>
-        </BentoCard>
-      </div>
-
-      <BentoHeading id="where" title="Where and how often" description="Open a row to go one level down; the trail above the table takes you back up." />
-      <div id="places" className="scroll-mt-28 xl:scroll-mt-16">
-        <Places key={`places-${key}`} summary={summary} onFilter={drill} />
-      </div>
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <BentoCard
-          title="Tickets per element"
-          icon={Repeat2}
-          description="How many tickets each network element had in this filter."
-          info={<p>{ELEMENT_INFO}</p>}
-          source={`${TM}: NE ID and alarm start time`}
-          className="xl:col-span-5"
-        >
-          <ShareBars rows={summary.repeats} />
-          <p className="mt-auto rounded-lg bg-muted p-3 text-xs text-foreground">
-            <span className="font-semibold">{summary.repeatedPercent}%</span> of the tickets came from elements with repeat tickets: {number(summary.repeatedElements)} of {number(summary.elements)} elements had more than one.
-          </p>
-        </BentoCard>
-        <MostRepeated summary={summary} onExchange={(code) => drill({ ...filter, exchange: code, state: ticketExchangeByCode(code)!.stateId })} onTickets={showTickets} />
-      </div>
-
-      {summary.list && summary.list.length > 0 && (
-        <div id="tickets" className="scroll-mt-28 xl:scroll-mt-16">
-          <EveryTicket key={`list-${key}-${element.turn}`} summary={summary} element={element.name} />
         </div>
-      )}
-
-      <BentoHeading id="findings" title="Findings across Malaysia" description="The eight findings of the FALCON PoC analysis. They cover the whole country, so the filter above does not change them." />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {FINDINGS.map((finding) => {
-          const [lead, rest] = splitLead(finding.text);
-          return (
-            <BentoCard key={finding.id} title={finding.title} source={finding.source} headingLevel="h3">
-              <p className="text-sm text-foreground">{lead}</p>
-              <FindingFigure id={finding.id} />
-              <Details title={rest ? 'The full finding and how it was counted' : 'How it was counted'}>
-                {rest && <p className="text-foreground">{rest}</p>}
-                <p className="font-semibold text-foreground">How it was counted</p>
-                <p>{finding.method}</p>
-              </Details>
-            </BentoCard>
-          );
-        })}
-      </div>
-
-      <section aria-label="Read with care" className={cn(BENTO_SHELL, 'border-status-warning-border bg-status-warning-tint')}>
-        <div className={cn(BENTO_HEAD, 'items-center justify-start gap-2')}>
-          <TriangleAlert aria-hidden="true" className="size-4 shrink-0 text-status-warning" strokeWidth={1.75} />
-          <h2 className="text-sm font-semibold text-foreground">Read with care</h2>
-          <InfoTip label="read with care">
-            <p>What the ticket data can and cannot say. Keep these in mind before you act on any figure above.</p>
-          </InfoTip>
-        </div>
-        <dl className={cn(BENTO_PANEL, 'divide-y divide-border text-xs')}>
-          {READ_WITH_CARE.map((line, index) => (
-            <div key={line} className="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
-              <dt className="font-semibold text-foreground">{CARE_LABELS[index] ?? 'Note'}</dt>
-              <dd className="text-muted-foreground">{line}</dd>
-            </div>
-          ))}
-        </dl>
+        {(chartPicks.length > 0 || cellLabel) && (
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2 text-xs">
+            <span className="font-semibold text-foreground">Picked on charts</span>
+            {barLabel && <PickChip label={barLabel} onClear={() => pickChange({ ...selection, bar: null })} />}
+            {seriesLabel && <PickChip label={seriesLabel} onClear={() => pickChange({ ...selection, series: null })} />}
+            {cellLabel && <PickChip label={cellLabel} onClear={() => pickChange({ ...selection, weekday: null, block: null })} />}
+            <Button variant="link" size="sm" className="ml-auto h-7 px-1 text-xs" onClick={clearPicks}>
+              Clear picks (Esc)
+            </Button>
+          </div>
+        )}
       </section>
-      <SourceNote>NTT FIBER 2025.xlsx and NTT FIBER 2026.xlsx: Exchange and Type of Incident fields, alarm start time, Duration 2 and #MASS</SourceNote>
+
+      {/* 2. One finding; every finding and its numbers in a side panel. */}
+      <FindingBar result={findings} onFindings={() => setFindingsOpen(true)} onApply={explore} onClearAll={() => choose({ ...query, filters: {} })} />
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        {/* 3. The question the engineer builds. */}
+        <BentoCard
+          className="xl:col-span-7"
+          title={title}
+          icon={BarChart3}
+          description={`${measure.unit === 'tickets' ? '' : `${measure.unit[0].toUpperCase()}${measure.unit.slice(1)} · `}${data.total.toLocaleString('en-US')} tickets`}
+          info={
+            <>
+              <p>
+                <span className="font-semibold">{measure.label}</span> ({measure.unit}). {measure.definition}
+              </p>
+              {query.measure !== 'rate' && <p>Fault rate needs the hours assets were in service, so it is off with a filter that assets are not counted by, such as repair action.</p>}
+              <p>Group by sets the bars or points. Compare splits each one: by another field, by the years you pick, or against the place one level up.</p>
+              <p>Click a bar, a point or a line to narrow the heatmap and the table. Click it again, or press Esc, to clear it.</p>
+            </>
+          }
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <MeasureMenu query={query} onChange={choose} />
+            <FieldMenu use="groupBy" query={query} onChange={choose} />
+            <FieldMenu use="compare" query={query} onChange={choose} />
+            {query.compare === 'year' && <YearPicker query={query} onChange={choose} />}
+            {questionChanged && (
+              <Button variant="ghost" size="sm" className={cn('gap-1.5 text-muted-foreground', control)} onClick={resetQuestion}>
+                <RotateCcw className="size-3.5" />
+                Reset chart
+              </Button>
+            )}
+            {lineable(query) && (
+              <SegmentedRadio<ChartKind>
+                label="Chart type"
+                className="ml-auto"
+                value={query.chart}
+                onChange={(chart) => choose({ ...query, chart })}
+                options={[
+                  { value: 'auto', label: `Auto (${resolvedChart({ ...query, chart: 'auto' }) === 'line' ? 'line' : 'bars'})` },
+                  { value: 'line', label: 'Line' },
+                  { value: 'bars', label: 'Bars' },
+                ]}
+              />
+            )}
+          </div>
+          {rain && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span id="rain-window" className="font-medium text-foreground">
+                Rain matched on
+              </span>
+              <SegmentedRadio<RainWindow>
+                labelledBy="rain-window"
+                value={query.rainWindow}
+                onChange={(rainWindow) => choose({ ...query, rainWindow })}
+                options={[
+                  { value: 'hour', label: 'Hour of the fault' },
+                  { value: 'day', label: 'Whole day' },
+                ]}
+              />
+              <span className="text-muted-foreground">
+                {data.unknown.toLocaleString('en-US')} {data.unknown === 1 ? 'ticket has' : 'tickets have'} no weather for {rainWindowText}, kept apart.
+              </span>
+            </div>
+          )}
+          <NarrowedNote by={cellLabel ? [cellLabel] : []} onClear={() => pickChange({ ...selection, weekday: null, block: null })} />
+          {kind !== 'line' && split.length > 0 && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              {split.map((s) => (
+                <span key={s.key} className="flex items-center gap-1.5">
+                  <span aria-hidden="true" className={cn('size-2.5 rounded-[3px]', s.swatch)} />
+                  {s.label}
+                </span>
+              ))}
+            </div>
+          )}
+          {chart}
+          {coverage && (
+            <p className="text-xs text-muted-foreground">
+              {`Quarters add up every year in the period, so here they are not the same length: ${coverage.map((c) => `${c.quarter} ${c.months} months`).join(', ')}.${query.measure === 'rate' ? ' Fault rate allows for that.' : ' Fault rate compares them fairly.'}`}
+            </p>
+          )}
+          {query.compare === 'year' && rows.some((r) => r.series.some((x) => x.value === null)) && <p className="text-xs text-muted-foreground">A gap is a month or quarter that year does not fully have in the data.</p>}
+          {trimmed && <p className="text-xs text-muted-foreground">{`Top ${COMPARE_TOP} of ${allRows.length} by ${measure.label.toLowerCase()}. The table below lists every one.`}</p>}
+        </BentoCard>
+
+        {/* 4. When in the week, same measure. */}
+        <BentoCard
+          className="xl:col-span-5"
+          title="Day of week and time"
+          icon={Grid3x3}
+          description={`${heatMeasure.label}${heatMeasure.value === 'count' ? '' : ` (${heatMeasure.unit})`} by local alarm start time, in 3-hour blocks.${query.measure === 'rate' ? ' Fault count here: the rate needs coverage by the hour.' : ''}`}
+          info={<p>Each cell is one day of the week and one 3-hour block. Click a cell, a day or a block to narrow the main chart and the table.</p>}
+        >
+          <NarrowedNote by={chartPicks} onClear={() => pickChange({ ...selection, bar: null, series: null })} />
+          <WeekHourHeatmap cells={heat.cells} counts={heat.counts} rowTotals={heat.rowTotals} colTotals={heat.colTotals} total={heat.total} measure={heat.measure} unit={heatMeasure.unit} weekday={selection.weekday} hour={selection.block} onPick={(weekday, hour) => pickChange({ ...selection, weekday, block: hour })} />
+        </BentoCard>
+      </div>
+
+      {/* 5. Where it happens, down to DP and the records. */}
+      <RankedTable
+        key={`${rank}`}
+        rows={data.ranked}
+        level={rank}
+        levels={rankChoices(f)}
+        onRank={(next) => choose({ ...query, rank: next })}
+        query={asHistory(query)}
+        selection={{ group: selection.bar, weekday: selection.weekday, hour: selection.block }}
+        trail={trail}
+        baseline={null}
+        listKey={key}
+        mapLink={mapLink}
+        onDrill={drill}
+        onClearAll={() => choose({ ...DEFAULT_EXPLORE, where: query.where, from: query.from, to: query.to })}
+        recordsFor={(placeKey) => exploreRecords(query, selection, rank, placeKey)}
+        notice={<NarrowedNote by={[...chartPicks, ...(cellLabel ? [cellLabel] : [])]} onClear={clearPicks} />}
+      />
+
+      <SourceNote>{`TM NTT FIBER ${YEARS.join(' and ')}: exchange, NE ID (cable), cabinet, alarm start time, Duration 2, resolution code, delay reason, severity, segmentation and #MASS. Rain: hourly rainfall at each exchange (GPM IMERG). Fault rate: in-service assets per exchange from the asset register.`}</SourceNote>
+
+      <FindingsSheet open={findingsOpen} onOpenChange={setFindingsOpen} result={findings} facts={facts} onApply={explore} />
     </div>
+  );
+}
+
+function PickChip({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <span className="inline-flex h-7 items-center gap-1 rounded-md border border-status-info-border bg-status-info-tint pl-2.5 pr-1 font-medium text-foreground">
+      {label}
+      <button type="button" aria-label={`Clear pick ${label}`} onClick={onClear} className="rounded p-0.5 text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
+        <X className="size-3" />
+      </button>
+    </span>
+  );
+}
+
+/** The one finding of the view, or why there is none: no tickets, too few to say, or nothing stands out. */
+function FindingBar({ result, onFindings, onApply, onClearAll }: { result: FindingResult; onFindings: () => void; onApply: (query: ExploreQuery) => void; onClearAll: () => void }) {
+  const { isTablet } = useUiMode();
+  const control = isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs';
+  const { state, top, count } = result;
+  const Icon = state === 'found' ? Lightbulb : state === 'empty' ? SearchX : CircleSlash;
+  const text =
+    state === 'found'
+      ? top!.sentence
+      : state === 'empty'
+        ? 'No tickets match this view. Remove a filter or pick a wider place or period.'
+        : state === 'few'
+          ? `${count} ${count === 1 ? 'ticket' : 'tickets'}: too few to point out a pattern (at least ${FINDING_MIN * 2}). The charts and records still show them.`
+          : `${count.toLocaleString('en-US')} tickets, and nothing stands out: no group passes the thresholds for a finding.`;
+  return (
+    <section aria-label="Finding" aria-live="polite" className={BENTO_SHELL}>
+      <div className={cn(BENTO_PANEL, 'flex-row flex-wrap items-center gap-3 p-3 sm:flex-nowrap')}>
+        <span aria-hidden="true" className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg border', state === 'found' ? 'border-status-info-border bg-status-info-tint text-status-info' : 'border-border bg-muted text-muted-foreground')}>
+          <Icon className="size-4" strokeWidth={1.75} />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className={cn('text-sm', state === 'found' ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{text}</p>
+          {top && <p className="text-xs text-muted-foreground">A difference alone cannot show what causes it.</p>}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {state === 'empty' ? (
+            <Button variant="outline" size="sm" className={control} onClick={onClearAll}>
+              Clear filters
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" className={cn('gap-1.5', control)} onClick={onFindings}>
+              <PanelRightOpen className="size-3.5" />
+              {result.top ? `All findings (${result.others.length + 1})` : 'How it is counted'}
+            </Button>
+          )}
+          {top && <ShowInCharts changes={top.changes} onApply={() => onApply(top.apply)} />}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Every finding with its numbers, and how this view is counted. */
+function FindingsSheet({ open, onOpenChange, result, facts, onApply }: { open: boolean; onOpenChange: (open: boolean) => void; result: FindingResult; facts: Array<{ label: string; value: string }>; onApply: (query: ExploreQuery) => void }) {
+  const { isTablet } = useUiMode();
+  const apply = (query: ExploreQuery) => {
+    onOpenChange(false);
+    onApply(query);
+  };
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side={isTablet ? 'bottom' : 'right'} className={cn('flex flex-col gap-0 overflow-y-auto p-0', isTablet ? 'max-h-[85vh]' : 'w-[440px] sm:max-w-[440px]')}>
+        <SheetHeader className="border-b border-border px-5 py-4">
+          <SheetTitle className="text-sm font-semibold text-foreground">Findings in this view</SheetTitle>
+          <SheetDescription className="text-xs text-muted-foreground">Each finding with the numbers behind it, and how this view is counted.</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-col gap-5 px-5 py-4 text-xs">
+          <Block title="This view">
+            <Facts rows={facts} />
+          </Block>
+          {result.top && (
+            <Block title="Shown above the charts">
+              <p className="text-sm font-semibold text-foreground">{result.top.sentence}</p>
+              <Facts rows={result.top.evidence} />
+            </Block>
+          )}
+          {result.others.length > 0 && (
+            <Block title={`Other findings (${result.others.length})`}>
+              <ul className="flex flex-col gap-3">
+                {result.others.map((item) => (
+                  <li key={item.id} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+                    <p className="font-medium text-foreground">{item.sentence}</p>
+                    <Facts rows={item.evidence} />
+                    <div className="flex justify-end">
+                      <ShowInCharts changes={item.changes} onApply={() => apply(item.apply)} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Block>
+          )}
+          <Block title="How it is counted">
+            <ul className="flex list-disc flex-col gap-1.5 pl-4 text-muted-foreground">
+              <li>A finding compares one group with the whole view, on median restore time and on the share of repeat faults. A group needs {FINDING_MIN} tickets and must be 1.3 times the whole view.</li>
+              <li>Rain is matched to the exchange on the hour of the fault, or on its whole local day. Tickets with no weather for that window are kept apart, never counted as dry.</li>
+              <li>Fault rate divides faults by the hours in-service assets were monitored, in the same places, period and weather, including hours without faults.</li>
+            </ul>
+          </Block>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

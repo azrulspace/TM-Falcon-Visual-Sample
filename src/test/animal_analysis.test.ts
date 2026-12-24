@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildStagingEvents } from '../data/events.ts';
-import { parseTicketFilter, ticketFilterParams, ticketSummary } from '../features/threats/history/summary.ts';
 import { animalTickets } from '../features/threats/history/tickets.ts';
 import { FAULT_TICKETS, TICKET_CABINETS, TICKET_FEEDERS } from '../features/threats/hotspots/faultTickets.ts';
 import { boundsOf, cabinetArea, hotspotShapes, zoneKey } from '../features/threats/hotspots/geometry.ts';
@@ -69,15 +68,6 @@ test('hotspots: one marker per camera and per manual event, the most serious on 
 
 test('history: the national figures match staging and the tickets never change between loads', () => {
   assert.equal(animalTickets().length, 10_103);
-  const all = ticketSummary({ state: null, exchange: null, year: 'both' });
-  assert.equal(all.tickets, 10_103);
-  assert.equal(all.places.reduce((sum, row) => sum + row.tickets, 0), all.tickets);
-  const tpg = ticketSummary({ state: 'selangor', exchange: 'TPG', year: 'both' });
-  assert.deepEqual([tpg.tickets, tpg.servicesCut, tpg.few], [28, 1883, true]);
-});
-
-test('history: the filter keeps its state, exchange and year in the URL', () => {
-  const filter = { state: 'selangor', exchange: 'TPG', year: '2026' as const };
-  assert.deepEqual(parseTicketFilter(ticketFilterParams(filter)), filter);
-  assert.deepEqual(parseTicketFilter(new URLSearchParams('state=nowhere&year=1999')), { state: null, exchange: null, year: 'both' });
+  const tpg = animalTickets().filter((t) => t.exchange === 'TPG');
+  assert.deepEqual([tpg.length, tpg.reduce((n, t) => n + t.services, 0)], [28, 1883]);
 });

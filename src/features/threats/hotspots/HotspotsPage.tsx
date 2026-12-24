@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { threatPath } from '../rules';
 import { matchesQuery } from '../tabs/tableRules';
 import { ThreatPageBar } from '../ThreatPageBar';
-import { FromHistoryNote } from '../history/workspace/FromHistoryNote';
+import { FromHistoryNote } from '../history/explore/FromHistoryNote';
 import { FAULT_SUMMARY, TICKET_CABINETS, TICKET_FEEDERS, type FaultRow } from './faultTickets';
 import { boundsOf, hotspotShapes, zoneKey, type Bounds } from './geometry';
 import { HotspotsMap } from './HotspotsMap';

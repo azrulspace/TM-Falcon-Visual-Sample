@@ -25,8 +25,8 @@ import {
   viewTickets,
   type ExploreQuery,
 } from '../features/threats/history/explore/model.ts';
-import { exposureHours } from '../features/threats/history/workspace/aggregate.ts';
-import { parseWorkspace, workspaceParams } from '../features/threats/history/workspace/query.ts';
+import { exposureHours } from '../features/threats/history/explore/aggregate.ts';
+import { parseHistory, historyParams } from '../features/threats/history/explore/query.ts';
 import { TICKET_STATES } from '../features/threats/history/places.ts';
 
 const q = (change: Partial<ExploreQuery>): ExploreQuery => ({ ...DEFAULT_EXPLORE, ...change });
@@ -78,8 +78,8 @@ test('auto picks a line for months and bars for the rest; the switch overrides i
 test('the address round trip keeps the question and the picks', () => {
   const view = q({ measure: 'restore', groupBy: 'month', compare: 'year', years: ['2025', '2026'], chart: 'bars', rainWindow: 'day', filters: { action: ['Re-splice', 'Transfer core'], rain: ['rainy'] } });
   const pick = { bar: '3', series: '2026', weekday: 2, block: 9 };
-  const params = exploreParams(view, pick, workspaceParams(asHistory(view)));
-  const { query: f } = parseWorkspace(params);
+  const params = exploreParams(view, pick, historyParams(asHistory(view)));
+  const { query: f } = parseHistory(params);
   assert.deepEqual(parseExplore(params, f.filters), { query: view, selection: pick });
 });
 

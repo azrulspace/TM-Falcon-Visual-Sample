@@ -1,20 +1,19 @@
 /**
- * Everything the History workspace draws, counted from one list of tickets so the chart, the
+ * Everything the History and patterns draws, counted from one list of tickets so the chart, the
  * heatmap, the ranked table and the finding always agree. Each view skips the part of the selection
  * it made itself (the main chart keeps all its bars, the heatmap all its cells). Pure, reached by tests.
  */
 import { animalTickets, dayNumber, weekdayOf, type AnimalTicket } from '../tickets.ts';
-import { daysWithData, FIRST_YEAR, LAST_MONTH_PARTIAL, LAST_DAY, monthIndex, YEARS } from './range.ts';
+import { daysWithData, FIRST_YEAR, LAST_MONTH_PARTIAL, monthIndex, YEARS } from './range.ts';
 import { ticketExchangeByCode, ticketExchanges, ticketStateById } from '../places.ts';
 import { elementKind, median } from '../summary.ts';
 import { mulberry32 } from '../../../../data/eventSeed.ts';
-import { AREAS, BLOCK_HOURS, placeLevel, placeName, rankLevel, upOne, type PlaceLevel, REPEAT_DAYS, blockOf, inBlock, LAST_MONTH, monthName, monthShort, hourLabel, PLACEMENTS, WEEKDAY_NAMES, type GroupBy, type HistoryQuery, type Measure, type Selection } from './query.ts';
+import {  BLOCK_HOURS, placeLevel, rankLevel, type PlaceLevel, REPEAT_DAYS, blockOf, inBlock, LAST_MONTH, type GroupBy, type HistoryQuery, type Measure, type Selection } from './query.ts';
 import { assetsOf, bandShare, dayBand, isRainy, RAIN_BANDS, RAIN_IDS, type RainBand } from './weather.ts';
-import { ANIMALS } from '../tickets.ts';
 
 export { PLACE_NOUN, placeLevel, type PlaceLevel } from './query.ts';
 
-export interface WsTicket extends AnimalTicket {
+export interface HistoryTicket extends AnimalTicket {
   /** The distribution point, under the cabinet. Null when there is no cabinet. */
   dp: string | null;
   month: number;
@@ -34,7 +33,7 @@ function push<T>(map: Map<string, T[]>, key: string, item: T) {
 }
 
 const LISTED = new Set(['AAR', 'TPG']);
-let enriched: WsTicket[] | null = null;
+let enriched: HistoryTicket[] | null = null;
 
 /** Highest DP number a sample DP takes under one cabinet. */
 const DPS_PER_CABINET = 24;
@@ -55,10 +54,10 @@ function placeOnNetwork(ticket: AnimalTicket, rand: () => number): { cabinet: st
 }
 
 /** The tickets with their month, weekday, rain bands, cabinet, DP and repeat flag. Built once. */
-export function workspaceTickets(): readonly WsTicket[] {
+export function historyTickets(): readonly HistoryTicket[] {
   if (enriched) return enriched;
   const rand = mulberry32(20261223);
-  const list: WsTicket[] = animalTickets().map((ticket) => ({
+  const list: HistoryTicket[] = animalTickets().map((ticket) => ({
     ...ticket,
     ...placeOnNetwork(ticket, rand),
     month: monthIndex(ticket.date),
@@ -86,10 +85,10 @@ export function markRepeats(list: Array<{ element: string | null; date: string; 
   }
 }
 
-export const rainOf = (ticket: WsTicket) => ticket.rain;
+export const rainOf = (ticket: HistoryTicket) => ticket.rain;
 
 /** The place of a ticket at one level; 'none' when the ticket has none there. */
-export function placeKeyOf(ticket: WsTicket, level: PlaceLevel): string {
+export function placeKeyOf(ticket: HistoryTicket, level: PlaceLevel): string {
   switch (level) {
     case 'state': return ticket.stateId;
     case 'exchange': return ticket.exchange;
@@ -100,7 +99,7 @@ export function placeKeyOf(ticket: WsTicket, level: PlaceLevel): string {
 }
 
 /** The key a ticket falls under for a grouping. */
-export function groupKeyOf(ticket: WsTicket, query: HistoryQuery, by: GroupBy = query.groupBy): string {
+export function groupKeyOf(ticket: HistoryTicket, query: HistoryQuery, by: GroupBy = query.groupBy): string {
   switch (by) {
     case 'month':
       return String(query.compare === 'year' ? ticket.month % 12 : ticket.month);
@@ -123,16 +122,16 @@ export function groupKeyOf(ticket: WsTicket, query: HistoryQuery, by: GroupBy = 
   }
 }
 
-const baseCache = new Map<string, WsTicket[]>();
+const baseCache = new Map<string, HistoryTicket[]>();
 
 /** The tickets of the filters alone, scanned once per view and kept for the next calls. */
-export function filteredTickets(query: HistoryQuery): WsTicket[] {
+export function filteredTickets(query: HistoryQuery): HistoryTicket[] {
   const key = `${query.groupBy}|${query.compare}|${JSON.stringify(query.filters)}`;
   const saved = baseCache.get(key);
   if (saved) return saved;
   const f = query.filters;
   const rain = new Set(f.rain);
-  const list = workspaceTickets().filter(
+  const list = historyTickets().filter(
     (t) =>
       t.month >= f.from &&
       t.month <= f.to &&
@@ -153,7 +152,7 @@ export function filteredTickets(query: HistoryQuery): WsTicket[] {
 }
 
 /** The tickets of a query, narrowed by the selection except the parts listed in `skip`. */
-export function ticketsFor(query: HistoryQuery, selection: Selection, skip: ReadonlyArray<keyof Selection> = []): WsTicket[] {
+export function ticketsFor(query: HistoryQuery, selection: Selection, skip: ReadonlyArray<keyof Selection> = []): HistoryTicket[] {
   const base = filteredTickets(query);
   const group = skip.includes('group') ? null : selection.group;
   const weekday = skip.includes('weekday') ? null : selection.weekday;
@@ -163,7 +162,7 @@ export function ticketsFor(query: HistoryQuery, selection: Selection, skip: Read
 }
 
 /** The value of a measure for some tickets. `hours` is their monitored asset-hours, for the rate. */
-export function measureOf(tickets: readonly WsTicket[], measure: Measure, hours: number | null = null): number | null {
+export function measureOf(tickets: readonly HistoryTicket[], measure: Measure, hours: number | null = null): number | null {
   switch (measure) {
     case 'count':
       return tickets.length;
@@ -226,24 +225,6 @@ export function exposureHours(query: HistoryQuery, scope: Scope = {}): number {
   return assets * hours * hourShare * dayShare;
 }
 
-/** The rate scope of one group key. */
-function scopeOf(query: HistoryQuery, key: string, by: GroupBy = query.groupBy): Scope {
-  switch (by) {
-    case 'month':
-      return query.compare === 'year' ? { monthOfYear: Number(key) } : { month: Number(key) };
-    case 'weekday':
-      return { weekday: Number(key) };
-    case 'hour':
-      return { hours: [Number(key), Number(key) + 1] };
-    case 'place':
-      return { place: { level: placeLevel(query.filters), key } };
-    case 'rain':
-      return { bands: [key as RainBand] };
-    default:
-      return {};
-  }
-}
-
 export interface Domain {
   key: string;
   label: string;
@@ -252,35 +233,6 @@ export interface Domain {
   note?: string;
   /** Only part of the month is in the data (the last month stops on its last day with data). */
   partial?: boolean;
-}
-
-/** Every group of a grouping, in reading order (places: as they come, ranked later). */
-export function domainOf(query: HistoryQuery, tickets: readonly WsTicket[], by: GroupBy = query.groupBy): Domain[] {
-  const f = query.filters;
-  switch (by) {
-    case 'month':
-      if (query.compare === 'year') {
-        const seen = [...new Set(Array.from({ length: f.to - f.from + 1 }, (_, i) => (f.from + i) % 12))].sort((a, b) => a - b);
-        return seen.map((m) => ({ key: String(m), label: monthName(m).split(' ')[0], title: monthName(m).split(' ')[0] }));
-      }
-      return Array.from({ length: f.to - f.from + 1 }, (_, i) => f.from + i).map((m) => (m === LAST_MONTH && LAST_MONTH_PARTIAL ? { key: String(m), label: monthShort(m), title: `${monthName(m)} (to day ${LAST_DAY})`, partial: true } : { key: String(m), label: monthShort(m), title: monthName(m) }));
-    case 'weekday':
-      return WEEKDAY_NAMES.map((name, d) => ({ key: String(d), label: name, title: name }));
-    case 'hour':
-      return Array.from({ length: 24 }, (_, h) => ({ key: String(h), label: h % 3 === 0 ? String(h).padStart(2, '0') : '', title: `${hourLabel(h)}–${hourLabel((h + 1) % 24)}` }));
-    case 'place':
-      return [...new Set(tickets.map((t) => groupKeyOf(t, query, 'place')))].map((key) => placeDomain(placeLevel(f), key));
-    case 'elementType':
-      return ['Feeder', 'Junction', 'Other'].map((k) => ({ key: k, label: k, title: k === 'Other' ? 'Other or none' : `${k} cable` }));
-    case 'placement':
-      return PLACEMENTS.map((k) => ({ key: k, label: k, title: k }));
-    case 'area':
-      return AREAS.map((k) => ({ key: k, label: k, title: k }));
-    case 'animal':
-      return ANIMALS.map((k) => ({ key: k, label: k === 'Animal, type not named' ? 'Not named' : k, title: k }));
-    case 'rain':
-      return RAIN_BANDS.map((b) => ({ key: b.id, label: b.label, title: `${b.label} (${b.day}${b.id === 'unknown' ? '' : ' a day'})` }));
-  }
 }
 
 export function placeDomain(level: PlaceLevel, key: string): Domain {
@@ -304,7 +256,7 @@ export interface Series {
   label: string;
   swatch: string;
   /** Filter on the tickets of one group, and the matching rate scope. */
-  keep: (t: WsTicket) => boolean;
+  keep: (t: HistoryTicket) => boolean;
   scope: Scope;
 }
 
@@ -312,7 +264,7 @@ const RAINY = RAIN_IDS.filter(isRainy);
 
 /** The side-by-side groups of a comparison. Unknown rain is never a series; its count is shown apart. */
 export function seriesOf(query: HistoryQuery): Series[] {
-  const rain = (t: WsTicket) => rainOf(t);
+  const rain = (t: HistoryTicket) => rainOf(t);
   switch (query.compare) {
     case 'rain2':
       return [
@@ -331,57 +283,11 @@ export function seriesOf(query: HistoryQuery): Series[] {
   }
 }
 
-const merge = (a: Scope, b: Scope): Scope => ({
-  ...a,
-  ...b,
-  bands: a.bands && b.bands ? a.bands.filter((x) => b.bands!.includes(x)) : (a.bands ?? b.bands),
-  hours: a.hours && b.hours ? [Math.max(a.hours[0], b.hours[0]), Math.min(a.hours[1], b.hours[1])] : (a.hours ?? b.hours),
-});
-
 export interface GroupRow extends Domain {
   value: number | null;
   count: number;
   sample: boolean;
   series: Array<{ key: string; label: string; swatch: string; value: number | null; count: number }>;
-}
-
-export function selectionScope(query: HistoryQuery, selection: Selection, skip: ReadonlyArray<keyof Selection>): Scope {
-  let scope: Scope = {};
-  if (!skip.includes('group') && selection.group !== null) scope = merge(scope, scopeOf(query, selection.group));
-  if (!skip.includes('weekday') && selection.weekday !== null) scope = merge(scope, { weekday: selection.weekday });
-  if (!skip.includes('hour') && selection.hour !== null) scope = merge(scope, { hours: [selection.hour, selection.hour + BLOCK_HOURS] });
-  return scope;
-}
-
-const inPeriod = (query: HistoryQuery, month: number) => month >= query.filters.from && month <= query.filters.to;
-
-/** The main chart: one row per group, with the comparison series when one is on. */
-export function groupRows(query: HistoryQuery, selection: Selection): GroupRow[] {
-  const skip: Array<keyof Selection> = ['group'];
-  const tickets = ticketsFor(query, selection, skip);
-  const base = selectionScope(query, selection, skip);
-  const series = seriesOf(query);
-  const byKey = new Map<string, WsTicket[]>();
-  for (const t of tickets) {
-    push(byKey, groupKeyOf(t, query), t);
-  }
-  const rows = domainOf(query, tickets).map((d) => {
-    const own = byKey.get(d.key) ?? [];
-    const scope = merge(base, scopeOf(query, d.key));
-    return {
-      ...d,
-      count: own.length,
-      sample: own.some((t) => t.sample),
-      value: measureOf(own, query.measure, query.measure === 'rate' ? exposureHours(query, scope) : null),
-      series: series.map((s) => {
-        const part = own.filter(s.keep);
-        // A year's month outside the period has no data at all: no value, not zero.
-        const outside = query.groupBy === 'month' && s.scope.year !== undefined && !inPeriod(query, (Number(s.scope.year) - FIRST_YEAR) * 12 + Number(d.key));
-        return { key: s.key, label: s.label, swatch: s.swatch, count: part.length, value: outside ? null : measureOf(part, query.measure, query.measure === 'rate' ? exposureHours(query, merge(scope, s.scope)) : null) };
-      }),
-    };
-  });
-  return query.groupBy === 'place' ? rows.sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || b.count - a.count) : rows;
 }
 
 /** Fewest tickets behind a median restoration time in one heatmap cell. */
@@ -406,9 +312,9 @@ export function heatmap(query: HistoryQuery, selection: Selection, year?: string
   const all = ticketsFor(query, selection, ['weekday', 'hour']);
   const measure: Measure = query.measure === 'rate' ? 'count' : query.measure;
   const blocks = 24 / BLOCK_HOURS;
-  const value = (list: WsTicket[]) => measureOf(list, measure) ?? 0;
-  const gridOf = (tickets: WsTicket[]) => {
-    const buckets = Array.from({ length: 7 }, () => Array.from({ length: blocks }, () => [] as WsTicket[]));
+  const value = (list: HistoryTicket[]) => measureOf(list, measure) ?? 0;
+  const gridOf = (tickets: HistoryTicket[]) => {
+    const buckets = Array.from({ length: 7 }, () => Array.from({ length: blocks }, () => [] as HistoryTicket[]));
     for (const t of tickets) buckets[t.weekday][blockOf(t.hour) / BLOCK_HOURS].push(t);
     // A median of a handful of tickets is noise, so such a cell stays empty.
     return { buckets, cells: buckets.map((row) => row.map((cell) => (measure === 'restore' && cell.length < HEAT_MIN_TICKETS ? 0 : value(cell)))) };
@@ -450,64 +356,19 @@ export interface TrendLine {
   points: Array<number | null>;
 }
 
-const TREND_COLOURS = [
-  ['bg-category-blue', 'stroke-category-blue'],
-  ['bg-category-amber', 'stroke-category-amber'],
-  ['bg-category-teal', 'stroke-category-teal'],
-  ['bg-category-purple', 'stroke-category-purple'],
-  ['bg-category-red', 'stroke-category-red'],
-] as const;
-
-/**
- * Location over time: the top places of the view (by its measure) month by month, so the chart
- * shows what the ranked table cannot. The selected place is kept in the lines even when it is not
- * in the top.
- */
-export function placeTrends(query: HistoryQuery, selection: Selection, top = 5): { months: Domain[]; lines: TrendLine[] } {
-  const ranked = groupRows({ ...query, compare: 'none' }, selection);
-  const keys = ranked.slice(0, top).map((row) => row.key);
-  if (selection.group !== null && !keys.includes(selection.group) && ranked.some((row) => row.key === selection.group)) keys[keys.length - 1] = selection.group;
-  const months = domainOf({ ...query, groupBy: 'month', compare: 'none' }, []);
-  const tickets = ticketsFor(query, selection, ['group']);
-  const level = placeLevel(query.filters);
-  const buckets = new Map(keys.map((k) => [k, months.map(() => [] as WsTicket[])]));
-  for (const t of tickets) {
-    const own = buckets.get(groupKeyOf(t, query, 'place'));
-    if (own) own[t.month - query.filters.from].push(t);
-  }
-  const base = selectionScope(query, selection, ['group']);
-  return {
-    months,
-    lines: keys.map((key, i) => ({
-      key,
-      label: ranked.find((row) => row.key === key)!.label,
-      swatch: TREND_COLOURS[i % 5][0],
-      stroke: TREND_COLOURS[i % 5][1],
-      points: buckets.get(key)!.map((own, m) => measureOf(own, query.measure, query.measure === 'rate' ? exposureHours(query, merge(base, { place: { level, key }, month: query.filters.from + m })) : null)),
-    })),
-  };
-}
-
 /** The cable most of some tickets are on, to name what a cabinet or DP sits under. */
-function mainCable(tickets: readonly WsTicket[]): string | undefined {
+function mainCable(tickets: readonly HistoryTicket[]): string | undefined {
   const counts = new Map<string, number>();
   for (const t of tickets) if (t.element) counts.set(t.element, (counts.get(t.element) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
-}
-
-/** The ranked table: the places of the rank level (`rankLevel`) inside the filter, by the measure. */
-export function rankedRows(query: HistoryQuery, selection: Selection): RankRow[] {
-  const scope = selectionScope(query, selection, []);
-  const level = rankLevel(query);
-  return rankTickets(ticketsFor(query, selection), level, query.measure, (key) => exposureHours(query, merge(scope, { place: { level, key } })));
 }
 
 /**
  * Some tickets ranked as places of one level, by a measure. `hoursOf` gives the monitored hours of a
  * place for the rate; the rate is known per exchange only, so it is left out below that level.
  */
-export function rankTickets(tickets: readonly WsTicket[], level: PlaceLevel, measure: Measure, hoursOf: (key: string) => number): RankRow[] {
-  const byKey = new Map<string, WsTicket[]>();
+export function rankTickets(tickets: readonly HistoryTicket[], level: PlaceLevel, measure: Measure, hoursOf: (key: string) => number): RankRow[] {
+  const byKey = new Map<string, HistoryTicket[]>();
   for (const t of tickets) {
     push(byKey, placeKeyOf(t, level), t);
   }
@@ -529,7 +390,7 @@ export function rankTickets(tickets: readonly WsTicket[], level: PlaceLevel, mea
 }
 
 /** The records of one ranked row, newest first. */
-export function recordsOf(query: HistoryQuery, selection: Selection, key: string): WsTicket[] {
+export function recordsOf(query: HistoryQuery, selection: Selection, key: string): HistoryTicket[] {
   const level = rankLevel(query);
   return ticketsFor(query, selection)
     .filter((t) => placeKeyOf(t, level) === key)
@@ -541,12 +402,12 @@ export type RecordSort = 'alarm' | 'element' | 'cabinet' | 'dp' | 'restore' | 's
 export const RECORD_SORT_START: Record<RecordSort, 'asc' | 'desc'> = { alarm: 'desc', element: 'asc', cabinet: 'asc', dp: 'asc', restore: 'desc', services: 'desc', placement: 'asc', rain: 'desc', data: 'asc' };
 
 /** Ticket records in a column's order. Ties fall back to the newest first; an empty value always goes last. */
-export function sortRecords(records: readonly WsTicket[], key: RecordSort, direction: 'asc' | 'desc'): WsTicket[] {
+export function sortRecords(records: readonly HistoryTicket[], key: RecordSort, direction: 'asc' | 'desc'): HistoryTicket[] {
   const sign = direction === 'asc' ? 1 : -1;
-  const newest = (a: WsTicket, b: WsTicket) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.hour - a.hour);
+  const newest = (a: HistoryTicket, b: HistoryTicket) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.hour - a.hour);
   // Rain sorts by how hard it rained, unknown below no rain.
-  const rainRank = (t: WsTicket) => { const band = rainOf(t); return band === 'unknown' ? null : RAIN_IDS.indexOf(band); };
-  const value = (t: WsTicket): string | number | null => {
+  const rainRank = (t: HistoryTicket) => { const band = rainOf(t); return band === 'unknown' ? null : RAIN_IDS.indexOf(band); };
+  const value = (t: HistoryTicket): string | number | null => {
     switch (key) {
       case 'alarm': return `${t.date} ${String(t.hour).padStart(2, '0')}`;
       case 'element': return t.element;
@@ -565,27 +426,6 @@ export function sortRecords(records: readonly WsTicket[], key: RecordSort, direc
     if (x === null || y === null) return x === y ? newest(a, b) : x === null ? 1 : -1;
     return (x < y ? -1 : x > y ? 1 : 0) * sign || newest(a, b);
   });
-}
-
-/** The baseline: the same question one level up the trail, every other filter kept. */
-export function baselineOf(query: HistoryQuery, selection: Selection): { label: string; value: number | null } | null {
-  const f = query.filters;
-  if (!f.state) return null;
-  const up: HistoryQuery = { ...query, filters: upOne(f) };
-  const label = placeName(up.filters);
-  const tickets = ticketsFor(up, selection);
-  return { label, value: measureOf(tickets, query.measure, query.measure === 'rate' ? exposureHours(up, selectionScope(up, selection, [])) : null) };
-}
-
-/** The value of the whole selection, with its rate hours. */
-export function totalOf(query: HistoryQuery, selection: Selection): { count: number; value: number | null; unknownRain: number; sample: boolean } {
-  const tickets = ticketsFor(query, selection);
-  return {
-    count: tickets.length,
-    value: measureOf(tickets, query.measure, query.measure === 'rate' ? exposureHours(query, selectionScope(query, selection, [])) : null),
-    unknownRain: tickets.filter((t) => rainOf(t) === 'unknown').length,
-    sample: tickets.some((t) => t.sample),
-  };
 }
 
 /** Short value with its unit, for tooltips and the table. */
