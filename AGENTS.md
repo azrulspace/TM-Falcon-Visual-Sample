@@ -533,6 +533,12 @@ events of GS6306385). `events` is that snapshot (`STAGING_EVENTS`) followed by t
 
 ### 7.4c Threats: `src/features/threats/` (TFV 357, Dec 2026 structure)
 
+Two layouts share `ThreatPage`. Animal and rodent is grouped by the work of an operator (`usesWorkbench`): Patterns (Summary,
+Hotspots, History, Predictive), Events (Event list, Live camera) and Protection (Requests, Rollers and cables, Effectiveness,
+Design references), under a one row header. Construction and Theft and vandalism keep Analysis, Deterrent and Preventive.
+Link to a page with `threatPagePath(threatId, pageId)` or `eventListPath(threatId)`, never with its section. Old animal
+addresses are mapped in `moved.ts` (`movedThreatPath`): add a row there when a page moves.
+
 Every device, event and case has exactly one `threatId` (`animal`, `construction`, `theft`): camera events
 copy it from their device, manual events from their first tag, cases from their source event. A threat
 page has sections and pages from `THREAT_STRUCTURE` (`config.ts`); routes are `/threats/:threat/:section/:page`.
@@ -542,7 +548,9 @@ Read records by the threat on the record (`eventsOfThreat`), never by a UI filte
 | Component | Use for |
 | --- | --- |
 | `ThreatChip`, `ThreatIcon` | The threat of a record, and the one icon per threat. |
-| `ThreatPageHeader` | Threat page header: full breadcrumb (threat, section, page, each a link back), name, description and the "At a glance" metrics strip. |
+| `ThreatCompactHeader`, `groupCount` | Header of Animal and rodent: the name and Create event (Patterns and Events only). Its group tabs count open work ("487 new"). |
+| `SummaryPage`, `summaryFacts` (`summary.ts`) | First page of Animal and rodent: three blocks, every line a link. The facts are pure and tested. Never add up events and fault tickets, never count a sample check, no charts and no fourth block. |
+| `ThreatPageHeader` | Header of the other threats: full breadcrumb (threat, section, page, each a link back), name, description and the "At a glance" metrics strip. |
 | `ThreatPageBar`, `ThreatPageTitle` | First row of every threat page: page title (from the `ThreatPageTitle` context), description and live meta on the left, page actions on the right. A link that leaves a section passes `CameFrom` router state, and the bar then starts with "Back to X". |
 | `ThreatPageSteps` | Previous and next page cards at the foot of a threat page, across sections. |
 | `ThreatEmptyState` | Empty or locked page. |
@@ -559,26 +567,27 @@ Read records by the threat on the record (`eventsOfThreat`), never by a UI filte
 | `Section` (`tabs/`) | Bento card of the threat pages whose content runs to the panel edge. Use `MetricStrip` for figures. |
 | `history/charts.tsx`: `TicketCard`, `axisTicks` | Card and value axis shared with Predictive. |
 | `history/summary.ts`, `history/tickets.ts` | TM fault tickets and their labels (`dateLabel`, `hoursLabel`, `median`), pure. |
+| `hotspotPath`, `parseHotspotTarget` (`hotspots/zones.ts`) | Open Hotspots on one level and place from a link (`?level=ticketCabinets&zone=TPG_C022`). |
 | `HotspotsMap`, `EventZoneTable`, `FaultTicketTable` (`hotspots/`) | Hotspots map (on `OverviewGisMap` with its `overlay`), and the ranked level tables. |
 | `hotspots/zones.ts` (`zoneTables`), `hotspots/geometry.ts` (`hotspotShapes`) | Events per street, cabinet area and street box, and their shapes on the map (pure). |
-| `EventInbox` (`pages/Events.tsx`), `CaseQueue` (`pages/Cases.tsx`) | The inbox and case queue; pass `threatId` to scope. |
+| `EventInbox` (`pages/Events.tsx`), `CaseQueue` (`pages/Cases.tsx`) | The inbox and case queue; pass `threatId` to scope. The animal list names the source under the event id (`bySource` on `EventTableView`, `eventSourceText`) and has a switch All, Cameras, People (`sourceEvents` on `InboxToolbar`). Never show a street for a camera event there. |
 
 ### 7.4d Preventive work: `src/features/preventive/`
 
 Protection requests of Animal and rodent (Requested, Approved, Completed, or Rejected) and the workflow items
 started from events of Theft and vandalism. Approving sets the installation date; saving the installation record
-completes the request. Read with `usePreventive()`, write through `preventiveApi` (local adapter in preview, read
+completes the request. An operator may request rollers for this threat only (TM must confirm it). Read with `usePreventive()`, write through `preventiveApi` (local adapter in preview, read
 only in production). Rules in `rules.ts` (`canTakeAction`, `availableActions`), links in `paths.ts`. The seed holds
 the staging records of 17 Dec 2026.
 
 | Component | Use for |
 | --- | --- |
 | `RequestProgress` | Steps of one request (requested, approved, installed, checked) with the next step and its button. |
-| `RequestsPage`, `NewRequestDialog`, `DecisionDialog` | The request list, a new request, and approve or reject. |
+| `RequestsPage`, `NewRequestDialog`, `DecisionDialog` | Requests as a list with a tab per step or a calendar (`?view=calendar`, `?stage=Approved`, read by `parseRequestView`), a new request, and approve or reject. `requestsInOrder` puts late work near the top. |
 | `pages/RequestRecordPage.tsx`, `pages/RecordInstallationPage.tsx` | One request, and the form that records its installation. |
-| `SchedulePage` | Installation dates of the approved requests. |
 | `WorkflowPage` | The To do, In progress, Done board, with Start workflow. |
 | `EventPreventiveCard` | Installation requests or workflow items of one event on the event page, with the action to start one. |
+| `DueBadge` (`StageBadge.tsx`) | "15 days late", "Today" or "In 3 days" of an installation date. |
 | `StageBadge`, `EventReference`, `PersonLine` | Stage pill, the event a request came from, and a name with its time. |
 
 ### 7.4f Rollers: `src/features/deterrent/`
@@ -610,7 +619,7 @@ and `ManualEvidenceCard` handle the photo and video. The form is three bento car
 ### 7.4g Predictive: `src/features/predictive/`
 
 How many fault tickets to expect per threat, and where. Full page at `/predictive/:threatId` (sidebar item Predictive),
-main figures in the Analysis tab Predictive of each threat. `data.ts` holds the staging figures of 17 Dec 2026 for animal
+main figures on the Predictive page of each threat. `data.ts` holds the staging figures of 17 Dec 2026 for animal
 and construction; a threat without an entry shows `NoPrediction`. `model.ts` is the pure model (Gamma prior, negative
 binomial, split by cable) and the URL state; `predictive_staging_parity.test.ts` checks it against staging.
 
@@ -674,7 +683,7 @@ the length is not known. All copy is English.
 | `FieldActivityPanel` | Overview panel: field tasks running, scheduled and done, and the AI risk areas. |
 | `SettingsDialogs` (`ChecklistDialog`, `AiSourcesDialog`) | Admin settings of the field app: the inspection checklist template (Roller inventory) and the sources of the AI risk areas (Field activity panel). Stored in `settings.ts`, read with `useFieldSettings`. |
 | `pages/FieldProfile.tsx` | Field Profile: account, team to view as (Admin only), what the role may do, way back to Admin, offline queue, theme, log out. |
-| `ScheduleCalendar` (`features/preventive/`) | Month view of scheduled installations with their team; the Schedule page switches List and Calendar. |
+| `ScheduleCalendar` (`features/preventive/`) | Month view of scheduled installations with their team; the calendar of the Requests page. |
 
 The app is a PWA: `public/manifest.webmanifest` (start `/field`), `public/sw.js` (app shell cache, never
 API responses), registered in `main.tsx` in production only. Check with `scripts/verify_field.mjs`.

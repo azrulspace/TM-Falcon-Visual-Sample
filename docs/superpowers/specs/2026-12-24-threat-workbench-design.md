@@ -1,6 +1,6 @@
 # Animal and rodent as a workbench
 
-Design agreed in conversation on 24 Dec 2026. Status: waiting for approval.
+Design agreed in conversation on 24 Dec 2026. Status: approved and built on 24 Dec 2026.
 **Scope: the Animal and rodent threat only.** Construction and Theft and vandalism stay as they are.
 Mockup: `assets/2026-12-24-threat-workbench-mockup.html` (open in a browser). Where the mockup and
 this text differ, this text wins. *My call* marks a choice the project owner has not seen yet.
