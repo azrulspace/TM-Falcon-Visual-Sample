@@ -1,7 +1,6 @@
 import { Check, ChevronDown, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 import { MEASURES } from './query';
@@ -117,9 +116,14 @@ export function YearPicker({ query, onChange }: { query: ExploreQuery; onChange:
   );
 }
 
-/** Filters: one panel with every field that can be filtered and its values. Pressed values are the ones kept. */
+/**
+ * Filters: a menu of the fields that can be filtered, each opening its values as checkboxes.
+ * A tick applies at once and the menu stays open. Picked values show beside the field; a field
+ * that cannot be filtered here stays in the list, disabled, with the reason.
+ */
 export function FilterPanel({ query, onChange }: { query: ExploreQuery; onChange: Change }) {
   const control = useControl();
+  const { isTablet } = useUiMode();
   const active = Object.values(query.filters).filter((v) => v?.length).length;
   const toggle = (id: FieldId, key: string) => {
     const kept = query.filters[id] ?? [];
@@ -129,69 +133,97 @@ export function FilterPanel({ query, onChange }: { query: ExploreQuery; onChange
     else delete filters[id];
     onChange(settle({ ...query, filters }));
   };
+  const groups = FIELD_GROUPS.filter((g) => FIELDS.some((f) => f.group === g && !f.noFilter));
   return (
-    <Popover>
-      <PopoverTrigger render={<Button variant="outline" size="sm" className={cn('gap-1.5 font-medium', control)} />}>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="outline" size="sm" className={cn('gap-1.5 font-medium', control)} />}>
         <SlidersHorizontal className="size-3.5" />
         Filters
         {active > 0 && <span className="rounded-full bg-primary px-1.5 font-mono text-xs font-bold tabular-nums text-primary-foreground">{active}</span>}
-      </PopoverTrigger>
-      <PopoverContent align="start" className="flex max-h-[32rem] w-[26rem] flex-col gap-4 overflow-y-auto border border-border p-4 text-xs">
-        <p className="text-muted-foreground">Keep only the values you press. Where and the period are set beside this button.</p>
-        {FIELD_GROUPS.filter((g) => FIELDS.some((f) => f.group === g && !f.noFilter)).map((group) => (
-          <section key={group} className="flex flex-col gap-3">
-            <h3 className="font-semibold uppercase tracking-wider text-muted-foreground">{group}</h3>
-            {FIELDS.filter((f) => f.group === group && !f.noFilter).map((f) => (
-              <div key={f.id} role="group" aria-label={f.label} className="flex flex-col gap-1.5">
-                <span className="font-medium text-foreground">{f.label}</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {valuesOf(f, query).map((v) => (
-                    <ToggleChip key={v.key} pressed={query.filters[f.id]?.includes(v.key) ?? false} onClick={() => toggle(f.id, v.key)}>
-                      {v.label}
-                    </ToggleChip>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </section>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-96 w-72">
+        {groups.map((group, i) => (
+          <DropdownMenuGroup key={group}>
+            {i > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuLabel className="text-xs">{group}</DropdownMenuLabel>
+            {FIELDS.filter((f) => f.group === group && !f.noFilter).map((f) => {
+              const why = blocked(f.id, 'filter', query);
+              const values = valuesOf(f, query);
+              const kept = query.filters[f.id] ?? [];
+              return (
+                <DropdownMenuSub key={f.id}>
+                  <DropdownMenuSubTrigger disabled={why !== null} className="items-start text-xs data-disabled:opacity-50">
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span>{f.label}</span>
+                      {why && <span className="text-muted-foreground">{why}</span>}
+                    </span>
+                    {kept.length > 0 && <span className="rounded-full bg-primary px-1.5 font-mono text-xs font-bold tabular-nums text-primary-foreground">{kept.length}</span>}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="min-w-44">
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel className="text-xs">{f.label}</DropdownMenuLabel>
+                      {values.map((v) => (
+                        <DropdownMenuCheckboxItem key={v.key} className={cn('text-xs', isTablet && 'min-h-11 text-sm')} checked={kept.includes(v.key)} onCheckedChange={() => toggle(f.id, v.key)}>
+                          {v.label}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuGroup>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              );
+            })}
+          </DropdownMenuGroup>
         ))}
         {active > 0 && (
-          <Button variant="outline" size="sm" className="h-8 self-start px-3 text-xs" onClick={() => onChange(settle({ ...query, filters: {} }))}>
-            Clear filters
-          </Button>
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="text-xs" onClick={() => onChange(settle({ ...query, filters: {} }))}>
+              <X className="size-3.5" />
+              Clear filters
+            </DropdownMenuItem>
+          </>
         )}
-      </PopoverContent>
-    </Popover>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-/** One removable chip per filtered field. */
+/** A value label without its explanation in brackets: "Q2 (Apr–Jun)" gives "Q2". */
+const short = (label: string) => label.replace(/\s*\(.*\)$/, '');
+
+/**
+ * "Filtered by": one short chip per filtered field (two values, then "+N", the full list on hover),
+ * and one link that clears them all. Its own row, so many filters never crowd the scope controls.
+ */
 export function FilterChips({ query, onChange }: { query: ExploreQuery; onChange: Change }) {
   const active = (Object.entries(query.filters) as Array<[FieldId, string[]]>).filter(([, v]) => v.length);
+  if (!active.length) return null;
+  const remove = (id: FieldId) => {
+    const filters = { ...query.filters };
+    delete filters[id];
+    onChange(settle({ ...query, filters }));
+  };
   return (
-    <>
+    <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2 text-xs">
+      <span className="font-semibold text-foreground">Filtered by</span>
       {active.map(([id, keys]) => {
         const labels = valuesOf(FIELD[id], query).filter((v) => keys.includes(v.key)).map((v) => v.label);
-        const label = `${FIELD[id].label}: ${labels.join(', ')}`;
+        const shown = `${labels.slice(0, 2).map(short).join(', ')}${labels.length > 2 ? ` +${labels.length - 2}` : ''}`;
+        const full = `${FIELD[id].label}: ${labels.join(', ')}`;
         return (
-          <span key={id} className="inline-flex h-7 max-w-80 items-center gap-1 rounded-md border border-border bg-muted pl-2.5 pr-1 text-xs font-medium text-foreground">
-            <span className="truncate">{label}</span>
-            <button
-              type="button"
-              aria-label={`Remove filter ${label}`}
-              onClick={() => {
-                const filters = { ...query.filters };
-                delete filters[id];
-                onChange(settle({ ...query, filters }));
-              }}
-              className="rounded p-0.5 text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
-            >
+          <span key={id} title={full} className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-muted pl-2.5 pr-1 font-medium text-foreground">
+            <span className="text-muted-foreground">{FIELD[id].label}:</span>
+            {shown}
+            <button type="button" aria-label={`Remove filter ${full}`} onClick={() => remove(id)} className="rounded p-0.5 text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
               <X className="size-3" />
             </button>
           </span>
         );
       })}
-    </>
+      <Button variant="link" size="sm" className="h-7 px-1 text-xs" onClick={() => onChange(settle({ ...query, filters: {} }))}>
+        Clear filters
+      </Button>
+    </div>
   );
 }
 

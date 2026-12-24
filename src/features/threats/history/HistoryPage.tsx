@@ -254,7 +254,6 @@ export function HistoryPage() {
           <PlacePicker filters={f} onChange={(next) => choose(settle(fromHistory({ ...query, rank: null }, next)))} />
           <PeriodPicker filters={f} onChange={(next) => choose(settle(fromHistory(query, next)))} />
           <FilterPanel query={query} onChange={choose} />
-          <FilterChips query={query} onChange={choose} />
           <div className="ml-auto flex items-center gap-2">
             {exploring && (
               <Button variant="outline" size="sm" className={cn('gap-1.5', control)} onClick={returnToMine}>
@@ -277,6 +276,7 @@ export function HistoryPage() {
             />
           </div>
         </div>
+        <FilterChips query={query} onChange={choose} />
         {(chartPicks.length > 0 || cellLabel) && (
           <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2 text-xs">
             <span className="font-semibold text-foreground">Picked on charts</span>
