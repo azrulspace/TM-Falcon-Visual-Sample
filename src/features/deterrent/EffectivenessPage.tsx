@@ -16,6 +16,7 @@ import { useTableView } from '@/features/threats/tabs/usePage';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
 import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
 import type { UserRole } from '@/lib/permissions';
+import { ofSite } from '@/features/sites/rules';
 import { cn, EMPTY_VALUE } from '@/lib/utils';
 import { ImpactBadge, SampleBadge } from './badges';
 import { CheckDialog } from './dialogs';
@@ -34,11 +35,11 @@ const STEPS = [
 const RESULTS: ReadonlyArray<{ value: ImpactResult | 'all'; label: string }> = [{ value: 'all', label: 'Every result' }, ...(Object.keys(RESULT_LABELS) as ImpactResult[]).map((value) => ({ value, label: RESULT_LABELS[value] }))];
 
 /** Effectiveness: each installation with the crossings counted before and after it. */
-export function EffectivenessPage({ role, description }: { role: UserRole; description: string }) {
+export function EffectivenessPage({ role, siteId, siteName, description }: { role: UserRole; siteId: string | undefined; siteName: string; description: string }) {
   const navigate = useNavigate();
-  const rollers = useRollers();
+  const rollers = ofSite(useRollers(), siteId);
   const { observations } = useDeterrent();
-  const all = useImpact();
+  const all = useImpact().filter((row) => row.roller.siteId === siteId);
   const [result, setResult] = useState<ImpactResult | 'all'>('all');
   /** The roller to check, null for the page button, undefined while the dialog is closed. */
   const [checking, setChecking] = useState<string | null | undefined>(undefined);
@@ -60,7 +61,7 @@ export function EffectivenessPage({ role, description }: { role: UserRole; descr
     return (
       <div className="flex flex-col gap-4">
         <ThreatPageBar description={description} />
-        <ThreatEmptyState title="Nothing to compare yet" message={THREAT_MESSAGES.noRollers} />
+        <ThreatEmptyState title="Nothing to compare yet" message={THREAT_MESSAGES.noneAtSite('rollers', siteName)} />
       </div>
     );
 

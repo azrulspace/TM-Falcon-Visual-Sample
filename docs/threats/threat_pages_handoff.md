@@ -34,6 +34,9 @@ this threat yet."
 **Summary** opens first. Its two strips of figures (needs attention, what the patterns show) come from one pure
 function, `summaryFacts`. It keeps events and fault tickets apart.
 
+**Site.** Animal and rodent shows the records of the site picked in the page header (`site_id` on events, devices,
+requests and rollers). History and Design references do not follow it.
+
 **Event list** names the source of an event ("Camera DEV-001", "Reported by a person", "Field report") and not a
 street, because a camera event only holds the place of its camera.
 

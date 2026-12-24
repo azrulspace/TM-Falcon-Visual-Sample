@@ -4,6 +4,9 @@ import { haversineDistanceMeters } from '../../lib/geo.ts';
 import type { UserRole } from '../../lib/permissions.ts';
 import type { Site, SiteAuditAction, SiteErrorCode, SiteRecordKind, SiteStats, SitesDocument } from './types.ts';
 
+/** The records of one site. Without a site there are none, so a removed site never shows the records of another. */
+export const ofSite = <T extends { siteId?: string | null }>(records: readonly T[], siteId: string | undefined): T[] => (siteId ? records.filter((record) => record.siteId === siteId) : []);
+
 export class SitesError extends Error {
   readonly code: SiteErrorCode;
   constructor(code: SiteErrorCode, message: string) {

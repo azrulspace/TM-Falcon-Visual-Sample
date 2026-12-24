@@ -59,6 +59,7 @@ export function RequestsPage({
   events,
   role,
   siteId,
+  siteName,
   description,
 }: {
   threat: ThreatDefinition;
@@ -66,6 +67,7 @@ export function RequestsPage({
   events: FalconEvent[];
   role: UserRole;
   siteId: string;
+  siteName: string;
   description: string;
 }) {
   const navigate = useNavigate();
@@ -123,7 +125,9 @@ export function RequestsPage({
     ? PREVENTIVE_MESSAGES.notAvailable
     : !canThreat(role, threat.id, "preventive.request")
       ? "Your role cannot send a request."
-      : undefined;
+      : !events.length
+        ? `No events at ${siteName} to request rollers for.`
+        : undefined;
   const newButton = (
     <ActionButton
       label="New request"
@@ -195,7 +199,7 @@ export function RequestsPage({
           message={
             stage
               ? `No requests at ${stage.toLowerCase()}.`
-              : THREAT_MESSAGES.noRequests
+              : THREAT_MESSAGES.noneAtSite("requests", siteName)
           }
           action={stage ? undefined : newButton}
         />

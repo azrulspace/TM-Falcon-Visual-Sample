@@ -152,6 +152,7 @@ export const THREAT_MESSAGES = {
   noRequests: 'No installation requests yet.',
   noWorkflow: 'No preventive work yet. Start it from an event.',
   noRollers: 'No rollers are installed yet. They appear here once an installation is recorded.',
+  noneAtSite: (what: string, site: string) => `No ${what} at ${site} yet. Change the site at the top of the page to see another site.`,
   noObservations: 'No crossing observations recorded yet.',
   noHotspots: 'No event has a location yet.',
   observedOnly: 'Observed data only.',

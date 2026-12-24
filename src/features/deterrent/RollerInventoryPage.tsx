@@ -13,6 +13,7 @@ import { impactPath, requestPath } from '@/features/preventive/paths';
 import { ActionButton } from '@/features/threats/ActionButton';
 import { calendarDate } from '@/features/threats/calendarDate';
 import { THREAT_MESSAGES } from '@/features/threats/config';
+import { ofSite } from '@/features/sites/rules';
 import { canThreat } from '@/features/threats/rules';
 import { ROW, ROW_STATIC, TD } from '@/features/threats/tabs/table';
 import { ActionCell, CODE_LINK, NoMatchRow, RowMenu, TableCard, TableToolbar } from '@/features/threats/tabs/TableCard';
@@ -249,9 +250,9 @@ function CablesTable({ rollers }: { rollers: RollerRow[] }) {
  * Rollers and cables: the one list of what is installed. It joins the earlier pages Protected cables,
  * Installation records and Roller inventory, which listed the same rollers three times.
  */
-export function RollerInventoryPage({ role, description }: { role: UserRole; description: string }) {
+export function RollerInventoryPage({ role, siteId, siteName, description }: { role: UserRole; siteId: string | undefined; siteName: string; description: string }) {
   const [params, setParams] = useSearchParams();
-  const rollers = useRollers();
+  const rollers = ofSite(useRollers(), siteId);
   const { inspections } = useDeterrent();
   const [asking, setAsking] = useState(false);
   const [editingChecklist, setEditingChecklist] = useState(false);
@@ -269,7 +270,7 @@ export function RollerInventoryPage({ role, description }: { role: UserRole; des
     return (
       <div className="flex flex-col gap-4">
         <ThreatPageBar description={description} />
-        <ThreatEmptyState title="No rollers" message={THREAT_MESSAGES.noRollers} />
+        <ThreatEmptyState title="No rollers" message={THREAT_MESSAGES.noneAtSite('rollers', siteName)} />
       </div>
     );
 

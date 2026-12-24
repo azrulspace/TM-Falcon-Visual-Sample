@@ -8,6 +8,7 @@ import { buildPreventiveSeed } from '../features/preventive/seed.ts';
 import { parseRequestView, requestsInOrder } from '../features/preventive/rules.ts';
 import type { InstallationRequest, RequestStage } from '../features/preventive/types.ts';
 import { DEFAULT_SITE_ID } from '../features/sites/config.ts';
+import { ofSite } from '../features/sites/rules.ts';
 import { BUKIT_RAJA_SITE_ID } from '../features/sites/seed.ts';
 import { eventListOrigin } from '../features/threats/eventOrigin.ts';
 import { parseExplore, viewTickets } from '../features/threats/history/explore/model.ts';
@@ -219,6 +220,17 @@ test('a site without fault tickets never shows the figures of another site', () 
     assert.equal(patterns?.site, null);
     assert.equal(patterns?.national.tickets, 10103);
   }
+});
+
+test('the page keeps to the records of the site in the header', () => {
+  const at = (siteId: string | undefined) => facts({ siteId, events: ofSite(animalEvents, siteId), requests: ofSite(requests, siteId), devices: [] });
+  assert.equal(at(DEFAULT_SITE_ID).events?.total, 490);
+  assert.equal(at(DEFAULT_SITE_ID).protection?.late.count, 2);
+  // A site without records, and a site that no longer exists, show nothing of another site.
+  for (const siteId of [BUKIT_RAJA_SITE_ID, undefined]) {
+    assert.deepEqual([at(siteId).events?.pending, at(siteId).events?.total, at(siteId).protection?.late.count, at(siteId).protection?.scheduled], [0, 0, 0, 0]);
+  }
+  assert.deepEqual(ofSite([{ siteId: undefined }, { siteId: null }], undefined), []);
 });
 
 test('effectiveness says when its figures come from sample checks', () => {

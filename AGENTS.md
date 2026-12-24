@@ -542,6 +542,10 @@ addresses are mapped in `moved.ts` (`movedThreatPath`): add a row there when a p
 Every device, event and case has exactly one `threatId` (`animal`, `construction`, `theft`): camera events
 copy it from their device, manual events from their first tag, cases from their source event. A threat
 page has sections and pages from `THREAT_STRUCTURE` (`config.ts`); routes are `/threats/:threat/:section/:page`.
+Animal and rodent keeps to the site picked in the page header (`useSelectedSite`, `ofSite` in `features/sites/`): Summary, the tab
+counts, Event list, Live camera and Protection. A new page there takes its records through `ofSite` and uses `THREAT_MESSAGES.noneAtSite`
+when empty. Hotspots and Predictive have data for one site only and say so for the others; History (its own Location) and Design references do
+not follow the header.
 Permissions are by threat and by function (`canThreat`, `canOpenPage`, `visibleThreats` in `rules.ts`).
 Read records by the threat on the record (`eventsOfThreat`), never by a UI filter alone.
 

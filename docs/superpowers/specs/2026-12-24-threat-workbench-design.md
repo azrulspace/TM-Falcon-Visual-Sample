@@ -106,7 +106,7 @@ work first. Every figure is worked out from the stores or data files, never type
    - Cameras online, out of all. Opens Live camera.
 2. **What the patterns show**, for one place at a time. The heading names the place, the number of fault
    tickets and the period. A switch picks the place; all of Malaysia is kept in the address as
-   `scope=national`. Only this card follows the site of the header; the rest of the page does not yet.
+   `scope=national`.
    - **The site picked in the page header** (first, the default): the busiest time (History), the
      cabinet with the most fault tickets and how many name none (Hotspots), and the tickets expected next month (Predictive). The forecast says its own, shorter period.
      A site without fault tickets (Bukit Raja) says so and never shows another site's figures.
@@ -124,6 +124,10 @@ test. No charts and no more strips.
 
 ## After the review
 
+- Animal and rodent keeps to the site picked in the page header: Summary, the tab counts, Event list, Live
+  camera, Requests, Rollers and cables, Effectiveness. Create event starts with that site filled in. Hotspots and
+  Predictive have data for Teluk Panglima Garang only and say so for another site. History covers all of
+  Malaysia with its own Location, and Design references are the same everywhere, so neither follows the header.
 - No previous and next bar: the pages are tools, not steps. The other threats keep theirs, at the bottom.
 - Both tab rows stay in view while the page scrolls (100 px on desktop, 120 px on tablet), so any page can be
   reached from anywhere. A new page opens at its top.

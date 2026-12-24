@@ -29,11 +29,14 @@ export function LiveCameraPage({
   threat,
   devices,
   events,
+  siteName,
   description,
 }: {
   threat: ThreatDefinition;
   devices: DeviceWithRelations[];
   events: FalconEvent[];
+  /** The site the cameras belong to, when the page keeps to one. */
+  siteName?: string;
   description: string;
 }) {
   const cameras = useMemo(
@@ -73,7 +76,7 @@ export function LiveCameraPage({
     return (
       <ThreatEmptyState
         title="No cameras"
-        message={THREAT_MESSAGES.noCameras}
+        message={siteName ? THREAT_MESSAGES.noneAtSite("cameras for this threat", siteName) : THREAT_MESSAGES.noCameras}
       />
     );
   const online = cameras.filter(

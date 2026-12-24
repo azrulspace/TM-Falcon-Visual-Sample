@@ -2,11 +2,9 @@ import { useSearchParams } from 'react-router-dom';
 import { ListChecks, TrendingUp } from 'lucide-react';
 import { BentoCard, MetricStrip, type MetricItem } from '@/components/common/Bento';
 import { SegmentedRadio } from '@/components/common/SegmentedRadio';
-import { useAppContext } from '@/contexts/AppContext';
 import type { FalconEvent } from '@/data/events';
 import { todayMyt } from '@/features/preventive/rules';
 import type { InstallationRequest } from '@/features/preventive/types';
-import { useSites } from '@/features/sites/hooks';
 import { getServerNow } from '@/lib/dateTime';
 import type { UserRole } from '@/lib/permissions';
 import { hourLabel } from '../history/explore/query';
@@ -45,13 +43,10 @@ const siteItems = (facts: NonNullable<Patterns['site']>): MetricItem[] => [
 ];
 
 /** Summary: where an operator starts. What needs attention first, then what the patterns show. Every figure opens the page behind it. Facts and rules are in `summary.ts`. */
-export function SummaryPage({ events, requests, devices, role, description }: { events: readonly FalconEvent[]; requests: readonly InstallationRequest[]; devices: ReadonlyArray<{ type: string; connectivityState: string }>; role: UserRole; description: string }) {
-  // The site tab follows the site picked in the page header.
-  const { selectedSite: site } = useAppContext();
-  const { sites } = useSites();
+export function SummaryPage({ events, requests, devices, role, siteId, siteName: site, description }: { events: readonly FalconEvent[]; requests: readonly InstallationRequest[]; devices: ReadonlyArray<{ type: string; connectivityState: string }>; role: UserRole; /** The site picked in the page header, which every record here belongs to. */ siteId: string | undefined; siteName: string; description: string }) {
   const [params, setParams] = useSearchParams();
   const scope = parseSummaryScope(params);
-  const { patterns, events: review, cameras, protection } = summaryFacts({ role, events, requests, devices, today: todayMyt(getServerNow()), siteId: sites.find((item) => item.name === site)?.id });
+  const { patterns, events: review, cameras, protection } = summaryFacts({ role, events, requests, devices, today: todayMyt(getServerNow()), siteId });
 
   const shown = patterns?.[scope];
   const card = {
@@ -92,7 +87,7 @@ export function SummaryPage({ events, requests, devices, role, description }: { 
   return (
     <div className="flex flex-col gap-4">
       <ThreatPageBar description={description} />
-      {attention.length > 0 && <MetricStrip title="Needs attention" icon={ListChecks} description="Open work now. Each figure opens its list, already filtered." items={attention} />}
+      {attention.length > 0 && <MetricStrip title="Needs attention" icon={ListChecks} description={`Open work at ${site} now. Each figure opens its list, already filtered.`} items={attention} />}
       {patterns &&
         (shown ? (
           <MetricStrip

@@ -31,7 +31,7 @@ import { ANY_TAG_PARAM, eventIdsWithTags, eventLinksOf, parseTagParam, resolveUr
 import { tagsPreview, useTagState } from '@/features/tags/store';
 import { UnknownTagsNotice } from '@/features/tags/TagFilter';
 import { useSites } from '@/features/sites/hooks';
-import { resolveSiteParam } from '@/features/sites/rules';
+import { ofSite, resolveSiteParam } from '@/features/sites/rules';
 import { UnknownSiteNotice } from '@/features/sites/SiteNotices';
 
 /** Event inbox page: every event of the threats the role may see (consolidated view). */
@@ -42,6 +42,8 @@ export default function Events() {
 export interface EventInboxProps {
   /** Scope to one threat (threat page Events tab, TFV 357 FR 9). Filters stay in the URL. */
   threatId?: ThreatId;
+  /** Keeps to the events of one site. Without it, every site. */
+  siteId?: string;
 }
 
 /** Threat pages have no cases (Dec 2026 structure), so their inbox drops the Case column. */
@@ -53,7 +55,7 @@ const SOURCE_COLUMNS = { ...THREAT_COLUMNS, device: false };
  * The Event inbox. Without `threatId` it is the consolidated inbox; with it, the same screen
  * filtered to one threat by the threat kept on each event record.
  */
-export function EventInbox({ threatId }: EventInboxProps) {
+export function EventInbox({ threatId, siteId }: EventInboxProps) {
   const { accountLabel } = useAppContext();
   const role = getRoleFromAccountLabel(accountLabel);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -62,8 +64,8 @@ export function EventInbox({ threatId }: EventInboxProps) {
   const { events: allEvents, bulkAcknowledge } = useEvents();
   // Only events of threats the role may see; one threat on a threat page.
   const events = useMemo(
-    () => allEvents.filter((event) => (threatId ? event.threatId === threatId : !event.threatId || canThreat(role, event.threatId, 'events.view'))),
-    [allEvents, threatId, role],
+    () => (siteId ? ofSite(allEvents, siteId) : allEvents).filter((event) => (threatId ? event.threatId === threatId : !event.threatId || canThreat(role, event.threatId, 'events.view'))),
+    [allEvents, threatId, siteId, role],
   );
   const { getPoleById } = useAssets();
   const { addToast } = useToast();
@@ -442,7 +444,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
           setViewMode={setViewMode}
           filteredCount={filteredEvents.length}
           tagFilterIds={urlTags.valid}
-          siteId={siteParam.site?.id}
+          siteId={siteId ?? siteParam.site?.id}
           scoped={Boolean(threatId)}
           sourceEvents={bySource ? events : undefined}
         />

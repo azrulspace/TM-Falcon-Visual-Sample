@@ -21,6 +21,9 @@ import { RequestsPage } from '@/features/preventive/RequestsPage';
 import { isOpenRequest } from '@/features/preventive/rules';
 import { usePreventive } from '@/features/preventive/store';
 import { WorkflowPage } from '@/features/preventive/WorkflowPage';
+import { DEFAULT_SITE_ID } from '@/features/sites/config';
+import { useSelectedSite } from '@/features/sites/hooks';
+import { ofSite } from '@/features/sites/rules';
 import { eventsOfThreat, threatAnalytics } from '@/features/threats/analytics';
 import { getServerNow } from '@/lib/dateTime';
 import { ThreatPredictivePage } from '@/features/predictive/ThreatPredictivePage';
@@ -66,7 +69,8 @@ export default function ThreatPage() {
   const { threatId, section, page, reference } = useParams<{ threatId: string; section?: string; page?: string; reference?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const { accountLabel } = useAppContext();
+  const { accountLabel, selectedSite: siteName } = useAppContext();
+  const siteId = useSelectedSite()?.id;
   const role = getRoleFromAccountLabel(accountLabel);
   const { isTablet } = useUiMode();
   const { events } = useEvents();
@@ -85,10 +89,18 @@ export default function ThreatPage() {
     root.current?.closest('main')?.scrollTo({ top: 0 });
   }, [location.pathname]);
 
-  const threatEvents = useMemo(() => (valid ? eventsOfThreat(events, threatId) : []), [events, threatId, valid]);
-  const devices = useMemo(() => (valid ? richDevices.filter((device) => (device.threatId ?? threatOfDevice(device.identifier)) === threatId) : []), [richDevices, threatId, valid]);
-  const siteId = devices.find((device) => device.siteId)?.siteId ?? 'site-tpg';
-  const requests = useMemo(() => preventive.requests.filter((item) => item.threatId === threatId), [preventive.requests, threatId]);
+  // Animal and rodent keeps to the site picked in the page header. History (all of Malaysia) and Design references do not.
+  const bySite = valid && usesWorkbench(threatId);
+  const allThreatEvents = useMemo(() => (valid ? eventsOfThreat(events, threatId) : []), [events, threatId, valid]);
+  const threatEvents = useMemo(() => (bySite ? ofSite(allThreatEvents, siteId) : allThreatEvents), [allThreatEvents, bySite, siteId]);
+  const devices = useMemo(() => {
+    const own = valid ? richDevices.filter((device) => (device.threatId ?? threatOfDevice(device.identifier)) === threatId) : [];
+    return bySite ? ofSite(own, siteId) : own;
+  }, [richDevices, threatId, valid, bySite, siteId]);
+  const requests = useMemo(() => ofSite(preventive.requests, siteId).filter((item) => item.threatId === threatId), [preventive.requests, threatId, siteId]);
+  // "Request rollers here" on an event names that event, also when it belongs to another site.
+  const askedEvent = new URLSearchParams(location.search).get('event');
+  const requestEvents = useMemo(() => allThreatEvents.filter((event) => (siteId && event.siteId === siteId) || event.id === askedEvent), [allThreatEvents, siteId, askedEvent]);
   const workflow = useMemo(() => preventive.workflow.filter((item) => item.threatId === threatId), [preventive.workflow, threatId]);
 
   if (!valid || !threat) return <AccessDenied pageTitle="Threat" message="This threat does not exist." />;
@@ -135,7 +147,7 @@ export default function ThreatPage() {
   // Create event and the new event lead back to this page, not to the last list of another threat.
   const openCreateEvent = () => {
     sessionStorage.setItem('last_inbox_url', location.pathname + location.search);
-    navigate(`/events/new?threat=${id}`);
+    navigate(`/events/new?threat=${id}${workbench && siteId ? `&site=${siteId}` : ''}`);
   };
   const createEvent = canCreateManualEvent(role) && manualEventsStore.available && (
     <Button size="sm" onClick={openCreateEvent} className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
@@ -213,9 +225,9 @@ export default function ThreatPage() {
         {!allowed ? (
           <ThreatEmptyState locked title="No access" message={THREAT_MESSAGES.pageLocked(currentPage.label, threat.name)} />
         ) : currentPage.id === 'summary' ? (
-          <SummaryPage events={threatEvents} requests={requests} devices={devices} role={role} description={currentPage.description} />
+          <SummaryPage events={threatEvents} requests={requests} devices={devices} role={role} siteId={siteId} siteName={siteName} description={currentPage.description} />
         ) : currentPage.id === 'live' ? (
-          <LiveCameraPage threat={threat} devices={devices} events={threatEvents} description={currentPage.description} />
+          <LiveCameraPage threat={threat} devices={devices} events={threatEvents} siteName={workbench ? siteName : undefined} description={currentPage.description} />
         ) : currentPage.id === 'events' || currentPage.id === 'list' ? (
           <div className="flex flex-col gap-4">
             <ThreatPageBar
@@ -223,24 +235,30 @@ export default function ThreatPage() {
               meta={`${threatEvents.length} ${threatEvents.length === 1 ? 'event' : 'events'}.`}
               actions={!workbench && createEvent}
             />
-            {threatEvents.length ? <EventInbox key={id} threatId={id} /> : <ThreatEmptyState title="No events" message={THREAT_MESSAGES.noEvents} />}
+            {threatEvents.length ? <EventInbox key={`${id} ${workbench ? siteId : ''}`} threatId={id} siteId={workbench ? siteId : undefined} /> : <ThreatEmptyState title="No events" message={workbench ? THREAT_MESSAGES.noneAtSite('events for this threat', siteName) : THREAT_MESSAGES.noEvents} />}
           </div>
         ) : currentPage.id === 'history' ? (
           <HistoryPage />
+        ) : workbench && siteId !== DEFAULT_SITE_ID && (currentPage.id === 'hotspots' || currentPage.id === 'predictive') ? (
+          // Street and cabinet areas, tickets by cabinet and the forecast exist for one site only.
+          <div className="flex flex-col gap-4">
+            <ThreatPageBar description={currentPage.description} />
+            <ThreatEmptyState title={currentPage.id === 'hotspots' ? 'No hotspots' : 'No prediction'} message={THREAT_MESSAGES.noneAtSite(currentPage.id === 'hotspots' ? 'hotspot data' : 'prediction data', siteName)} />
+          </div>
         ) : currentPage.id === 'hotspots' ? (
           <HotspotsPage events={threatEvents} />
         ) : currentPage.id === 'predictive' ? (
           <ThreatPredictivePage threat={threat} description={currentPage.description} />
         ) : currentPage.id === 'inventory' ? (
-          <RollerInventoryPage role={role} description={currentPage.description} />
+          <RollerInventoryPage role={role} siteId={siteId} siteName={siteName} description={currentPage.description} />
         ) : currentPage.id === 'effectiveness' ? (
-          <EffectivenessPage role={role} description={currentPage.description} />
+          <EffectivenessPage role={role} siteId={siteId} siteName={siteName} description={currentPage.description} />
         ) : currentPage.id === 'design' ? (
           <DesignReferencesPage reference={reference} description={currentPage.description} />
         ) : currentPage.id === 'methods' ? (
           <DeterrentMethodsPage threat={threat} description={currentPage.description} />
         ) : currentPage.id === 'requests' ? (
-          <RequestsPage threat={threat} requests={requests} events={threatEvents} role={role} siteId={siteId} description={currentPage.description} />
+          <RequestsPage threat={threat} requests={requests} events={requestEvents} role={role} siteId={siteId ?? ''} siteName={siteName} description={currentPage.description} />
         ) : (
           <WorkflowPage key={id} threat={threat} items={workflow} events={threatEvents} role={role} description={currentPage.description} />
         )}

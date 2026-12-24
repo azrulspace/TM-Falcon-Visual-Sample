@@ -29,6 +29,13 @@ export function useSites() {
   }, [doc, register]);
 }
 
+/** The site picked in the page header, or undefined when it no longer exists. */
+export function useSelectedSite() {
+  const { selectedSite } = useAppContext();
+  const { sites } = useSites();
+  return sites.find((site) => site.name === selectedSite);
+}
+
 export function useSiteUsage(id: string) {
   const doc = useSitesState();
   const tags = useTagState();
