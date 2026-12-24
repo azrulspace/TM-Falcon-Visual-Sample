@@ -38,6 +38,7 @@ import {
   NO_PICK,
   parseExplore,
   pickedTickets,
+  quarterCoverage,
   resolvedChart,
   seriesOf,
   settle,
@@ -52,9 +53,9 @@ import {
 
 /** More groups than this read better as ranked bars. */
 const RANKED_FROM = 13;
-/** A compared chart shows at most this many groups. */
-const COMPARE_TOP = 12;
-const TIME_FIELDS = ['month', 'weekday', 'block', 'year'];
+/** A compared chart keeps about this many bars in all, so each bar stays wide enough to read. */
+const COMPARE_BARS = 60;
+const TIME_FIELDS = ['month', 'quarter', 'weekday', 'block', 'year'];
 /** The engineer's own last question, for "Return to my view". */
 const MINE_KEY = 'falcon_explore_mine';
 
@@ -148,6 +149,7 @@ export function ExplorePage() {
 
   // What each pick is called, for the chips and the notes on the other cards.
   const allRows = data.baseline?.rows ?? data.rows;
+  const COMPARE_TOP = Math.max(4, Math.min(12, Math.floor(COMPARE_BARS / Math.max(1, allRows[0]?.series.length ?? 1))));
   // Side-by-side bars for many places cannot be read: keep the top ones, and say the table lists them all.
   const trimmed = (query.compare !== null || data.baseline !== null) && !TIME_FIELDS.includes(query.groupBy) && allRows.length > COMPARE_TOP;
   const rows = trimmed ? [...allRows].sort((a, b) => (b.value ?? -1) - (a.value ?? -1)).slice(0, COMPARE_TOP) : allRows;
@@ -174,6 +176,7 @@ export function ExplorePage() {
 
   // The chart: Auto picks a line for months and bars for the rest; the switch overrides it where both fit.
   const kind = resolvedChart(query);
+  const coverage = quarterCoverage(query);
   const chartProps = { rows, measure: query.measure, unit: measure.unit, selected: selection.bar, onPick: (k: string) => pickChange({ ...selection, bar: selection.bar === k ? null : k }) };
   const split = rows[0]?.series.length ? rows[0].series : [];
   let chart;
@@ -186,7 +189,7 @@ export function ExplorePage() {
         unit={measure.unit}
         selected={selection.series}
         onPick={(k) => pickChange({ ...selection, series: selection.series === k ? null : k })}
-        hint={`Point at a month to read every ${compareLabel(query.compare!).toLowerCase()}. Select one above to narrow the heatmap and the table.`}
+        hint={`Point at a ${query.compare === 'year' && query.groupBy === 'month' ? 'month' : group.label.toLowerCase()} to read every ${compareLabel(query.compare!).toLowerCase()}. Select one above to narrow the heatmap and the table.`}
       />
     );
   } else if (kind === 'line') chart = <LineChart {...chartProps} />;
@@ -334,6 +337,12 @@ export function ExplorePage() {
             </div>
           )}
           {chart}
+          {coverage && (
+            <p className="text-xs text-muted-foreground">
+              {`Quarters add up every year in the period, so here they are not the same length: ${coverage.map((c) => `${c.quarter} ${c.months} months`).join(', ')}.${query.measure === 'rate' ? ' Fault rate allows for that.' : ' Fault rate compares them fairly.'}`}
+            </p>
+          )}
+          {query.compare === 'year' && rows.some((r) => r.series.some((x) => x.value === null)) && <p className="text-xs text-muted-foreground">A gap is a month or quarter that year does not fully have in the data.</p>}
           {trimmed && <p className="text-xs text-muted-foreground">{`Top ${COMPARE_TOP} of ${allRows.length} by ${measure.label.toLowerCase()}. The table below lists every one.`}</p>}
         </BentoCard>
 

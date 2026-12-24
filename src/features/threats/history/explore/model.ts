@@ -103,7 +103,7 @@ export function explorerTickets(): readonly ExTicket[] {
 
 /* ---------- Fields ---------- */
 
-export type FieldId = 'month' | 'weekday' | 'block' | 'year' | 'location' | 'placement' | 'area' | 'cableType' | 'restoreBand' | 'action' | 'delay' | 'sa' | 'segment' | 'rain' | 'rainAmount';
+export type FieldId = 'month' | 'quarter' | 'weekday' | 'block' | 'year' | 'location' | 'placement' | 'area' | 'cableType' | 'restoreBand' | 'action' | 'delay' | 'sa' | 'segment' | 'rain' | 'rainAmount';
 export type FieldGroup = 'Time' | 'Place' | 'Network' | 'Repair' | 'Impact' | 'Weather';
 export const FIELD_GROUPS: readonly FieldGroup[] = ['Time', 'Place', 'Network', 'Repair', 'Impact', 'Weather'];
 
@@ -115,6 +115,8 @@ export interface FieldValue {
 /** What a group is limited to for the rate: the workspace scope, plus wet or dry hours or days. */
 export interface ExScope extends Scope {
   wet?: 'rainy' | 'dry';
+  /** Calendar quarter, 1 to 4: its three months of every year. */
+  quarter?: number;
 }
 
 export interface Field {
@@ -131,6 +133,7 @@ export interface Field {
   noFilter?: string;
 }
 
+const QUARTER_MONTHS = ['Jan–Mar', 'Apr–Jun', 'Jul–Sept', 'Oct–Dec'];
 const fixed = (list: readonly string[]) => () => list.map((v) => ({ key: v, label: v }));
 const RAINY_DAY: readonly RainBand[] = ['light', 'moderate', 'heavy', 'veryHeavy'];
 const wetOfDay = (band: RainBand): Wet => (band === 'unknown' ? 'unknown' : band === 'none' ? 'dry' : 'rainy');
@@ -145,6 +148,15 @@ export const FIELDS: readonly Field[] = [
     values: (q) => Array.from({ length: q.to - q.from + 1 }, (_, i) => q.from + i).map((m) => ({ key: String(m), label: monthShort(m) })),
     scope: (key) => ({ month: Number(key) }),
     noFilter: 'Set the months with the period',
+  },
+  {
+    id: 'quarter',
+    group: 'Time',
+    label: 'Quarter',
+    // Calendar quarters of every year, so Q1 2025 and Q1 2026 fall together and years can be compared.
+    keyOf: (t) => `Q${Math.floor((t.month % 12) / 3) + 1}`,
+    values: () => ['Q1', 'Q2', 'Q3', 'Q4'].map((v, i) => ({ key: v, label: `${v} (${QUARTER_MONTHS[i]})` })),
+    scope: (key) => ({ quarter: Number(key.slice(1)) }),
   },
   { id: 'weekday', group: 'Time', label: 'Day of week', keyOf: (t) => String(t.weekday), values: () => WEEKDAY_NAMES.map((d, i) => ({ key: String(i), label: d })), scope: (key) => ({ weekday: Number(key) }) },
   {
@@ -202,8 +214,10 @@ export const FIELDS: readonly Field[] = [
 ];
 export const FIELD = Object.fromEntries(FIELDS.map((f) => [f.id, f])) as Record<FieldId, Field>;
 
-/** More series than this cannot be read side by side. */
-export const MAX_COMPARE = 5;
+/** More series than this cannot be told apart: one colour each, and the design system has eight that differ. */
+export const MAX_COMPARE = 8;
+/** Up to this many series read as side-by-side bars; more are drawn as lines where the groups are in time order. */
+export const BAR_SERIES = 5;
 
 /* ---------- Query ---------- */
 
@@ -278,20 +292,23 @@ export function blocked(id: CompareBy, use: 'filter' | 'groupBy' | 'compare', q:
   const noRate = q.measure === 'rate' && !field.scope ? 'Assets are not counted by it, so there is no fault rate' : null;
   if (use === 'filter') return field.noFilter ?? null;
   if (use === 'groupBy') return noRate;
-  if (q.groupBy === id) return 'Already the groups';
+  if (q.groupBy === id) return 'Already used in Group by';
+  if (id === 'quarter' && q.groupBy === 'month') return 'Each month is in one quarter, so there is nothing to compare';
   const kept = q.filters[id];
   if (kept?.length === 1) return 'Filtered to one value';
-  if (id !== 'year' && (kept?.length ?? valuesOf(field, q).length) > MAX_COMPARE) return `More than ${MAX_COMPARE} values, too many side by side`;
+  const count = kept?.length ?? valuesOf(field, q).length;
+  if (id !== 'year' && count > MAX_COMPARE) return `${count} values: at most ${MAX_COMPARE} can be told apart. Group by it instead`;
   return noRate;
 }
 
 /** Line is offered for groups in time order. */
-export const lineable = (q: ExploreQuery) => q.groupBy === 'month' || q.groupBy === 'weekday' || q.groupBy === 'block';
+export const lineable = (q: ExploreQuery) => q.groupBy === 'month' || q.groupBy === 'quarter' || q.groupBy === 'weekday' || q.groupBy === 'block';
 
 /** The chart drawn: Auto picks a line for months and bars for the rest. */
 export function resolvedChart(q: ExploreQuery): 'line' | 'bars' {
   if (!lineable(q)) return 'bars';
   if (q.chart !== 'auto') return q.chart;
+  if (q.compare !== 'baseline' && seriesOf(q).length > BAR_SERIES) return 'line';
   return q.groupBy === 'month' && q.compare !== 'baseline' ? 'line' : 'bars';
 }
 
@@ -394,6 +411,9 @@ export const SERIES_COLOURS = [
   ['bg-category-teal', 'stroke-category-teal'],
   ['bg-category-purple', 'stroke-category-purple'],
   ['bg-category-red', 'stroke-category-red'],
+  ['bg-category-green', 'stroke-category-green'],
+  ['bg-category-orange', 'stroke-category-orange'],
+  ['bg-category-aqua', 'stroke-category-aqua'],
 ] as const;
 
 /** The side-by-side series of a field comparison (years limited to the ones picked). */
@@ -436,6 +456,10 @@ export function pickedTickets(q: ExploreQuery, s: ExploreSelection, skip: 'chart
  * rain window: whole days by the daily band, hours by the share of a rainy day's hours that are wet.
  */
 export function hoursOf(q: ExploreQuery, scope: ExScope): number {
+  if (scope.quarter !== undefined) {
+    const { quarter, ...rest } = scope;
+    return [0, 1, 2].reduce((sum, i) => sum + hoursOf(q, { ...rest, monthOfYear: (quarter - 1) * 3 + i }), 0);
+  }
   const { wet: scoped, ...base } = scope;
   const kept = q.filters.rain;
   const wet = scoped ?? (kept?.length === 1 ? (kept[0] as 'rainy' | 'dry') : undefined);
@@ -500,11 +524,12 @@ export function chartRows(q: ExploreQuery, s: ExploreSelection): ExploreRow[] {
       value: valueFor(own, q, scope),
       series: series.map((c) => {
         const part = own.filter((t) => cmp!.keyOf(t, q) === c.key);
-        // A calendar month a year does not have in the period has no value, not zero.
-        const month = byCalendarMonth(q) ? (Number(c.key) - FIRST_YEAR) * 12 + Number(g.key) : null;
-        // The last month stops part way, so its counts would read as a drop: left out of a year line.
-        const cut = month !== null && month > LAST_FULL_MONTH && ADDITIVE.includes(q.measure);
-        const missing = month !== null && (month < q.from || month > q.to || cut);
+        // A month or quarter a year does not fully have has no value, not a low one: a count over part
+        // of it would read as a drop. A median or a rate stays, as long as some of it is in the period.
+        const months = q.compare !== 'year' ? null : byCalendarMonth(q) ? [Number(g.key)] : q.groupBy === 'quarter' ? quarterMonths(g.key) : null;
+        const at = months?.map((m) => (Number(c.key) - FIRST_YEAR) * 12 + m) ?? [];
+        const outside = (m: number) => m < q.from || m > q.to;
+        const missing = months !== null && (at.every(outside) || (ADDITIVE.includes(q.measure) && at.some((m) => outside(m) || m > LAST_FULL_MONTH)));
         return { key: c.key, label: c.label, swatch: c.swatch, count: part.length, value: missing ? null : valueFor(part, q, merge(scope, c.scope)) };
       }),
     };
@@ -538,6 +563,24 @@ export function baselineRows(q: ExploreQuery, s: ExploreSelection, rows: readonl
       };
     }),
   };
+}
+
+const quarterMonths = (key: string) => [0, 1, 2].map((i) => (Number(key.slice(1)) - 1) * 3 + i);
+
+/**
+ * Quarters add up every year of the period, so they can cover different lengths of time (the data
+ * stops part way through a year). Full months per quarter when they differ, or null when they are equal.
+ */
+export function quarterCoverage(q: ExploreQuery): Array<{ quarter: string; months: number }> | null {
+  if (q.groupBy !== 'quarter' && q.compare !== 'quarter') return null;
+  if (q.compare === 'year') return null;
+  const rows = ['Q1', 'Q2', 'Q3', 'Q4'].map((quarter) => {
+    const own = quarterMonths(quarter);
+    let months = 0;
+    for (let m = q.from; m <= Math.min(q.to, LAST_FULL_MONTH); m++) if (own.includes(m % 12)) months++;
+    return { quarter, months };
+  });
+  return rows.every((r) => r.months === rows[0].months) ? null : rows;
 }
 
 /** Tickets of the view whose weather is unknown in the rain window, kept out of rain groups. */

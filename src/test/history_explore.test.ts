@@ -16,6 +16,7 @@ import {
   NO_PICK,
   parseExplore,
   pickedTickets,
+  quarterCoverage,
   rateBlocked,
   resolvedChart,
   seriesOf,
@@ -39,10 +40,13 @@ test('every ticket has a value for every field', () => {
 
 test('group by and compare cannot be the same field, and every block says why', () => {
   const view = q({ groupBy: 'area', compare: 'placement' });
-  assert.match(blocked('area', 'compare', view)!, /Already the groups/);
+  assert.match(blocked('area', 'compare', view)!, /Already used in Group by/);
   assert.equal(blocked('placement', 'filter', view), null, 'a compared field can still be filtered');
   assert.equal(blocked('placement', 'groupBy', q({ filters: { placement: ['Overhead'] } })), null, 'a filtered field can still be the groups');
-  assert.match(blocked('month', 'compare', view)!, /too many/);
+  assert.match(blocked('month', 'compare', view)!, /at most 8/);
+  assert.equal(blocked('weekday', 'compare', view), null, 'seven days can be compared');
+  assert.equal(blocked('block', 'compare', view), null, 'eight time blocks can be compared');
+  assert.match(blocked('quarter', 'compare', DEFAULT_EXPLORE)!, /one quarter/);
   assert.equal(blocked('year', 'compare', view), null);
   assert.match(blocked('placement', 'compare', q({ filters: { placement: ['Overhead'] } }))!, /one value/);
   assert.match(blocked('action', 'groupBy', q({ measure: 'rate' }))!, /no fault rate/);
@@ -143,4 +147,29 @@ test('findings say empty, too few or nothing apart, and preview what Show in cha
     assert.ok(f.evidence.length >= 3);
   }
   assert.equal(exploreFindings(q({ from: 0, to: 0, where: { state: 'nowhere', exchange: null, cable: null, cabinet: null } })).state, 'empty');
+});
+
+test('more than five series draw as lines; a compared chart has a colour for each', () => {
+  assert.equal(resolvedChart(q({ groupBy: 'quarter', compare: 'weekday' })), 'line');
+  assert.equal(resolvedChart(q({ groupBy: 'quarter', compare: 'area' })), 'bars');
+  const keys = seriesOf(q({ groupBy: 'placement', compare: 'block' })).map((s) => s.swatch);
+  assert.equal(new Set(keys).size, 8);
+});
+
+test('quarters gather every year, compare year by year, and say when they differ in length', () => {
+  const view = q({ groupBy: 'quarter' });
+  const rows = chartRows(view, NO_PICK);
+  assert.deepEqual(rows.map((r) => r.key), ['Q1', 'Q2', 'Q3', 'Q4']);
+  assert.equal(rows.reduce((s, r) => s + r.count, 0), viewTickets(view).length);
+  // The data stops in November 2026, so Q4 has fewer full months than Q1.
+  const coverage = quarterCoverage(view)!;
+  assert.ok(coverage.find((c) => c.quarter === 'Q4')!.months < coverage.find((c) => c.quarter === 'Q1')!.months);
+  // Year by year, the quarter that is not complete has no count rather than a low one.
+  const years = chartRows(q({ groupBy: 'quarter', compare: 'year' }), NO_PICK);
+  assert.equal(years.find((r) => r.key === 'Q4')!.series.find((s) => s.key === '2026')!.value, null);
+  assert.ok((years.find((r) => r.key === 'Q1')!.series.find((s) => s.key === '2026')!.value ?? 0) > 0);
+  assert.equal(quarterCoverage(q({ groupBy: 'quarter', compare: 'year' })), null);
+  // The rate of a quarter counts the monitored hours of its three months.
+  const rate = chartRows(q({ groupBy: 'quarter', measure: 'rate' }), NO_PICK);
+  assert.ok(rate.every((r) => r.value !== null && r.value > 0));
 });
