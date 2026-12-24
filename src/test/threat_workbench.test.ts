@@ -2,19 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { events, type FalconEvent } from '../data/events.ts';
 import { camerasOf, eventSourceText, matchEvent, sourceCounts } from '../data/eventSelectors.ts';
+import type { ImpactRow } from '../features/deterrent/impact.ts';
+import { buildPreventiveSeed } from '../features/preventive/seed.ts';
 import { parseRequestView, requestsInOrder } from '../features/preventive/rules.ts';
 import type { InstallationRequest, RequestStage } from '../features/preventive/types.ts';
 import { eventListOrigin } from '../features/threats/eventOrigin.ts';
 import { hotspotPath, parseHotspotTarget } from '../features/threats/hotspots/zones.ts';
 import { movedThreatPath } from '../features/threats/moved.ts';
-import { canThreat, eventListPath, groupCount, preventiveStart, threatPagePath, threatSections, threatsWith, usesWorkbench } from '../features/threats/rules.ts';
+import { canThreat, eventListPath, firstPage, groupCount, preventiveStart, threatPage, threatPagePath, threatSections, threatsWith, usesWorkbench } from '../features/threats/rules.ts';
+import { summaryFacts } from '../features/threats/summary.ts';
 import type { ThreatId } from '../features/threats/types.ts';
 
 const A = '/threats/animal';
 
 test('animal has three groups, the other threats keep theirs', () => {
   const shape = (id: ThreatId) => threatSections(id).map((s) => `${s.id}:${s.pages.map((p) => p.id)}`);
-  assert.deepEqual(shape('animal'), ['patterns:hotspots,history,predictive', 'events:list,live', 'protection:requests,inventory,effectiveness,design']);
+  assert.deepEqual(shape('animal'), ['patterns:summary,hotspots,history,predictive', 'events:list,live', 'protection:requests,inventory,effectiveness,design']);
   assert.deepEqual(shape('theft'), ['analysis:events,predictive', 'deterrent:methods', 'preventive:workflow']);
   assert.deepEqual(shape('construction'), ['analysis:events,predictive']);
   assert.deepEqual([preventiveStart('animal'), preventiveStart('theft')], ['requests', 'workflow']);
@@ -33,7 +36,7 @@ const MOVED: Array<[string, string]> = [
   ['analysis/predictive', 'patterns/predictive'],
   ['analysis/events?risk=high', 'events/list?risk=high'],
   ['analysis/live', 'events/live'],
-  ['analysis', 'patterns/hotspots'],
+  ['analysis', 'patterns/summary'],
   ['deterrent/inventory', 'protection/inventory'],
   ['deterrent/design/roller', 'protection/design/roller'],
   ['deterrent/effectiveness/ROL-0005', 'protection/effectiveness/ROL-0005'],
@@ -139,4 +142,33 @@ test('hotspots open on a level and place from the address', () => {
   assert.equal(read('x?zone=TPG_C022'), null);
   assert.equal(read('x?level=cabinets&zone=TPG_C022'), null);
   assert.deepEqual(read('x?level=streets'), { level: 'streets', id: null });
+});
+
+const requests = buildPreventiveSeed(new Date('2026-12-24T10:00:00+08:00'), { theft: [] }).requests;
+const facts = (over: Partial<Parameters<typeof summaryFacts>[0]> = {}) => summaryFacts({ role: 'Operator', events: animalEvents, requests, impact: [], today: '2026-12-24', ...over });
+
+test('summary: the figures and where they lead', () => {
+  const { patterns, events: review, protection } = facts();
+  assert.deepEqual(patterns?.block, { start: 9, tickets: 1995, total: 10103, to: `${A}/patterns/history?sh=9` });
+  assert.deepEqual(patterns?.cabinet, { id: 'TPG_C022', tickets: 4, noCabinet: 12, total: 28, to: hotspotPath('ticketCabinets', 'TPG_C022') });
+  assert.deepEqual(patterns?.forecast, { about: 'About 1', chance: '69%', to: `${A}/patterns/predictive` });
+  assert.deepEqual(review, { highPending: 2, pending: 487, camera: 485, people: 5, toHigh: `${A}/events/list?risk=high&ack=pending`, toPending: `${A}/events/list?ack=pending` });
+  assert.deepEqual(protection?.late, { count: 2, days: [15, 7], teams: ['Field Team Alpha'] });
+  assert.deepEqual([protection?.scheduled, protection?.completed, protection?.toApproved, protection?.toEffectiveness], [2, 4, `${A}/protection/requests?stage=Approved`, `${A}/protection/effectiveness`]);
+});
+
+test('summary: nothing to do, no team and sample checks are said as they are', () => {
+  const none = facts({ events: [], requests: [] });
+  assert.deepEqual([none.events?.pending, none.protection?.late.count, none.protection?.scheduled], [0, 0, 0]);
+  const noTeam = facts({ requests: requests.map((r) => ({ ...r, assignedTeam: undefined })) });
+  assert.deepEqual(noTeam.protection?.late, { count: 2, days: [15, 7], teams: [] });
+  const row = (sample: boolean) => ({ result: 'working', next: null, sample }) as ImpactRow;
+  assert.deepEqual(facts({ impact: [row(true)] }).protection?.checks, { compared: 0, working: 0 });
+  assert.deepEqual(facts({ impact: [row(true), row(false)] }).protection?.checks, { compared: 1, working: 1 });
+});
+
+test('animal opens on Summary for every role that may see it', () => {
+  const [patterns] = threatSections('animal');
+  for (const role of ['Admin', 'Operator', 'System', 'Viewer', 'Field'] as const) assert.equal(firstPage(role, 'animal', patterns).id, 'summary', role);
+  assert.equal(threatPage('animal', 'patterns', 'summary')?.requires, 'analytics.view');
 });

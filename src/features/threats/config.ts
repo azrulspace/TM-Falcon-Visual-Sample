@@ -42,6 +42,7 @@ export const THREAT_TAG_IDS: Readonly<Record<ThreatId, string>> = {
 };
 
 const PAGE: Record<string, ThreatPageDefinition> = {
+  summary: { id: 'summary', label: 'Summary', description: 'What the patterns show, which events wait, and how the protection work stands.', requires: 'analytics.view' },
   live: { id: 'live', label: 'Live camera', description: 'Cameras that watch for this threat, with their latest event.', requires: 'events.view' },
   events: { id: 'events', label: 'Camera and manual events', description: 'Every event of this threat, from cameras and from operators.', requires: 'events.view' },
   list: { id: 'list', label: 'Event list', description: 'Every event of this threat, from cameras and from people.', requires: 'events.view' },
@@ -64,7 +65,7 @@ const PAGE: Record<string, ThreatPageDefinition> = {
  */
 export const THREAT_STRUCTURE: Readonly<Record<ThreatId, readonly ThreatSectionDefinition[]>> = {
   animal: [
-    { id: 'patterns', label: 'Patterns', pages: [PAGE.hotspots, PAGE.history, PAGE.predictive] },
+    { id: 'patterns', label: 'Patterns', pages: [PAGE.summary, PAGE.hotspots, PAGE.history, PAGE.predictive] },
     { id: 'events', label: 'Events', pages: [PAGE.list, PAGE.live] },
     { id: 'protection', label: 'Protection', pages: [PAGE.requests, PAGE.inventory, PAGE.effectiveness, PAGE.design] },
   ],

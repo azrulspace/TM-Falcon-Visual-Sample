@@ -30,6 +30,7 @@ import { DeterrentMethodsPage } from '@/features/threats/pages/DeterrentMethodsP
 import { LiveCameraPage } from '@/features/threats/pages/LiveCameraPage';
 import { canOpenPage, canThreat, canViewThreat, eventListPath, firstPage, groupCount, isThreatId, threatById, threatOfDevice, threatPage, threatPagePath, threatPath, threatSection, threatSections, usesWorkbench } from '@/features/threats/rules';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
+import { SummaryPage } from '@/features/threats/pages/SummaryPage';
 import { ThreatPageBar, ThreatPageTitle } from '@/features/threats/ThreatPageBar';
 import { ThreatPageSteps, type ThreatStep } from '@/features/threats/ThreatPageSteps';
 import { ThreatCompactHeader } from '@/features/threats/ThreatCompactHeader';
@@ -144,7 +145,7 @@ export default function ThreatPage() {
   ];
 
   return (
-    <div className={cn('mx-auto flex w-full min-w-0 max-w-[1920px] flex-col pb-8 animate-in fade-in duration-200', workbench ? 'gap-2' : 'gap-6')}>
+    <div className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-6 pb-8 animate-in fade-in duration-200">
       {/* Protection pages have their own main action, so Create event shows with Patterns and Events only. */}
       {workbench ? <ThreatCompactHeader name={threat.name} action={current.id !== 'protection' && createEvent} /> : <ThreatPageHeader threat={threat} crumbs={crumbs} cells={cells} />}
 
@@ -194,6 +195,8 @@ export default function ThreatPage() {
         <ThreatPageTitle.Provider value={currentPage.label}>
         {!allowed ? (
           <ThreatEmptyState locked title="No access" message={THREAT_MESSAGES.pageLocked(currentPage.label, threat.name)} />
+        ) : currentPage.id === 'summary' ? (
+          <SummaryPage events={threatEvents} requests={requests} role={role} siteId={siteId} description={currentPage.description} />
         ) : currentPage.id === 'live' ? (
           <LiveCameraPage threat={threat} devices={devices} events={threatEvents} description={currentPage.description} />
         ) : currentPage.id === 'events' || currentPage.id === 'list' ? (

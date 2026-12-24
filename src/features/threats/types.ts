@@ -9,6 +9,7 @@ export type ThreatSection = 'analysis' | 'deterrent' | 'preventive' | 'patterns'
 
 /** The pages inside a section. Each threat uses only the ones its structure lists. */
 export type ThreatPageId =
+  | 'summary'
   | 'live'
   | 'events'
   | 'list'
