@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { events, type FalconEvent } from '../data/events.ts';
@@ -71,6 +72,15 @@ test('back to the event list works from an address saved before the move', () =>
   const origin = eventListOrigin(`${A}/analysis/events?risk=high`);
   assert.equal(origin.to, `${A}/events/list?risk=high`);
   assert.deepEqual(origin.crumbs.map((c) => c.label), ['Animal and rodent', 'Events', 'Event list']);
+});
+
+test('Create event opened outside a list leads back to that page', () => {
+  const origin = eventListOrigin(hotspotPath('ticketCabinets', 'TPG_C022'));
+  assert.equal(origin.to, `${A}/patterns/hotspots?level=ticketCabinets&zone=TPG_C022`);
+  assert.deepEqual(origin.crumbs.map((c) => c.label), ['Animal and rodent', 'Patterns', 'Hotspots']);
+  // The button is on every page of Patterns and Events, so it must save where it was pressed.
+  const page = readFileSync(new URL('../pages/ThreatPage.tsx', import.meta.url), 'utf8');
+  assert.match(page, /setItem\('last_inbox_url', location\.pathname \+ location\.search\);\s+navigate\(`\/events\/new/);
 });
 
 test('an operator requests rollers for animal only, and may approve', () => {

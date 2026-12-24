@@ -126,8 +126,13 @@ export default function ThreatPage() {
     pending: canThreat(role, id, 'events.view') ? threatEvents.filter((event) => event.state === 'New').length : 0,
     openRequests: canThreat(role, id, 'preventive.view') ? requests.filter(isOpenRequest).length : 0,
   };
+  // Create event and the new event lead back to this page, not to the last list of another threat.
+  const openCreateEvent = () => {
+    sessionStorage.setItem('last_inbox_url', location.pathname + location.search);
+    navigate(`/events/new?threat=${id}`);
+  };
   const createEvent = canCreateManualEvent(role) && manualEventsStore.available && (
-    <Button size="sm" onClick={() => navigate(`/events/new?threat=${id}`)} className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
+    <Button size="sm" onClick={openCreateEvent} className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
       <Plus className={isTablet ? 'size-4' : 'size-3.5'} />
       Create event
     </Button>
