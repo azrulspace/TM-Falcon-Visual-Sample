@@ -214,8 +214,14 @@ export const FIELDS: readonly Field[] = [
 ];
 export const FIELD = Object.fromEntries(FIELDS.map((f) => [f.id, f])) as Record<FieldId, Field>;
 
-/** More series than this cannot be told apart: one colour each, and the design system has eight that differ. */
+/**
+ * Series a chart can tell apart: the design system has eight colours. A comparison with more values
+ * is not refused: the top ones by tickets keep a colour each and the rest add up as "Other", so the
+ * totals still match. Filtering the field picks other values.
+ */
 export const MAX_COMPARE = 8;
+/** The key of the series that holds every value past the top ones. */
+export const OTHER = 'other';
 /** Up to this many series read as side-by-side bars; more are drawn as lines where the groups are in time order. */
 export const BAR_SERIES = 5;
 
@@ -294,10 +300,8 @@ export function blocked(id: CompareBy, use: 'filter' | 'groupBy' | 'compare', q:
   if (use === 'groupBy') return noRate;
   if (q.groupBy === id) return 'Already used in Group by';
   if (id === 'quarter' && q.groupBy === 'month') return 'Each month is in one quarter, so there is nothing to compare';
-  const kept = q.filters[id];
-  if (kept?.length === 1) return 'Filtered to one value';
-  const count = kept?.length ?? valuesOf(field, q).length;
-  if (id !== 'year' && count > MAX_COMPARE) return `${count} values: at most ${MAX_COMPARE} can be told apart. Group by it instead`;
+  if (id === 'month') return 'Months run along the chart: Group by Month, then compare by another field';
+  if (q.filters[id]?.length === 1) return 'Filtered to one value';
   return noRate;
 }
 
@@ -401,19 +405,18 @@ export interface SeriesDef {
   key: string;
   label: string;
   swatch: string;
-  stroke: string;
   scope: ExScope;
 }
 
 export const SERIES_COLOURS = [
-  ['bg-primary', 'stroke-primary'],
-  ['bg-category-amber', 'stroke-category-amber'],
-  ['bg-category-teal', 'stroke-category-teal'],
-  ['bg-category-purple', 'stroke-category-purple'],
-  ['bg-category-red', 'stroke-category-red'],
-  ['bg-category-green', 'stroke-category-green'],
-  ['bg-category-orange', 'stroke-category-orange'],
-  ['bg-category-aqua', 'stroke-category-aqua'],
+  'bg-primary',
+  'bg-category-amber',
+  'bg-category-teal',
+  'bg-category-purple',
+  'bg-category-red',
+  'bg-category-green',
+  'bg-category-orange',
+  'bg-category-aqua',
 ] as const;
 
 /** The side-by-side series of a field comparison (years limited to the ones picked). */
@@ -421,10 +424,32 @@ export function seriesOf(q: ExploreQuery): SeriesDef[] {
   if (!q.compare || q.compare === 'baseline') return [];
   const field = FIELD[q.compare];
   const kept = q.compare === 'year' ? (q.years.length ? q.years : null) : q.filters[q.compare];
-  return valuesOf(field, q)
-    .filter((v) => !kept || kept.includes(v.key))
-    .slice(0, MAX_COMPARE)
-    .map((v, i) => ({ key: v.key, label: v.label, swatch: SERIES_COLOURS[i][0], stroke: SERIES_COLOURS[i][1], scope: field.scope?.(v.key, q) ?? {} }));
+  let values = valuesOf(field, q).filter((v) => !kept || kept.includes(v.key));
+  const more = values.length > MAX_COMPARE;
+  if (more) {
+    // The top values by tickets in the view keep a colour; the rest become "Other".
+    const counts = new Map<string, number>();
+    for (const t of viewTickets(q)) counts.set(field.keyOf(t, q), (counts.get(field.keyOf(t, q)) ?? 0) + 1);
+    values = [...values].sort((a, b) => (counts.get(b.key) ?? 0) - (counts.get(a.key) ?? 0)).slice(0, MAX_COMPARE - 1);
+  }
+  const defs: SeriesDef[] = values.map((v, i) => ({ key: v.key, label: v.label, swatch: SERIES_COLOURS[i], scope: field.scope?.(v.key, q) ?? {} }));
+  if (more) defs.push({ key: OTHER, label: 'Other', swatch: 'bg-muted-foreground', scope: {} });
+  return defs;
+}
+
+/** Whether a ticket belongs to a series; "Other" holds every value not named. */
+function inSeries(t: ExTicket, q: ExploreQuery, key: string, series: readonly SeriesDef[]): boolean {
+  const cmp = FIELD[q.compare as FieldId];
+  const own = cmp.keyOf(t, q);
+  return key === OTHER ? !series.some((c) => c.key !== OTHER && c.key === own) : own === key;
+}
+
+/** The value of one series inside a scope. "Other" takes the hours of the view less those of the named values. */
+function seriesValue(list: readonly ExTicket[], q: ExploreQuery, scope: ExScope, c: SeriesDef, series: readonly SeriesDef[]): number | null {
+  if (c.key !== OTHER) return valueFor(list, q, merge(scope, c.scope));
+  if (q.measure !== 'rate') return measureOf(list, q.measure, null);
+  const named = series.filter((x) => x.key !== OTHER).reduce((sum, x) => sum + hoursOf(q, merge(scope, x.scope)), 0);
+  return measureOf(list, q.measure, Math.max(0, hoursOf(q, scope) - named));
 }
 
 /* ---------- Counting ---------- */
@@ -444,9 +469,10 @@ export function viewTickets(q: ExploreQuery): ExTicket[] {
 /** Tickets narrowed by the chart picks, except the ones a view made itself. */
 export function pickedTickets(q: ExploreQuery, s: ExploreSelection, skip: 'chart' | 'cell' | null = null): ExTicket[] {
   const cmp = q.compare && q.compare !== 'baseline' ? FIELD[q.compare] : null;
+  const series = cmp && s.series !== null && skip !== 'chart' ? seriesOf(q) : [];
   return viewTickets(q).filter(
     (t) =>
-      (skip === 'chart' || ((s.bar === null || groupKeyOf(t, q) === s.bar) && (s.series === null || !cmp || cmp.keyOf(t, q) === s.series))) &&
+      (skip === 'chart' || ((s.bar === null || groupKeyOf(t, q) === s.bar) && (s.series === null || !cmp || inSeries(t, q, s.series, series)))) &&
       (skip === 'cell' || ((s.weekday === null || t.weekday === s.weekday) && (s.block === null || t.block === s.block))),
   );
 }
@@ -501,7 +527,6 @@ export interface ExploreRow {
 /** The main chart: one row per group, split into the Compare series when one is set. Skips its own picks. */
 export function chartRows(q: ExploreQuery, s: ExploreSelection): ExploreRow[] {
   const tickets = pickedTickets(q, s, 'chart');
-  const cmp = q.compare && q.compare !== 'baseline' ? FIELD[q.compare] : null;
   const series = seriesOf(q);
   const cell = cellScope(s);
   const groups = new Map<string, ExTicket[]>();
@@ -523,14 +548,14 @@ export function chartRows(q: ExploreQuery, s: ExploreSelection): ExploreRow[] {
       partial: q.groupBy === 'month' && !byCalendarMonth(q) && Number(g.key) > LAST_FULL_MONTH,
       value: valueFor(own, q, scope),
       series: series.map((c) => {
-        const part = own.filter((t) => cmp!.keyOf(t, q) === c.key);
+        const part = own.filter((t) => inSeries(t, q, c.key, series));
         // A month or quarter a year does not fully have has no value, not a low one: a count over part
         // of it would read as a drop. A median or a rate stays, as long as some of it is in the period.
         const months = q.compare !== 'year' ? null : byCalendarMonth(q) ? [Number(g.key)] : q.groupBy === 'quarter' ? quarterMonths(g.key) : null;
         const at = months?.map((m) => (Number(c.key) - FIRST_YEAR) * 12 + m) ?? [];
         const outside = (m: number) => m < q.from || m > q.to;
         const missing = months !== null && (at.every(outside) || (ADDITIVE.includes(q.measure) && at.some((m) => outside(m) || m > LAST_FULL_MONTH)));
-        return { key: c.key, label: c.label, swatch: c.swatch, count: part.length, value: missing ? null : valueFor(part, q, merge(scope, c.scope)) };
+        return { key: c.key, label: c.label, swatch: c.swatch, count: part.length, value: missing ? null : seriesValue(part, q, scope, c, series) };
       }),
     };
   });

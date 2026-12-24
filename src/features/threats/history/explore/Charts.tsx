@@ -1,24 +1,13 @@
-import { useState } from 'react';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn, EMPTY_VALUE } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { axisTicks } from '../charts';
-import { formatValue, HEAT_MIN_TICKETS, type Domain, type GroupRow, type TrendLine } from './aggregate';
+import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart';
+import { Bar, BarChart as RBarChart, CartesianGrid, Cell, Line, LineChart as RLineChart, ReferenceLine, XAxis, YAxis } from 'recharts';
+import { formatValue, HEAT_MIN_TICKETS } from './aggregate';
 import { BLOCK_HOURS, blockLabel, WEEKDAY_NAMES, type Measure } from './query';
 
 const FOCUS = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary';
 const tick = (value: number) => (value >= 1000 ? `${(value / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}K` : value.toLocaleString('en-US', { maximumFractionDigits: 1 }));
-
-export interface ChartProps {
-  rows: readonly GroupRow[];
-  measure: Measure;
-  unit: string;
-  selected: string | null;
-  onPick: (key: string) => void;
-}
-
-/** The look of the app's tooltip (`ui/tooltip`), for chart tips placed by hand. */
-const TIP = 'pointer-events-none absolute z-10 w-max max-w-xs rounded-md bg-foreground px-3 py-1.5 text-xs text-background';
 
 /** One layout for every chart tooltip: a title, compact value rows, and what a click does. */
 function TipBody({ title, rows, hint }: { title: string; rows: ReadonlyArray<{ key: string; label: string; value: string; swatch?: string }>; hint?: string }) {
@@ -37,287 +26,206 @@ function TipBody({ title, rows, hint }: { title: string; rows: ReadonlyArray<{ k
   );
 }
 
-/** The value axis and dashed guides shared by the column and line charts. */
-function Axis({ top, ticks }: { top: number; ticks: number[] }) {
+/** A series of the main chart: its key, name and swatch class (`bg-…`), whose token also colours the marks. */
+export interface ChartSeries {
+  key: string;
+  label: string;
+  swatch: string;
+}
+
+/** One group of the main chart, with a value per series when there is a comparison. */
+export interface ChartRow {
+  key: string;
+  label: string;
+  title: string;
+  value: number | null;
+  count: number;
+  partial?: boolean;
+  series: ReadonlyArray<{ key: string; value: number | null }>;
+}
+
+interface MainChartProps {
+  rows: readonly ChartRow[];
+  /** The compared series; empty draws the view itself in the action colour. */
+  series: readonly ChartSeries[];
+  measure: Measure;
+  unit: string;
+  selectedGroup: string | null;
+  selectedSeries: string | null;
+  onPickGroup: (key: string) => void;
+  /** Absent when a series cannot be picked (the baseline): the legend is then a plain key. */
+  onPickSeries?: (key: string) => void;
+}
+
+/** The token behind a swatch class, for Recharts props: `bg-category-amber` gives `var(--category-amber)`. */
+const tokenOf = (swatch: string) => `var(--${swatch.replace(/^bg-/, '')})`;
+const QUIET = 'var(--status-info-border)';
+const MUTED = 'var(--border-strong)';
+const ONE: ChartSeries = { key: 'value', label: 'Value', swatch: 'bg-primary' };
+
+/** Recharts rows: one per group, a field `s0`, `s1` … per series (safe CSS names for the chart colours). */
+function chartData(rows: readonly ChartRow[], series: readonly ChartSeries[]) {
+  return rows.map((r) => ({
+    key: r.key,
+    label: r.label,
+    ...Object.fromEntries(series.length ? series.map((x, i) => [`s${i}`, r.series.find((v) => v.key === x.key)?.value ?? null]) : [['s0', r.value]]),
+  }));
+}
+
+/** The one tooltip of the main chart: the group, every series largest first, and what a click does. */
+function MainTip({ active, label, rows, series, measure, unit, selectedGroup }: { active?: boolean; label?: unknown; rows: readonly ChartRow[]; series: readonly ChartSeries[]; measure: Measure; unit: string; selectedGroup: string | null }) {
+  const row = rows.find((r) => r.key === label);
+  if (!active || !row) return null;
+  const lines = series.length
+    ? series.map((x) => ({ key: x.key, label: x.label, swatch: x.swatch, value: row.series.find((v) => v.key === x.key)?.value ?? null })).sort((a, b) => (b.value ?? -1) - (a.value ?? -1))
+    : [{ key: 'v', label: unit[0].toUpperCase() + unit.slice(1), swatch: 'bg-primary', value: row.value }];
   return (
-    <>
-      <div aria-hidden="true" className="relative w-9 shrink-0 self-stretch">
-        {ticks.map((t) => (
-          <span key={t} className="type-10 absolute right-1 translate-y-1/2 tabular-nums text-muted-foreground" style={{ bottom: `${(t / top) * 100}%` }}>
-            {tick(t)}
-          </span>
-        ))}
-      </div>
-      {ticks.slice(1).map((t) => (
-        <span key={t} aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${(t / top) * 100}%` }} />
+    <div className="grid min-w-40 gap-1.5 rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-xs">
+      <span className="font-semibold">{`${row.title}${row.partial ? ', partial' : ''}`}</span>
+      {lines.map((l) => (
+        <span key={l.key} className="flex items-center gap-2">
+          <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-[2px]', l.swatch)} />
+          <span className="flex-1 text-muted-foreground">{l.label}</span>
+          <span className="pl-3 font-mono font-semibold tabular-nums">{l.value === null ? 'Not in the data' : formatValue(l.value, measure)}</span>
+        </span>
       ))}
-    </>
+      <span className="text-muted-foreground">{selectedGroup === row.key ? 'Click to clear' : 'Click to narrow the other views'}</span>
+    </div>
   );
 }
 
-/** One hover and click target per group, over the full height, with a tooltip. */
-function Hit({ row, unit, measure, selected, onPick, index, count, guide = false, children }: { row: GroupRow; unit: string; measure: Measure; selected: boolean; onPick: (key: string) => void; index: number; count: number; /** Over a line: a thin guide instead of a filled column, so the line stays visible. */ guide?: boolean; children?: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      aria-label={`${row.title}: ${formatValue(row.value, measure)} ${unit}, ${row.count} tickets. ${selected ? 'Selected. Click to clear.' : 'Click to select.'}`}
-      onClick={() => onPick(row.key)}
-      className={cn('group relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center justify-end rounded-t-md transition-colors', !guide && 'hover:bg-muted', !guide && selected && 'bg-muted', FOCUS)}
-    >
-      {guide && <span aria-hidden="true" className={cn('pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 border-l border-dashed', selected ? 'border-foreground' : 'border-transparent group-hover:border-border-strong')} />}
-      <span role="tooltip" className={cn(TIP, 'bottom-full mb-1 hidden group-hover:block group-focus-visible:block', index < count * 0.15 ? 'left-0' : index >= count * 0.85 && 'right-0')}>
-        <TipBody
-          title={row.title}
-          rows={row.series.length ? row.series.map((s) => ({ key: s.key, label: s.label, value: formatValue(s.value, measure), swatch: s.swatch })) : [{ key: 'v', label: unit[0].toUpperCase() + unit.slice(1), value: formatValue(row.value, measure) }]}
-          hint={selected ? 'Click to clear' : 'Click to narrow the other views'}
-        />
-      </span>
-      {children}
-    </button>
-  );
-}
-
-/** Axis labels. A label with a second word ("Jan '26") puts it on a second line, so it never runs into its neighbour. */
-function Labels({ rows }: { rows: ReadonlyArray<{ key: string; label: string }> }) {
-  const twoLines = rows.some((row) => row.label.includes(' '));
-  return (
-    <div aria-hidden="true" className="ml-9 flex gap-0.5 pt-1.5">
-      {rows.map((row) => {
-        const [first, second] = row.label.split(' ');
-        return (
-          <span key={row.key} className="type-10 flex min-w-0 flex-1 flex-col items-center whitespace-nowrap text-muted-foreground">
-            {first}
-            {twoLines && <span className="font-semibold text-foreground">{second ?? '\u00a0'}</span>}
+/** The legend of every compared chart: each entry is a button that picks its series. */
+export function SeriesLegend({ series, selected, onPick }: { series: readonly ChartSeries[]; selected: string | null; onPick?: (key: string) => void }) {
+  const { isTablet } = useUiMode();
+  if (!series.length) return null;
+  if (!onPick)
+    return (
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {series.map((x) => (
+          <span key={x.key} className="flex items-center gap-1.5">
+            <span aria-hidden="true" className={cn('size-2.5 rounded-[2px]', x.swatch)} />
+            {x.label}
           </span>
-        );
-      })}
-    </div>
-  );
-}
-
-const ADDITIVE: readonly Measure[] = ['count', 'repeat', 'impact'];
-const dim = (selected: string | null, key: string) => selected !== null && selected !== key;
-
-/** Vertical columns, one per group. With a selection the other columns turn quiet. */
-export function Columns({ rows, measure, unit, selected, onPick }: ChartProps) {
-  const ticks = axisTicks(Math.max(1, ...rows.map((r) => r.value ?? 0)));
-  const top = ticks[ticks.length - 1];
-  return (
-    <div role="group" aria-label="Chart. Each column is a button." className="flex flex-col">
-      <div className="relative flex h-64 items-end gap-0.5 border-b border-border-strong">
-        <Axis top={top} ticks={ticks} />
-        {rows.map((row, index) => (
-          <Hit key={row.key} row={row} unit={unit} measure={measure} selected={selected === row.key} onPick={onPick} index={index} count={rows.length}>
-            <span className={cn('block w-full max-w-10 rounded-t-[4px]', !row.value ? 'bg-border-strong' : row.partial ? 'border border-b-0 border-dashed border-primary bg-status-info-tint' : dim(selected, row.key) ? 'bg-status-info-border' : 'bg-primary')} style={{ height: row.value ? `${(row.value / top) * 100}%` : 2 }} />
-          </Hit>
         ))}
       </div>
-      <Labels rows={rows} />
+    );
+  return (
+    <div role="group" aria-label="Series. Each is a button." className="flex flex-wrap gap-1.5">
+      {series.map((x) => (
+        <button
+          key={x.key}
+          type="button"
+          aria-pressed={selected === x.key}
+          onClick={() => onPick(x.key)}
+          className={cn('inline-flex items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors', isTablet ? 'h-11' : 'h-7', selected === x.key ? 'border-ring bg-segment-active text-foreground' : 'border-border bg-card text-muted-foreground hover:text-foreground', FOCUS)}
+        >
+          <span aria-hidden="true" className={cn('size-2.5 rounded-[2px]', x.swatch)} />
+          {x.label}
+        </button>
+      ))}
     </div>
   );
 }
 
-/** Columns split side by side by the comparison series. */
-export function GroupedColumns({ rows, measure, unit, selected, onPick }: ChartProps) {
-  const values = rows.flatMap((r) => r.series.map((s) => s.value ?? 0));
-  const ticks = axisTicks(Math.max(1, ...values));
-  const top = ticks[ticks.length - 1];
-  return (
-    <div role="group" aria-label="Chart with a comparison. Each group is a button." className="flex flex-col">
-      <div className="relative flex h-64 items-end gap-1 border-b border-border-strong">
-        <Axis top={top} ticks={ticks} />
-        {rows.map((row, index) => (
-          <Hit key={row.key} row={row} unit={unit} measure={measure} selected={selected === row.key} onPick={onPick} index={index} count={rows.length}>
-            <span className="flex h-full w-full max-w-16 items-end justify-center gap-px">
-              {row.series.map((s) => (
-                <span key={s.key} className={cn('block min-w-0 flex-1 rounded-t-[3px]', dim(selected, row.key) ? 'bg-status-info-border' : s.swatch)} style={{ height: s.value === null ? 0 : s.value ? `${(s.value / top) * 100}%` : 2 }} />
-              ))}
-            </span>
-          </Hit>
-        ))}
-      </div>
-      <Labels rows={rows} />
-    </div>
-  );
-}
+const AXIS = { tickLine: false, axisLine: false, tickMargin: 8, fontSize: 11 } as const;
+const chartConfig = (series: readonly ChartSeries[]): ChartConfig => Object.fromEntries((series.length ? series : [ONE]).map((x, i) => [`s${i}`, { label: x.label, color: tokenOf(x.swatch) }]));
+const indexOf = (state: { activeIndex?: unknown } | null | undefined) => (typeof state?.activeIndex === 'number' ? state.activeIndex : typeof state?.activeIndex === 'string' ? Number(state.activeIndex) : null);
 
-/** A line through the groups, for time. Every point is a button-wide column, so it is easy to hit. A partial last period is dashed and hollow. */
-export function LineChart({ rows, measure, unit, selected, onPick }: ChartProps) {
-  const ticks = axisTicks(Math.max(1, ...rows.map((r) => r.value ?? 0)));
-  const top = ticks[ticks.length - 1];
-  const x = (i: number) => ((i + 0.5) / rows.length) * 100;
-  const y = (v: number | null) => 100 - ((v ?? 0) / top) * 100;
-  const full = rows[rows.length - 1]?.partial ? rows.length - 1 : rows.length;
-  const points = rows.slice(0, full).map((r, i) => `${x(i)},${y(r.value)}`).join(' ');
+/**
+ * Groups in time order: a line, or columns when picked. One line or column per compared series.
+ * A partial last period is dashed; a month a series does not have is a gap, never a drop to zero.
+ * A click on the plot picks the group; the legend picks a series.
+ */
+export function TimeChart({ rows, series, kind, measure, unit, selectedGroup, selectedSeries, onPickGroup, onPickSeries }: MainChartProps & { kind: 'line' | 'bars' }) {
+  const shown = series.length ? series : [ONE];
+  const data = chartData(rows, series);
+  const partial = kind === 'line' && rows.length > 1 && rows[rows.length - 1].partial;
+  // The partial period gets its own dashed piece from the last full point, so the full line stays solid.
+  const lineData = partial ? data.map((d, i) => ({ ...d, ...Object.fromEntries(shown.map((_, k) => [`p${k}`, i >= rows.length - 2 ? d[`s${k}` as keyof typeof d] : null])), ...Object.fromEntries(shown.map((_, k) => [`s${k}`, i === rows.length - 1 ? null : d[`s${k}` as keyof typeof d]])) })) : data;
+  const colour = (x: ChartSeries, i: number) => (selectedSeries !== null && selectedSeries !== x.key ? MUTED : `var(--color-s${i})`);
+  const pick = (state: { activeIndex?: unknown } | null | undefined) => {
+    const i = indexOf(state);
+    if (i !== null && rows[i]) onPickGroup(rows[i].key);
+  };
+  // Keys, not labels, so "Mar" of two years stay apart. Over 14 periods, every third is labelled.
+  const xTicks = { tickFormatter: (k: string) => rows.find((r) => r.key === k)?.label ?? k, interval: 0, ticks: rows.length > 14 ? rows.filter((_, i) => i % 3 === 0).map((r) => r.key) : undefined };
+  const tip = <ChartTooltip cursor={kind === 'line' ? { strokeDasharray: '4 4' } : true} content={<MainTip rows={rows} series={series} measure={measure} unit={unit} selectedGroup={selectedGroup} />} />;
   return (
-    <div role="group" aria-label="Line chart. Each point is a button." className="flex flex-col">
-      <div className="relative flex h-64 items-end border-b border-border-strong">
-        <Axis top={top} ticks={ticks} />
-        <div className="relative h-full flex-1">
-          <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-            {/* The area reads as an amount, so it is drawn only for measures that add up (not a median or a rate). */}
-            {full > 0 && ADDITIVE.includes(measure) && <polyline points={`${x(0)},100 ${points} ${x(full - 1)},100`} className="fill-status-info-tint stroke-none" />}
-            <polyline points={points} vectorEffect="non-scaling-stroke" className="fill-none stroke-primary" strokeWidth={2} strokeLinejoin="round" />
-            {full < rows.length && full > 0 && (
-              <line x1={x(full - 1)} y1={y(rows[full - 1].value)} x2={x(full)} y2={y(rows[full].value)} vectorEffect="non-scaling-stroke" className="stroke-primary" strokeWidth={2} strokeDasharray="4 4" />
-            )}
-          </svg>
-          <div className="absolute inset-0 flex">
-            {rows.map((row, index) => (
-              <Hit guide key={row.key} row={row} unit={unit} measure={measure} selected={selected === row.key} onPick={onPick} index={index} count={rows.length}>
-                <span
-                  aria-hidden="true"
-                  className={cn('absolute left-1/2 size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full border-2', row.partial ? 'border-primary bg-card' : 'border-card', !row.partial && (selected === row.key ? 'bg-foreground' : 'bg-primary'))}
-                  style={{ bottom: `${100 - y(row.value)}%` }}
-                />
-              </Hit>
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <SeriesLegend series={series} selected={selectedSeries} onPick={onPickSeries} />
+      <ChartContainer config={chartConfig(series)} className="aspect-auto min-h-64 w-full flex-1 cursor-pointer" aria-label={`Chart of ${unit}. Click a ${kind === 'line' ? 'point' : 'column'} to narrow the other views.`}>
+        {kind === 'line' ? (
+          <RLineChart data={lineData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} onClick={pick} accessibilityLayer>
+            <CartesianGrid vertical={false} strokeDasharray="4 4" />
+            <XAxis dataKey="key" {...AXIS} {...xTicks} />
+            <YAxis {...AXIS} width={40} tickFormatter={tick} />
+            {selectedGroup !== null && <ReferenceLine x={selectedGroup} stroke="var(--foreground)" strokeDasharray="4 4" />}
+            {tip}
+            {shown.map((x, i) => (
+              <Line key={x.key} dataKey={`s${i}`} name={x.label} type="linear" stroke={colour(x, i)} strokeWidth={selectedSeries === x.key ? 3 : 2} dot={series.length ? false : { r: 3, fill: colour(x, i), strokeWidth: 0 }} activeDot={{ r: 4 }} connectNulls={false} isAnimationActive={false} />
             ))}
-          </div>
-        </div>
-      </div>
-      <Labels rows={rows} />
+            {partial && shown.map((x, i) => <Line key={`${x.key}-p`} dataKey={`p${i}`} legendType="none" tooltipType="none" type="linear" stroke={colour(x, i)} strokeWidth={2} strokeDasharray="4 4" dot={false} activeDot={false} isAnimationActive={false} />)}
+          </RLineChart>
+        ) : (
+          <RBarChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} onClick={pick} barCategoryGap="20%" accessibilityLayer>
+            <CartesianGrid vertical={false} strokeDasharray="4 4" />
+            <XAxis dataKey="key" {...AXIS} {...xTicks} />
+            <YAxis {...AXIS} width={40} tickFormatter={tick} />
+            {tip}
+            {shown.map((x, i) => (
+              <Bar key={x.key} dataKey={`s${i}`} name={x.label} radius={[3, 3, 0, 0]} maxBarSize={40} isAnimationActive={false}>
+                {rows.map((r) => (
+                  <Cell key={r.key} fill={(selectedGroup !== null && selectedGroup !== r.key) || (selectedSeries !== null && selectedSeries !== x.key) ? QUIET : `var(--color-s${i})`} />
+                ))}
+              </Bar>
+            ))}
+          </RBarChart>
+        )}
+      </ChartContainer>
+      {partial && <p className="text-xs text-muted-foreground">{`${rows[rows.length - 1].title} is partial, so it is dashed.`}</p>}
     </div>
   );
 }
 
 /**
- * Location over time: one line per top place. The legend entries are the buttons, so a place can be
- * selected (and the heatmap and table follow) without hunting for a thin line.
+ * Categories: horizontal bars, so long names read in full. The caller sets the order (biggest first,
+ * or the field's own order for bands). One bar per compared series in each row.
  */
-export function TrendChart({ months, lines, measure, unit, selected, onPick, hint }: { months: readonly Domain[]; lines: readonly TrendLine[]; measure: Measure; unit: string; selected: string | null; onPick: (key: string) => void; /** Replaces the default help line under the chart. */ hint?: string }) {
+export function CategoryBars({ rows, series, measure, unit, selectedGroup, selectedSeries, onPickGroup, onPickSeries }: MainChartProps) {
   const { isTablet } = useUiMode();
-  const [hover, setHover] = useState<number | null>(null);
-  const ticks = axisTicks(Math.max(1, ...lines.flatMap((l) => l.points.map((p) => p ?? 0))));
-  const top = ticks[ticks.length - 1];
-  const x = (i: number) => ((i + 0.5) / months.length) * 100;
-  const y = (v: number | null) => 100 - ((v ?? 0) / top) * 100;
-  const partial = months[months.length - 1]?.partial;
-  const full = partial ? months.length - 1 : months.length;
+  const shown = series.length ? series : [ONE];
+  const data = chartData(rows, series);
+  const per = series.length ? Math.max(isTablet ? 44 : 32, 9 * shown.length + 14) : isTablet ? 44 : 32;
+  const longest = Math.max(...rows.map((r) => r.label.length), 4);
   return (
-    <div className="flex flex-col gap-3">
-      <div role="group" aria-label="Places in the chart. Each is a button." className="flex flex-wrap gap-1.5">
-        {lines.map((line) => (
-          <button
-            key={line.key}
-            type="button"
-            aria-pressed={selected === line.key}
-            onClick={() => onPick(line.key)}
-            className={cn('inline-flex items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors', isTablet ? 'h-11' : 'h-7', selected === line.key ? 'border-ring bg-segment-active text-foreground' : 'border-border bg-card text-muted-foreground hover:text-foreground', FOCUS)}
-          >
-            <span aria-hidden="true" className={cn('h-0.5 w-3 rounded-full', line.swatch)} />
-            {line.label}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-col">
-        {/* Keyboard: focus the plot, then the arrow keys move between months, as the pointer does. */}
-        <div
-          role="group"
-          tabIndex={0}
-          aria-label="Values by month. Use the left and right arrow keys to read each month."
-          className={cn('relative flex h-64 items-end border-b border-border-strong', FOCUS)}
-          onMouseLeave={() => setHover(null)}
-          onFocus={() => setHover((h) => h ?? months.length - 1)}
-          onBlur={() => setHover(null)}
-          onKeyDown={(event) => {
-            const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-            if (!step) return;
-            event.preventDefault();
-            setHover((h) => Math.min(months.length - 1, Math.max(0, (h ?? months.length - 1) + step)));
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <SeriesLegend series={series} selected={selectedSeries} onPick={onPickSeries} />
+      <ChartContainer config={chartConfig(series)} className="aspect-auto w-full flex-1 cursor-pointer" style={{ minHeight: rows.length * per + 32 }} aria-label={`Bar chart of ${unit}. Click a bar to narrow the other views.`}>
+        <RBarChart
+          data={data}
+          layout="vertical"
+          margin={{ top: 0, right: 12, left: 0, bottom: 0 }}
+          onClick={(state) => {
+            const i = indexOf(state);
+            if (i !== null && rows[i]) onPickGroup(rows[i].key);
           }}
+          barCategoryGap={series.length ? '18%' : '28%'}
+          barGap={1}
+          accessibilityLayer
         >
-          <Axis top={top} ticks={ticks} />
-          <div className="relative h-full flex-1">
-            <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-              {lines.map((line) => {
-                const faded = selected !== null && selected !== line.key;
-                // A month without a value is a gap in the line, never a drop to zero.
-                const runs: string[][] = [[]];
-                line.points.slice(0, full).forEach((p, i) => (p === null ? runs.push([]) : runs[runs.length - 1].push(`${x(i)},${y(p)}`)));
-                return (
-                  <g key={line.key} className={cn(line.stroke, faded && 'stroke-border-strong')}>
-                    {runs.filter((run) => run.length).map((run) => (
-                      <polyline key={run[0]} points={run.join(' ')} vectorEffect="non-scaling-stroke" fill="none" strokeWidth={selected === line.key ? 3 : 2} strokeLinejoin="round" />
-                    ))}
-                    {partial && full > 0 && line.points[full - 1] !== null && line.points[full] !== null && <line x1={x(full - 1)} y1={y(line.points[full - 1])} x2={x(full)} y2={y(line.points[full])} vectorEffect="non-scaling-stroke" strokeWidth={2} strokeDasharray="4 4" />}
-                  </g>
-                );
-              })}
-            </svg>
-            {hover !== null && (
-              <>
-                {/* A guide and a dot on every line at the month, then the values, largest first. */}
-                <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px -translate-x-1/2 border-l border-dashed border-border-strong" style={{ left: `${x(hover)}%` }} />
-                {lines.map((line) =>
-                  line.points[hover] === null ? null : (
-                    <span key={line.key} aria-hidden="true" className={cn('pointer-events-none absolute size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-card', line.swatch)} style={{ left: `${x(hover)}%`, bottom: `${100 - y(line.points[hover])}%` }} />
-                  ),
-                )}
-                <span role="tooltip" className={cn(TIP, 'top-0', hover < months.length / 2 ? 'ml-3' : '-ml-3 -translate-x-full')} style={{ left: `${x(hover)}%` }}>
-                  <TipBody
-                    title={`${months[hover].title}${months[hover].partial ? ', partial' : ''} · ${unit}`}
-                    rows={[...lines].sort((a, b) => (b.points[hover] ?? -1) - (a.points[hover] ?? -1)).map((line) => ({ key: line.key, label: line.label, value: formatValue(line.points[hover], measure), swatch: line.swatch }))}
-                  />
-                </span>
-              </>
-            )}
-            <span className="sr-only" role="status">
-              {hover === null ? '' : `${months[hover].title}: ${[...lines].sort((a, b) => (b.points[hover] ?? -1) - (a.points[hover] ?? -1)).map((line) => `${line.label} ${formatValue(line.points[hover], measure)}`).join(', ')}`}
-            </span>
-            <div className="absolute inset-0 flex">
-              {months.map((month, i) => (
-                <span key={month.key} onMouseEnter={() => setHover(i)} className="h-full flex-1" />
+          <CartesianGrid horizontal={false} strokeDasharray="4 4" />
+          <XAxis type="number" {...AXIS} tickFormatter={tick} />
+          <YAxis type="category" dataKey="key" tickFormatter={(k: string) => rows.find((r) => r.key === k)?.label ?? k} {...AXIS} width={Math.min(180, 20 + longest * 7)} />
+          <ChartTooltip cursor content={<MainTip rows={rows} series={series} measure={measure} unit={unit} selectedGroup={selectedGroup} />} />
+          {shown.map((x, i) => (
+            <Bar key={x.key} dataKey={`s${i}`} name={x.label} radius={[0, 3, 3, 0]} maxBarSize={series.length ? 12 : 24} isAnimationActive={false}>
+              {rows.map((r) => (
+                <Cell key={r.key} fill={(selectedGroup !== null && selectedGroup !== r.key) || (selectedSeries !== null && selectedSeries !== x.key) ? QUIET : `var(--color-s${i})`} />
               ))}
-            </div>
-          </div>
-        </div>
-        <Labels rows={months} />
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {hint ?? 'Point at a month, or focus the chart and use the arrow keys, to compare the places. Select a place above to narrow the other views.'}{partial ? ` ${months[months.length - 1].title} is dashed.` : ''}
-      </p>
-    </div>
-  );
-}
-
-/** Ranked horizontal bars, for places and other long lists. Shows the top `limit`. */
-export function RankedBars({ rows, measure, unit, selected, onPick, limit = 12 }: ChartProps & { limit?: number }) {
-  const { isTablet } = useUiMode();
-  const shown = rows.slice(0, limit);
-  const max = Math.max(1, ...rows.map((r) => r.value ?? 0), ...rows.flatMap((r) => r.series.map((s) => s.value ?? 0)));
-  return (
-    <div className="flex flex-col gap-1">
-      <ul className="flex flex-col gap-0.5">
-        {shown.map((row) => (
-          <li key={row.key}>
-            <button
-              type="button"
-              aria-pressed={selected === row.key}
-              onClick={() => onPick(row.key)}
-              className={cn('grid w-full grid-cols-[minmax(0,9rem)_minmax(0,1fr)_5rem] items-center gap-3 rounded-md px-2 text-left text-xs transition-colors hover:bg-muted', isTablet ? 'min-h-11' : 'min-h-8', selected === row.key && 'bg-muted', FOCUS)}
-            >
-              <span className="truncate font-medium text-foreground" title={row.title}>
-                {row.label}
-                {row.note && <span className="ml-1.5 font-normal text-muted-foreground">{row.note}</span>}
-              </span>
-              <span className="flex flex-col gap-0.5">
-                {(row.series.length ? row.series : [{ key: 'v', value: row.value, swatch: 'bg-primary' }]).map((s) => (
-                  <span key={s.key} className="h-2.5 overflow-hidden rounded-full bg-border">
-                    <span className={cn('block h-full rounded-full', dim(selected, row.key) ? 'bg-status-info-border' : s.swatch)} style={{ width: `${((s.value ?? 0) / max) * 100}%` }} />
-                  </span>
-                ))}
-              </span>
-              <span className="text-right font-mono tabular-nums text-foreground">{row.series.length ? row.series.map((s) => formatValue(s.value, measure)).join(' / ') : formatValue(row.value, measure)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {rows.length > limit && (
-        <p className="px-2 text-xs text-muted-foreground">
-          Top {limit} of {rows.length} by {unit}. The table below has them all.
-        </p>
-      )}
+            </Bar>
+          ))}
+        </RBarChart>
+      </ChartContainer>
     </div>
   );
 }
@@ -447,3 +355,4 @@ export function WeekHourHeatmap({ cells, counts, rowTotals, colTotals, total, me
     </div>
   );
 }
+

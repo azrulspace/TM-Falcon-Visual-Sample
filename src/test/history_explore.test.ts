@@ -23,6 +23,7 @@ import {
   settle,
   unknownRain,
   viewTickets,
+  OTHER,
   type ExploreQuery,
 } from '../features/threats/history/explore/model.ts';
 import { exposureHours } from '../features/threats/history/explore/aggregate.ts';
@@ -43,7 +44,7 @@ test('group by and compare cannot be the same field, and every block says why', 
   assert.match(blocked('area', 'compare', view)!, /Already used in Group by/);
   assert.equal(blocked('placement', 'filter', view), null, 'a compared field can still be filtered');
   assert.equal(blocked('placement', 'groupBy', q({ filters: { placement: ['Overhead'] } })), null, 'a filtered field can still be the groups');
-  assert.match(blocked('month', 'compare', view)!, /at most 8/);
+  assert.match(blocked('month', 'compare', view)!, /Months run along the chart/);
   assert.equal(blocked('weekday', 'compare', view), null, 'seven days can be compared');
   assert.equal(blocked('block', 'compare', view), null, 'eight time blocks can be compared');
   assert.match(blocked('quarter', 'compare', DEFAULT_EXPLORE)!, /one quarter/);
@@ -172,4 +173,16 @@ test('quarters gather every year, compare year by year, and say when they differ
   // The rate of a quarter counts the monitored hours of its three months.
   const rate = chartRows(q({ groupBy: 'quarter', measure: 'rate' }), NO_PICK);
   assert.ok(rate.every((r) => r.value !== null && r.value > 0));
+});
+
+test('more values than colours: the top seven by tickets, then Other, and totals still match', () => {
+  const view = q({ groupBy: 'month', compare: 'location' });
+  const series = seriesOf(view);
+  assert.equal(series.length, 8);
+  assert.equal(series[7].key, OTHER);
+  const rows = chartRows(view, NO_PICK);
+  for (const r of rows) assert.equal(r.series.reduce((n, x) => n + (x.value ?? 0), 0), r.value, r.key);
+  const other = pickedTickets(view, { ...NO_PICK, series: OTHER });
+  const named = series.slice(0, 7).reduce((n, x) => n + pickedTickets(view, { ...NO_PICK, series: x.key }).length, 0);
+  assert.equal(other.length + named, viewTickets(view).length, 'Other picks every ticket outside the named seven');
 });

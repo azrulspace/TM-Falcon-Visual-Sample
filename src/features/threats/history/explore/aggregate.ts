@@ -348,14 +348,6 @@ export interface RankRow extends Domain {
   sample: boolean;
 }
 
-export interface TrendLine {
-  key: string;
-  label: string;
-  swatch: string;
-  stroke: string;
-  points: Array<number | null>;
-}
-
 /** The cable most of some tickets are on, to name what a cabinet or DP sits under. */
 function mainCable(tickets: readonly HistoryTicket[]): string | undefined {
   const counts = new Map<string, number>();

@@ -16,7 +16,7 @@ import { blockLabel, drillFilters, MEASURES, parseHistory, placeName, rankChoice
 import { RANGE_LABEL, YEARS } from './explore/range';
 import { RankedTable } from './explore/RankedTable';
 import { deleteView, listViews, saveView, type SavedView } from './explore/savedViews';
-import { Columns, GroupedColumns, LineChart, RankedBars, TrendChart, WeekHourHeatmap } from './explore/Charts';
+import { CategoryBars, TimeChart, WeekHourHeatmap } from './explore/Charts';
 import { FieldMenu, FilterChips, FilterPanel, MeasureMenu, NarrowedNote, YearPicker } from './explore/QuestionControls';
 import {
   asHistory,
@@ -35,6 +35,7 @@ import {
   hoursOf,
   lineable,
   NO_PICK,
+  OTHER,
   parseExplore,
   pickedTickets,
   quarterCoverage,
@@ -50,8 +51,6 @@ import {
   type RainWindow,
 } from './explore/model';
 
-/** More groups than this read better as ranked bars. */
-const RANKED_FROM = 13;
 const MINE_KEY = 'falcon_history_mine';
 
 /** "My view" kept in this tab: only for the same view (a reload) or the way back from Hotspots, never a stale one. */
@@ -67,6 +66,8 @@ function restoreMine(viewKey: string, keepMine: boolean): string | null {
 
 /** A compared chart keeps about this many bars in all, so each bar stays wide enough to read. */
 const COMPARE_BARS = 60;
+/** Categories with an order of their own, drawn in that order and not biggest first. */
+const ORDERED_FIELDS = ['restoreBand', 'rain', 'rainAmount'];
 const TIME_FIELDS = ['month', 'quarter', 'weekday', 'block', 'year'];
 /** The engineer's own last question, for "Return to my view". */
 
@@ -169,11 +170,16 @@ export function HistoryPage() {
 
   // What each pick is called, for the chips and the notes on the other cards.
   const allRows = data.baseline?.rows ?? data.rows;
-  const COMPARE_TOP = Math.max(4, Math.min(12, Math.floor(COMPARE_BARS / Math.max(1, allRows[0]?.series.length ?? 1))));
-  // Side-by-side bars for many places cannot be read: keep the top ones, and say the table lists them all.
-  const trimmed = (query.compare !== null || data.baseline !== null) && !TIME_FIELDS.includes(query.groupBy) && allRows.length > COMPARE_TOP;
-  const rows = trimmed ? [...allRows].sort((a, b) => (b.value ?? -1) - (a.value ?? -1)).slice(0, COMPARE_TOP) : allRows;
-  const barLabel = selection.bar === null ? null : `${group.label}: ${rows.find((r) => r.key === selection.bar)?.label ?? selection.bar}`;
+  // Time keeps its order. Categories go biggest first, except bands with an order of their own.
+  const timeGroup = TIME_FIELDS.includes(query.groupBy);
+  const ordered = timeGroup || ORDERED_FIELDS.includes(query.groupBy);
+  const seriesCount = allRows[0]?.series.length ?? 0;
+  // Bars stay readable: up to 12 rows, fewer when each row holds several compared bars.
+  const BAR_ROWS = seriesCount ? Math.max(4, Math.min(12, Math.floor(COMPARE_BARS / seriesCount))) : 12;
+  const sortedRows = ordered ? allRows : [...allRows].sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+  const trimmed = !timeGroup && sortedRows.length > BAR_ROWS;
+  const rows = trimmed ? sortedRows.slice(0, BAR_ROWS) : sortedRows;
+  const barLabel = selection.bar === null ? null : `${group.label}: ${(() => { const r = allRows.find((x) => x.key === selection.bar); return r ? (r.title || r.label) : selection.bar; })()}`;
   const seriesLabel = selection.series === null || !query.compare ? null : `${compareLabel(query.compare)}: ${data.series.find((s) => s.key === selection.series)?.label ?? selection.series}`;
   const cellLabel = selection.weekday === null && selection.block === null ? null : [selection.weekday !== null ? WEEKDAY_NAMES[selection.weekday] : null, selection.block !== null ? blockLabel(selection.block) : null].filter(Boolean).join(' ');
   const chartPicks = [barLabel, seriesLabel].filter((x): x is string => x !== null);
@@ -198,25 +204,20 @@ export function HistoryPage() {
   // The chart: Auto picks a line for months and bars for the rest; the switch overrides it where both fit.
   const kind = resolvedChart(query);
   const coverage = quarterCoverage(query);
-  const chartProps = { rows, measure: query.measure, unit: measure.unit, selected: selection.bar, onPick: (k: string) => pickChange({ ...selection, bar: selection.bar === k ? null : k }) };
-  const split = rows[0]?.series.length ? rows[0].series : [];
-  let chart;
-  if (kind === 'line' && data.series.length) {
-    chart = (
-      <TrendChart
-        months={rows.map((r) => ({ key: r.key, label: r.label, title: r.title }))}
-        lines={data.series.map((s) => ({ key: s.key, label: s.label, swatch: s.swatch, stroke: s.stroke, points: rows.map((r) => r.series.find((x) => x.key === s.key)?.value ?? null) }))}
-        measure={query.measure}
-        unit={measure.unit}
-        selected={selection.series}
-        onPick={(k) => pickChange({ ...selection, series: selection.series === k ? null : k })}
-        hint={`Point at a ${query.compare === 'year' && query.groupBy === 'month' ? 'month' : group.label.toLowerCase()} to read every ${compareLabel(query.compare!).toLowerCase()}. Select one above to narrow the heatmap and the table.`}
-      />
-    );
-  } else if (kind === 'line') chart = <LineChart {...chartProps} />;
-  else if (split.length) chart = <GroupedColumns {...chartProps} />;
-  else if (rows.length >= RANKED_FROM && !TIME_FIELDS.includes(query.groupBy)) chart = <RankedBars {...chartProps} />;
-  else chart = <Columns {...chartProps} />;
+  const chartSeries = (allRows[0]?.series ?? []).map(({ key, label, swatch }) => ({ key, label, swatch }));
+  // A series is picked only for a compared field; the baseline is a reference, not a slice of tickets.
+  const picksSeries = query.compare !== null && query.compare !== 'baseline';
+  const chartProps = {
+    rows,
+    series: chartSeries,
+    measure: query.measure,
+    unit: measure.unit,
+    selectedGroup: selection.bar,
+    selectedSeries: picksSeries ? selection.series : null,
+    onPickGroup: (k: string) => pickChange({ ...selection, bar: selection.bar === k ? null : k }),
+    onPickSeries: picksSeries ? (k: string) => pickChange({ ...selection, series: selection.series === k ? null : k }) : undefined,
+  };
+  const chart = timeGroup ? <TimeChart {...chartProps} kind={kind} /> : <CategoryBars {...chartProps} />;
 
   const title =
     query.compare === 'year'
@@ -355,16 +356,6 @@ export function HistoryPage() {
             </div>
           )}
           <NarrowedNote by={cellLabel ? [cellLabel] : []} onClear={() => pickChange({ ...selection, weekday: null, block: null })} />
-          {kind !== 'line' && split.length > 0 && (
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-              {split.map((s) => (
-                <span key={s.key} className="flex items-center gap-1.5">
-                  <span aria-hidden="true" className={cn('size-2.5 rounded-[3px]', s.swatch)} />
-                  {s.label}
-                </span>
-              ))}
-            </div>
-          )}
           {chart}
           {coverage && (
             <p className="text-xs text-muted-foreground">
@@ -372,7 +363,10 @@ export function HistoryPage() {
             </p>
           )}
           {query.compare === 'year' && rows.some((r) => r.series.some((x) => x.value === null)) && <p className="text-xs text-muted-foreground">A gap is a month or quarter that year does not fully have in the data.</p>}
-          {trimmed && <p className="text-xs text-muted-foreground">{`Top ${COMPARE_TOP} of ${allRows.length} by ${measure.label.toLowerCase()}. The table below lists every one.`}</p>}
+          {trimmed && <p className="text-xs text-muted-foreground">{`Top ${BAR_ROWS} of ${allRows.length} by ${measure.label.toLowerCase()}. The table below lists every one.`}</p>}
+          {picksSeries && chartSeries.some((x) => x.key === OTHER) && (
+            <p className="text-xs text-muted-foreground">{`The ${chartSeries.length - 1} ${compareLabel(query.compare!).toLowerCase()} values with the most tickets have their own colour; Other adds up the rest, so totals still match. Filter ${compareLabel(query.compare!).toLowerCase()} to compare others.`}</p>
+          )}
         </BentoCard>
 
         {/* 4. When in the week, same measure. */}
