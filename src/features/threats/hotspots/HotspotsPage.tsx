@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Check, History, ListOrdered, MapPinned, Receipt, X } from 'lucide-react';
 import { BentoCard, BentoHeading, Details, InfoTip, MetricStrip, SourceNote } from '@/components/common/Bento';
 import { CardSelect } from '@/components/common/CardSelect';
@@ -18,7 +18,7 @@ import { FAULT_SUMMARY, TICKET_CABINETS, TICKET_FEEDERS, type FaultRow } from '.
 import { boundsOf, hotspotShapes, zoneKey, type Bounds } from './geometry';
 import { HotspotsMap } from './HotspotsMap';
 import { EventZoneTable, FaultTicketTable } from './HotspotTables';
-import { cabinetPath, dayTone, EVENT_LEVELS, EVENT_PERIODS, gapText, hotspotEvents, zoneTables, type DayTone, type EventLevel, type EventPeriod, type HotspotLevel, type ZoneRow } from './zones';
+import { cabinetPath, dayTone, EVENT_LEVELS, EVENT_PERIODS, gapText, hotspotEvents, parseHotspotTarget, zoneTables, type DayTone, type EventLevel, type EventPeriod, type HotspotLevel, type ZoneRow } from './zones';
 
 const LEVELS: ReadonlyArray<{ id: HotspotLevel; label: string }> = [
   { id: 'streets', label: 'Street zones' },
@@ -39,6 +39,7 @@ const TICKET_TABLES: ReadonlyArray<{ value: TicketLevel; label: string }> = [
   { value: 'ticketCabinets', label: 'Cabinets' },
   { value: 'ticketFeeders', label: 'Feeders' },
 ];
+const isTicketLevel = (level: HotspotLevel): level is TicketLevel => level === 'ticketCabinets' || level === 'ticketFeeders';
 const NO_STREET = 'No named street within 40 m';
 const NO_BOX = 'No distribution point within 150 m';
 
@@ -84,16 +85,26 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
   const { isTablet } = useUiMode();
   const [period, setPeriod] = useState<EventPeriod>('all');
   const [risk, setRisk] = useState<EventLevel>('all');
-  const [eventTable, setEventTable] = useState<EventZoneLevel>('streets');
-  const [ticketTable, setTicketTable] = useState<TicketLevel>('ticketCabinets');
   const [query, setQuery] = useState('');
   const mapRow = useRef<HTMLDivElement>(null);
   const events = useMemo(() => hotspotEvents(all, period, risk, getServerNow()), [all, period, risk]);
   const filtered = period !== 'all' || risk !== 'all';
-  const [levels, setLevels] = useState<ReadonlySet<HotspotLevel>>(new Set<HotspotLevel>(['streets']));
-  const [selected, setSelected] = useState<{ level: HotspotLevel; id: string } | null>(null);
-  const [fitTo, setFitTo] = useState<Bounds | null>(null);
   const tables = useMemo(() => zoneTables(events), [events]);
+  const [params] = useSearchParams();
+  // Read once: a link can open the page on one level and place. After that the page keeps its own state.
+  const [start] = useState(() => {
+    const target = parseHotspotTarget(params);
+    const level = target?.level ?? 'streets';
+    const rows: ReadonlyArray<{ id: string }> = level === 'ticketCabinets' ? TICKET_CABINETS.rows : level === 'ticketFeeders' ? TICKET_FEEDERS.rows : tables[level].rows;
+    const id = rows.find((row) => row.id === target?.id)?.id;
+    const on: ReadonlySet<HotspotLevel> = new Set([level]);
+    return { level, on, selected: id ? { level, id } : null, fitTo: id ? boundsOf(hotspotShapes(on, tables, null), zoneKey(level, id)) : null };
+  });
+  const [eventTable, setEventTable] = useState<EventZoneLevel>(isTicketLevel(start.level) ? 'streets' : start.level);
+  const [ticketTable, setTicketTable] = useState<TicketLevel>(isTicketLevel(start.level) ? start.level : 'ticketCabinets');
+  const [levels, setLevels] = useState(start.on);
+  const [selected, setSelected] = useState<{ level: HotspotLevel; id: string } | null>(start.selected);
+  const [fitTo, setFitTo] = useState<Bounds | null>(start.fitTo);
   const selectedKey = selected && zoneKey(selected.level, selected.id);
   const shapes = useMemo(() => hotspotShapes(levels, tables, selectedKey), [levels, tables, selectedKey]);
 
@@ -110,7 +121,7 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
     setLevels(next);
     setSelected({ level, id });
     setFitTo(boundsOf(hotspotShapes(next, tables, null), zoneKey(level, id)));
-    if (level === 'ticketCabinets' || level === 'ticketFeeders') setTicketTable(level);
+    if (isTicketLevel(level)) setTicketTable(level);
     else setEventTable(level);
   };
   // The tables sit far below the map, so a row that shows its zone also brings the map into view.

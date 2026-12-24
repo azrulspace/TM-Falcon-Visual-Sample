@@ -4,8 +4,20 @@
  */
 import type { FalconEvent } from '../../../data/events.ts';
 import { getOverviewNetwork } from '../../../data/overviewNetwork.ts';
+import { threatPagePath } from '../rules.ts';
 
-export type HotspotLevel = 'streets' | 'areas' | 'boxes' | 'ticketCabinets' | 'ticketFeeders';
+const HOTSPOT_LEVELS = ['streets', 'areas', 'boxes', 'ticketCabinets', 'ticketFeeders'] as const;
+export type HotspotLevel = (typeof HOTSPOT_LEVELS)[number];
+
+/** The address of Hotspots with one level on and one of its places chosen. */
+export const hotspotPath = (level: HotspotLevel, id: string) => `${threatPagePath('animal', 'hotspots')}?${new URLSearchParams({ level, zone: id })}`;
+
+/** The level and place an address asks for, or null when it names no known level. */
+export function parseHotspotTarget(params: URLSearchParams): { level: HotspotLevel; id: string | null } | null {
+  const level = HOTSPOT_LEVELS.find((item) => item === params.get('level'));
+  return level ? { level, id: params.get('zone') } : null;
+}
+
 /** Event days of a zone: the most at the site, two or more, or one. */
 export type DayTone = 'most' | 'several' | 'one';
 

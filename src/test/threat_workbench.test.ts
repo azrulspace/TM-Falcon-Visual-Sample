@@ -5,6 +5,7 @@ import { camerasOf, eventSourceText, matchEvent, sourceCounts } from '../data/ev
 import { parseRequestView, requestsInOrder } from '../features/preventive/rules.ts';
 import type { InstallationRequest, RequestStage } from '../features/preventive/types.ts';
 import { eventListOrigin } from '../features/threats/eventOrigin.ts';
+import { hotspotPath, parseHotspotTarget } from '../features/threats/hotspots/zones.ts';
 import { movedThreatPath } from '../features/threats/moved.ts';
 import { canThreat, eventListPath, groupCount, preventiveStart, threatPagePath, threatSections, threatsWith, usesWorkbench } from '../features/threats/rules.ts';
 import type { ThreatId } from '../features/threats/types.ts';
@@ -129,4 +130,13 @@ test('people holds manual events and field reports', () => {
 test('the camera filter needs two cameras', () => {
   assert.deepEqual(camerasOf(animalEvents), ['DEV-001']);
   assert.deepEqual(camerasOf([...animalEvents, { ...animalEvents[0], device: 'DEV-003' }]), ['DEV-001', 'DEV-003']);
+});
+
+test('hotspots open on a level and place from the address', () => {
+  const read = (path: string) => parseHotspotTarget(new URLSearchParams(path.split('?')[1]));
+  assert.ok(hotspotPath('ticketCabinets', 'TPG_C022').startsWith(`${A}/patterns/hotspots?`));
+  assert.deepEqual(read(hotspotPath('ticketCabinets', 'TPG_C022')), { level: 'ticketCabinets', id: 'TPG_C022' });
+  assert.equal(read('x?zone=TPG_C022'), null);
+  assert.equal(read('x?level=cabinets&zone=TPG_C022'), null);
+  assert.deepEqual(read('x?level=streets'), { level: 'streets', id: null });
 });
