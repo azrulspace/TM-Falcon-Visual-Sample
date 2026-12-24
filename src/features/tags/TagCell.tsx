@@ -16,7 +16,7 @@ const stop = (event: SyntheticEvent) => event.stopPropagation();
  * The Tags cell of the event tables. It has a fixed width and one line, so a row keeps
  * its height with 0 to 20 tags: two chips, then "+N". Hover, focus, click or Enter opens all tags.
  */
-function TagCell({ items, subject, className }: { items: ResolvedLink<EventTagLink>[]; subject: string; className?: string }) {
+function TagCell({ items, subject, emptyLabel, className }: { items: ResolvedLink<EventTagLink>[]; subject: string; emptyLabel: string; className?: string }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
@@ -27,7 +27,7 @@ function TagCell({ items, subject, className }: { items: ResolvedLink<EventTagLi
   // An empty cell shows the empty value placeholder, not text repeated on every row.
   if (!items.length)
     return (
-      <span className={cn(width, 'font-mono text-xs text-muted-foreground')} aria-label="No tags">
+      <span className={cn(width, 'font-mono text-xs text-muted-foreground')} aria-label={emptyLabel}>
         {EMPTY_VALUE}
       </span>
     );
@@ -102,6 +102,7 @@ function TagCell({ items, subject, className }: { items: ResolvedLink<EventTagLi
   );
 }
 
-export function EventTagCell({ eventId, className }: { eventId: string; className?: string }) {
-  return <TagCell items={useEventTags(eventId).items} subject={eventId} className={className} />;
+/** `hideTagId` leaves out a tag that every row of the list shares. */
+export function EventTagCell({ eventId, hideTagId, className }: { eventId: string; hideTagId?: string; className?: string }) {
+  return <TagCell items={useEventTags(eventId).items.filter(({ tag }) => tag.id !== hideTagId)} emptyLabel={hideTagId ? 'No other tags' : 'No tags'} subject={eventId} className={className} />;
 }

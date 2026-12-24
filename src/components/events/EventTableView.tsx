@@ -101,6 +101,8 @@ export interface EventTableViewProps extends Partial<PinnedColumns> {
   showThreat?: boolean;
   /** Name the source of each event under its id (with a link to the camera) instead of a street. */
   bySource?: boolean;
+  /** A tag every row shares, such as the tag of the threat. It is left out and the column reads "Other tags". */
+  hideTagId?: string;
   /** Threat pages have no cases: the row menu drops Create case. */
   hideCreateCase?: boolean;
   /** Event to workflow: given on threats with a workflow page, for roles that may start one. */
@@ -212,6 +214,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
   onOpenLightbox,
   showThreat = false,
   bySource = false,
+  hideTagId,
   hideCreateCase = false,
   onStartWorkflow,
   pinLeft = PIN_LEFT,
@@ -293,7 +296,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
               {columns.status && <SortHeader label="Status" field="status" {...sorting} className={cn(HEAD_CELL, 'w-[128px]')} />}
               {columns.priority && <PlainHeader className={cn(HEAD_CELL, 'w-[148px]')}>Risk</PlainHeader>}
               {/* Fixed width, so adding a tag never moves the other columns. */}
-              {showTagsColumn && <SortHeader label="Tags" field="tags" {...sorting} className={cn(HEAD_CELL, 'w-[180px] min-w-[180px]')} />}
+              {showTagsColumn && <SortHeader label={hideTagId ? 'Other tags' : 'Tags'} field="tags" {...sorting} className={cn(HEAD_CELL, 'w-[180px] min-w-[180px]')} />}
               {columns.device && <PlainHeader className={cn(HEAD_CELL, 'w-[136px]')}>{isTablet && columns.asset ? 'Device and asset' : 'Device'}</PlainHeader>}
               {columns.asset && !isTablet && <PlainHeader className={cn(HEAD_CELL, 'hidden w-[120px]', assetColumnFrom.show)}>Asset</PlainHeader>}
               {columns.case && !isTablet && <PlainHeader className={cn(HEAD_CELL, 'w-[110px]')}>Case</PlainHeader>}
@@ -404,7 +407,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                   {showTagsColumn && (
                     <td className={cn(CELL, 'w-[180px] min-w-[180px] max-w-[180px]')}>
                       <div className="flex items-center gap-1">
-                        <EventTagCell eventId={event.id} className={showThreat ? 'w-full' : 'w-auto min-w-0'} />
+                        <EventTagCell eventId={event.id} hideTagId={hideTagId} className={showThreat ? 'w-full' : 'w-auto min-w-0'} />
                         {!showThreat && canTag && (
                           <button
                             type="button"
@@ -745,7 +748,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                   {event.type}
                 </div>
                 {bySource && <SourceLine event={event} />}
-                {tagsPreview && <EventTagSummary eventId={event.id} className="mt-1" />}
+                {tagsPreview && <EventTagSummary eventId={event.id} hideTagId={hideTagId} className="mt-1" />}
 
                 <div className="flex items-center gap-1.5 flex-wrap mt-2">
                   <EventRiskLevel event={event} />

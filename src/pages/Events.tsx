@@ -9,6 +9,7 @@ import { BulkActionBar } from '@/components/events/BulkActionBar';
 import { useAppContext } from '@/contexts/AppContext';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { canAcknowledge } from '@/features/eventRisk/rules';
+import { THREAT_TAG_IDS } from '@/features/threats/config';
 import { canThreat, hasWorkflow, threatPath, usesWorkbench } from '@/features/threats/rules';
 import type { ThreatId } from '@/features/threats/types';
 import { CreateCaseDialog } from '@/components/events/dialogs/CreateCaseDialog';
@@ -498,6 +499,7 @@ export function EventInbox({ threatId }: EventInboxProps) {
                 showThreat={!threatId}
                 columns={bySource ? SOURCE_COLUMNS : threatId ? THREAT_COLUMNS : undefined}
                 bySource={bySource}
+                hideTagId={bySource && threatId ? THREAT_TAG_IDS[threatId] : undefined}
                 events={filteredEvents}
                 selectedIds={selectedIds}
                 onToggleSelect={handleToggleSelect}
