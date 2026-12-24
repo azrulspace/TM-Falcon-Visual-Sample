@@ -552,6 +552,7 @@ Read records by the threat on the record (`eventsOfThreat`), never by a UI filte
 | `SummaryPage`, `summaryFacts` (`summary.ts`) | First page of Animal and rodent: two `MetricStrip`s, Needs attention and What the patterns show, every figure a link. The facts are pure and tested. Never add up events and fault tickets, no charts and no third strip. |
 | `ThreatPageHeader` | Header of the other threats: full breadcrumb (threat, section, page, each a link back), name, description and the "At a glance" metrics strip. |
 | `ThreatPageBar`, `ThreatPageTitle` | First row of every threat page: page title (from the `ThreatPageTitle` context), description and live meta on the left, page actions on the right. A link that leaves a section passes `CameFrom` router state, and the bar then starts with "Back to X". |
+| Sticky tabs (`data-sticky-tabs` in `ThreatPage`) | Both tab rows of Animal and rodent stay in view while the page scrolls, and `<main>` gets a matching scroll padding. A sticky element inside these pages uses `top-(--sticky-top,0px)`, or it hides behind the tabs. A new page opens at its top. |
 | `ThreatPageSteps` | Previous and next page cards at the bottom of the pages of the other threats. Not on Animal and rodent: its pages are tools, not steps. |
 | `ThreatEmptyState` | Empty or locked page. |
 | `HistoryPage`, `HotspotsPage`, `LiveCameraPage`, `DeterrentMethodsPage` | Threat pages. |

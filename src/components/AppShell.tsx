@@ -1074,7 +1074,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
           </Sheet>
 
           {/* Main Workspace: Full Bleed for Map-First Pages (Overview & Asset Maps) */}
-          <main className={`flex-1 flex flex-col min-w-0 min-h-0 h-full max-h-full print:block print:h-auto print:max-h-none print:overflow-visible print:p-0 ${isFullBleedMap ? 'overflow-hidden p-0 relative' : 'overflow-y-auto p-4 lg:p-6'}`}>
+          <main className={`flex-1 flex flex-col min-w-0 min-h-0 h-full max-h-full print:block print:h-auto print:max-h-none print:overflow-visible print:p-0 ${isFullBleedMap ? 'overflow-hidden p-0 relative' : 'overflow-y-auto p-4 lg:p-6 has-data-sticky-tabs:scroll-pt-30'}`}>
             {!isFullBleedMap &&
               !location.pathname.startsWith('/events') &&
               !location.pathname.startsWith('/threats') &&

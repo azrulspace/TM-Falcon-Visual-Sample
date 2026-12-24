@@ -111,7 +111,7 @@ export function InstallationGuide() {
       </DesignHead>
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[13rem_minmax(0,1fr)]">
-        <nav aria-label="Guide sections" className="print-hidden sticky top-0 z-20 flex gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1.5 no-scrollbar xl:top-4 xl:flex-col">
+        <nav aria-label="Guide sections" className="print-hidden sticky top-(--sticky-top,0px) z-20 flex gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1.5 no-scrollbar xl:flex-col">
           {SECTIONS.map(([id, label], index) => (
             <button key={id} type="button" aria-current={section === id ? 'true' : undefined} onClick={() => open(id)} className={cn('flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 text-left font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', control, section === id ? 'bg-segment-active font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground')}>
               <span aria-hidden="true" className="font-mono tabular-nums text-muted-foreground">{index + 1}</span>

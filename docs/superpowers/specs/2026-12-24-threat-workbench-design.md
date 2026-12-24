@@ -116,6 +116,8 @@ test. No charts and no more strips.
 ## After the review
 
 - No previous and next bar: the pages are tools, not steps. The other threats keep theirs, at the bottom.
+- Both tab rows stay in view while the page scrolls (100 px on desktop, 120 px on tablet), so any page can be
+  reached from anywhere. A new page opens at its top.
 - The page name is not repeated under its selected tab (it stays for screen readers).
 - Hotspots starts with the levels and the map. The figures on what the map can place come below it.
 - Event list leaves out the tag of the threat, and the column reads "Other tags".

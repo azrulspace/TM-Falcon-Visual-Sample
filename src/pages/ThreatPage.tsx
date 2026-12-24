@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, CalendarDays, ListChecks, Lock, Plus, ShieldAlert, Video } from 'lucide-react';
 import { AccessDenied } from '@/components/common/AccessDenied';
@@ -79,6 +79,12 @@ export default function ThreatPage() {
     if (threat) document.title = `${threat.name} - FALCON`;
   }, [threat]);
 
+  // A tab can be pressed anywhere on a long page, so the next page has to open at its top.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    root.current?.closest('main')?.scrollTo({ top: 0 });
+  }, [location.pathname]);
+
   const threatEvents = useMemo(() => (valid ? eventsOfThreat(events, threatId) : []), [events, threatId, valid]);
   const devices = useMemo(() => (valid ? richDevices.filter((device) => (device.threatId ?? threatOfDevice(device.identifier)) === threatId) : []), [richDevices, threatId, valid]);
   const siteId = devices.find((device) => device.siteId)?.siteId ?? 'site-tpg';
@@ -150,11 +156,13 @@ export default function ThreatPage() {
   ];
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1920px] shrink-0 grow flex-col gap-6 pb-8 animate-in fade-in duration-200">
+    <div ref={root} className={cn('mx-auto flex w-full min-w-0 max-w-[1920px] shrink-0 grow flex-col gap-6 pb-8 animate-in fade-in duration-200', workbench && (isTablet ? '[--sticky-top:6.5rem]' : '[--sticky-top:5.5rem]'))}>
       {/* Protection pages have their own main action, so Create event shows with Patterns and Events only. */}
       {workbench ? <ThreatCompactHeader name={threat.name} action={current.id !== 'protection' && createEvent} /> : <ThreatPageHeader threat={threat} crumbs={crumbs} cells={cells} />}
 
       <div className="flex flex-col">
+        {/* Both tab rows of the workbench stay in view while the page scrolls. The negative offsets cover the padding of <main>. */}
+        <div data-sticky-tabs={workbench || undefined} className={cn(workbench && 'sticky -top-4 z-30 -mx-4 mb-2 bg-background px-4 lg:-top-6 lg:-mx-6 lg:px-6')}>
         {/* The other threats show the same three sections; one that is not defined yet stays visible but disabled. */}
         <TabNav
           label={`${threat.name} sections`}
@@ -168,7 +176,7 @@ export default function ThreatPage() {
         />
 
         {current.pages.length > 1 && (
-          <div role="tablist" aria-label={`${current.label} pages`} className="mb-4 flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted p-0.5 no-scrollbar">
+          <div role="tablist" aria-label={`${current.label} pages`} className={cn(workbench ? 'mb-2' : 'mb-4', 'flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted p-0.5 no-scrollbar')}>
             {current.pages.map((item) => {
               const active = item.id === currentPage.id;
               const locked = !canOpenPage(role, id, item);
@@ -196,6 +204,8 @@ export default function ThreatPage() {
             })}
           </div>
         )}
+
+        </div>
 
         {/* The selected page tab already shows the name, so here it is for screen readers only. */}
         {workbench && <h2 className="sr-only">{currentPage.label}</h2>}
