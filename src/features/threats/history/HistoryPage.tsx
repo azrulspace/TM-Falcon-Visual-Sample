@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { BarChart3, CircleSlash, Grid3x3, Lightbulb, MapPinned, PanelRightOpen, RotateCcw, SearchX, X } from 'lucide-react';
-import { BENTO_PANEL, BENTO_SHELL, BentoCard, SourceNote } from '@/components/common/Bento';
+import { BENTO_PANEL, BENTO_SHELL, BentoCard, Details, SourceNote } from '@/components/common/Bento';
 import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -9,9 +9,9 @@ import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 import { threatPath } from '../rules';
 import { ThreatPageBar } from '../ThreatPageBar';
-import { formatValue, measureOf } from './explore/aggregate';
+import { measureOf } from './explore/aggregate';
 import { PeriodPicker, PlacePicker, SavedViewsMenu } from './explore/ScopeControls';
-import { Block, Facts, ShowInCharts } from './explore/Finding';
+import { FindingCard, ShowInCharts } from './explore/Finding';
 import { blockLabel, drillFilters, MEASURES, parseHistory, placeName, rankChoices, rankLevel, upOne, WEEKDAY_NAMES, historyParams, type PlaceLevel } from './explore/query';
 import { RANGE_LABEL, YEARS } from './explore/range';
 import { RankedTable } from './explore/RankedTable';
@@ -31,6 +31,7 @@ import {
   exploreRecords,
   FIELD,
   FINDING_MIN,
+  FINDING_RATIO,
   fromHistory,
   hoursOf,
   lineable,
@@ -141,7 +142,7 @@ export function HistoryPage() {
   const pickChange = (pick: ExploreSelection) => go(query, pick);
   const clearPicks = () => pickChange(NO_PICK);
   const returnToMine = () => {
-    if (mine) setParams(new URLSearchParams(mine), { replace: false });
+    if (mine !== null) setParams(new URLSearchParams(mine), { replace: false });
     setMine(null);
   };
 
@@ -228,7 +229,6 @@ export function HistoryPage() {
 
   const facts = [
     { label: 'Tickets in this view', value: data.total.toLocaleString('en-US') },
-    { label: `${measure.label} (${measure.unit})`, value: formatValue(data.value, query.measure) },
     ...(data.baseline ? [{ label: 'Baseline', value: data.baseline.label }] : []),
     ...(rain ? [{ label: 'Rain matched on', value: rainWindowText }, { label: 'Unknown weather, kept apart', value: `${data.unknown} tickets` }] : []),
   ];
@@ -425,14 +425,26 @@ function FindingBar({ result, onFindings, onApply, onClearAll }: { result: Findi
   const control = isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs';
   const { state, top, count } = result;
   const Icon = state === 'found' ? Lightbulb : state === 'empty' ? SearchX : CircleSlash;
-  const text =
-    state === 'found'
-      ? top!.sentence
-      : state === 'empty'
-        ? 'No tickets match this view. Remove a filter or pick a wider place or period.'
-        : state === 'few'
-          ? `${count} ${count === 1 ? 'ticket' : 'tickets'}: too few to point out a pattern (at least ${FINDING_MIN * 2}). The charts and records still show them.`
-          : `${count.toLocaleString('en-US')} tickets, and nothing stands out: no group passes the thresholds for a finding.`;
+  const title = state === 'found' ? top!.sentence : state === 'empty' ? 'No tickets in this view' : state === 'few' ? 'Too few tickets to point out a pattern' : 'Nothing stands out in this view';
+  const n = (x: number) => x.toLocaleString('en-US');
+  const detail =
+    state === 'found' ? (
+      <>
+        {`${top!.noun.charAt(0).toUpperCase()}${top!.noun.slice(1)}: ${top!.group.label} `}
+        <span className="font-mono font-semibold text-foreground">{top!.group.text}</span>
+        {`, ${top!.other.label.toLowerCase()} `}
+        <span className="font-mono font-semibold text-foreground">{top!.other.text}</span>
+        {'.'}
+      </>
+    ) : state === 'empty' ? (
+      'Widen the place or period, or remove a filter.'
+    ) : state === 'few' ? (
+      `${n(count)} ${count === 1 ? 'ticket' : 'tickets'}; a finding needs at least ${FINDING_MIN * 2}. The charts and records still count them.`
+    ) : (
+      result.unconfirmed
+        ? `${n(result.unconfirmed)} ${result.unconfirmed === 1 ? 'difference' : 'differences'} did not hold in every year of the period, so none is shown.`
+        : `${n(count)} tickets, and nothing passes the checks for a finding. All findings explains them.`
+    );
   return (
     <section aria-label="Finding" aria-live="polite" className={BENTO_SHELL}>
       <div className={cn(BENTO_PANEL, 'flex-row flex-wrap items-center gap-3 p-3 sm:flex-nowrap')}>
@@ -440,10 +452,10 @@ function FindingBar({ result, onFindings, onApply, onClearAll }: { result: Findi
           <Icon className="size-4" strokeWidth={1.75} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className={cn('text-sm', state === 'found' ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{text}</p>
-          {top && <p className="text-xs text-muted-foreground">A difference alone cannot show what causes it.</p>}
+          <p className={cn('text-sm font-semibold', state === 'found' ? 'text-foreground' : 'text-muted-foreground')}>{title}</p>
+          <p className="text-xs text-muted-foreground">{detail}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-3">
           {state === 'empty' ? (
             <Button variant="outline" size="sm" className={control} onClick={onClearAll}>
               Clear filters
@@ -451,7 +463,7 @@ function FindingBar({ result, onFindings, onApply, onClearAll }: { result: Findi
           ) : (
             <Button variant="outline" size="sm" className={cn('gap-1.5', control)} onClick={onFindings}>
               <PanelRightOpen className="size-3.5" />
-              {result.top ? `All findings (${result.others.length + 1})` : 'How it is counted'}
+              {top ? `All findings (${result.others.length + 1})` : 'How findings are counted'}
             </Button>
           )}
           {top && <ShowInCharts changes={top.changes} onApply={() => onApply(top.apply)} />}
@@ -461,52 +473,49 @@ function FindingBar({ result, onFindings, onApply, onClearAll }: { result: Findi
   );
 }
 
-/** Every finding with its numbers, and how this view is counted. */
+/** Every finding as a small comparison, and how findings are counted. */
 function FindingsSheet({ open, onOpenChange, result, facts, onApply }: { open: boolean; onOpenChange: (open: boolean) => void; result: FindingResult; facts: Array<{ label: string; value: string }>; onApply: (query: ExploreQuery) => void }) {
   const { isTablet } = useUiMode();
   const apply = (query: ExploreQuery) => {
     onOpenChange(false);
     onApply(query);
   };
+  const all = result.top ? [result.top, ...result.others] : [];
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={isTablet ? 'bottom' : 'right'} className={cn('flex flex-col gap-0 overflow-y-auto p-0', isTablet ? 'max-h-[85vh]' : 'w-[440px] sm:max-w-[440px]')}>
         <SheetHeader className="border-b border-border px-5 py-4">
-          <SheetTitle className="text-sm font-semibold text-foreground">Findings in this view</SheetTitle>
-          <SheetDescription className="text-xs text-muted-foreground">Each finding with the numbers behind it, and how this view is counted.</SheetDescription>
+          <SheetTitle className="text-sm font-semibold text-foreground">{all.length ? `Findings (${all.length})` : 'Findings'}</SheetTitle>
+          <SheetDescription className="text-xs text-muted-foreground">{facts.map((f) => `${f.label}: ${f.value}`).join(' · ')}</SheetDescription>
         </SheetHeader>
-        <div className="flex flex-col gap-5 px-5 py-4 text-xs">
-          <Block title="This view">
-            <Facts rows={facts} />
-          </Block>
-          {result.top && (
-            <Block title="Shown above the charts">
-              <p className="text-sm font-semibold text-foreground">{result.top.sentence}</p>
-              <Facts rows={result.top.evidence} />
-            </Block>
+        <div className="flex flex-col gap-4 px-5 py-4 text-xs">
+          {all.length > 0 &&
+            MEASURES.filter((m) => all.some((f) => f.measure === m.value)).map((m) => (
+              <section key={m.value} aria-label={m.label} className="flex flex-col gap-2">
+                <h3 className="font-semibold uppercase tracking-wider text-muted-foreground">{m.label}</h3>
+                <ul className="flex flex-col gap-3">
+                  {all
+                    .filter((f) => f.measure === m.value)
+                    .map((item) => (
+                      <FindingCard key={item.id} finding={item} shown={item === result.top} onApply={() => apply(item.apply)} />
+                    ))}
+                </ul>
+              </section>
+            ))}
+          {all.length > 0 && MEASURES.some((m) => !all.some((f) => f.measure === m.value)) && (
+            <p className="text-muted-foreground">{`Nothing passes the checks for ${MEASURES.filter((m) => !all.some((f) => f.measure === m.value)).map((m) => m.label.toLowerCase()).join(', ')}.`}</p>
           )}
-          {result.others.length > 0 && (
-            <Block title={`Other findings (${result.others.length})`}>
-              <ul className="flex flex-col gap-3">
-                {result.others.map((item) => (
-                  <li key={item.id} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
-                    <p className="font-medium text-foreground">{item.sentence}</p>
-                    <Facts rows={item.evidence} />
-                    <div className="flex justify-end">
-                      <ShowInCharts changes={item.changes} onApply={() => apply(item.apply)} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </Block>
-          )}
-          <Block title="How it is counted">
-            <ul className="flex list-disc flex-col gap-1.5 pl-4 text-muted-foreground">
-              <li>A finding compares one group with the whole view, on median restore time and on the share of repeat faults. A group needs {FINDING_MIN} tickets and must be 1.3 times the whole view.</li>
-              <li>Rain is matched to the exchange on the hour of the fault, or on its whole local day. Tickets with no weather for that window are kept apart, never counted as dry.</li>
-              <li>Fault rate divides faults by the hours in-service assets were monitored, in the same places, period and weather, including hours without faults.</li>
-            </ul>
-          </Block>
+          <Details title="How findings are counted">
+            <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-xs text-muted-foreground">
+              <li>About a condition you can act on: place, overhead or underground, area, cable type, day, time of day or rain. Never about the repair itself.</li>
+              <li>Compared fairly for size: fault rate, median restore, repeat share, or services cut per fault. A fault count only for days and times of day, which are the same length, or as DPs that keep failing.</li>
+              <li>At least {FINDING_RATIO} times what it is compared with, and only for the worse.</li>
+              <li>At least {FINDING_MIN} tickets in the group and in the rest.</li>
+              <li>Held in each year of the period, or each half of a one-year period.</li>
+              <li>Not a field the view is already narrowed to one value of, grouped by or compared by.</li>
+            </ol>
+            <p className="mt-2 text-xs text-muted-foreground">Rain is matched on the hour of the fault, or on its whole local day; unknown weather is kept apart. Fault rate divides faults by the hours in-service assets were monitored, including hours without faults.</p>
+          </Details>
         </div>
       </SheetContent>
     </Sheet>

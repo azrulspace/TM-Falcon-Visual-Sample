@@ -1,19 +1,21 @@
 import { useState } from 'react';
-import {  ScanSearch } from 'lucide-react';
+import { ScanSearch } from 'lucide-react';
+import { MeterRow } from '@/components/common/Bento';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
+import type { ExploreFinding } from './model';
 
 /** Show in charts: lists what it will set first, and changes the view only on Show. */
-export function ShowInCharts({ changes, onApply, label = 'Show in charts' }: { changes: readonly string[]; onApply: () => void; label?: string }) {
+export function ShowInCharts({ changes, onApply }: { changes: readonly string[]; onApply: () => void }) {
   const { isTablet } = useUiMode();
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button size="sm" className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')} />}>
+      <PopoverTrigger render={<Button variant="outline" size="sm" className={cn('gap-1.5 font-medium', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')} />}>
         <ScanSearch className="size-3.5" />
-        {label}
+        Show in charts
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 border border-border p-3 text-xs">
         <p className="font-semibold text-foreground">The charts will change to</p>
@@ -46,24 +48,26 @@ export function ShowInCharts({ changes, onApply, label = 'Show in charts' }: { c
   );
 }
 
-export function Block({ title, children }: { title: string; children: React.ReactNode }) {
+/** One finding in the side panel: what it is about, the sentence, the two figures as bars, and Show in charts. */
+export function FindingCard({ finding, shown, onApply }: { finding: ExploreFinding; shown: boolean; onApply: () => void }) {
+  const max = Math.max(finding.group.value, finding.other.value) || 1;
   return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-export function Facts({ rows }: { rows: ReadonlyArray<{ label: string; value: string }> }) {
-  return (
-    <dl className="divide-y divide-border rounded-lg border border-border">
-      {rows.map((row) => (
-        <div key={row.label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-3 py-2">
-          <dt className="text-muted-foreground">{row.label}</dt>
-          <dd className={cn('text-right tabular-nums text-foreground', /^\d/.test(row.value) && 'font-mono')}>{row.value.replace(/\b\d{4,}\b/g, (n) => Number(n).toLocaleString('en-US'))}</dd>
-        </div>
-      ))}
-    </dl>
+    <li className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-3">
+      <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
+        <span className="rounded-md border border-border px-1.5">{finding.fieldLabel}</span>
+        {shown && <span className="rounded-md border border-status-info-border bg-status-info-tint px-1.5 text-status-info">Shown above the charts</span>}
+      </div>
+      <p className="text-sm font-semibold text-foreground">{finding.sentence}</p>
+      <ul aria-label={`${finding.noun}: ${finding.group.label} ${finding.group.text}, ${finding.other.label} ${finding.other.text}`} className="flex flex-col gap-1.5">
+        <MeterRow label={finding.group.label} value={finding.group.text} share={(finding.group.value / max) * 100} strong />
+        <MeterRow label={finding.other.label} value={finding.other.text} share={(finding.other.value / max) * 100} tone="bg-muted-foreground" />
+      </ul>
+      <p className="text-muted-foreground">
+        {`${finding.noun.charAt(0).toUpperCase()}${finding.noun.slice(1)} · ${finding.basis}`}
+      </p>
+      <div className="flex justify-end">
+        <ShowInCharts changes={finding.changes} onApply={onApply} />
+      </div>
+    </li>
   );
 }

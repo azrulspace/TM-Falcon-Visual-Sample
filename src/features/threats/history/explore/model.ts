@@ -645,89 +645,260 @@ export function exploreRecords(q: ExploreQuery, s: ExploreSelection, level: Plac
 
 export interface ExploreFinding {
   id: string;
+  /** The measure it is about. */
+  measure: Measure;
+  /** What stands out, in one plain sentence. */
   sentence: string;
-  /** The numbers behind it, shown with it in the findings panel. */
-  evidence: Array<{ label: string; value: string }>;
   /** What Show in charts will set, shown before it changes anything. */
   changes: string[];
   apply: ExploreQuery;
+  /** Times the comparison, used to rank findings. */
   ratio: number;
+  /** The measure and field it is about, as tags. */
+  measureLabel: string;
+  fieldLabel: string;
+  /** The group that stands out and what it is compared with, as numbers for bars and as text. */
+  group: { label: string; value: number; text: string };
+  other: { label: string; value: number; text: string };
+  /** What the figures are, such as "median restore". */
+  noun: string;
+  /** The tickets behind it, and where it held over time, in words. */
+  basis: string;
 }
 
 export interface FindingResult {
-  /** found: a pattern; none: enough tickets, nothing stands out; few: too few to say; empty: no tickets. */
+  /** found: a pattern; none: enough tickets, nothing passes; few: too few to say; empty: no tickets. */
   state: 'found' | 'none' | 'few' | 'empty';
   count: number;
   top: ExploreFinding | null;
   others: ExploreFinding[];
+  /** Differences big enough that did not hold in every part of the period, so none is shown. */
+  unconfirmed: number;
 }
 
-/** A group needs this many tickets before it is compared with the rest. */
-export const FINDING_MIN = 30;
-/** Times the whole view a group must reach to be a finding. */
-export const FINDING_RATIO = 1.3;
-const CANDIDATES: readonly FieldId[] = ['placement', 'area', 'cableType', 'action', 'delay', 'sa', 'segment', 'rain'];
+/**
+ * When a pattern warrants a finding (docs/threats/history_finding_rules.md). The joint review tunes these.
+ * - ratio: the group must be at least this many times what it is compared with.
+ * - min: tickets the group and what it is compared with each need.
+ * - shown: findings listed per measure under All findings.
+ * - share: part of the DPs the concentration finding follows.
+ */
+export const FINDING_CFG = { ratio: 1.3, min: 30, shown: 3, share: 0.1 } as const;
+export const FINDING_MIN = FINDING_CFG.min;
+export const FINDING_RATIO = FINDING_CFG.ratio;
+
+/** Check 1: conditions an engineer can act on. Never what happened in the repair (action, delay, service affecting, segment). */
+export const FINDING_SUBJECTS: readonly FieldId[] = ['location', 'placement', 'area', 'cableType', 'weekday', 'block', 'rain'];
+/** Fields whose values are the same length of time, so a count compares fairly. */
+const EQUAL_TIME: readonly FieldId[] = ['weekday', 'block'];
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const n = (v: number) => v.toLocaleString('en-US');
+const times = (r: number) => (Math.abs(r - 2) < 0.05 ? 'twice' : `${r.toFixed(1)} times`);
+const lower = (label: string) => label.charAt(0).toLowerCase() + label.slice(1);
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+/** Where or when the faults of one value are, for a sentence: "in Sabah", "on overhead cable", "at 09:00–12:00". */
+function whereOf(id: FieldId, v: FieldValue): string {
+  switch (id) {
+    case 'location': return `in ${v.label}`;
+    case 'placement': return v.key === 'Both' ? 'on both overhead and underground cable' : `on ${lower(v.label)} cable`;
+    case 'area': return `in ${lower(v.label)} areas`;
+    case 'cableType': return v.key === 'No cable' ? 'with no cable' : `on ${lower(v.label)} cables`;
+    case 'weekday': return `on ${DAY_NAMES[Number(v.key)]}`;
+    case 'block': return `at ${v.label}`;
+    case 'rain': return `in ${lower(v.label)}s`;
+    default: return `with ${v.label}`;
+  }
+}
+
+/** Check 5: the parts of the period a finding must hold in. Each year, or each half of a one-year period; none for one month. */
+function periodParts(q: ExploreQuery): Array<{ q: ExploreQuery; label: string }> {
+  const first = FIRST_YEAR + Math.floor(q.from / 12);
+  const last = FIRST_YEAR + Math.floor(q.to / 12);
+  if (last > first) {
+    const parts = [];
+    for (let y = first; y <= last; y++) parts.push({ q: { ...q, from: Math.max(q.from, (y - FIRST_YEAR) * 12), to: Math.min(q.to, (y - FIRST_YEAR) * 12 + 11) }, label: String(y) });
+    return parts;
+  }
+  if (q.to === q.from) return [];
+  const mid = Math.floor((q.from + q.to) / 2);
+  return [
+    { q: { ...q, to: mid }, label: 'the first half' },
+    { q: { ...q, from: mid + 1 }, label: 'the second half' },
+  ];
+}
+const heldIn = (parts: ReadonlyArray<{ label: string }>) => (parts.length > 2 ? `Held in each year: ${parts.map((x) => x.label).join(', ')}` : parts[0].label.startsWith('the') ? 'Held in both halves of the period' : `Held in ${parts[0].label} and ${parts[1].label}`);
+
+type Pair = { group: number; other: number; groupCount: number; otherCount: number };
+
+/** The whole-list figure of each measure, worked out once per list of tickets. */
+const listFigures = new WeakMap<readonly ExTicket[], Partial<Record<Measure, number>>>();
+function figureOf(list: readonly ExTicket[], measure: 'restore' | 'repeat' | 'impact'): number {
+  let cached = listFigures.get(list);
+  if (!cached) listFigures.set(list, (cached = {}));
+  if (cached[measure] === undefined) {
+    cached[measure] =
+      measure === 'restore' ? median(list.map((t) => t.restoreHours)) : measure === 'repeat' ? list.filter((t) => t.repeat).length / list.length : list.reduce((x, t) => x + t.services, 0) / list.length;
+  }
+  return cached[measure]!;
+}
 
 /**
- * The strongest differences in the view: for each field, the value whose tickets take longest to
- * restore, or repeat most often, against the whole view. One pass per field. Show in charts groups by
- * that field with the measure that shows it.
+ * Check 2: compare a value with a measure that allows for size, or null when the measure cannot.
+ * Rate: faults per asset-hour against the view. Restoration time: medians. Repeat faults: share of repeats.
+ * Customer impact: services cut per fault. Fault count: only for values of equal time, against the average value.
+ */
+function comparePair(id: FieldId, key: string, q: ExploreQuery, tickets: readonly ExTicket[], own: readonly ExTicket[], valueCount: number): Pair | null {
+  const field = FIELD[id];
+  if (!own.length) return { group: 0, other: 0, groupCount: 0, otherCount: tickets.length };
+  switch (q.measure) {
+    case 'restore':
+    case 'repeat':
+    case 'impact':
+      return { group: figureOf(own, q.measure), other: figureOf(tickets, q.measure), groupCount: own.length, otherCount: tickets.length };
+    case 'rate': {
+      if (!field.scope || rateBlocked(q)) return null;
+      const hOwn = hoursOf(q, field.scope(key, q));
+      const hAll = hoursOf(q, {});
+      if (!hOwn || !hAll) return null;
+      return { group: (own.length / hOwn) * 100_000, other: (tickets.length / hAll) * 100_000, groupCount: own.length, otherCount: tickets.length };
+    }
+    case 'count':
+      if (!EQUAL_TIME.includes(id)) return null;
+      return { group: own.length, other: tickets.length / valueCount, groupCount: own.length, otherCount: tickets.length };
+  }
+}
+
+/** The sentence, figures and words of one measure. */
+function phrase(id: FieldId, v: FieldValue, q: ExploreQuery, ratio: number) {
+  const w = whereOf(id, v);
+  const x = times(ratio);
+  switch (q.measure) {
+    case 'restore': return { sentence: `Faults ${w} take ${x} as long to restore as all faults.`, noun: 'median restore', text: (y: number) => `${y.toFixed(1)} h`, other: 'All faults' };
+    case 'repeat': return { sentence: `Faults ${w} repeat ${x} as often as all faults.`, noun: 'repeat share', text: pct, other: 'All faults' };
+    case 'impact': return { sentence: `Faults ${w} cut ${x} as many services each as all faults.`, noun: 'services cut per fault', text: (y: number) => y.toFixed(1), other: 'All faults' };
+    case 'rate': return { sentence: `The fault rate ${w} is ${x} the rate of the whole view.`, noun: 'faults per 100,000 asset-hours', text: (y: number) => y.toFixed(1), other: 'Whole view' };
+    case 'count': {
+      const unit = id === 'block' ? '3-hour block' : 'day of the week';
+      return { sentence: `There are ${x} as many faults ${w} as in an average ${unit}.`, noun: 'faults', text: (y: number) => n(Math.round(y)), other: `Average ${unit}` };
+    }
+  }
+}
+
+/**
+ * Concentration on fault count (check 2 for counts): do the same few DPs keep failing? The tenth of DPs with
+ * the most faults in the first part must hold this many times their share of the faults in every later part.
+ */
+function concentration(q: ExploreQuery, tickets: readonly ExTicket[], parts: ReturnType<typeof periodParts>): ExploreFinding | 'unconfirmed' | null {
+  if (parts.length < 2 || !rankChoices(asHistory(q).filters).includes('dp')) return null;
+  const dps = new Set(tickets.flatMap((t) => (t.dp ? [t.dp] : [])));
+  const first = viewTickets(parts[0].q);
+  const counts = new Map<string, number>();
+  for (const t of first) if (t.dp) counts.set(t.dp, (counts.get(t.dp) ?? 0) + 1);
+  const k = Math.max(1, Math.round(dps.size * FINDING_CFG.share));
+  const top = new Set([...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, k).map(([dp]) => dp));
+  const fair = top.size / dps.size;
+  const later = parts.slice(1).map((p) => viewTickets(p.q).filter((t) => t.dp));
+  const laterAll = later.flat();
+  const own = laterAll.filter((t) => top.has(t.dp!)).length;
+  if (top.size === 0 || own < FINDING_CFG.min || laterAll.length - own < FINDING_CFG.min) return null;
+  const share = own / laterAll.length;
+  const ratio = share / fair;
+  if (ratio < FINDING_CFG.ratio) return null;
+  if (!later.every((list) => list.length && list.filter((t) => top.has(t.dp!)).length / list.length > fair)) return 'unconfirmed';
+  const after = parts.slice(1).map((p) => p.label).join(' and ');
+  return {
+    id: 'count-dp',
+    measure: 'count',
+    sentence: `The same few DPs keep failing: the ${n(top.size)} with the most faults in ${parts[0].label} had ${pct(share)} of the faults in ${after}.`,
+    changes: ['Ranked table: by DP'],
+    apply: { ...q, rank: 'dp' },
+    ratio,
+    measureLabel: 'Fault count',
+    fieldLabel: 'DP',
+    group: { label: `Those ${n(top.size)} DPs`, value: share, text: pct(share) },
+    other: { label: 'Their share of DPs', value: fair, text: pct(fair) },
+    noun: `share of faults in ${after}`,
+    basis: `${n(top.size)} of ${n(dps.size)} DPs with faults; ${n(own)} of ${n(laterAll.length)} faults in ${after}`,
+  };
+}
+
+/**
+ * The findings of a view, by the rules in docs/threats/history_finding_rules.md. A pattern is shown only when it
+ * (1) is about a condition an engineer can act on, (2) uses a measure that allows for size, (3) is at least
+ * FINDING_CFG.ratio times what it is compared with, (4) has FINDING_CFG.min tickets on each side, (5) holds in
+ * each year, or each half of a one-year period, and (6) is not a field the view is already narrowed to or split by.
+ * Only differences for the worse count. The biggest difference is shown; the rest are under All findings.
  */
 export function exploreFindings(q: ExploreQuery): FindingResult {
   const tickets = viewTickets(q);
-  if (!tickets.length) return { state: 'empty', count: 0, top: null, others: [] };
-  if (tickets.length < FINDING_MIN * 2) return { state: 'few', count: tickets.length, top: null, others: [] };
-  const found: ExploreFinding[] = [];
-  const hours = (list: readonly ExTicket[]) => median(list.map((t) => t.restoreHours));
-  const repeatShare = (list: readonly ExTicket[]) => list.filter((t) => t.repeat).length / list.length;
-  const allHours = hours(tickets);
-  const allRepeat = repeatShare(tickets);
-  const label = (m: Measure) => MEASURES.find((x) => x.value === m)!.label;
-  const make = (id: FieldId, v: FieldValue, measure: Measure, sentence: string, evidence: ExploreFinding['evidence'], ratio: number): ExploreFinding => ({
-    id: `${measure}-${id}-${v.key}`,
-    sentence,
-    evidence,
-    changes: [`Measure: ${label(measure)}`, `Group by: ${FIELD[id].label}`, ...(q.compare ? ['Compare: none'] : [])],
-    apply: settle({ ...q, measure, groupBy: id, compare: null, chart: 'auto' }),
-    ratio,
-  });
-  for (const id of CANDIDATES) {
-    if (q.filters[id]?.length === 1) continue;
+  if (!tickets.length) return { state: 'empty', count: 0, top: null, others: [], unconfirmed: 0 };
+  if (tickets.length < FINDING_CFG.min * 2) return { state: 'few', count: tickets.length, top: null, others: [], unconfirmed: 0 };
+  const parts = periodParts(q);
+  const partTickets = parts.map((p) => viewTickets(p.q));
+  // Check 6: not what the view is already narrowed to or split by. Each field's tickets are grouped once.
+  const subjects = FINDING_SUBJECTS.filter((id) => !(q.filters[id]?.length === 1 || q.groupBy === id || q.compare === id)).map((id) => {
     const field = FIELD[id];
-    const groups = new Map<string, ExTicket[]>();
-    for (const t of tickets) {
-      const key = field.keyOf(t, q);
-      const list = groups.get(key);
-      if (list) list.push(t);
-      else groups.set(key, [t]);
-    }
-    for (const v of valuesOf(field, q)) {
-      const own = groups.get(v.key) ?? [];
-      if (own.length < FINDING_MIN || own.length > tickets.length - FINDING_MIN) continue;
-      // A delay reason is given because the repair was slow, so it is not a finding about restore time.
-      const slow = id === 'delay' ? 0 : hours(own) / allHours;
-      if (slow >= FINDING_RATIO) {
-        found.push(
-          make(id, v, 'restore', `${field.label}: ${v.label} takes ${slow.toFixed(1)} times as long to restore as the whole view.`, [
-            { label: `Median restore, ${v.label}`, value: `${hours(own).toFixed(1)} h` },
-            { label: 'Median restore, whole view', value: `${allHours.toFixed(1)} h` },
-            { label: `Tickets, ${v.label}`, value: n(own.length) },
-          ], slow),
-        );
+    const group = (list: readonly ExTicket[]) => {
+      const map = new Map<string, ExTicket[]>();
+      for (const t of list) {
+        const key = field.keyOf(t, q);
+        const at = map.get(key);
+        if (at) at.push(t);
+        else map.set(key, [t]);
       }
-      const again = allRepeat ? repeatShare(own) / allRepeat : 0;
-      if (again >= FINDING_RATIO) {
-        found.push(
-          make(id, v, 'repeat', `${field.label}: ${v.label} repeats ${again.toFixed(1)} times as often as the whole view.`, [
-            { label: `Repeat share, ${v.label}`, value: `${Math.round(repeatShare(own) * 100)}%` },
-            { label: 'Repeat share, whole view', value: `${Math.round(allRepeat * 100)}%` },
-            { label: `Tickets, ${v.label}`, value: n(own.length) },
-          ], again),
-        );
+      return map;
+    };
+    return { id, field, values: valuesOf(field, q), all: group(tickets), parts: partTickets.map(group) };
+  });
+  const found: ExploreFinding[] = [];
+  let unconfirmed = 0;
+  // Every measure, not only the one on the chart: a finding is worth seeing whatever the chart shows.
+  for (const { value: measure, label } of MEASURES) {
+    const mq: ExploreQuery = { ...q, measure };
+    const own: ExploreFinding[] = [];
+    // The changes Show in charts makes, measure first when it is not the one on the chart.
+    const changes = (field: string) => [...(measure !== q.measure ? [`Measure: ${label}`] : []), field, ...(q.compare ? ['Compare: none'] : [])];
+    // A count of days or blocks says what their rate says, so the rate is kept when it can be had.
+    for (const { id, field, values, all, parts: grouped } of measure === 'count' && !rateBlocked(q) ? [] : subjects) {
+      for (const v of values) {
+        const pair = comparePair(id, v.key, mq, tickets, all.get(v.key) ?? [], values.length);
+        if (!pair || !pair.other) continue;
+        const ratio = pair.group / pair.other;
+        if (ratio < FINDING_CFG.ratio || pair.groupCount < FINDING_CFG.min || pair.otherCount - pair.groupCount < FINDING_CFG.min) continue;
+        const held = parts.length > 0 && parts.every((p, i) => {
+          const part = comparePair(id, v.key, { ...p.q, measure }, partTickets[i], grouped[i].get(v.key) ?? [], values.length);
+          return part !== null && part.groupCount > 0 && part.other > 0 && part.group > part.other;
+        });
+        if (!held) {
+          unconfirmed++;
+          continue;
+        }
+        const words = phrase(id, v, mq, ratio);
+        own.push({
+          id: `${measure}-${id}-${v.key}`,
+          measure,
+          sentence: words.sentence,
+          changes: changes(`Group by: ${field.label}`),
+          apply: settle({ ...q, measure, groupBy: id, compare: null, chart: 'auto' }),
+          ratio,
+          measureLabel: label,
+          fieldLabel: field.label,
+          group: { label: v.label, value: pair.group, text: words.text(pair.group) },
+          other: { label: words.other, value: pair.other, text: words.text(pair.other) },
+          noun: words.noun,
+          basis: `${n(pair.groupCount)} of ${n(pair.otherCount)} tickets. ${heldIn(parts)}`,
+        });
       }
     }
+    if (measure === 'count') {
+      const dp = concentration(mq, tickets, parts);
+      if (dp === 'unconfirmed') unconfirmed++;
+      else if (dp) own.push({ ...dp, changes: changes('Ranked table: by DP') });
+    }
+    found.push(...own.sort((x, y) => y.ratio - x.ratio).slice(0, FINDING_CFG.shown));
   }
-  const ranked = found.sort((a, b) => b.ratio - a.ratio).slice(0, 6);
-  return { state: ranked.length ? 'found' : 'none', count: tickets.length, top: ranked[0] ?? null, others: ranked.slice(1) };
+  // The bar shows the biggest difference of all; the panel lists every measure's findings.
+  const top = found.reduce<ExploreFinding | null>((best, f) => (!best || f.ratio > best.ratio ? f : best), null);
+  return { state: top ? 'found' : 'none', count: tickets.length, top, others: found.filter((f) => f !== top), unconfirmed };
 }

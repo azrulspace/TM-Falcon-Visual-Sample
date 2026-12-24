@@ -24,6 +24,7 @@ import {
   unknownRain,
   viewTickets,
   OTHER,
+  FINDING_CFG,
   type ExploreQuery,
 } from '../features/threats/history/explore/model.ts';
 import { exposureHours } from '../features/threats/history/explore/aggregate.ts';
@@ -145,7 +146,7 @@ test('findings say empty, too few or nothing apart, and preview what Show in cha
     assert.ok(f.ratio >= 1.3);
     assert.notEqual(f.apply.groupBy, 'month');
     assert.ok(f.changes.some((c) => c.startsWith('Group by')));
-    assert.ok(f.evidence.length >= 3);
+    assert.ok(f.basis.length > 0);
   }
   assert.equal(exploreFindings(q({ from: 0, to: 0, where: { state: 'nowhere', exchange: null, cable: null, cabinet: null } })).state, 'empty');
 });
@@ -185,4 +186,52 @@ test('more values than colours: the top seven by tickets, then Other, and totals
   const other = pickedTickets(view, { ...NO_PICK, series: OTHER });
   const named = series.slice(0, 7).reduce((n, x) => n + pickedTickets(view, { ...NO_PICK, series: x.key }).length, 0);
   assert.equal(other.length + named, viewTickets(view).length, 'Other picks every ticket outside the named seven');
+});
+
+const all = (r: ReturnType<typeof exploreFindings>) => [r.top, ...r.others].filter((f) => f !== null);
+
+test('finding check 1: never about the repair itself', () => {
+  for (const m of ['count', 'rate', 'restore', 'repeat', 'impact'] as const) {
+    for (const f of all(exploreFindings(q({ measure: m })))) assert.ok(!['Repair action', 'Delay reason', 'Service affecting', 'Mass or Manage'].includes(f.fieldLabel), f.sentence);
+  }
+});
+
+test('findings cover every measure, whatever the chart shows', () => {
+  for (const m of ['count', 'rate', 'restore', 'repeat', 'impact'] as const) {
+    const found = all(exploreFindings(q({ measure: m })));
+    assert.ok(new Set(found.map((f) => f.measure)).size > 1, `findings for ${m} span several measures`);
+    assert.deepEqual(found.map((f) => f.sentence), all(exploreFindings(q({}))).map((f) => f.sentence));
+  }
+});
+
+test('finding check 2: a fault count compares only values of equal time, or DPs, when the rate is off', () => {
+  for (const f of all(exploreFindings(q({}))).filter((f) => f.measure === 'count')) assert.equal(f.fieldLabel, 'DP', f.sentence);
+  const noRate = all(exploreFindings(q({ filters: { action: ['Re-splice', 'Pull and splice'] } })));
+  assert.equal(noRate.filter((f) => f.measure === 'rate').length, 0, 'no rate finding when the rate is unavailable');
+  for (const f of noRate.filter((f) => f.measure === 'count')) assert.ok(['Day of week', 'Time of day', 'DP'].includes(f.fieldLabel), f.sentence);
+});
+
+test('finding checks 3 and 4: big enough, and enough tickets on both sides', () => {
+  for (const m of ['count', 'rate', 'restore', 'impact'] as const) {
+    for (const f of all(exploreFindings(q({ measure: m })))) {
+      assert.ok(f.ratio >= FINDING_CFG.ratio, f.sentence);
+      assert.ok(f.group.value > f.other.value, 'only for the worse');
+    }
+  }
+  assert.equal(exploreFindings(q({ from: 0, to: 0, where: { state: 'nowhere', exchange: null, cable: null, cabinet: null } })).state, 'empty');
+});
+
+test('finding check 5: held in each year, or each half; one month cannot be checked', () => {
+  for (const f of all(exploreFindings(q({ measure: 'restore' })))) assert.match(f.basis, /Held in 2025 and 2026/);
+  for (const f of all(exploreFindings(q({ measure: 'restore', from: 12, to: 22 })))) assert.match(f.basis, /both halves/);
+  const oneMonth = exploreFindings(q({ measure: 'restore', from: 20, to: 20 }));
+  assert.equal(oneMonth.top, null);
+  assert.ok(oneMonth.unconfirmed > 0, 'a big difference in one month is counted as not confirmed');
+});
+
+test('finding check 6: not a field the view is narrowed to, grouped by or compared by', () => {
+  const grouped = all(exploreFindings(q({ measure: 'restore', groupBy: 'location' })));
+  assert.ok(grouped.every((f) => f.fieldLabel !== 'Location'));
+  const rain = all(exploreFindings(q({ measure: 'rate', filters: { rain: ['rainy'] } })));
+  assert.ok(rain.every((f) => f.fieldLabel !== 'Rainy or dry'));
 });
