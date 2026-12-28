@@ -8,12 +8,6 @@ import { getCapturedInstant } from '../lib/dateTime.ts';
 import { effectiveRiskKey } from './eventSelectors.ts';
 import type { FalconEvent } from './events.ts';
 
-/** What the Overview shows: the events waiting now, or those of the picked History dates. */
-export interface OverviewWindow {
-  mode: 'Waiting' | 'History';
-  range: DateRange | null;
-}
-
 /** Events of one threat that share a marker, the most urgent first. */
 export interface EventGroup {
   threatId: ThreatId;
@@ -59,15 +53,14 @@ export function joinRepeats(events: readonly FalconEvent[]): FalconEvent[][] {
   return [...rows.values()];
 }
 
-/** The events of a window that the role may see, the most urgent first. Null in History until dates are picked. */
-export function eventsInWindow(events: readonly FalconEvent[], { mode, range }: OverviewWindow, threats: readonly ThreatId[]): FalconEvent[] | null {
-  if (mode === 'History' && !range) return null;
+/** The events the role may see, the most urgent first: those that wait now, or all of the picked past dates. */
+export function eventsInWindow(events: readonly FalconEvent[], past: DateRange | null, threats: readonly ThreatId[]): FalconEvent[] {
   return urgentFirst(
     events.filter((event) => {
       if (!event.threatId || !threats.includes(event.threatId)) return false;
-      if (mode === 'Waiting') return event.state === 'New';
+      if (!past) return event.state === 'New';
       const captured = getCapturedInstant(event.captured)?.date;
-      return captured !== undefined && isInRange(mytDay(captured), range);
+      return captured !== undefined && isInRange(mytDay(captured), past);
     }),
   );
 }

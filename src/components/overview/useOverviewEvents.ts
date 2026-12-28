@@ -19,25 +19,22 @@ export interface OverviewEvents {
   threats: { threat: ThreatDefinition; count: number; on: boolean }[];
   /** The events of the threats that are on, the most urgent first. The map and the list both read this. */
   shown: FalconEvent[];
-  /** History without dates: there is nothing to count yet. */
-  needsDates: boolean;
 }
 
 /** The events of the Overview from the live event store, so an acknowledgement shows at once. */
 export function useOverviewEvents(): OverviewEvents {
   const { events } = useEvents();
   const { accountLabel } = useAppContext();
-  const { timeMode, historyRange, threatsOff } = useOverview();
+  const { pastRange, threatsOff } = useOverview();
   const role = getRoleFromAccountLabel(accountLabel);
   const visible = useMemo(() => THREATS.filter((threat) => canThreat(role, threat.id, 'events.view')), [role]);
-  const inWindow = useMemo(() => eventsInWindow(events, { mode: timeMode, range: historyRange }, visible.map((threat) => threat.id)), [events, timeMode, historyRange, visible]);
+  const inWindow = useMemo(() => eventsInWindow(events, pastRange, visible.map((threat) => threat.id)), [events, pastRange, visible]);
   return useMemo(() => {
-    const counts = countByThreat(inWindow ?? []);
+    const counts = countByThreat(inWindow);
     const isOn = (id: ThreatId) => !threatsOff.includes(id);
     return {
       threats: visible.map((threat) => ({ threat, count: counts[threat.id], on: isOn(threat.id) })),
-      shown: (inWindow ?? []).filter((event) => isOn(event.threatId!)),
-      needsDates: inWindow === null,
+      shown: inWindow.filter((event) => isOn(event.threatId!)),
     };
   }, [visible, inWindow, threatsOff]);
 }

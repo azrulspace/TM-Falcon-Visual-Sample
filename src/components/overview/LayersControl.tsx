@@ -3,17 +3,16 @@ import { Cctv, ChevronDown, Cylinder, Layers, X } from 'lucide-react';
 import { CardSelect } from '@/components/common/CardSelect';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useOverview, type MapStyleMode } from '@/contexts/OverviewContext';
 import { stagingDevices, stagingRollers } from '@/data/overviewStagingFixtures';
 import { CategoryAvatar } from '@/features/assets/CategoryBadge';
 import { MAP_INFO_LAYERS, MAP_INFO_ORDER } from '@/features/mapInfo/config';
 import type { MapInfoKey } from '@/features/mapInfo/types';
-import { ThreatIcon } from '@/features/threats/ThreatIcon';
 import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 import { ASSET_LAYERS, CABLE_LAYERS } from './networkLayers';
 import { OVERVIEW_Z_INDEX } from './overviewLayers';
-import type { OverviewEvents } from './useOverviewEvents';
 
 const MAP_STYLES: ReadonlyArray<{ key: MapStyleMode; label: string }> = [
   { key: 'street', label: 'Street' },
@@ -58,6 +57,37 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+const CLOSED_KEY = 'falcon_overview_layers_closed';
+
+function readClosed(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '[]');
+    return Array.isArray(saved) ? saved.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** A long section that can close. Closed, it still says how many of its layers are on. The choice is kept in this browser. */
+function ClosableGroup({ title, on, children }: { title: string; on: number; children: ReactNode }) {
+  const { isTablet } = useUiMode();
+  const [open, setOpen] = useState(() => !readClosed().includes(title));
+  const change = (next: boolean) => {
+    setOpen(next);
+    localStorage.setItem(CLOSED_KEY, JSON.stringify([...readClosed().filter((item) => item !== title), ...(next ? [] : [title])]));
+  };
+  return (
+    <Collapsible open={open} onOpenChange={change} render={<section aria-label={title} />} className="border-t border-border first:border-t-0">
+      <CollapsibleTrigger className={cn('group flex w-full cursor-pointer items-center gap-2 px-3.5 font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', isTablet ? 'h-11' : 'h-10')}>
+        {title}
+        {!open && <span className="font-normal">{on ? `${on} on` : 'All off'}</span>}
+        <ChevronDown aria-hidden="true" className="ml-auto size-3.5 transition-transform group-data-panel-open:rotate-180" />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col gap-2 px-3.5 pb-3.5">{children}</CollapsibleContent>
+    </Collapsible>
+  );
+}
+
 function Row({ label, icon, count, checked, onChange }: { label: string; icon?: ReactNode; count?: number | null; checked: boolean; onChange: (on: boolean) => void }) {
   const { isTablet } = useUiMode();
   return (
@@ -70,9 +100,9 @@ function Row({ label, icon, count, checked, onChange }: { label: string; icon?: 
   );
 }
 
-/** The Layers button of the Overview map and its panel: every layer by name, with the mark it has on the map. */
-export function LayersControl({ feed, infoLayer, onInfoLayerChange, maxPanelHeight }: { feed: OverviewEvents; infoLayer: MapInfoKey | null; onInfoLayerChange: (layer: MapInfoKey | null) => void; maxPanelHeight: number }) {
-  const { stagingMapLayers: layers, setMapLayer, setThreatOn, mapStyle, setMapStyle } = useOverview();
+/** The Layers button of the Overview map and its panel: every layer of the map itself by name, with its mark. Threats are in ThreatBar. */
+export function LayersControl({ infoLayer, onInfoLayerChange, maxPanelHeight }: { infoLayer: MapInfoKey | null; onInfoLayerChange: (layer: MapInfoKey | null) => void; maxPanelHeight: number }) {
+  const { stagingMapLayers: layers, setMapLayer, mapStyle, setMapStyle } = useOverview();
   const { isTablet } = useUiMode();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -102,20 +132,13 @@ export function LayersControl({ feed, infoLayer, onInfoLayerChange, maxPanelHeig
             </Button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <Group title="Events">
-              {feed.threats.map(({ threat, count, on }) => (
-                <Row key={threat.id} label={threat.name} icon={<ThreatIcon threatId={threat.id} className="size-4" />} count={feed.needsDates ? null : count} checked={on} onChange={(next) => setThreatOn(threat.id, next)} />
-              ))}
-              <p className="text-muted-foreground">A number on a marker counts its events. The colour is their highest priority:</p>
-              <Key items={PRIORITY_KEY} onImagery={mapStyle === 'satellite'} />
-            </Group>
-            <Group title="Devices">
+            <ClosableGroup title="Devices" on={[layers.devices, layers.signal, layers.cameraActivity].filter(Boolean).length}>
               <Row label="Cameras" icon={<Cctv className="size-4" strokeWidth={1.5} />} count={stagingDevices.length} checked={layers.devices} onChange={(on) => setMapLayer('devices', on)} />
               <Row label="Signal range" icon={<span className="size-3.5 rounded-full border-2 border-category-purple" />} checked={layers.signal} onChange={(on) => setMapLayer('signal', on)} />
               <Row label="Camera activity" icon={<span className="size-3.5 rounded-full bg-category-purple" />} checked={layers.cameraActivity} onChange={(on) => setMapLayer('cameraActivity', on)} />
               <Key items={STATUS_KEY} />
-            </Group>
-            <Group title="Network">
+            </ClosableGroup>
+            <ClosableGroup title="Network" on={[...ASSET_LAYERS, ...CABLE_LAYERS.filter((layer) => layer.count !== null)].filter((layer) => layers[layer.key]).length + Number(layers.rollers)}>
               {ASSET_LAYERS.map((layer) => (
                 <Row key={layer.key} label={`${layer.name} (${layer.label})`} icon={<CategoryAvatar code={layer.label} colour={layer.colour} icon={layer.icon} className="size-5 [&_svg]:size-3" />} count={layer.count} checked={layers[layer.key]} onChange={(on) => setMapLayer(layer.key, on)} />
               ))}
@@ -123,6 +146,10 @@ export function LayersControl({ feed, infoLayer, onInfoLayerChange, maxPanelHeig
               {CABLE_LAYERS.filter((layer) => layer.count !== null).map((layer) => (
                 <Row key={layer.key} label={`${layer.name} (${layer.label})`} icon={<span className={cn('h-0.5 w-5 rounded-full', layer.swatch)} />} count={layer.count} checked={layers[layer.key]} onChange={(on) => setMapLayer(layer.key, on)} />
               ))}
+            </ClosableGroup>
+            <Group title="Event markers">
+              <p className="text-muted-foreground">The number counts the events. The colour is their highest priority:</p>
+              <Key items={PRIORITY_KEY} onImagery={mapStyle === 'satellite'} />
             </Group>
             <Group title="Map information">
               <CardSelect label="Map information" value={infoLayer ?? 'none'} options={INFO_OPTIONS} onChange={(value) => {

@@ -165,3 +165,14 @@ event, and a waiting count per threat.
      operator sees that it was saved (opening the next event by itself was tried and dropped). Escape closes only the
      dialog, and what was typed is kept.
    - History has no inbox link: the inbox cannot filter by dates, so the list holds every event itself.
+7. After a review of the layout (28 Dec 2026), which replaces "Waiting | History" of point 6:
+   - Top row: what the page shows. A checkbox per threat (a click on the eye button hid the events without saying so)
+     and Past events. PagerDuty opens on unresolved incidents and keeps status and time filters together; Grafana has
+     its time picker at the top of the page.
+   - Past dates add a strip with "Back to now", so old events are never read as the current situation.
+   - Threats left the Layers panel, which repeated them. Layers holds only the map: devices, network, keys,
+     information and style.
+   - Create event is the main button, blue as on the other pages. While past dates are on it is outlined, because
+     "Back to now" is the main step then.
+   - Devices and Network close in the Layers panel and then say how many layers are on.
+   - The bar says "Cameras: 2 offline, 1 stale", the two states of the map, not "3 cameras not online".

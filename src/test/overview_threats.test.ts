@@ -2,14 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { events, type FalconEvent } from '../data/events.ts';
 import { effectiveRiskKey } from '../data/eventSelectors.ts';
-import { countByThreat, eventsInWindow, groupEvents, joinRepeats, newestFirst, onlyCameraOf, project, raisedBy, SEPARATE_ZOOM, STACK_PX, placesOf, type OverviewWindow } from '../data/overviewEvents.ts';
+import { countByThreat, eventsInWindow, groupEvents, joinRepeats, newestFirst, onlyCameraOf, project, raisedBy, SEPARATE_ZOOM, STACK_PX, placesOf } from '../data/overviewEvents.ts';
 import { buildOverviewMarkers } from '../data/overviewMarkers.ts';
 import { stagingDevices, stagingRollers } from '../data/overviewStagingFixtures.ts';
 import { THREAT_IDS } from '../features/threats/config.ts';
 import type { ThreatId } from '../features/threats/types.ts';
 
-const NOW: OverviewWindow = { mode: 'Waiting', range: null };
-const waiting = eventsInWindow(events, NOW, THREAT_IDS)!;
+const waiting = eventsInWindow(events, null, THREAT_IDS);
 const place = { lat: 2.9236, lng: 101.4682, coordinatesText: '' };
 const event = (id: string, threatId: ThreatId, priority: string, over: Partial<FalconEvent> = {}) =>
   ({ id, threatId, priority, state: 'New', type: id, captured: '2026-12-17T10:00:00+08:00', location: place, ...over }) as FalconEvent;
@@ -25,21 +24,20 @@ test('Overview events: every threat is loaded, and the counts match the events p
 });
 
 test('Overview events: an acknowledged event leaves, and a role sees only its threats', () => {
-  assert.deepEqual(eventsInWindow([event('A', 'animal', 'Low', { state: 'Acknowledged' }), event('B', 'theft', 'Low')], NOW, THREAT_IDS)?.map((item) => item.id), ['B']);
-  assert.ok(eventsInWindow(events, NOW, ['construction'])!.every((item) => item.threatId === 'construction'));
-  assert.deepEqual(eventsInWindow(events, NOW, []), []);
+  assert.deepEqual(eventsInWindow([event('A', 'animal', 'Low', { state: 'Acknowledged' }), event('B', 'theft', 'Low')], null, THREAT_IDS).map((item) => item.id), ['B']);
+  assert.ok(eventsInWindow(events, null, ['construction']).every((item) => item.threatId === 'construction'));
+  assert.deepEqual(eventsInWindow(events, null, []), []);
 });
 
 test('Overview events: the highest priority first, then the newest, not rated last', () => {
   const list = [event('low', 'animal', 'Low'), event('unrated', 'theft', 'High', { aiRated: false }), event('high', 'theft', 'High'), event('newer', 'animal', 'Low', { captured: '2026-12-17T11:00:00+08:00' }), event('medium', 'construction', 'Medium')];
-  assert.deepEqual(eventsInWindow(list, NOW, THREAT_IDS)?.map((item) => item.id), ['high', 'medium', 'newer', 'low', 'unrated']);
+  assert.deepEqual(eventsInWindow(list, null, THREAT_IDS).map((item) => item.id), ['high', 'medium', 'newer', 'low', 'unrated']);
   assert.equal(effectiveRiskKey(waiting[0]), 'high');
 });
 
-test('Overview events: History waits for dates, then holds every state of those days', () => {
-  assert.equal(eventsInWindow(events, { mode: 'History', range: null }, THREAT_IDS), null);
+test('Overview events: past dates hold every state of those days, and only those days', () => {
   const list = [event('in', 'animal', 'Low', { state: 'Acknowledged' }), event('out', 'animal', 'Low', { captured: '2026-12-01T10:00:00+08:00' })];
-  assert.deepEqual(eventsInWindow(list, { mode: 'History', range: { from: '2026-12-17', to: '2026-12-17' } }, THREAT_IDS)?.map((item) => item.id), ['in']);
+  assert.deepEqual(eventsInWindow(list, { from: '2026-12-17', to: '2026-12-17' }, THREAT_IDS).map((item) => item.id), ['in']);
 });
 
 test('Overview markers: joining never mixes threats and never loses an event', () => {

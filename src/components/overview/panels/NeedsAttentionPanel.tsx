@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CalendarDays, CheckCircle, ChevronLeft, ChevronRight, EyeOff, Router } from 'lucide-react';
+import { ArrowRight, CheckCircle, ChevronLeft, ChevronRight, EyeOff, Router } from 'lucide-react';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
 import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -12,10 +12,9 @@ import { onlyCameraOf, raisedBy } from '@/data/overviewEvents';
 import { ATTENTION_PAGE_SIZE, attentionDevices } from '@/data/overviewStagingFixtures';
 import { threatById, threatPath } from '@/features/threats/rules';
 import { ThreatIcon } from '@/features/threats/ThreatIcon';
-import { rangeLabel } from '@/lib/calendar';
 import { useUiMode } from '@/hooks/useUiMode';
 import { formatOverviewRelativeMYT } from '@/lib/dateTime';
-import { cn, EMPTY_VALUE } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { opensOwnPage, type OverviewEvents } from '../useOverviewEvents';
 import { PanelHeader } from './PanelHeader';
 
@@ -139,7 +138,7 @@ const sameType = (events: readonly FalconEvent[]) => (events.length > 1 && event
 /** The events of one marker or one repeated alert, all of them, with the way back to the full list. */
 function ListedEvents({ list, feed }: { list: AttentionList; feed: OverviewEvents }) {
   const { isTablet } = useUiMode();
-  const { closePopup, timeMode } = useOverview();
+  const { closePopup, pastRange } = useOverview();
   const navigate = useNavigate();
   const events = list.rows.flat();
   // A keyboard or screen reader user lands on the list that the marker opened.
@@ -147,7 +146,7 @@ function ListedEvents({ list, feed }: { list: AttentionList; feed: OverviewEvent
   useEffect(() => titleRef.current?.focus(), []);
   const count = events.length.toLocaleString('en-US');
   const threatId = events[0].threatId!;
-  const camera = timeMode === 'Waiting' ? onlyCameraOf(events, feed.shown) : null;
+  const camera = pastRange ? null : onlyCameraOf(events, feed.shown);
   const button = cn('w-full gap-1.5 text-xs', isTablet ? 'h-11' : 'h-8');
   return (
     <>
@@ -191,7 +190,7 @@ function ListedEvents({ list, feed }: { list: AttentionList; feed: OverviewEvent
  * number, lists its events in place of the full list.
  */
 export function NeedsAttentionPanel({ feed, list, onClose }: { feed: OverviewEvents; list: AttentionList; onClose: () => void }) {
-  const { selectEntity, selectedEntity, closePopup, summaryFilter, setSummaryFilter, showAllThreats, timeMode, historyRange } = useOverview();
+  const { selectEntity, selectedEntity, closePopup, summaryFilter, setSummaryFilter, showAllThreats, pastRange } = useOverview();
   const { isTablet } = useUiMode();
   const navigate = useNavigate();
   const [tab, setTab] = useState<AttentionTab>(summaryFilter === 'attention' ? 'devices' : 'events');
@@ -200,15 +199,16 @@ export function NeedsAttentionPanel({ feed, list, onClose }: { feed: OverviewEve
     setShownFilter(summaryFilter);
     setTab(summaryFilter === 'attention' ? 'devices' : 'events');
   }
-  const now = timeMode === 'Waiting';
+  const now = !pastRange;
   const on = feed.threats.filter((item) => item.on);
   // One threat on: its own list. Otherwise the inbox with every threat.
   const allEvents = `${on.length === 1 ? threatPath(on[0].threat.id, 'analysis', 'events') : '/events'}?ack=pending`;
-  const title = now ? 'Needs attention' : historyRange ? `History, ${rangeLabel(historyRange)}` : 'History';
-  const total = feed.needsDates ? EMPTY_VALUE : feed.shown.length.toLocaleString('en-US');
+  const title = now ? 'Needs attention' : 'Past events';
+  const total = feed.shown.length.toLocaleString('en-US');
   const tabs = [
     { key: 'events' as const, label: 'Events', count: total, href: now ? allEvents : null, all: 'View all events' },
-    { key: 'devices' as const, label: 'Cameras', count: String(attentionDevices.length), href: '/assets/inventory', all: 'View all devices' },
+    // The state of the cameras is about now, so past dates leave it out.
+    ...(now ? [{ key: 'devices' as const, label: 'Cameras', count: String(attentionDevices.length), href: '/assets/inventory', all: 'View all devices' }] : []),
   ];
   const active = tabs.find((item) => item.key === tab)!;
 
@@ -232,8 +232,6 @@ export function NeedsAttentionPanel({ feed, list, onClose }: { feed: OverviewEve
     ) : (
       <Empty icon={<CheckCircle className="size-5" />}>Every camera is online.</Empty>
     );
-  } else if (feed.needsDates) {
-    body = <Empty icon={<CalendarDays className="size-5" />}>Pick dates to see the events of that time.</Empty>;
   } else if (feed.threats.length > 0 && on.length === 0) {
     body = (
       <Empty icon={<EyeOff className="size-5" />}>
@@ -295,7 +293,7 @@ export function NeedsAttentionPanel({ feed, list, onClose }: { feed: OverviewEve
       <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel" aria-label={active.label}>
         {body}
       </div>
-      {/* The inbox cannot be filtered by picked dates, so History has no link: every event is in the list above. */}
+      {/* The inbox cannot be filtered by picked dates, so past events have no link: every event is in the list above. */}
       {active.href && (
         <div className="shrink-0 border-t border-border p-2">
           <Button variant="outline" className={cn('w-full gap-1.5 text-xs', isTablet ? 'h-11' : 'h-8')} onClick={() => navigate(active.href!)}>

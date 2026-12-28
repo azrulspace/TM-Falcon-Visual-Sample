@@ -4,7 +4,7 @@ import { TILE_ERROR_CONFIG } from '@/components/map/mapConfig';
 import { OverviewGisMap } from '@/components/overview/OverviewGisMap';
 import { OverviewMapPopup } from '@/components/overview/popups/OverviewMapPopup';
 import { MapLegendOverlays } from '@/components/overview/MapLegendOverlays';
-import { NotLiveNotice, TimeSwitch } from '@/components/overview/TimeSwitch';
+import { NotLiveNotice, PastEventsStrip } from '@/components/overview/PastEvents';
 import { FloatingIconStack } from '@/components/overview/FloatingIconStack';
 import { LayersControl } from '@/components/overview/LayersControl';
 import { ThreatBar } from '@/components/overview/ThreatBar';
@@ -27,6 +27,7 @@ export default function Overview() {
   const {
     selectedEntity,
     selectEntity,
+    pastRange,
     activePopup,
     closePopup,
     activePanel,
@@ -187,6 +188,12 @@ export default function Overview() {
   const markers = useMemo(() => buildOverviewMarkers({ events: feed.shown, devices: stagingDevices, rollers: stagingRollers, zoom: zoomStep, threatName: (id) => threatById(id).name, opensPage: opensOwnPage }), [feed.shown, zoomStep]);
   // The events of the marker or repeated alert that was clicked, listed in Needs attention. One that is acknowledged leaves the list.
   const [listedIds, setListedIds] = useState<string[] | null>(null);
+  // Other dates, another list.
+  const [listedRange, setListedRange] = useState(pastRange);
+  if (listedRange !== pastRange) {
+    setListedRange(pastRange);
+    setListedIds(null);
+  }
   const listed = useMemo(() => {
     const ids = new Set(listedIds);
     const list = feed.shown.filter((event) => ids.has(event.id));
@@ -225,6 +232,7 @@ export default function Overview() {
       <h1 className="sr-only">Overview</h1>
       {/* 1. Threat switches */}
       <ThreatBar feed={feed} />
+      <PastEventsStrip />
 
       {/* 2. Map Workspace (fills exact remaining viewport height under the threat bar) */}
       <div className="flex-1 min-h-0 w-full relative overflow-hidden">
@@ -302,13 +310,12 @@ export default function Overview() {
           <FloatingIconStack feed={feed} list={list} />
         </div>
 
-        {/* 2e. Layers and the time of the events (always visible, zIndex: 20) */}
+        {/* 2e. Layers and the notice that the map is not live (always visible, zIndex: 20) */}
         <div
           style={{ zIndex: OVERVIEW_Z_INDEX.toolbarAndLegend }}
           className="pointer-events-none absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap-reverse items-center gap-2"
         >
-          <LayersControl feed={feed} infoLayer={mapInfoLayer} onInfoLayerChange={handleInfoLayerChange} maxPanelHeight={mapContainerSize.height - 72} />
-          <TimeSwitch />
+          <LayersControl infoLayer={mapInfoLayer} onInfoLayerChange={handleInfoLayerChange} maxPanelHeight={mapContainerSize.height - 72} />
           <NotLiveNotice />
         </div>
 

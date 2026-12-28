@@ -24,7 +24,7 @@ const iconButton = 'pointer-events-auto relative flex shrink-0 items-center just
  */
 export const FloatingIconStack: React.FC<{ feed: OverviewEvents; list: AttentionList }> = ({ feed, list }) => {
   const { isListed, onClearListed } = list;
-  const { activePanel, setActivePanel, timeMode, needingAttentionCount, activePopup, closePopup, setSummaryFilter } = useOverview();
+  const { activePanel, setActivePanel, pastRange, needingAttentionCount, activePopup, closePopup, setSummaryFilter } = useOverview();
   const { accountLabel } = useAppContext();
   const { resolvedMode, orientation, viewportWidth } = useUiMode();
   const isTablet = resolvedMode === 'tablet';
@@ -57,7 +57,7 @@ export const FloatingIconStack: React.FC<{ feed: OverviewEvents; list: Attention
   }, [activePopup, activePanel, isListed, onClearListed, setActivePanel, setSummaryFilter]);
 
   const panels: { key: PanelKey; label: string; icon: LucideIcon; badge?: number; badgeClass?: string; content: React.ReactNode }[] = [
-    { key: 'attention', label: timeMode === 'Waiting' ? 'Needs attention' : 'Events in History', icon: Bell, badge: feed.shown.length + needingAttentionCount, badgeClass: 'bg-destructive text-destructive-foreground', content: <NeedsAttentionPanel feed={feed} list={list} onClose={close} /> },
+    { key: 'attention', label: pastRange ? 'Past events' : 'Needs attention', icon: Bell, badge: feed.shown.length + (pastRange ? 0 : needingAttentionCount), badgeClass: pastRange ? 'bg-muted text-foreground' : 'bg-destructive text-destructive-foreground', content: <NeedsAttentionPanel feed={feed} list={list} onClose={close} /> },
     { key: 'assets', label: 'Assets & devices', icon: Router, content: <AssetsAndDevicesPanel onClose={close} /> },
     ...(canThreat(role, 'animal', 'preventive.view')
       ? [{ key: 'field' as const, label: 'Field activity', icon: HardHat, badge: fieldRunning, badgeClass: 'bg-primary text-primary-foreground', content: <FieldActivityPanel onClose={close} /> }]

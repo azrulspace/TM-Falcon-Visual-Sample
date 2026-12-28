@@ -102,11 +102,9 @@ export interface OverviewContextType {
   polesCount: number;
 
   // Time & Live simulation state
-  timeMode: 'Waiting' | 'History';
-  setTimeMode: (mode: 'Waiting' | 'History') => void;
-  /** The picked dates of History, or null until dates are picked. */
-  historyRange: DateRange | null;
-  setHistoryRange: (range: DateRange | null) => void;
+  /** The dates of the past events that show, or null for the events that wait now. */
+  pastRange: DateRange | null;
+  setPastRange: (range: DateRange | null) => void;
 
   // Live data feed
   liveState: 'live' | 'paused';
@@ -211,11 +209,20 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     timestamp: number;
   } | null>(null);
 
-  const [timeMode, setTimeMode] = useState<'Waiting' | 'History'>('Waiting');
-  const [historyRange, setHistoryRange] = useState<DateRange | null>(null);
+  const [pastRange, setPastDates] = useState<DateRange | null>(null);
 
   const [liveState, setLiveState] = useState<'live' | 'paused'>('live');
   const [summaryFilter, setSummaryFilter] = useState<SummaryFilter | null>(null);
+
+  /** Other events come up, so what was open about the ones before closes. */
+  const setPastRange = useCallback(
+    (range: DateRange | null) => {
+      closePopup();
+      setSummaryFilter(null);
+      setPastDates(range);
+    },
+    [closePopup],
+  );
 
   /** Turns a stats bar chip on, with the Needs attention panel, or off again. */
   const toggleSummaryFilter = useCallback((filter: SummaryFilter) => {
@@ -354,10 +361,8 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     onlineDevices,
     offlineDevices,
     polesCount,
-    timeMode,
-    setTimeMode,
-    historyRange,
-    setHistoryRange,
+    pastRange,
+    setPastRange,
     liveState,
     setLiveState,
     refreshInterval: REFRESH_INTERVAL_SECONDS,
