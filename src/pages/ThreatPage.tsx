@@ -147,7 +147,7 @@ export default function ThreatPage() {
         <div className="flex flex-col">
           <div className={cn(STICKY_TABS, 'border-b-0 pb-0')}>{sectionTabs('today')}</div>
           <ThreatPageTitle.Provider value="Needs action">
-            <TodayPage role={role} rows={waiting} events={threatEvents} site={siteLabel(siteId)} actions={createEvent} />
+            <TodayPage role={role} rows={waiting} events={threatEvents} requests={requests} site={siteLabel(siteId)} actions={createEvent} />
           </ThreatPageTitle.Provider>
         </div>
       </div>

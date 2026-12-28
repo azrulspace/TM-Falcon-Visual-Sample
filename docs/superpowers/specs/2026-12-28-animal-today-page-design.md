@@ -91,6 +91,20 @@ The figures show the layout. Real ones are computed.
 - Checked with made-up records: nothing, quiet, normal, all eight kinds with about 800 records, 500 events of
   one kind, long names, no pattern and no forecast.
 
+**Changed after a review of the two cards (28 Dec 2026).** This replaces the right column of the sketch above:
+- Waiting work has the full width, and three cards stand in one row under it. Beside a list that has one to eight
+  lines, a column of cards never ends at the same height.
+- Pattern left the page: it was national, and the site has too few tickets for a pattern of its own. It stays in History.
+- Animal reports: the latest three events that people reported. All 485 camera events describe people, so the real
+  reports were hard to find.
+- Coming up: installations, inspections and effectiveness checks of the next 14 days. Late work stays in Waiting work.
+- Where to look first: three areas with their chance of a fault, because the chances are close (10%, 8% and 7%).
+- Each card shows three lines at most and links to its full list. Nothing scrolls inside a card.
+- Words: "effectiveness check", not "roller check", which reads like an inspection. Links say "View", because "Open
+  checks" also reads as checks that are not finished.
+- Considered and left out: roller results and weather (sample data today), a map and a camera picture (other pages
+  have them), and events per day (it would count people).
+
 ### Facts found while preparing this
 - **An operator cannot fix a late installation.** After approval, the only possible step is Record
   installation, for the field team or Admin. Nobody can change the date. The row opens the schedule,

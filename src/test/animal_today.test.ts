@@ -7,7 +7,7 @@ import { rollerRows } from '../features/deterrent/rules.ts';
 import { buildDeterrentSeed } from '../features/deterrent/seed.ts';
 import { createMemoryAssetsAdapter } from '../features/assets/localAdapter.ts';
 import { buildPreventiveSeed } from '../features/preventive/seed.ts';
-import { allPending, todayRows, waitingCount, type TodayInput } from '../features/threats/today.ts';
+import { allPending, animalReports, comingUp, REPORTS_PATH, todayRows, waitingCount, type TodayInput } from '../features/threats/today.ts';
 import { threatPage } from '../features/threats/rules.ts';
 
 const TODAY = '2026-12-28';
@@ -23,7 +23,7 @@ function input(over: Partial<TodayInput> = {}): TodayInput {
 }
 
 test('today lists the waiting work in order and leaves out what is empty', () => {
-  assert.deepEqual(todayRows(input()).map((row) => row.title), ['1 high risk event', '2 installations late', '3 roller checks overdue', '2 rollers under repair']);
+  assert.deepEqual(todayRows(input()).map((row) => row.title), ['1 high risk event', '2 installations late', '3 effectiveness checks overdue', '2 rollers under repair']);
   assert.deepEqual(todayRows(input({ events: [], requests: [], rollers: [], inspections: [], impact: [] })), []);
 });
 
@@ -85,4 +85,23 @@ test('today: every row opens a page that exists, and a role sees only the rows i
     assert.ok(threatPage('animal', section, page), row.to);
   }
   assert.deepEqual(todayRows(input({ role: 'Nobody' as never })), []);
+});
+
+test('coming up: planned work of the next 14 days, the soonest first, and never what is late', () => {
+  const base = input();
+  const items = comingUp(base);
+  assert.deepEqual(items.map((item) => [item.title, item.days]), [['Effectiveness check, ROL-0004', 2], ['Effectiveness check, ROL-0005', 10]]);
+  const plan = (id: string, plannedFor: string) => ({ ...base.requests[0], id, stage: 'Approved' as const, plannedFor });
+  const requests = [plan('PPR-1', '2026-12-28'), plan('PPR-2', '2026-12-27'), plan('PPR-3', '2027-01-11'), plan('PPR-4', '2027-01-12')];
+  assert.deepEqual(comingUp({ ...base, requests, impact: [] }).map((item) => item.key), ['PPR-1', 'PPR-3'], 'today and day 14 count, late and day 15 do not');
+  const inspections = [{ ...base.inspections[0], status: 'Confirmed' as const, plannedFor: '2026-12-29' }];
+  assert.match(comingUp({ ...base, requests: [], impact: [], inspections })[0].title, /^Inspect roller ROL-/);
+  assert.deepEqual(comingUp({ ...base, role: 'Nobody' as never }), []);
+});
+
+test('animal reports: what people reported, newest first, the same events as the list it opens', () => {
+  const at = (id: string, origin: string, captured: string) => ({ ...event(id, 'New', 'Low'), origin, captured }) as FalconEvent;
+  const list = [at('EVT-1', 'manual', '2026-12-20T10:00:00Z'), at('EVT-2', 'camera', '2026-12-27T10:00:00Z'), at('EVT-3', 'manual', '2026-12-26T10:00:00Z')];
+  assert.deepEqual(animalReports(list).map((item) => item.id), ['EVT-3', 'EVT-1']);
+  assert.equal(new URLSearchParams(REPORTS_PATH.split('?')[1]).get('source'), 'manual');
 });
