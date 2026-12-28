@@ -33,6 +33,14 @@ await page.evaluate(() => {
   localStorage.setItem('ds_account', 'Admin (sample)');
 });
 const settle = (ms = 1200) => page.waitForTimeout(ms);
+// The success rates sit in a closed section, which is there once a check was recorded.
+const readRates = async () => {
+  const section = page.getByText('Success rate per cable span, from recorded checks');
+  if (!(await section.isVisible())) return 'none yet';
+  await section.click();
+  await settle(400);
+  return (await page.getByRole('table').last().innerText()).replace(/\s+/g, ' ');
+};
 const switchTo = async (name) => {
   await page.getByRole('button', { name: /User account menu|Account menu/ }).click();
   await page.getByRole('menuitem', { name: new RegExp(name) }).click();
@@ -54,11 +62,11 @@ await page.getByRole('link', { name: /^Jalan Balam/ }).first().click();
 await settle();
 await page.getByRole('link', { name: 'Report what you found' }).click();
 await settle(1500);
-await page.getByRole('button', { name: 'Send event' }).click();
+await page.getByRole('button', { name: 'Send', exact: true }).click();
 record('F4 a report without evidence is not sent', await page.getByText('Add a photo or a video.').first().isVisible());
-await page.getByLabel('Choose from gallery').setInputFiles(photo);
+await page.getByLabel('Choose a photo or video', { exact: true }).and(page.locator('input')).setInputFiles(photo);
 await page.getByRole('radio', { name: /^Medium/ }).click();
-await page.getByRole('button', { name: 'Send event' }).click();
+await page.getByRole('button', { name: 'Send', exact: true }).click();
 await settle(2000);
 await page.getByRole('link', { name: 'Request a roller for this place' }).click();
 await settle(1500);
@@ -86,7 +94,7 @@ await page.getByRole('button', { name: 'Approve request' }).click();
 await settle();
 await page.goto(`${base}/threats/animal/deterrent/effectiveness`);
 await settle(1800);
-const rateBefore = (await page.getByText('Success rate', { exact: true }).first().locator('xpath=ancestor::div[2]').innerText()).replace(/\s+/g, ' ');
+const rateBefore = await readRates();
 await page.goto(`${base}/overview`);
 await settle(2500);
 await page.getByRole('button', { name: /Field activity/ }).click();
@@ -97,15 +105,27 @@ await switchTo('^Field Team');
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goto(`${base}/field/tasks/TSK-INS-${requestId}/install`);
 await settle(1500);
-const files = page.locator('input[type=file]');
-await files.nth(0).setInputFiles(photo);
-await files.nth(1).setInputFiles(photo);
+await page.getByLabel(/^(Take|Choose) before photo$/).first().setInputFiles(photo);
+await settle(600);
+await page.getByLabel(/^(Take|Choose) after photo$/).first().setInputFiles(photo);
+await settle(600);
+await page.reload();
+await settle(1500);
+record('F7 photos of a job survive a reload', await page.getByAltText('After photo').isVisible());
 await page.getByLabel('One roller more').click();
-await page.getByLabel('Metres covered by rollers').fill('6');
-await settle(500);
-await page.getByRole('button', { name: 'Save installation' }).click();
+await page.getByLabel('Metres they cover').fill('6');
+await page.getByRole('button', { name: 'Finish job' }).click();
 await settle(3000);
-record('F7 installation recorded', await page.getByText('Installation saved').isVisible());
+record('F7 installation recorded', await page.getByText('Job done').isVisible());
+// F13: a job that cannot be done goes to the Operator with its reason and stays open.
+await page.goto(`${base}/field`);
+await settle(1500);
+await page.getByRole('link', { name: /Install rollers.*Damage came back/s }).first().click();
+await page.getByRole('button', { name: "Can't do this job?" }).click();
+await page.getByRole('radio', { name: 'No way to get there' }).click();
+await page.getByRole('button', { name: 'Send to Operator' }).click();
+await settle(1500);
+record('F13 a job that cannot be done waits for the Operator', await page.getByText('With Operator').first().isVisible());
 await page.goto(`${base}/field/create/observation`);
 await settle(1500);
 await page.getByRole('radiogroup', { name: 'Roller' }).getByRole('radio').first().click();
@@ -118,13 +138,15 @@ record('F8 observation saved', await page.getByText('Observation saved').isVisib
 // F9: a Field report from a chosen pole shows in the inbox.
 await page.goto(`${base}/field/create/event`);
 await settle(2500);
-await page.getByLabel('Choose from gallery').setInputFiles(photo);
-await page.getByRole('button', { name: 'Choose a pole' }).click().catch(() => {});
+await page.getByLabel('Choose a photo or video', { exact: true }).and(page.locator('input')).setInputFiles(photo);
+if (!(await page.getByRole('button', { name: 'Choose a pole' }).isVisible())) await page.getByRole('button', { name: 'Change', exact: true }).click();
+await page.getByRole('button', { name: 'Choose a pole' }).click();
 await page.getByRole('radiogroup', { name: 'Pole' }).getByRole('radio').first().click();
 await page.getByRole('radio', { name: 'Animal and rodent' }).click();
 await page.getByRole('radio', { name: /^High/ }).click();
-await page.getByLabel('Note (optional)').fill('Monkey on the cable near the pole.');
-await page.getByRole('button', { name: 'Send event' }).click();
+await page.getByRole('button', { name: 'Add a note' }).click();
+await page.getByLabel('Note', { exact: true }).fill('Monkey on the cable near the pole.');
+await page.getByRole('button', { name: 'Send', exact: true }).click();
 await settle(2000);
 await page.getByRole('button', { name: 'Back to Admin' }).click();
 await settle();
@@ -135,7 +157,7 @@ record('F9 Field report in the Event inbox', await page.getByText('Monkey on the
 await page.screenshot({ path: `${out}/admin_inbox_field_report.png` });
 await page.goto(`${base}/threats/animal/deterrent/effectiveness`);
 await settle(1800);
-const rateAfter = (await page.getByText('Success rate', { exact: true }).first().locator('xpath=ancestor::div[2]').innerText()).replace(/\s+/g, ' ');
+const rateAfter = await readRates();
 record('F10 Effectiveness success rate changes', rateBefore !== rateAfter, `${rateBefore} → ${rateAfter}`);
 
 // F11: Operator has no Administration.
@@ -152,9 +174,9 @@ await switchTo('^Field Team');
 for (const theme of ['dark', 'light']) {
   for (const width of [360, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
-    for (const [name, path] of [['home', '/field'], ['tasks', '/field/tasks'], ['map', '/field/map'], ['activity', '/field/activity'], ['event', '/field/create/event'], ['request', '/field/create/roller?street=Jalan%20Merbuk']]) {
+    for (const [name, path] of [['jobs', '/field'], ['done', '/field?show=done'], ['map', '/field/map'], ['sent', '/field/activity'], ['event', '/field/create/event'], ['request', '/field/create/roller?street=Jalan%20Merbuk']]) {
       await page.goto(`${base}${path}${path.includes('?') ? '&' : '?'}theme=${theme}`);
-      await settle(['home', 'tasks', 'activity'].includes(name) ? 900 : 1600);
+      await settle(['jobs', 'done', 'sent'].includes(name) ? 900 : 1600);
       await page.screenshot({ path: `${out}/${name}_${width}_${theme}.png` });
     }
   }
@@ -175,7 +197,7 @@ if (registered) {
   await page.goto(`${base}/field`).catch(() => {});
   await settle(1500);
   record('P2 field app opens offline from the cached shell', await page.getByRole('navigation', { name: 'Field Team navigation' }).isVisible());
-  record('P3 offline badge shows', await page.getByText('Offline').first().isVisible());
+  record('P3 the header says there is no signal', await page.getByText('No signal').locator('visible=true').first().isVisible());
   await page.screenshot({ path: `${out}/pwa_offline_390.png` });
   await context.setOffline(false);
 } else {

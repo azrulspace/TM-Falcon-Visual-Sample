@@ -56,7 +56,7 @@ export default function FieldRequestDetail() {
         <FieldCard title="History">
           <ol className="space-y-3">
             {request.history!.map((entry) => (
-              <li key={`${entry.at}:${entry.action}`} className="border-l-2 border-border pl-3 text-xs">
+              <li key={`${entry.at}:${entry.action}`} className="border-l-2 border-border pl-3 text-sm">
                 <p className="font-semibold text-foreground">{entry.action}</p>
                 <p className="text-muted-foreground">
                   {entry.by}

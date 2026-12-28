@@ -26,8 +26,6 @@ import FieldActivity from './features/field/pages/FieldActivity';
 import FieldArea from './features/field/pages/FieldArea';
 import FieldCreate from './features/field/pages/FieldCreate';
 import FieldEvent from './features/field/pages/FieldEvent';
-import FieldFinishedWork from './features/field/pages/FieldFinishedWork';
-import FieldHome from './features/field/pages/FieldHome';
 import FieldInspect from './features/field/pages/FieldInspect';
 import FieldInspectionRequest from './features/field/pages/FieldInspectionRequest';
 import FieldMap from './features/field/pages/FieldMap';
@@ -40,7 +38,7 @@ import FieldRecordInstallation from './features/field/pages/FieldRecordInstallat
 import FieldRequestDetail from './features/field/pages/FieldRequestDetail';
 import FieldSpan from './features/field/pages/FieldSpan';
 import FieldTask from './features/field/pages/FieldTask';
-import FieldTasks from './features/field/pages/FieldTasks';
+import FieldJobs from './features/field/pages/FieldJobs';
 import { AccessDenied } from './components/common/AccessDenied';
 import { getRoleFromAccountLabel } from './lib/permissions';
 
@@ -231,8 +229,7 @@ export default function App() {
 
                       {/* Planned pages */}
                       {/* Field Team mode: the mobile field app */}
-                      <Route path="/field" element={<FieldRoute><FieldHome /></FieldRoute>} />
-                      <Route path="/field/tasks" element={<FieldRoute><FieldTasks /></FieldRoute>} />
+                      <Route path="/field" element={<FieldRoute><FieldJobs /></FieldRoute>} />
                       <Route path="/field/tasks/:taskId" element={<FieldRoute><FieldTask /></FieldRoute>} />
                       <Route path="/field/tasks/:taskId/install" element={<FieldRoute><FieldRecordInstallation /></FieldRoute>} />
                       <Route path="/field/tasks/:taskId/inspect" element={<FieldRoute><FieldInspect /></FieldRoute>} />
@@ -243,7 +240,6 @@ export default function App() {
                       <Route path="/field/create/roller" element={<FieldRoute><FieldNewRequest /></FieldRoute>} />
                       <Route path="/field/create/inspection" element={<FieldRoute><FieldNewInspection /></FieldRoute>} />
                       <Route path="/field/create/observation" element={<FieldRoute><FieldNewObservation /></FieldRoute>} />
-                      <Route path="/field/create/work" element={<FieldRoute><FieldFinishedWork /></FieldRoute>} />
                       <Route path="/field/areas/:street" element={<FieldRoute><FieldArea /></FieldRoute>} />
                       <Route path="/field/events/:eventId" element={<FieldRoute><FieldEvent /></FieldRoute>} />
                       <Route path="/field/requests/:requestId" element={<FieldRoute><FieldRequestDetail /></FieldRoute>} />

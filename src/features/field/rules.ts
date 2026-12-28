@@ -12,7 +12,8 @@ import { haversineDistanceMeters } from '../../lib/geo.ts';
 import { INSTALLED_REASON } from '../deterrent/config.ts';
 import { dueState } from '../preventive/rules.ts';
 import { FIELD_CFG, FIELD_MESSAGES, FIELD_TEAMS } from './config.ts';
-import type { AiInsight, FieldUser, InspectionItemInput, SessionRole, Task, TaskStatus } from './types.ts';
+import type { BlockedJob } from './blocked.ts';
+import type { AiInsight, FieldUser, InspectionItemInput, QueuedAction, SessionRole, Task, TaskStatus } from './types.ts';
 
 export { FIELD_TEAMS };
 
@@ -214,9 +215,6 @@ export function fieldActivity(tasks: Task[]) {
   };
 }
 
-/** The tasks of today: everything active, plus what is due today. */
-export const todayTasks = (tasks: Task[], today: string) => tasks.filter((task) => task.status === 'in_progress' || (task.status === 'todo' && task.dueDate === today));
-
 /** When a task is due, in words: "Today", "12 days late", "In 3 days". */
 export function dueText(task: Pick<Task, 'dueDate' | 'status'>, today: string): { text: string; tone: 'late' | 'today' | 'ahead' | 'done' } {
   if (task.status === 'done') return { text: 'Done', tone: 'done' };
@@ -285,7 +283,7 @@ export function validateInstallation(draft: { spanId: string | null; rollerCount
   });
 }
 
-export type SentKind = 'event' | 'roller' | 'check';
+export type SentKind = 'event' | 'roller' | 'check' | 'blocked';
 export type SentTone = 'waiting' | 'planned' | 'done' | 'returned' | 'closed';
 
 /** One thing a person sent from the field, with where it stands now. */
@@ -298,26 +296,29 @@ export interface SentItem {
   tone: SentTone;
   /** True while someone else has to act. */
   open: boolean;
-  target: { type: 'event' | 'request' | 'inspection' | 'span'; id: string } | null;
+  target: { type: 'event' | 'request' | 'inspection' | 'span' | 'task'; id: string } | null;
+  /** Where it is about, when that is known. */
+  place?: { lat: number; lng: number } | null;
 }
 
 export interface SentSources {
-  events: ReadonlyArray<{ id: string; type: string; state: string; source?: string; createdBy?: string; createdAt?: string; captured: string; siteId?: string }>;
-  requests: ReadonlyArray<Pick<InstallationRequest, 'id' | 'stage' | 'requestedBy' | 'requestedAt' | 'event' | 'siteId' | 'plannedFor'>>;
+  events: ReadonlyArray<{ id: string; type: string; state: string; source?: string; createdBy?: string; createdAt?: string; captured: string; siteId?: string; location?: { lat: number; lng: number } | null }>;
+  requests: ReadonlyArray<Pick<InstallationRequest, 'id' | 'stage' | 'requestedBy' | 'requestedAt' | 'event' | 'siteId' | 'plannedFor' | 'lat' | 'lng'>>;
   inspections: ReadonlyArray<Pick<RollerInspection, 'id' | 'rollerKey' | 'status' | 'requestedBy' | 'requestedAt' | 'plannedFor' | 'reason'>>;
   observations: ReadonlyArray<Pick<CrossingObservation, 'id' | 'rollerKey' | 'by' | 'at'>>;
   rollers: ReadonlyMap<string, { code: string; cableId: string | null; siteId?: string }>;
+  blocked?: readonly BlockedJob[];
 }
 
 export const REQUEST_STATUS = {
-  Requested: ['Waiting for approval', 'waiting', true],
-  Approved: ['Scheduled', 'planned', true],
+  Requested: ['With Operator', 'waiting', true],
+  Approved: ['Planned', 'planned', true],
   Completed: ['Installed', 'done', false],
   Rejected: ['Rejected', 'closed', false],
 } as const;
 export const INSPECTION_STATUS = {
   Requested: ['Needs a date', 'waiting', true],
-  Confirmed: ['Scheduled', 'planned', true],
+  Confirmed: ['Planned', 'planned', true],
   Returned: ['Returned to you', 'returned', true],
   Rejected: ['Rejected', 'closed', false],
   Completed: ['Inspected', 'done', false],
@@ -325,47 +326,68 @@ export const INSPECTION_STATUS = {
 
 /** What became of an event a field person reported, in the words of someone who cannot review it. */
 export function eventStatus(state: string): { status: string; tone: SentTone; open: boolean } {
-  if (state === 'New') return { status: 'Waiting for review', tone: 'waiting', open: true };
+  if (state === 'New') return { status: 'With Operator', tone: 'waiting', open: true };
   if (state === 'Dismissed') return { status: 'Closed, no action', tone: 'closed', open: false };
   return { status: state === 'Acknowledged' ? 'Reviewed' : state, tone: 'done', open: false };
 }
+
+/** "Planned 29 Dec" once there is a date. */
+const planned = (status: string, tone: SentTone, date?: string) => (tone === 'planned' && date ? `${status} ${dayMonth(date)}` : status);
 
 /** Everything one person sent from this site, newest first. */
 export function sentBy(sources: SentSources, input: { me: string; siteId: string }): SentItem[] {
   const items: SentItem[] = [];
   for (const event of sources.events) {
     if (event.source !== 'Field report' || event.createdBy !== input.me || (event.siteId && event.siteId !== input.siteId)) continue;
-    items.push({ id: event.id, kind: 'event', title: event.type, at: event.createdAt ?? event.captured, ...eventStatus(event.state), target: { type: 'event', id: event.id } });
+    items.push({ id: event.id, kind: 'event', title: event.type, at: event.createdAt ?? event.captured, ...eventStatus(event.state), target: { type: 'event', id: event.id }, place: event.location });
   }
   for (const request of sources.requests) {
     if (request.requestedBy !== input.me || request.siteId !== input.siteId) continue;
     const [status, tone, open] = REQUEST_STATUS[request.stage];
-    items.push({ id: request.id, kind: 'roller', title: `Roller near ${request.event.id}`, at: request.requestedAt, status, tone, open, target: { type: 'request', id: request.id } });
+    items.push({ id: request.id, kind: 'roller', title: 'Roller request', at: request.requestedAt, status: planned(status, tone, request.plannedFor), tone, open, target: { type: 'request', id: request.id }, place: { lat: request.lat, lng: request.lng } });
   }
   for (const inspection of sources.inspections) {
     const roller = sources.rollers.get(inspection.rollerKey);
     // The record written with an installation is not something a person asked for.
     if (inspection.requestedBy !== input.me || (roller?.siteId && roller.siteId !== input.siteId) || inspection.reason === INSTALLED_REASON) continue;
     const [status, tone, open] = INSPECTION_STATUS[inspection.status];
-    items.push({ id: inspection.id, kind: 'check', title: `Inspection of ${roller?.code ?? 'a roller'}`, at: inspection.requestedAt, status, tone, open, target: { type: 'inspection', id: inspection.id } });
+    items.push({ id: inspection.id, kind: 'check', title: `Inspection of ${roller?.code ?? 'a roller'}`, at: inspection.requestedAt, status: planned(status, tone, inspection.plannedFor), tone, open, target: { type: 'inspection', id: inspection.id } });
   }
   for (const observation of sources.observations) {
     const roller = sources.rollers.get(observation.rollerKey);
     if (observation.by !== input.me || (roller?.siteId && roller.siteId !== input.siteId)) continue;
     items.push({ id: observation.id, kind: 'check', title: `Observation of ${roller?.code ?? 'a roller'}`, at: observation.at, status: 'Saved', tone: 'done', open: false, target: roller?.cableId ? { type: 'span', id: roller.cableId } : null });
   }
+  for (const job of sources.blocked ?? []) {
+    if (job.by !== input.me) continue;
+    const answer = !job.closedAt ? 'With Operator' : job.newDate ? `Planned ${dayMonth(job.newDate)}` : 'Closed';
+    items.push({ id: job.id, kind: 'blocked', title: `Could not do: ${job.title}`, at: job.at, status: answer, tone: !job.closedAt ? 'waiting' : job.newDate ? 'planned' : 'done', open: !job.closedAt, target: { type: 'task', id: job.taskId }, place: job.place });
+  }
   return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id.localeCompare(a.id));
 }
 
+/** Tasks whose record waits in the offline queue. They are finished for the team, so nobody records them twice. */
+export function waitingTaskIds(queue: ReadonlyArray<Pick<QueuedAction, 'kind' | 'payload'>>): Set<string> {
+  return new Set(
+    queue.flatMap(({ kind, payload }) => {
+      const { requestId, taskId } = payload as { requestId?: string; taskId?: string };
+      if (kind === 'installation' && requestId) return [installationTaskId(requestId)];
+      return kind === 'inspection' && taskId ? [taskId] : [];
+    }),
+  );
+}
+
+/** "28 Dec", from a calendar date. */
+export const dayMonth = (date: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+
+/** "Mon 28 Dec", from a calendar date. */
+export const shortDay = (date: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)).replace(',', '');
+
+/** The calendar date some days later. */
+export const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
 /** Whether a field person may open a request: their own, or work given to their team. */
 export const canOpenRequest = (request: Pick<InstallationRequest, 'requestedBy' | 'assignedTeam'>, me: string, team: string | null) => request.requestedBy === me || Boolean(team && request.assignedTeam === team);
-
-/** The figures at the top of the field Home: work due now, work planned later, and what waits for someone else. */
-export const homeSummary = (tasks: Task[], sent: ReadonlyArray<Pick<SentItem, 'tone'>>, today: string) => ({
-  today: todayTasks(tasks, today).length,
-  upcoming: tasks.filter((task) => task.status === 'todo' && task.dueDate !== today).length,
-  waiting: sent.filter((item) => item.tone === 'waiting').length,
-});
 
 export type MapLayer = 'tasks' | 'areas' | 'reports' | 'rollers' | 'devices';
 
@@ -394,3 +416,6 @@ export function groupPlaces(items: readonly MapItem[]): Array<{ id: string; lat:
   }
   return groups;
 }
+
+/** "09:12" in Malaysia time. */
+export const clockTime = (value: string | Date) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur' }).format(new Date(value));

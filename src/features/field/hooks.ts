@@ -17,6 +17,7 @@ import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { eventsOfThreat } from '@/features/threats/analytics';
 import { zoneTables } from '@/features/threats/hotspots/zones';
 import { FIELD_CFG } from './config';
+import { blockedStore } from './blockedStore';
 import { fieldInspectionStore } from './inspectionStore';
 import type { Point } from './place';
 import { aiInsights, deriveTasks, eventsByArea, openRequestsByStreet, sentBy, teamOf } from './rules';
@@ -54,6 +55,11 @@ export function useAiInsights() {
 
 export function useFieldInspections() {
   return useSyncExternalStore(fieldInspectionStore.subscribe, fieldInspectionStore.getSnapshot, fieldInspectionStore.getSnapshot);
+}
+
+/** The jobs that could not be done, with their reasons. */
+export function useBlockedJobs() {
+  return useSyncExternalStore(blockedStore.subscribe, blockedStore.getSnapshot, blockedStore.getSnapshot).records;
 }
 
 /** Tasks of a team (all teams when null), derived from requests and inspections. */
@@ -103,10 +109,11 @@ export function useSent() {
   const { requests } = usePreventive();
   const { inspections, observations } = useDeterrent();
   const rollers = useRollers();
+  const blocked = useBlockedJobs();
   const me = actualUser?.name ?? '';
   return useMemo(
-    () => sentBy({ events, requests, inspections, observations, rollers: new Map(rollers.map((row) => [row.key, { code: row.code, cableId: row.cableId, siteId: row.siteId }])) }, { me, siteId }),
-    [events, requests, inspections, observations, rollers, me, siteId],
+    () => sentBy({ events, requests, inspections, observations, blocked, rollers: new Map(rollers.map((row) => [row.key, { code: row.code, cableId: row.cableId, siteId: row.siteId }])) }, { me, siteId }),
+    [events, requests, inspections, observations, blocked, rollers, me, siteId],
   );
 }
 
@@ -127,9 +134,10 @@ export type PositionState = 'off' | 'locating' | 'found' | 'outside' | 'denied' 
 
 /**
  * The position of the phone. A position far from the site is reported as outside and not given, so
- * a record never gets a place in another town. `auto` asks once when the screen opens.
+ * a record never gets a place in another town; `anywhere` gives it all the same, to sort by distance.
+ * `auto` asks once when the screen opens.
  */
-export function useMyPosition(auto: boolean) {
+export function useMyPosition(auto: boolean, anywhere = false) {
   const siteId = useFieldSiteId();
   const site = useSites().getSite(siteId);
   const [state, setState] = useState<PositionState>('off');
@@ -145,14 +153,14 @@ export function useMyPosition(auto: boolean) {
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         const point = { lat: coords.latitude, lng: coords.longitude };
-        const inside = centreLat === null || centreLng === null || haversineDistanceMeters(point, { lat: centreLat, lng: centreLng }) <= FIELD_CFG.siteReachM;
+        const inside = anywhere || centreLat === null || centreLng === null || haversineDistanceMeters(point, { lat: centreLat, lng: centreLng }) <= FIELD_CFG.siteReachM;
         setPosition(inside ? point : null);
         setState(inside ? 'found' : 'outside');
       },
       (failure) => setState(failure.code === failure.PERMISSION_DENIED ? 'denied' : 'unavailable'),
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 },
     );
-  }, [centreLat, centreLng]);
+  }, [centreLat, centreLng, anywhere]);
   useEffect(() => {
     if (auto) locate();
     // Asks for the place once when the screen opens.

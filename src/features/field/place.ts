@@ -51,6 +51,15 @@ export function cabinetNear(place: Point): string | null {
   return nearest?.box.cabinet.replace('TPG_', '') ?? null;
 }
 
+/** The street of a place, else its nearest cabinet, for a headline. `near` is what comes after it. */
+export function placeParts(place: Point | null | undefined): { title: string; near: string | null } {
+  if (!place) return { title: 'Place not known', near: null };
+  const street = NAMED_STREETS.find((item) => onStreet(place, item.line))?.name;
+  const cabinet = cabinetNear(place);
+  if (street) return { title: street, near: cabinet && `near cabinet ${cabinet}` };
+  return { title: cabinet ? `Cabinet ${cabinet}` : 'Pin on the map', near: null };
+}
+
 /** What people call a place: "Jalan Manggis, near C016", "Near cabinet C022", or null when nothing is close. */
 export function placeName(place: Point | null | undefined): string | null {
   if (!place) return null;

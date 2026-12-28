@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FIELD_CFG } from '../features/field/config.ts';
 import { FIELD_ACCESS, fieldCan, grantedAccess } from '../features/field/access.ts';
-import { canOpenRequest, dueText, FIELD_USERS, groupPlaces, homeSummary, sentBy, teamOf, type MapItem } from '../features/field/rules.ts';
+import { canOpenRequest, dueText, FIELD_USERS, groupPlaces, sentBy, teamOf, type MapItem } from '../features/field/rules.ts';
 import { createSessionStore } from '../features/field/session.ts';
 import type { Task } from '../features/field/types.ts';
 import { createMemoryTextStorage } from '../lib/jsonStorage.ts';
@@ -56,7 +56,7 @@ test('a due date reads as people say it', () => {
 test('activity lists what this person sent from this site, newest first, in words a field person needs', () => {
   const roller = { code: 'ROL-0001', cableId: 'c1', siteId: 'site-tpg' };
   const event = { type: 'Monkey', source: 'Field report', createdBy: 'Field', captured: '2026-12-10T00:00:00Z', siteId: 'site-tpg' };
-  const request = { requestedBy: 'Field', siteId: 'site-tpg', event: { id: 'EVT-1', type: 'Monkey', capturedAt: '', device: null, level: null }, plannedFor: undefined };
+  const request = { requestedBy: 'Field', siteId: 'site-tpg', lat: 2.92, lng: 101.46, event: { id: 'EVT-1', type: 'Monkey', capturedAt: '', device: null, level: null }, plannedFor: '2026-12-29' };
   const inspection = { rollerKey: 'r1', requestedBy: 'Field', plannedFor: undefined };
   const sent = sentBy(
     {
@@ -71,9 +71,7 @@ test('activity lists what this person sent from this site, newest first, in word
     },
     { me: 'Field', siteId: 'site-tpg' },
   );
-  assert.deepEqual(sent.map((item) => [item.id, item.status]), [['OBS-1', 'Saved'], ['PPR-2', 'Waiting for approval'], ['PPR-1', 'Scheduled'], ['INS-1', 'Returned to you'], ['EVT-1', 'Waiting for review']]);
-  const tasks = [task('a', 'in_progress', '2026-12-18'), task('b', 'todo', '2026-12-19'), task('c', 'todo', '2026-12-25'), task('d', 'done', '2026-12-19')];
-  assert.deepEqual(homeSummary(tasks, sent, '2026-12-19'), { today: 2, upcoming: 1, waiting: 2 });
+  assert.deepEqual(sent.map((item) => [item.id, item.status]), [['OBS-1', 'Saved'], ['PPR-2', 'With Operator'], ['PPR-1', 'Planned 29 Dec'], ['INS-1', 'Returned to you'], ['EVT-1', 'With Operator']]);
 });
 
 test('a request opens for the person who sent it and for the team that does it, for nobody else', () => {

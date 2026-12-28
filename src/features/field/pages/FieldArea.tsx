@@ -40,7 +40,7 @@ export default function FieldArea() {
     <div className="flex flex-1 flex-col gap-4 animate-in fade-in duration-200">
       <FieldCard title="Why check here" icon={<TriangleAlert className="size-4" strokeWidth={1.5} />} action={<AreaLevel kind={area.kind} />}>
         <p className="text-sm text-foreground">{area.reason}</p>
-        {fieldCan('risk.view') && <p className="mt-2 text-xs text-muted-foreground">{`Chance of a fault within a year: ${area.chanceYearPct}%.`}</p>}
+        {fieldCan('risk.view') && <p className="mt-2 text-sm text-muted-foreground">{`Chance of a fault within a year: ${area.chanceYearPct}%.`}</p>}
       </FieldCard>
       {place && <PlaceCard place={place} title="Where to start" name={startAt ? `Start near cabinet ${startAt}` : undefined} />}
       <FieldCard title="What to look for" icon={<Search className="size-4" strokeWidth={1.5} />}>

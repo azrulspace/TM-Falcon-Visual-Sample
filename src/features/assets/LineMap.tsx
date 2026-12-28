@@ -87,6 +87,7 @@ export function LineMap({
   renderPointPopup,
   chips,
   range,
+  fitPadding = 40,
 }: {
   lines: MapLine[];
   /** The view fits the lines again when this changes. */
@@ -114,6 +115,8 @@ export function LineMap({
   chips?: MapChip[];
   /** A dashed circle round a place. */
   range?: MapRange | null;
+  /** Room round the fitted places in pixels, for example where buttons lie over the map. */
+  fitPadding?: number | { top: number; right: number; bottom: number; left: number };
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -295,10 +298,12 @@ export function LineMap({
   const linesRef = useRef(lines);
   const pointsRef = useRef(points);
   const focusRef = useRef(focus);
+  const paddingRef = useRef(fitPadding);
   useEffect(() => {
     linesRef.current = lines;
     pointsRef.current = points;
     focusRef.current = focus;
+    paddingRef.current = fitPadding;
   });
   useEffect(() => {
     const map = mapRef.current;
@@ -312,7 +317,7 @@ export function LineMap({
     const shown: LinePoint[] = pointsRef.current?.length ? pointsRef.current.map((point) => [point.lng, point.lat]) : linesRef.current.flatMap((line) => line.points);
     if (!shown.length) return;
     const bounds = shown.reduce((box, point) => box.extend(point), new maplibregl.LngLatBounds(shown[0], shown[0]));
-    map.fitBounds(bounds, { padding: 40, maxZoom: 17, duration: 0 });
+    map.fitBounds(bounds, { padding: paddingRef.current, maxZoom: 17, duration: 0 });
   }, [ready, fitKey]);
 
   useEffect(() => {

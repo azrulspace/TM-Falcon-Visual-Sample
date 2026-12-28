@@ -1,7 +1,7 @@
 /** Rule values and messages of preventive work. Each value is a prototype assumption to confirm. */
 export const PREVENTIVE_CFG = {
   storageKey: 'falcon.preventive.v1',
-  schemaVersion: 4,
+  schemaVersion: 5,
   reasonMaxLength: 1000,
   titleMaxLength: 120,
   simulatedLatencyMs: 250,

@@ -69,7 +69,7 @@ function PlaceSheet({ items, onClose }: { items: MapItem[]; onClose: () => void 
   return (
     <section aria-label="Chosen place" className="absolute inset-x-3 bottom-3 z-10 overflow-hidden rounded-xl border border-border bg-card shadow-xs md:left-4 md:right-auto md:w-96">
       <div className="flex items-center gap-2 border-b border-border pl-4 pr-1">
-        <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{placeName(place) ?? 'Place on the map'}</p>
+        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{placeName(place) ?? 'Place on the map'}</p>
         <button type="button" onClick={onClose} aria-label="Close" className="flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
           <X className="size-4" />
         </button>
@@ -81,7 +81,7 @@ function PlaceSheet({ items, onClose }: { items: MapItem[]; onClose: () => void 
               <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-full', LAYER[item.layer].dot)} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-foreground">{item.title}</span>
-                <span className="block truncate text-xs text-muted-foreground">{item.detail}</span>
+                <span className="block truncate text-sm text-muted-foreground">{item.detail}</span>
               </span>
               {item.to && <ChevronRight className="size-4 shrink-0 text-muted-foreground" />}
             </>
@@ -147,7 +147,7 @@ export default function FieldMap() {
             >
               <span aria-hidden="true" className={cn('size-2.5 rounded-full', on ? layer.dot : 'border border-border-strong')} />
               {layer.label}
-              <span className="font-mono text-xs tabular-nums text-muted-foreground">{count}</span>
+              <span className="font-mono text-sm tabular-nums text-muted-foreground">{count}</span>
             </button>
           );
         })}
@@ -169,7 +169,7 @@ export default function FieldMap() {
           {state === 'locating' ? 'Finding...' : 'My location'}
         </Button>
         {trouble && (
-          <p role="status" className="absolute left-3 top-16 z-10 rounded-lg border border-status-warning-border bg-card px-3 py-2 text-xs text-status-warning">
+          <p role="status" className="absolute left-3 top-16 z-10 rounded-lg border border-status-warning-border bg-card px-3 py-2 text-sm text-status-warning">
             {trouble}
           </p>
         )}

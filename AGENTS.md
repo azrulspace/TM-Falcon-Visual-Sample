@@ -654,8 +654,8 @@ name, legend, colour token, source and credit of each layer; the map and the leg
 
 An Admin views the system as Admin, Operator or Field Team from the account menu (`RoleSwitchMenu`); the
 role in use is `accountLabel` of `useAppContext()`, and `actor` keeps the person who signed in for every
-history entry. Field lands on `/field`, a mobile first app inside `FieldShell` with five places: Home, Tasks,
-Create (+), Map and Activity. Operator keeps the web shell without Administration (`canOpenAdministration`).
+history entry. Field lands on `/field`, a mobile first app inside `FieldShell` with three places: Jobs,
+New and Sent. Jobs is a list or a map, grouped by place; the team chooses the order. Operator keeps the web shell without Administration (`canOpenAdministration`).
 
 What the role may do comes from sysadmin and is listed in `access.ts` (12 of 34). Ask `fieldCan('risk.view')`
 before you show something, and leave out what the role cannot use. Needs, flow and decisions:
@@ -669,15 +669,22 @@ the length is not known. All copy is English.
 | --- | --- |
 | `ImpersonationBanner` (`shell/`) | Banner while viewed as another role, with "Back to Admin". In both shells. |
 | `RoleSwitchMenu` (`shell/`) | "View the system as" group of an account menu. Field Team lists one item per team (`FIELD_TEAMS`); the team picked is `viewAsTeam` in the session and `team` of `useSession()`. |
-| `FieldShell` (`shell/`) | Frame of every field screen. The layout of a screen comes from `fieldScreen` in `paths.ts`: list, detail, form (own action bar, no bottom bar) or map (edge to edge). Tablet (`md` and up) has a side rail. |
-| `CreateSheet`, `CreateOptions` | The menu behind the + button: report, request, record. Lists only what the role may do. |
+| `FieldShell` (`shell/`) | Frame of every field screen. The layout comes from `fieldScreen` in `paths.ts`: list and map (edge to edge, bottom bar), detail (padded, bottom bar), form and job (own action bar, no bottom bar). From `lg` the job list stays in a panel on the left and `/field` is the map. It also holds the camera of Report a problem (`reportCamera.tsx`), and starts in the light theme. |
+| `JobsProvider`, `useJobs`, `JobsList`, `JobsMap`, `JobsControls`, `JobPlaceCard` (`jobs.tsx`) | The jobs by place, their filter, sort and map. Rules (`groupJobs`, `jobLists`, `awayText`, `checkParts`) in `jobList.ts`. |
+| `WhyRow`, `JobDone`, `JobIcon` (`jobs.tsx`) | Top row of a work page (why and where), the end of every job with the nearest next one, and the one mark per job type. |
+| `CantDo` | "Can't do this job?" with its reason sheet. Reports live in `blocked.ts` (`useBlockedJobs`, `openBlocked`); the Operator answers in `FieldActivityPanel` with a new date (`rescheduleRequest`, `rescheduleInspection`). |
+| `sampleJobs.ts` | Sample jobs of development and the demo build, added to the staging seeds in the stores, never in the seed files. |
+| `useDraft`, `draftStore` (`useDraft.ts`, `drafts.ts`) | Keeps an unfinished form. **Every field form with a photo uses it**, never `useState`, so going back or a reload loses nothing. |
+| `PhotoTile` (`media.tsx`) | **One photo of a job form**: camera or gallery on a phone, a file on a laptop, and the ways to replace it. |
+| `PhotoButton`, `useHasCamera`, `useWideField`, `JobImage`, `PlaceMap`, `useJobPhoto` (`media.tsx`) | The button behind a photo, what the device can do, and the photo or map that shows what a job is about. |
+| `CreateOptions` | The New screen: Report a problem first, then what to ask for and record. Lists only what the role may do. |
 | `FieldActionsProvider`, `useFieldActions` (`actions.tsx`) | Field writes, online or queued, and the queue state. |
 | `EvidenceCapture` | Photo and video of a field report, from the camera or the gallery. |
 | `LocationPicker`, `RollerPicker`, `CablePicker` | Where it is (phone position, pin or pole), which roller, which cable (nearest chosen, code only). |
 | `ActionBar`, `PrimaryLink`, `SecondaryLink`, `SubmitButton`, `SentScreen`, `stillNeeded` (`parts.tsx`) | The one main button of a screen, fixed at the bottom, what is still missing, and the page after sending. Make `ActionBar` a direct child of the page, or it does not stick. |
-| `ListRow`, `RowList`, `TaskRow`, `SentRow`, `DuePill`, `SentPill`, `AreaLevel` | Rows and pills of the field lists. `stack` on `ListRow` puts a long pill under the text on a narrow row. |
-| `FieldCard`, `FieldGroup`, `ChipGroup`, `ChoiceRow`, `Stepper`, `PhotoCapture`, `Facts`, `PlaceCard`, `RequestTracker`, `EmptyNote`, `QueuedNotice` (`parts.tsx`) | Touch blocks of the field screens. `PlaceCard` is a map with the place name and Directions. |
-| `FieldActivityPanel` | Overview panel: field tasks running, scheduled and done, and the AI risk areas. |
+| `ListRow`, `RowList`, `SentRow`, `SentCard`, `DuePill`, `SentPill`, `AreaLevel` | Rows and pills of the field lists. `stack` on `ListRow` puts a long pill under the text on a narrow row. |
+| `FieldCard`, `FieldGroup`, `ChipGroup`, `ChoiceRow`, `Stepper`, `Facts`, `PlaceCard`, `RequestTracker`, `EmptyNote`, `QueuedNotice` (`parts.tsx`) | Touch blocks of the field screens. `PlaceCard` is a map with the place name and Directions. |
+| `FieldActivityPanel` | Overview panel: field tasks running, scheduled and done, jobs that could not be done with their reason and a new date, and the AI risk areas. |
 | `SettingsDialogs` (`ChecklistDialog`, `AiSourcesDialog`) | Admin settings of the field app: the inspection checklist template (Roller inventory) and the sources of the AI risk areas (Field activity panel). Stored in `settings.ts`, read with `useFieldSettings`. |
 | `pages/FieldProfile.tsx` | Field Profile: account, team to view as (Admin only), what the role may do, way back to Admin, offline queue, theme, log out. |
 | `ScheduleCalendar` (`features/preventive/`) | Month view of scheduled installations with their team; the Schedule page switches List and Calendar. |

@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useAppContext } from '@/contexts/AppContext';
 import { useAssetsSnapshot } from '@/features/assets/store';
+import { withSampleInspections } from '@/features/field/sampleJobs';
 import { preventivePreview, usePreventive } from '@/features/preventive/store';
 import { createBrowserTextStorage } from '@/lib/jsonStorage';
 import { getServerNow } from '@/lib/dateTime';
@@ -18,7 +19,7 @@ import { buildDeterrentSeed } from './seed';
 
 export const deterrentApi = preventivePreview
   ? createLocalDeterrentApi({
-      seed: buildDeterrentSeed,
+      seed: () => withSampleInspections(buildDeterrentSeed(), new Date()),
       storage: createBrowserTextStorage(DETERRENT_CFG.storageKey),
       latencyMs: DETERRENT_CFG.simulatedLatencyMs,
     })

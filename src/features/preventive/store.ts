@@ -5,6 +5,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useAppContext } from '@/contexts/AppContext';
 import { events } from '@/data/events';
+import { withSampleRequests } from '@/features/field/sampleJobs';
 import { createBrowserTextStorage } from '@/lib/jsonStorage';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { PREVENTIVE_CFG } from './config';
@@ -17,7 +18,7 @@ const theftIds = () => events.filter((event) => event.threatId === 'theft').map(
 
 export const preventiveApi = preventivePreview
   ? createLocalPreventiveApi({
-      seed: () => buildPreventiveSeed(new Date(), { theft: theftIds() }),
+      seed: () => withSampleRequests(buildPreventiveSeed(new Date(), { theft: theftIds() }), events, new Date()),
       storage: createBrowserTextStorage(PREVENTIVE_CFG.storageKey),
       latencyMs: PREVENTIVE_CFG.simulatedLatencyMs,
     })

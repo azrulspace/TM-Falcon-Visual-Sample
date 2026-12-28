@@ -28,6 +28,8 @@ export interface DeterrentApi {
   requestInspection(input: NewInspectionInput): Promise<RollerInspection>;
   /** Confirm a requested inspection with its date and team, return it or reject it. */
   reviewInspection(id: string, decision: InspectionDecision, note: string, plan?: InspectionPlan): Promise<RollerInspection>;
+  /** A new date for a confirmed inspection. The team stays. */
+  rescheduleInspection(id: string, date: string): Promise<RollerInspection>;
   /** Send a returned inspection again with a new reason. */
   resendInspection(id: string, reason: string): Promise<RollerInspection>;
   completeInspection(id: string, input: InspectionResultInput): Promise<RollerInspection>;
@@ -110,6 +112,11 @@ export function createLocalDeterrentApi(options: { seed: () => DeterrentDocument
       guard({ note: validateDecision(decision, note), ...(decision === 'Confirmed' ? validatePlan(plan, localMinute(now()).slice(0, 10)) : {}) }, 'deterrent.schedule');
       return changeInspection(id, 'Requested', { status: decision, reviewedBy: person(), reviewedAt: now().toISOString(), reviewNote: note.trim(), ...(decision === 'Confirmed' ? { plannedFor: plan!.date, assignedTeam: plan!.team } : {}) });
     },
+    async rescheduleInspection(id, date) {
+      await wait();
+      guard({ date: validatePlan({ date, team: 'any' }, localMinute(now()).slice(0, 10)).date }, 'deterrent.schedule');
+      return changeInspection(id, 'Confirmed', { plannedFor: date });
+    },
     async resendInspection(id, reason) {
       await wait();
       guard({ reason: validateInspection({ rollerKey: 'any', reason }).reason });
@@ -158,6 +165,7 @@ export const readOnlyDeterrentApi: DeterrentApi = {
   setActor: () => undefined,
   requestInspection: () => refuse(),
   reviewInspection: () => refuse(),
+  rescheduleInspection: () => refuse(),
   resendInspection: () => refuse(),
   completeInspection: () => refuse(),
   recordInstalled: () => refuse(),

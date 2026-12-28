@@ -28,6 +28,9 @@ interface ToastContextType {
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
+/** The field app has its main button at the bottom, so its toasts sit under the header. */
+const inFieldApp = () => window.location.pathname.startsWith('/field');
+
 export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
@@ -51,9 +54,9 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   return (
     <ToastContext.Provider value={{ addToast }}>
       {children}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
+      <div className={inFieldApp() ? 'fixed inset-x-4 top-20 z-50 flex flex-col items-end gap-2' : 'fixed bottom-4 right-4 z-50 flex flex-col gap-2'}>
         {toasts.map((toast) => (
-          <div key={toast.id} className={`toast toast_${toast.type}`} role="status">
+          <div key={toast.id} className={`toast toast_${toast.type}${inFieldApp() ? ' rounded-xl border border-border-strong p-4' : ''}`} role="status">
             {toast.type === 'success' && <CheckCircle className="toast_icon" />}
             {toast.type === 'info' && <Info className="toast_icon" />}
             {toast.type === 'warning' && <AlertTriangle className="toast_icon" />}

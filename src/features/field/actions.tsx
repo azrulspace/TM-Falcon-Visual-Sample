@@ -14,10 +14,12 @@ import type { ManualEventInput } from '@/features/manualEvents/types';
 import { preventiveApi, usePreventive } from '@/features/preventive/store';
 import type { NewRequestInput } from '@/features/preventive/types';
 import type { UserRole } from '@/lib/permissions';
+import type { BlockedInput } from './blocked';
+import { blockedStore } from './blockedStore';
 import { fieldInspectionStore } from './inspectionStore';
 import type { QueueHandlers } from './queue';
 import { queueStore } from './queueStore';
-import { splitLength } from './rules';
+import { installationTaskId, splitLength } from './rules';
 import type { InspectionItemInput, QueuedAction } from './types';
 
 type Actor = { name: string; role: UserRole };
@@ -67,6 +69,11 @@ export interface ReviewPayload {
   plan?: InspectionPlan;
 }
 
+export interface BlockedPayload {
+  input: BlockedInput;
+  actor: Actor;
+}
+
 export interface InspectionRequestPayload extends NewInspectionInput {
   /** A returned request that is sent again with a new reason. */
   againId?: string;
@@ -86,6 +93,8 @@ interface FieldActionsValue {
   sendReview(payload: ReviewPayload, label: string): Promise<SubmitResult<{ id: string }>>;
   sendInspection(payload: InspectionPayload, label: string): Promise<SubmitResult<{ id: string; createdEventIds: string[] }>>;
   sendInstallation(payload: InstallationPayload, label: string): Promise<SubmitResult<{ rollerCodes: string[] }>>;
+  /** Tell the Operator that a job cannot be done, and why. The job stays open. */
+  sendBlocked(payload: BlockedPayload, label: string): Promise<SubmitResult<{ id: string }>>;
   syncNow(): Promise<void>;
 }
 
@@ -131,6 +140,7 @@ export function FieldActionsProvider({ children }: { children: ReactNode }) {
         state = { ...state, completed: true };
         save(state);
       }
+      blockedStore.close(payload.taskId);
       return { id: state.recordId!, createdEventIds: state.createdEventIds };
     };
     const installation = async (payload: InstallationPayload, save: (next: InstallationPayload) => void) => {
@@ -162,6 +172,7 @@ export function FieldActionsProvider({ children }: { children: ReactNode }) {
         state = { ...state, inspected: [...state.inspected, roller.id] };
         save(state);
       }
+      blockedStore.close(installationTaskId(payload.requestId));
       return { rollerCodes: state.created.map((item) => item.code) };
     };
     return {
@@ -170,6 +181,7 @@ export function FieldActionsProvider({ children }: { children: ReactNode }) {
       observation: async (input: NewObservationInput) => ({ id: (await deterrentApi.recordObservation(input)).id }),
       inspectionRequest: async ({ againId, ...input }: InspectionRequestPayload) => ({ id: (await (againId ? deterrentApi.resendInspection(againId, input.reason) : deterrentApi.requestInspection(input))).id }),
       review: async (payload: ReviewPayload) => ({ id: (await deterrentApi.reviewInspection(payload.inspectionId, payload.decision, payload.note, payload.plan)).id }),
+      blocked: async ({ input, actor }: BlockedPayload) => ({ id: blockedStore.save(input, actor).id }),
       inspection,
       installation,
     };
@@ -182,6 +194,7 @@ export function FieldActionsProvider({ children }: { children: ReactNode }) {
       observation: (payload) => handlers.observation(payload as NewObservationInput),
       inspection_request: (payload) => handlers.inspectionRequest(payload as InspectionRequestPayload),
       inspection_review: (payload) => handlers.review(payload as ReviewPayload),
+      blocked: (payload) => handlers.blocked(payload as BlockedPayload),
       inspection: (payload, item) => handlers.inspection(payload as InspectionPayload, (next) => queueStore.update(item.id, next)),
       installation: (payload, item) => handlers.installation(payload as InstallationPayload, (next) => queueStore.update(item.id, next)),
     }),
@@ -208,8 +221,8 @@ export function FieldActionsProvider({ children }: { children: ReactNode }) {
   const syncNow = useCallback(async () => {
     if (!readOnline() || queueStore.getSnapshot().items.length === 0) return;
     const { sent, failed } = await queueStore.flush(queueHandlers);
-    if (sent > 0) addToast('success', `Sent ${sent} offline ${sent === 1 ? 'action' : 'actions'}.`);
-    if (failed > 0) addToast('error', 'Some actions were not sent. Try again from the queue list.');
+    if (sent > 0) addToast('success', `Sent ${sent} waiting ${sent === 1 ? 'item' : 'items'}.`);
+    if (failed > 0) addToast('error', 'Something was not sent. Open Sent to try again.');
   }, [queueHandlers, addToast]);
 
   useEffect(() => {
@@ -240,6 +253,7 @@ export function FieldActionsProvider({ children }: { children: ReactNode }) {
       sendReview: (payload, label) => run('inspection_review', label, payload, `inspection_review:${payload.inspectionId}`, (p: ReviewPayload) => handlers.review(p)),
       sendInspection: (payload, label) => run('inspection', label, payload, `inspection:${payload.taskId}`, (p: InspectionPayload, save) => handlers.inspection(p, save as (next: InspectionPayload) => void)),
       sendInstallation: (payload, label) => run('installation', label, payload, `installation:${payload.requestId}`, (p: InstallationPayload, save) => handlers.installation(p, save as (next: InstallationPayload) => void)),
+      sendBlocked: (payload, label) => run('blocked', label, payload, `blocked:${payload.input.taskId}`, (p: BlockedPayload) => handlers.blocked(p)),
       syncNow,
     }),
     [online, queue, run, handlers, syncNow],

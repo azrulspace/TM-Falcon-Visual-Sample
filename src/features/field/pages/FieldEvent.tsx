@@ -45,7 +45,7 @@ export default function FieldEvent() {
         snapshot && (
           <figure className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
             <img src={snapshot} alt={`Camera snapshot of ${event.id}`} className="aspect-video w-full bg-muted object-contain" />
-            <figcaption className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">Camera snapshot · {event.device}</figcaption>
+            <figcaption className="border-t border-border px-4 py-2.5 text-sm text-muted-foreground">Camera snapshot · {event.device}</figcaption>
           </figure>
         )
       )}

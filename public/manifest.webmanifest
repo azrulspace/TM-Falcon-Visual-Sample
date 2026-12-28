@@ -16,7 +16,7 @@
   ],
   "shortcuts": [
     { "name": "Report an event", "url": "/field/create/event" },
-    { "name": "My tasks", "url": "/field/tasks" },
+    { "name": "My jobs", "url": "/field" },
     { "name": "Work map", "url": "/field/map" }
   ]
 }

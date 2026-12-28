@@ -1,66 +1,57 @@
 import type { ReactNode } from 'react';
-import { ClipboardCheck, ClipboardList, Eye, Shield, TriangleAlert } from 'lucide-react';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
-import { cn } from '@/lib/utils';
+import { Link } from 'react-router-dom';
+import { Camera, ChevronRight, ClipboardCheck, Eye, Shield } from 'lucide-react';
 import { fieldCan, type FieldPermission } from './access';
+import { useHasCamera } from './media';
 import { ListRow, RowList } from './parts';
 import { FIELD_PATHS } from './paths';
+import { useReportCamera } from './shell/reportCamera';
 
 const ICON = 'size-5';
-const GROUPS: ReadonlyArray<{ label: string; options: ReadonlyArray<{ to: string; title: string; detail: string; icon: ReactNode; needs: FieldPermission; main?: boolean }> }> = [
+const GROUPS: ReadonlyArray<{ label: string; options: ReadonlyArray<{ to: string; title: string; detail: string; icon: ReactNode; needs: FieldPermission }> }> = [
   {
-    label: 'Report',
-    options: [{ to: FIELD_PATHS.newEvent(), title: 'Report an event', detail: 'Damage, animals or anything unusual', icon: <TriangleAlert className={ICON} strokeWidth={1.5} />, needs: 'events.create', main: true }],
-  },
-  {
-    label: 'Request',
+    label: 'Ask for',
     options: [
-      { to: FIELD_PATHS.newRequest(), title: 'Request a roller', detail: 'Protect a cable near an event', icon: <Shield className={ICON} strokeWidth={1.5} />, needs: 'protection.request' },
-      { to: FIELD_PATHS.newInspection(), title: 'Request an inspection', detail: 'Ask to check a roller', icon: <ClipboardCheck className={ICON} strokeWidth={1.5} />, needs: 'inspection.request' },
+      { to: FIELD_PATHS.newRequest(), title: 'A roller', detail: 'Protect a cable near an event', icon: <Shield className={ICON} strokeWidth={1.5} />, needs: 'protection.request' },
+      { to: FIELD_PATHS.newInspection(), title: 'An inspection', detail: 'A roller looks wrong', icon: <ClipboardCheck className={ICON} strokeWidth={1.5} />, needs: 'inspection.request' },
     ],
   },
   {
     label: 'Record',
-    options: [
-      { to: FIELD_PATHS.newObservation(), title: 'Record an observation', detail: 'Did animals still cross at a roller?', icon: <Eye className={ICON} strokeWidth={1.5} />, needs: 'observation.add' },
-      { to: FIELD_PATHS.finishedWork, title: 'Record finished work', detail: 'An installation or inspection of your team', icon: <ClipboardList className={ICON} strokeWidth={1.5} />, needs: 'protection.record' },
-    ],
+    options: [{ to: FIELD_PATHS.newObservation(), title: 'Did a roller work?', detail: 'Animals still cross, or turned back', icon: <Eye className={ICON} strokeWidth={1.5} />, needs: 'observation.add' }],
   },
 ];
 
-/** Everything a field person can send, grouped by what they want to do. Follows the role access of Field Team. */
-export function CreateOptions({ onChoose }: { onChoose?: () => void }) {
+/** Everything a field person can send: a problem first, with the camera, then what they can ask for and record. Follows the role access of Field Team. */
+export function CreateOptions() {
+  const openCamera = useReportCamera();
+  const camera = useHasCamera();
   return (
-    <div className="space-y-4" onClick={onChoose && ((event) => (event.target as HTMLElement).closest('a') && onChoose())}>
+    <div className="space-y-6">
+      {fieldCan('events.create') && (
+        <Link to={FIELD_PATHS.newEvent()} onClick={openCamera} className="flex min-h-28 items-center gap-4 rounded-2xl bg-primary px-5 py-5 text-primary-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+          <Camera className="size-10 shrink-0" strokeWidth={1.5} />
+          <span className="min-w-0 flex-1">
+            <span className="type-20 block font-bold tracking-tight">Report a problem</span>
+            <span className="type-16 block">{camera ? 'Animals, damage or theft. Opens the camera' : 'Animals, damage or theft'}</span>
+          </span>
+          <ChevronRight className="size-6 shrink-0" />
+        </Link>
+      )}
       {GROUPS.map((group) => {
         const options = group.options.filter((option) => fieldCan(option.needs));
         if (!options.length) return null;
         return (
           <section key={group.label} aria-label={group.label} className="space-y-2">
-            <h2 className="text-xs font-medium text-muted-foreground">{group.label}</h2>
+            <h2 className="text-sm font-semibold text-foreground">{group.label}</h2>
             <RowList label={group.label}>
               {options.map((option) => (
-                <ListRow key={option.to} to={option.to} title={<span className="font-semibold">{option.title}</span>} detail={option.detail} icon={option.icon} iconClass={cn(option.main && 'border-primary bg-primary text-primary-foreground')} />
+                <ListRow key={option.to} to={option.to} title={<span className="type-16 font-semibold">{option.title}</span>} detail={option.detail} icon={option.icon} />
               ))}
             </RowList>
           </section>
         );
       })}
     </div>
-  );
-}
-
-/** The menu of the + button: a sheet from the bottom, close to the thumb. */
-export function CreateSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="mx-auto max-h-[90dvh] w-full max-w-[480px] overflow-y-auto rounded-t-xl px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5">
-        <SheetTitle className="type-18 pr-10 font-semibold text-foreground">What do you want to do?</SheetTitle>
-        <SheetDescription className="sr-only">Report an event, request a roller or an inspection, or record work.</SheetDescription>
-        <div className="mt-4">
-          <CreateOptions onChoose={() => onOpenChange(false)} />
-        </div>
-      </SheetContent>
-    </Sheet>
   );
 }

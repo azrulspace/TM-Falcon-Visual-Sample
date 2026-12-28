@@ -1,11 +1,11 @@
 /**
- * Building blocks of the field screens: cards, chips, photo capture, the request tracker, rows, the
+ * Building blocks of the field screens: cards, chips, the request tracker, rows, the
  * action bar, the place card and the cable picker. Touch first: every control is at least 44 px high.
  */
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Camera, Check, ChevronRight, ClipboardCheck, CloudOff, Hammer, ImagePlus, Minus, Navigation, Plus, ScanEye, Search, X } from 'lucide-react';
+import { AlertCircle, Check, ChevronRight, CloudOff, Minus, Navigation, Plus, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PROTECTION_CABLE_CODE } from '@/features/assets/config';
 import { cableLine, closestOnLine } from '@/features/assets/geometry';
@@ -15,10 +15,9 @@ import { readImageryCategoryColour, readImageryToken } from '@/features/assets/p
 import type { RequestStage } from '@/features/preventive/types';
 import { useSites } from '@/features/sites/hooks';
 import { formatCoordinates } from '@/lib/geo';
-import { readPhoto } from '@/lib/readPhoto';
 import { cn } from '@/lib/utils';
 import { AREA_LEVEL_LABEL, FIELD_CFG, FIELD_MESSAGES } from './config';
-import { FIELD_PATHS, trackerStep } from './paths';
+import { trackerStep } from './paths';
 import { directionsUrl, placeName } from './place';
 import { dueText, type SentTone } from './rules';
 import type { AiInsightKind, Task } from './types';
@@ -26,7 +25,7 @@ import type { AiInsightKind, Task } from './types';
 /** A card of a field screen. */
 export function FieldCard({ title, icon, action, children, className }: { title?: string; icon?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn('rounded-xl border border-border bg-card p-4 shadow-xs', className)}>
+    <section className={cn('rounded-xl border border-border-strong bg-card p-4 shadow-xs', className)}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
@@ -49,10 +48,10 @@ export function FieldGroup({ label, hint, error, children, htmlFor }: { label: s
       <Tag {...(htmlFor && { htmlFor })} className="block text-sm font-semibold text-foreground">
         {label}
       </Tag>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
       {children}
       {error && (
-        <p role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
+        <p role="alert" className="flex items-center gap-1.5 text-sm text-destructive">
           <AlertCircle className="size-3.5 shrink-0" />
           {error}
         </p>
@@ -63,7 +62,7 @@ export function FieldGroup({ label, hint, error, children, htmlFor }: { label: s
 
 export function FieldAlert({ children }: { children: ReactNode }) {
   return (
-    <div role="alert" className="flex items-start gap-2 rounded-lg border border-status-offline-border bg-status-offline-tint px-3 py-2 text-xs text-destructive">
+    <div role="alert" className="flex items-start gap-2 rounded-lg border border-status-offline-border bg-status-offline-tint px-3 py-2 text-sm text-destructive">
       <AlertCircle className="mt-0.5 size-4 shrink-0" />
       <span>{children}</span>
     </div>
@@ -73,7 +72,7 @@ export function FieldAlert({ children }: { children: ReactNode }) {
 /** Shown after a write was kept in the offline queue. */
 export function QueuedNotice({ what }: { what: string }) {
   return (
-    <div role="status" className="flex items-start gap-2 rounded-lg border border-status-warning-border bg-status-warning-tint px-3 py-2 text-xs text-foreground">
+    <div role="status" className="flex items-start gap-2 rounded-lg border border-status-warning-border bg-status-warning-tint px-3 py-2 text-sm text-foreground">
       <CloudOff className="mt-0.5 size-4 shrink-0 text-status-warning" />
       <span>
         <span className="font-semibold">{FIELD_MESSAGES.pendingSync}.</span> {what} is saved on this device and sent automatically when online.
@@ -123,75 +122,6 @@ export function ChipGroup<T extends string>({
   );
 }
 
-/** Takes a photo with the back camera (or picks one), resized and kept as a data URL. */
-export function PhotoCapture({ label, value, onChange, compact = false }: { label: string; value: string | null; onChange: (value: string | null) => void; compact?: boolean }) {
-  const input = useRef<HTMLInputElement>(null);
-  const id = useId();
-  const [reading, setReading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const pick = async (file: File | undefined) => {
-    if (!file) return;
-    if (!['image/jpeg', 'image/png'].includes(file.type)) {
-      setError(FIELD_MESSAGES.photoType);
-      return;
-    }
-    setReading(true);
-    setError(null);
-    const url = await readPhoto(file, FIELD_CFG.photoMaxSide);
-    setReading(false);
-    if (!url) setError(FIELD_MESSAGES.photoUnreadable);
-    onChange(url);
-  };
-  return (
-    <div className="space-y-1.5">
-      <input
-        ref={input}
-        id={id}
-        type="file"
-        accept="image/jpeg,image/png"
-        capture="environment"
-        className="sr-only"
-        aria-label={label}
-        onChange={(event) => {
-          void pick(event.target.files?.[0]);
-          event.target.value = '';
-        }}
-      />
-      {value ? (
-        <div className={cn('relative overflow-hidden rounded-lg border border-border bg-muted', compact ? 'h-24 w-32' : 'aspect-video w-full')}>
-          <img src={value} alt={label} className="size-full object-cover" />
-          <div className="absolute right-1.5 top-1.5 flex gap-1.5">
-            <Button type="button" size="icon" variant="outline" aria-label={`Replace ${label.toLowerCase()}`} onClick={() => input.current?.click()} className="size-11 bg-card">
-              <Camera className="size-4" />
-            </Button>
-            <Button type="button" size="icon" variant="outline" aria-label={`Remove ${label.toLowerCase()}`} onClick={() => onChange(null)} className="size-11 bg-card">
-              <X className="size-4" />
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => input.current?.click()}
-          disabled={reading}
-          className={cn(
-            'flex w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-strong bg-muted text-sm font-medium text-foreground hover:bg-card focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
-            compact ? 'h-24' : 'h-36',
-          )}
-        >
-          {compact ? <ImagePlus className="size-5 text-muted-foreground" /> : <Camera className="size-6 text-muted-foreground" />}
-          {reading ? 'Reading photo...' : label}
-        </button>
-      )}
-      {error && (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 const STEPS = ['Requested', 'Approved', 'Scheduled', 'Installed'] as const;
 
 /** The four steps of an installation request. A rejected request stops at the second step. */
@@ -207,7 +137,7 @@ export function RequestTracker({ stage }: { stage: RequestStage | null }) {
         return (
           <li key={label} aria-current={step === reached + 1 && !rejected ? 'step' : undefined} className="flex flex-col gap-1.5">
             <span className={cn('h-1.5 rounded-full', failed ? 'bg-status-offline' : done ? 'bg-primary' : 'bg-muted')} />
-            <span className={cn('text-xs', done || failed ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{failed ? 'Rejected' : label}</span>
+            <span className={cn('text-sm', done || failed ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{failed ? 'Rejected' : label}</span>
           </li>
         );
       })}
@@ -215,11 +145,10 @@ export function RequestTracker({ stage }: { stage: RequestStage | null }) {
   );
 }
 
-const TASK_ICON = { installation: Hammer, inspection: ClipboardCheck, verify_event: ScanEye } as const;
 /** What a person does in a task, in two words. */
-export const TASK_ACTION = { installation: 'Install rollers', inspection: 'Inspect a roller', verify_event: 'Verify event' } as const;
+export const TASK_ACTION = { installation: 'Install rollers', inspection: 'Inspect roller', verify_event: 'Verify event' } as const;
 
-const PILL = 'inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-[6px] border px-2 text-xs font-medium';
+const PILL = 'inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-[6px] border px-2 text-sm font-medium';
 const INFO = 'border-status-info-border bg-status-info-tint text-status-info';
 const GOOD = 'border-status-online-border bg-status-online-tint text-status-online';
 const WARNING = 'border-status-warning-border bg-status-warning-tint text-status-warning';
@@ -253,7 +182,7 @@ export function ListRow({ to, icon, iconClass, title, detail, trailing, stack }:
       <span className={cn('flex min-w-0 flex-1', stack ? 'flex-col items-start gap-1.5 @md:flex-row @md:items-center @md:gap-3' : 'items-center gap-3')}>
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-sm font-medium text-foreground">{title}</span>
-          {detail && <span className="line-clamp-2 text-xs text-muted-foreground">{detail}</span>}
+          {detail && <span className="line-clamp-2 text-sm text-muted-foreground">{detail}</span>}
         </span>
         {trailing}
       </span>
@@ -273,29 +202,9 @@ export function ListRow({ to, icon, iconClass, title, detail, trailing, stack }:
 /** A list of rows in one card. */
 export function RowList({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="@container divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+    <div role="group" aria-label={label} className="@container divide-y divide-border overflow-hidden rounded-xl border border-border-strong bg-card shadow-xs">
       {children}
     </div>
-  );
-}
-
-/** A task of the team: what to do, where, and when. */
-export function TaskRow({ task, today }: { task: Task; today: string }) {
-  const Icon = TASK_ICON[task.type];
-  const where = placeName(task.place);
-  return (
-    <ListRow
-      to={FIELD_PATHS.task(task.id)}
-      icon={<Icon className="size-4" strokeWidth={1.5} />}
-      title={TASK_ACTION[task.type]}
-      detail={
-        <>
-          {where ? `${where} · ` : ''}
-          <span className="font-mono">{task.code}</span>
-        </>
-      }
-      trailing={<DuePill task={task} today={today} />}
-    />
   );
 }
 
@@ -305,16 +214,17 @@ export function EmptyNote({ icon, title, children }: { icon?: ReactNode; title: 
     <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-4 py-10 text-center">
       {icon}
       <p className="text-sm font-semibold text-foreground">{title}</p>
-      {children && <p className="max-w-sm text-xs text-muted-foreground">{children}</p>}
+      {children && <p className="max-w-sm text-sm text-muted-foreground">{children}</p>}
     </div>
   );
 }
 
 /** Opens the maps app of the phone with the way to a place. */
-export function DirectionsLink({ place, className, label = 'Directions' }: { place: { lat: number; lng: number }; className?: string; label?: string }) {
+export function DirectionsLink({ place, className, label = 'Directions', name }: { place: { lat: number; lng: number }; className?: string; label?: string; /** Read out when the label alone is too short. */ name?: string }) {
   return (
     <a
       href={directionsUrl(place)}
+      aria-label={name}
       target="_blank"
       rel="noreferrer"
       className={cn('inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', className)}
@@ -325,14 +235,15 @@ export function DirectionsLink({ place, className, label = 'Directions' }: { pla
   );
 }
 
-const PRIMARY = 'flex h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+export const PRIMARY = 'flex h-14 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 type-16 font-semibold text-primary-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 
 /** The main action of a screen, fixed at the bottom where the thumb is, with what is still missing above it. */
-export function ActionBar({ note, children }: { note?: ReactNode; children: ReactNode }) {
+export function ActionBar({ note, below, children }: { note?: ReactNode; /** A quiet way out under the button. */ below?: ReactNode; children: ReactNode }) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 mt-auto border-t border-border bg-card px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:mx-0 md:rounded-t-xl md:border-x md:pb-4">
-      {note && <p className="mb-2 text-xs text-muted-foreground">{note}</p>}
-      <div className="flex gap-2">{children}</div>
+    <div className="sticky bottom-0 z-10 -mx-4 mt-auto border-t border-border-strong bg-card px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:-mx-6 md:px-6">
+      {note && <p className="mb-2 text-sm text-muted-foreground">{note}</p>}
+      <div className="flex gap-2 lg:max-w-2xl">{children}</div>
+      {below && <div className="-mb-2 flex justify-center lg:max-w-2xl">{below}</div>}
     </div>
   );
 }
@@ -368,7 +279,7 @@ export function SentScreen({ queued, title, children, actions }: { queued: boole
   );
 }
 
-const SECONDARY = 'flex h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
+export const SECONDARY = 'flex h-14 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-card px-4 type-16 font-medium text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
 
 export function SecondaryLink({ to, icon, children, className }: { to: string; icon?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -404,12 +315,12 @@ export function PlaceCard({ place, title = 'Place', name }: { place: { lat: numb
   const { lat, lng } = place;
   const marker = useMemo(() => ({ lat, lng, colour: paint }), [lat, lng, paint]);
   return (
-    <section aria-label={title} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+    <section aria-label={title} className="overflow-hidden rounded-xl border border-border-strong bg-card shadow-xs">
       <LineMap label={`${title} map`} lines={NO_LINES} fitKey={`${lat}:${lng}`} focus={{ lat, lng, zoom: 17 }} marker={marker} className="h-44 rounded-none border-0" />
       <div className="flex items-center gap-3 border-t border-border p-3 pl-4">
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-sm font-medium text-foreground">{name ?? placeName(place) ?? 'Pin on the map'}</p>
-          <p className="truncate font-mono text-xs tabular-nums text-muted-foreground">{formatCoordinates(place)}</p>
+          <p className="truncate font-mono text-sm tabular-nums text-muted-foreground">{formatCoordinates(place)}</p>
         </div>
         <DirectionsLink place={place} className="shrink-0" />
       </div>
@@ -427,19 +338,14 @@ export const cableDetail = (cable: { name?: string; code: string; spanLabel?: st
 /** How many cables the picker offers: the nearest one and two beside it. */
 const CABLE_ROWS = 3;
 
-/**
- * Picks a distribution cable near a place. The nearest one is chosen for the person; a tap on the map
- * or on one of the other rows changes it. Shows codes only: the length of a cable is not known.
- */
-export function CablePicker({ siteId, place, value, onChange }: { siteId: string; place: { lat: number; lng: number } | null; value: string | null; onChange: (cableId: string, point: { lat: number; lng: number }) => void }) {
+/** The cables of a site, nearest to a place first, and the one close enough to choose for the person. */
+export function useNearCables(siteId: string, place: { lat: number; lng: number } | null) {
   const { cables } = useAssetsSnapshot();
   const { getSite } = useSites();
-  const colour = useCategories().getCategory(PROTECTION_CABLE_CODE)?.colour;
   const site = getSite(siteId);
   const centreLat = place?.lat ?? site?.lat ?? null;
   const centreLng = place?.lng ?? site?.lng ?? null;
   const centre = useMemo(() => (centreLat === null || centreLng === null ? null : { lat: centreLat, lng: centreLng }), [centreLat, centreLng]);
-
   const near = useMemo(() => {
     if (!centre) return [];
     return cables
@@ -452,8 +358,16 @@ export function CablePicker({ siteId, place, value, onChange }: { siteId: string
       .filter((item): item is typeof item & { point: NonNullable<typeof item.point> } => Boolean(item.point))
       .sort((a, b) => a.point.metres - b.point.metres);
   }, [cables, siteId, getSite, centre]);
+  return { centre, near, nearest: place && near[0] && near[0].point.metres <= FIELD_CFG.cableReachM ? near[0] : null };
+}
 
-  const nearest = place && near[0] && near[0].point.metres <= FIELD_CFG.cableReachM ? near[0] : null;
+/**
+ * Picks a distribution cable near a place. The nearest one is chosen for the person; a tap on the map
+ * or on one of the other rows changes it. Shows codes only: the length of a cable is not known.
+ */
+export function CablePicker({ siteId, place, value, onChange }: { siteId: string; place: { lat: number; lng: number } | null; value: string | null; onChange: (cableId: string, point: { lat: number; lng: number }) => void }) {
+  const colour = useCategories().getCategory(PROTECTION_CABLE_CODE)?.colour;
+  const { centre, near, nearest } = useNearCables(siteId, place);
   const choose = useRef(onChange);
   useEffect(() => {
     choose.current = onChange;
@@ -474,11 +388,11 @@ export function CablePicker({ siteId, place, value, onChange }: { siteId: string
     if (item) onChange(id, point ?? { lat: item.point.lat, lng: item.point.lng });
   };
 
-  if (!centre) return <p className="text-xs text-muted-foreground">This site has no centre point yet.</p>;
+  if (!centre) return <p className="text-sm text-muted-foreground">This site has no centre point yet.</p>;
   return (
     <div className="space-y-2">
       <LineMap label="Cable map" lines={lines} fitKey={`${centre.lat.toFixed(4)}:${centre.lng.toFixed(4)}`} focus={{ ...centre, zoom: 17 }} marker={marker} onPickLine={(ids, point) => ids[0] && pick(ids[0], point)} className="h-44 rounded-lg" />
-      {!nearest && place && <p className="text-xs text-status-warning">No cable is drawn near this place. Leave it open, or choose one on the map.</p>}
+      {!nearest && place && <p className="text-sm text-status-warning">No cable is drawn near this place. Leave it open, or choose one on the map.</p>}
       <div role="radiogroup" aria-label="Cable" className="divide-y divide-border overflow-hidden rounded-lg border border-border">
         {shown.map((item) => (
           <ChoiceRow
@@ -490,7 +404,7 @@ export function CablePicker({ siteId, place, value, onChange }: { siteId: string
             trailing={nearest === item ? <span className={cn(PILL, PLAIN)}>Nearest</span> : undefined}
           />
         ))}
-        {!shown.length && <p className="px-3 py-4 text-center text-xs text-muted-foreground">No cables at this site.</p>}
+        {!shown.length && <p className="px-3 py-4 text-center text-sm text-muted-foreground">No cables at this site.</p>}
       </div>
     </div>
   );
@@ -511,7 +425,7 @@ export function ChoiceRow({ active, onChoose, title, detail, trailing }: { activ
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-foreground">{title}</span>
-        {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
+        {detail && <span className="block truncate text-sm text-muted-foreground">{detail}</span>}
       </span>
       {trailing}
     </button>

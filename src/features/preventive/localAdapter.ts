@@ -37,6 +37,8 @@ export interface PreventiveApi {
   setActor(role: UserRole, name: string): void;
   createRequest(input: NewRequestInput): Promise<InstallationRequest>;
   actOnRequest(id: string, action: RequestAction, payload?: ActionPayload): Promise<InstallationRequest>;
+  /** A new date for an approved request, for example after the team could not do the job. */
+  rescheduleRequest(id: string, date: string): Promise<InstallationRequest>;
   createWorkflowItem(input: NewWorkflowInput): Promise<WorkflowItem>;
   moveWorkflowItem(id: string, direction: 1 | -1): Promise<WorkflowItem>;
   resetToSeed(): void;
@@ -147,6 +149,18 @@ export function createLocalPreventiveApi(options: { seed: () => PreventiveDocume
       commit({ ...doc, requests: doc.requests.map((item) => (item.id === id ? next : item)) });
       return next;
     },
+    async rescheduleRequest(id, date) {
+      await wait();
+      const current = doc.requests.find((item) => item.id === id);
+      if (!current) throw new PreventiveError('not_found', 'This request does not exist.');
+      require(canThreat(actor.role, current.threatId, 'preventive.approve'));
+      if (current.stage !== 'Approved') throw new PreventiveError('wrong_stage', PREVENTIVE_MESSAGES.wrongStage);
+      const error = validateSchedule(date, todayMyt(now()));
+      if (error) throw new PreventiveError('validation', error);
+      const next: InstallationRequest = { ...current, plannedFor: date, history: [entry(now().toISOString(), 'New date', date), ...(current.history ?? [])] };
+      commit({ ...doc, requests: doc.requests.map((item) => (item.id === id ? next : item)) });
+      return next;
+    },
     async createWorkflowItem(input) {
       await wait();
       require(canThreat(actor.role, input.threatId, 'preventive.manage'));
@@ -192,6 +206,7 @@ export const readOnlyPreventiveApi: PreventiveApi = {
   setActor: () => undefined,
   createRequest: () => Promise.reject(new PreventiveError('not_available', PREVENTIVE_MESSAGES.notAvailable)),
   actOnRequest: () => Promise.reject(new PreventiveError('not_available', PREVENTIVE_MESSAGES.notAvailable)),
+  rescheduleRequest: () => Promise.reject(new PreventiveError('not_available', PREVENTIVE_MESSAGES.notAvailable)),
   createWorkflowItem: () => Promise.reject(new PreventiveError('not_available', PREVENTIVE_MESSAGES.notAvailable)),
   moveWorkflowItem: () => Promise.reject(new PreventiveError('not_available', PREVENTIVE_MESSAGES.notAvailable)),
   resetToSeed: () => undefined,

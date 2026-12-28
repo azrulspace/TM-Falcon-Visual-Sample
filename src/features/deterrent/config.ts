@@ -3,7 +3,7 @@ import type { ObservationStatus } from './types.ts';
 /** Rule values and messages of the roller records, as staging words them. */
 export const DETERRENT_CFG = {
   storageKey: 'falcon.deterrent.v1',
-  schemaVersion: 3,
+  schemaVersion: 4,
   textMaxLength: 1000,
   imageMaxBytes: 10 * 1024 * 1024,
   videoMaxBytes: 100 * 1024 * 1024,

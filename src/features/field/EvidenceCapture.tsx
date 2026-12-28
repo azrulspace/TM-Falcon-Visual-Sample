@@ -1,15 +1,17 @@
 import { useRef, useState } from 'react';
-import { AlertCircle, Camera, Images, Video, X } from 'lucide-react';
+import { AlertCircle, Camera, Images, RotateCcw, Video, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MANUAL_EVENT_CFG } from '@/features/manualEvents/config';
 import { evidenceError } from '@/features/manualEvents/rules';
 import type { EvidenceFile } from '@/features/manualEvents/types';
 import { readPhoto } from '@/lib/readPhoto';
+import { cn } from '@/lib/utils';
 import { FIELD_CFG, FIELD_MESSAGES } from './config';
+import { photoFile, useHasCamera } from './media';
 
 const PHOTO_TYPES = 'image/jpeg,image/png';
 const VIDEO_TYPES = MANUAL_EVENT_CFG.fieldVideoTypes.join(',');
-const ADD = 'flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong bg-muted text-sm font-medium text-foreground hover:bg-card focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary disabled:opacity-60';
+const SMALL = 'h-11 gap-1.5 px-4 text-sm font-semibold';
 
 export interface Evidence {
   photo: EvidenceFile | null;
@@ -47,7 +49,7 @@ export function EvidenceCapture({ value, onChange }: { value: Evidence; onChange
       setReading(true);
       const url = await readPhoto(file, FIELD_CFG.photoMaxSide);
       setReading(false);
-      if (url) next.photo = { name: file.name || 'photo.jpg', type: 'image/jpeg', size: Math.round((url.length * 3) / 4), url };
+      if (url) next.photo = photoFile(url, file.name || undefined);
       else setError(FIELD_MESSAGES.photoUnreadable);
     }
     onChange(next);
@@ -72,6 +74,7 @@ export function EvidenceCapture({ value, onChange }: { value: Evidence; onChange
       }}
     />
   );
+  const camera = useHasCamera();
   const remove = (label: string, onRemove: () => void) => (
     <Button type="button" size="icon" variant="outline" aria-label={label} onClick={onRemove} className="absolute right-1.5 top-1.5 size-11 bg-card">
       <X className="size-4" />
@@ -79,42 +82,60 @@ export function EvidenceCapture({ value, onChange }: { value: Evidence; onChange
   );
 
   return (
-    <div className="space-y-2">
+    <div
+      className="space-y-2"
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        void pick(event.dataTransfer.files);
+      }}
+    >
       {input(photoInput, 'Take photo', PHOTO_TYPES, true)}
       {input(videoInput, 'Record video', VIDEO_TYPES, true)}
-      {input(galleryInput, 'Choose from gallery', `${PHOTO_TYPES},${VIDEO_TYPES}`, false)}
-      <div className="grid grid-cols-2 gap-3">
-        {value.photo?.url ? (
-          <div className="relative h-32 overflow-hidden rounded-lg border border-border bg-muted">
-            <img src={value.photo.url} alt="Evidence" className="size-full object-cover" />
+      {input(galleryInput, 'Choose a photo or video', `${PHOTO_TYPES},${VIDEO_TYPES}`, false)}
+      <div className={cn('relative -mx-4 h-72 overflow-hidden bg-muted md:-mx-6 md:h-96', value.photo?.url && value.video?.url && 'grid grid-cols-2 gap-1')}>
+        {value.photo?.url && (
+          <div className="relative size-full">
+            <img src={value.photo.url} alt="What you report" className="size-full object-cover" />
             {remove('Remove photo', () => onChange({ ...value, photo: null }))}
           </div>
-        ) : (
-          <button type="button" onClick={() => photoInput.current?.click()} disabled={reading} className={`${ADD} h-32`}>
-            <Camera className="size-6 text-muted-foreground" strokeWidth={1.5} />
-            {reading ? 'Reading photo...' : 'Take photo'}
-          </button>
         )}
-        {value.video?.url ? (
-          <div className="relative h-32 overflow-hidden rounded-lg border border-border bg-muted">
-            <video src={value.video.url} controls playsInline aria-label="Evidence video" className="size-full object-contain" />
+        {value.video?.url && (
+          <div className="relative size-full">
+            <video src={value.video.url} controls playsInline aria-label="Video of what you report" className="size-full object-contain" />
             {remove('Remove video', removeVideo)}
           </div>
-        ) : (
-          <button type="button" onClick={() => videoInput.current?.click()} className={`${ADD} h-32`}>
-            <Video className="size-6 text-muted-foreground" strokeWidth={1.5} />
-            Record video
+        )}
+        {!value.photo?.url && !value.video?.url && (
+          <button type="button" onClick={() => (camera ? photoInput : galleryInput).current?.click()} disabled={reading} className="flex size-full flex-col items-center justify-center gap-1 text-foreground hover:bg-card focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+            <Camera className="mb-1 size-10" strokeWidth={1.5} />
+            <span className="type-20 font-bold">{reading ? 'Reading photo...' : camera ? 'Take photo' : 'Choose a photo or video'}</span>
+            <span className="text-sm text-muted-foreground">{camera ? 'Show the cable or the animal' : 'Or drop a file here'}</span>
           </button>
         )}
       </div>
-      {(!value.photo || !value.video) && (
-        <Button type="button" variant="outline" onClick={() => galleryInput.current?.click()} className="h-11 w-full gap-1.5 text-sm">
-          <Images className="size-4" strokeWidth={1.5} />
-          Choose from gallery
-        </Button>
-      )}
+      <div className="flex flex-wrap gap-2 pt-1">
+        {camera && value.photo && (
+          <Button type="button" variant="outline" onClick={() => photoInput.current?.click()} className={SMALL}>
+            <RotateCcw className="size-4" />
+            Retake
+          </Button>
+        )}
+        {camera && !value.video && (
+          <Button type="button" variant="outline" onClick={() => videoInput.current?.click()} className={SMALL}>
+            <Video className="size-4" />
+            {value.photo ? 'Add video' : 'Record video'}
+          </Button>
+        )}
+        {(camera ? !value.photo || !value.video : value.photo || value.video) && (
+          <Button type="button" variant="outline" onClick={() => galleryInput.current?.click()} className={SMALL}>
+            <Images className="size-4" />
+            {camera ? 'Gallery' : 'Choose another file'}
+          </Button>
+        )}
+      </div>
       {error && (
-        <p role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
+        <p role="alert" className="flex items-center gap-1.5 text-sm text-destructive">
           <AlertCircle className="size-3.5 shrink-0" />
           {error}
         </p>

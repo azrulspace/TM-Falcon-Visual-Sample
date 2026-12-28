@@ -104,7 +104,8 @@ export const UiModeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Toast notification when Auto enables tablet mode on first visit
   useEffect(() => {
-    if (modeSetting === 'auto' && resolvedMode === 'tablet') {
+    // The field app is made for touch: there is no other mode to tell about.
+    if (modeSetting === 'auto' && resolvedMode === 'tablet' && !window.location.pathname.startsWith('/field')) {
       const alreadyToasted = localStorage.getItem(UI_MODE_AUTO_TOAST_KEY);
       if (!alreadyToasted) {
         localStorage.setItem(UI_MODE_AUTO_TOAST_KEY, 'true');

@@ -75,7 +75,7 @@ export type RequestSource = 'field_report' | 'ai_priority_site' | 'map';
 /** A write made while offline, sent in order once the device is online again. */
 export interface QueuedAction {
   id: string;
-  kind: 'event' | 'request' | 'observation' | 'inspection' | 'installation' | 'inspection_request' | 'inspection_review';
+  kind: 'event' | 'request' | 'observation' | 'inspection' | 'installation' | 'inspection_request' | 'inspection_review' | 'blocked';
   /** What the person sees in the queue. */
   label: string;
   payload: unknown;
