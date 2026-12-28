@@ -24,7 +24,7 @@ export function ThreatBar({ feed }: { feed: OverviewEvents }) {
   const { isTablet } = useUiMode();
   const canCreate = canCreateManualEvent(getRoleFromAccountLabel(accountLabel)) && manualEventsStore.available;
   const control = isTablet ? 'h-11 px-3.5 text-sm' : 'h-8 px-3 text-xs';
-  const what = timeMode === 'Active now' ? 'waiting' : 'in these dates';
+  const what = timeMode === 'Waiting' ? 'waiting' : 'in these dates';
   return (
     <div style={{ zIndex: OVERVIEW_Z_INDEX.headerAndBars }} className={cn('relative flex w-full shrink-0 select-none items-center gap-3 border-b border-border bg-card px-4', isTablet ? 'h-16' : 'h-12')} data-testid="overview-threat-bar">
       <div role="group" aria-label="Events shown by threat" className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1">
@@ -46,7 +46,7 @@ export function ThreatBar({ feed }: { feed: OverviewEvents }) {
                     )}
                   >
                     <ThreatIcon threatId={threat.id} className="size-4 shrink-0" />
-                    <span className="whitespace-nowrap">{threat.name}</span>
+                    <span className="hidden whitespace-nowrap sm:inline">{threat.name}</span>
                     <span className="font-mono tabular-nums">{feed.needsDates ? EMPTY_VALUE : count.toLocaleString('en-US')}</span>
                     <Icon aria-hidden="true" strokeWidth={1.5} className={cn('size-3.5 shrink-0 text-muted-foreground', on && 'hidden lg:block')} />
                   </button>

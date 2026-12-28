@@ -48,13 +48,24 @@ export const MapPopupShell: React.FC<MapPopupShellProps> = ({
   isDrawer: propIsDrawer,
   popupRef,
 }) => {
-  const { resolvedMode, orientation } = useUiMode();
+  const { resolvedMode, orientation, viewportWidth } = useUiMode();
   const isTablet = resolvedMode === 'tablet';
   const isTabletPortrait = isTablet && orientation === 'portrait';
   const isTabletLandscape = isTablet && orientation === 'landscape';
-  const isDrawer = propIsDrawer ?? isTabletPortrait;
+  const isDrawer = propIsDrawer ?? (isTabletPortrait || viewportWidth < 640);
 
   const bodyRef = useRef<HTMLDivElement>(null);
+  const ownRef = useRef<HTMLDivElement>(null);
+  const shellRef = popupRef ?? ownRef;
+  // The keyboard starts in the popup and goes back to where it was.
+  useEffect(() => {
+    const before = document.activeElement;
+    const shell = shellRef.current;
+    shell?.focus({ preventScroll: true });
+    return () => {
+      if (before instanceof HTMLElement && before.isConnected && (document.activeElement === document.body || shell?.contains(document.activeElement))) before.focus({ preventScroll: true });
+    };
+  }, [shellRef]);
   const [hasScrollTop, setHasScrollTop] = useState(false);
   const [hasScrollBottom, setHasScrollBottom] = useState(false);
 
@@ -81,14 +92,16 @@ export const MapPopupShell: React.FC<MapPopupShellProps> = ({
   // Trap Escape key for the popup
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      // A dialog or menu opened from the popup closes first, on its own.
+      const layer = e.target instanceof Element ? e.target.closest('[role="dialog"], [role="menu"], [role="listbox"]') : null;
+      if (e.key === 'Escape' && (!layer || layer === shellRef.current)) {
         e.stopPropagation();
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [onClose]);
+  }, [onClose, shellRef]);
 
   const chipColorClass =
     typeColor === 'purple'
@@ -102,12 +115,13 @@ export const MapPopupShell: React.FC<MapPopupShellProps> = ({
   if (isDrawer) {
     return (
       <div
-        ref={popupRef}
+        ref={shellRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="false"
         aria-label={`${typeChip} ${id} details`}
         style={{ zIndex: OVERVIEW_Z_INDEX.markerPopup }}
-        className={`pointer-events-auto fixed bottom-0 left-0 right-0 max-h-[52vh] flex flex-col rounded-t-2xl border-t border-border bg-popover shadow-2xl text-foreground select-none overflow-hidden animate-in slide-in-from-bottom duration-200 ${className}`}
+        className={`outline-hidden pointer-events-auto fixed bottom-0 left-0 right-0 max-h-[52vh] flex flex-col rounded-t-2xl border-t border-border bg-popover shadow-2xl text-foreground select-none overflow-hidden animate-in slide-in-from-bottom duration-200 ${className}`}
       >
         <div className="w-12 h-1.5 rounded-full bg-muted-foreground/30 mx-auto my-2.5 shrink-0" />
 
@@ -128,7 +142,7 @@ export const MapPopupShell: React.FC<MapPopupShellProps> = ({
             <span className={`${plainId ? '' : 'font-mono '}text-sm font-bold text-foreground truncate`}>{id}</span>
             {badge}
           </div>
-          {subtitle && <p className="mt-1 truncate text-xs text-muted-foreground">{subtitle}</p>}
+          {subtitle && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{subtitle}</p>}
           </div>
           <Button
             variant="ghost"
@@ -174,7 +188,8 @@ export const MapPopupShell: React.FC<MapPopupShellProps> = ({
 
   return (
     <div
-      ref={popupRef}
+      ref={shellRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="false"
       aria-label={`${typeChip} ${id} details`}
@@ -183,7 +198,7 @@ export const MapPopupShell: React.FC<MapPopupShellProps> = ({
         maxHeight: maxHeight ? `${maxHeight}px` : '70vh',
         ...style,
       }}
-      className={`pointer-events-auto absolute ${
+      className={`outline-hidden pointer-events-auto absolute ${
         isTabletLandscape ? 'w-[340px]' : 'w-[340px] sm:w-[376px]'
       } max-w-[calc(100vw-32px)] flex flex-col text-foreground select-none animate-in fade-in-50 zoom-in-95 duration-150 ${className}`}
       data-testid="map-popup-shell"
@@ -224,7 +239,7 @@ export const MapPopupShell: React.FC<MapPopupShellProps> = ({
             <span className={`${plainId ? '' : 'font-mono '}text-sm font-bold text-foreground truncate`}>{id}</span>
             {badge}
           </div>
-          {subtitle && <p className="mt-1 truncate text-xs text-muted-foreground">{subtitle}</p>}
+          {subtitle && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{subtitle}</p>}
           </div>
 
           <Button

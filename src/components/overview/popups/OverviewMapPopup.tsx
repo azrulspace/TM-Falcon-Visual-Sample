@@ -1,12 +1,15 @@
 import React from 'react';
 import { usePopupPlacement } from './usePopupPlacement';
 import { MapPopupShell } from './MapPopupShell';
-import { EventPopupContent } from './EventPopupContent';
+import { EventPopupContent, EventPopupFooter } from './EventPopupContent';
 import { DevicePopupContent, DevicePopupFooter } from './DevicePopupContent';
 import { CasePopupContent, CasePopupFooter } from './CasePopupContent';
 import { NetworkPopupContent } from './NetworkPopupContent';
 import { PolePopupContent } from './PolePopupContent';
 import { CableSpanPopupContent } from './CableSpanPopupContent';
+import { useEvents } from '@/contexts/EventsContext';
+import { effectivePriority } from '@/data/eventSelectors';
+import { threatById } from '@/features/threats/rules';
 import type { EntityType, ResolvedEntityData } from '@/lib/selection';
 import { CaseStatusBadge } from '@/components/common/CaseStatusBadge';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
@@ -38,6 +41,7 @@ export const OverviewMapPopup: React.FC<OverviewMapPopupProps> = ({
   activePanel,
   onClose,
 }) => {
+  const { events } = useEvents();
   const { popupRef, placement, maxHeight } = usePopupPlacement(activePopup, activePopup?.unlocated ? null : anchorScreenPos, containerSize, Boolean(activePanel));
   if (!activePopup) return null;
 
@@ -50,13 +54,14 @@ export const OverviewMapPopup: React.FC<OverviewMapPopupProps> = ({
   let footer: React.ReactNode;
 
   if (type === 'event') {
-    const priority = String(data.event?.priority || 'Low');
-    const level = priority.charAt(0).toUpperCase() + priority.slice(1).toLowerCase();
+    const event = events.find((item) => item.id === id);
+    const level = event ? effectivePriority(event) : null;
     typeChip = 'Event';
     typeColor = 'purple';
-    badge = <PriorityBadge priority={level} label={`${level} priority`} showIcon={false} />;
-    subtitle = data.title;
+    badge = level ? <PriorityBadge priority={level} label={`${level} priority`} showIcon={false} /> : <span className="shrink-0 text-xs text-muted-foreground">Not rated</span>;
+    subtitle = event?.threatId ? `${threatById(event.threatId).name} · ${data.title}` : data.title;
     body = <EventPopupContent entity={data} onClose={onClose} />;
+    footer = <EventPopupFooter entity={data} onClose={onClose} />;
   } else if (type === 'device') {
     const status = data.deviceStatus || 'offline';
     badge = <span className={cn('size-2 shrink-0 rounded-full', status === 'online' ? 'bg-status-online' : status === 'offline' ? 'bg-status-offline' : 'bg-status-stale')} title={status.charAt(0).toUpperCase() + status.slice(1)} />;

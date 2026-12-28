@@ -337,8 +337,7 @@
    "glass": 1
   },
   "src/components/common/PriorityBadge.tsx": {
-   "hexColor": 15,
-   "darkVariant": 5,
+   "hexColor": 10,
    "fontSize": 1
   },
   "src/components/common/RelativeTime.tsx": {
@@ -421,13 +420,6 @@
    "tailwindPalette": 30,
    "tokenOpacity": 1,
    "fontSize": 1
-  },
-  "src/components/events/dialogs/VendorDataDialog.tsx": {
-   "hexColor": 2,
-   "tailwindPalette": 8,
-   "tokenOpacity": 2,
-   "darkVariant": 1,
-   "fontSize": 3
   },
   "src/components/evidence/EvidenceViewer.tsx": {
    "tailwindPalette": 22,

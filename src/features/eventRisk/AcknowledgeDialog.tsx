@@ -15,15 +15,18 @@ import { EVENT_RISK_CFG } from './config';
 import { aiLabel, reasonRequired, startLevel, validateAcknowledge } from './rules';
 import type { AckLevel } from './types';
 
+/** What was typed when Escape or a click outside closed the dialog. Opening the same event again brings it back. */
+const drafts = new Map<string, { level: AckLevel | null; reason: string }>();
+
 /**
  * Acknowledge dialog (TFV 342): shows the AI level, a Risk level field that starts at it and one
  * Reason field. The reason is optional when the level stays, and required when it changes or when
  * an event with no AI level gets one. After acknowledge the level cannot change.
  */
-export function AcknowledgeDialog({ event, onClose }: { event: Pick<FalconEvent, 'id' | 'priority' | 'aiRated'> | null; onClose: () => void }) {
+export function AcknowledgeDialog({ event, onClose, finalFocus }: { event: Pick<FalconEvent, 'id' | 'priority' | 'aiRated'> | null; onClose: () => void; /** Where the focus goes after closing. Default: the element that opened it. */ finalFocus?: () => HTMLElement | true }) {
   return (
     <Dialog open={event !== null} onOpenChange={(open) => !open && onClose()}>
-      <ResponsiveDialogContent>{event && <AcknowledgeForm key={event.id} event={event} onClose={onClose} />}</ResponsiveDialogContent>
+      <ResponsiveDialogContent finalFocus={finalFocus}>{event && <AcknowledgeForm key={event.id} event={event} onClose={onClose} />}</ResponsiveDialogContent>
     </Dialog>
   );
 }
@@ -33,8 +36,8 @@ function AcknowledgeForm({ event, onClose }: { event: Pick<FalconEvent, 'id' | '
   const { accountLabel, actor } = useAppContext();
   const { isTablet } = useUiMode();
   const ai = aiLevelOf(event as FalconEvent);
-  const [level, setLevel] = useState<AckLevel | null>(startLevel(ai));
-  const [reason, setReason] = useState('');
+  const [level, setLevel] = useState<AckLevel | null>(() => (drafts.has(event.id) ? drafts.get(event.id)!.level : startLevel(ai)));
+  const [reason, setReason] = useState(() => drafts.get(event.id)?.reason ?? '');
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
   const fieldId = useId();
@@ -42,6 +45,11 @@ function AcknowledgeForm({ event, onClose }: { event: Pick<FalconEvent, 'id' | '
   const required = reasonRequired(ai, level);
   const validation = validateAcknowledge(ai, level, reason);
   const options: Array<AckLevel | null> = [...EVENT_RISK_CFG.levels, ...(ai === null ? [null] : [])];
+
+  useEffect(() => {
+    if (reason) drafts.set(event.id, { level, reason });
+    else drafts.delete(event.id);
+  }, [event.id, level, reason]);
 
   useEffect(() => {
     if (submitted && validation) reasonRef.current?.focus();
@@ -53,6 +61,7 @@ function AcknowledgeForm({ event, onClose }: { event: Pick<FalconEvent, 'id' | '
     if (validation) return;
     try {
       acknowledgeEvent(event.id, { level, reason, actor: actor.name || 'Operator', role: getRoleFromAccountLabel(accountLabel) });
+      drafts.delete(event.id);
       onClose();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to acknowledge. Try again.');
@@ -109,7 +118,12 @@ function AcknowledgeForm({ event, onClose }: { event: Pick<FalconEvent, 'id' | '
         </div>
       )}
       <DialogFooter>
-        <Button type="button" variant="outline" className={cn('text-xs', isTablet ? 'h-11 px-4 text-sm' : 'h-9 px-3.5')} onClick={onClose}>
+        <Button type="button" variant="outline" className={cn('text-xs', isTablet ? 'h-11 px-4 text-sm' : 'h-9 px-3.5')}
+          onClick={() => {
+            drafts.delete(event.id);
+            onClose();
+          }}
+        >
           Cancel
         </Button>
         <Button type="submit" className={cn('font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-9 px-4 text-xs')}>

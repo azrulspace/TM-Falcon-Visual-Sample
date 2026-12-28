@@ -22,9 +22,9 @@ const MAP_STYLES: ReadonlyArray<{ key: MapStyleMode; label: string }> = [
 const INFO_OPTIONS: ReadonlyArray<{ value: MapInfoKey | 'none'; label: string }> = [{ value: 'none', label: 'None' }, ...MAP_INFO_ORDER.map((key) => ({ value: key, label: MAP_INFO_LAYERS[key].label }))];
 
 const PRIORITY_KEY = [
-  { label: 'High', dot: 'bg-destructive' },
-  { label: 'Medium', dot: 'bg-severity-high' },
-  { label: 'Low', dot: 'bg-primary' },
+  { label: 'High', dot: 'bg-severity-high' },
+  { label: 'Medium', dot: 'bg-severity-medium' },
+  { label: 'Low', dot: 'bg-severity-low' },
   { label: 'Not rated', dot: 'bg-status-stale' },
 ];
 const STATUS_KEY = [
@@ -33,12 +33,12 @@ const STATUS_KEY = [
   { label: 'Stale', dot: 'bg-status-stale' },
 ];
 
-function Key({ items }: { items: ReadonlyArray<{ label: string; dot: string }> }) {
+function Key({ items, onImagery = false }: { items: ReadonlyArray<{ label: string; dot: string }>; onImagery?: boolean }) {
   return (
     <ul className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
       {items.map((item) => (
         <li key={item.label} className="flex items-center gap-1.5">
-          <span aria-hidden="true" className={cn('size-2 rounded-full', item.dot)} />
+          <span aria-hidden="true" className={cn('size-2 rounded-full', onImagery && 'theme_dark', item.dot)} />
           {item.label}
         </li>
       ))}
@@ -107,7 +107,7 @@ export function LayersControl({ feed, infoLayer, onInfoLayerChange, maxPanelHeig
                 <Row key={threat.id} label={threat.name} icon={<ThreatIcon threatId={threat.id} className="size-4" />} count={feed.needsDates ? null : count} checked={on} onChange={(next) => setThreatOn(threat.id, next)} />
               ))}
               <p className="text-muted-foreground">A number on a marker counts its events. The colour is their highest priority:</p>
-              <Key items={PRIORITY_KEY} />
+              <Key items={PRIORITY_KEY} onImagery={mapStyle === 'satellite'} />
             </Group>
             <Group title="Devices">
               <Row label="Cameras" icon={<Cctv className="size-4" strokeWidth={1.5} />} count={stagingDevices.length} checked={layers.devices} onChange={(on) => setMapLayer('devices', on)} />
@@ -125,7 +125,11 @@ export function LayersControl({ feed, infoLayer, onInfoLayerChange, maxPanelHeig
               ))}
             </Group>
             <Group title="Map information">
-              <CardSelect label="Map information" value={infoLayer ?? 'none'} options={INFO_OPTIONS} onChange={(value) => onInfoLayerChange(value === 'none' ? null : value)} className="w-full" />
+              <CardSelect label="Map information" value={infoLayer ?? 'none'} options={INFO_OPTIONS} onChange={(value) => {
+                  onInfoLayerChange(value === 'none' ? null : value);
+                  // Its panel opens where this one stands.
+                  if (value !== 'none') setOpen(false);
+                }} className="w-full" />
             </Group>
             <Group title="Map style">
               <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted p-0.5">
@@ -145,7 +149,7 @@ export function LayersControl({ feed, infoLayer, onInfoLayerChange, maxPanelHeig
           </div>
         </section>
       )}
-      <Button ref={buttonRef} variant="outline" aria-expanded={open} onClick={() => setOpen((now) => !now)} className={cn('gap-1.5 bg-popover font-semibold hover:bg-muted', isTablet ? 'h-11 px-4 text-sm' : 'h-9 px-3 text-xs')}>
+      <Button ref={buttonRef} variant="outline" aria-expanded={open} onClick={() => setOpen((now) => !now)} className={cn('gap-1.5 bg-popover font-semibold hover:bg-muted', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
         <Layers className="size-4" />
         Layers
         <ChevronDown className={cn('size-3.5 transition-transform', !open && 'rotate-180')} />

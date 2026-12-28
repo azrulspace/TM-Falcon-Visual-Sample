@@ -102,8 +102,8 @@ export interface OverviewContextType {
   polesCount: number;
 
   // Time & Live simulation state
-  timeMode: 'Active now' | 'History';
-  setTimeMode: (mode: 'Active now' | 'History') => void;
+  timeMode: 'Waiting' | 'History';
+  setTimeMode: (mode: 'Waiting' | 'History') => void;
   /** The picked dates of History, or null until dates are picked. */
   historyRange: DateRange | null;
   setHistoryRange: (range: DateRange | null) => void;
@@ -211,7 +211,7 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     timestamp: number;
   } | null>(null);
 
-  const [timeMode, setTimeMode] = useState<'Active now' | 'History'>('Active now');
+  const [timeMode, setTimeMode] = useState<'Waiting' | 'History'>('Waiting');
   const [historyRange, setHistoryRange] = useState<DateRange | null>(null);
 
   const [liveState, setLiveState] = useState<'live' | 'paused'>('live');

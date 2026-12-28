@@ -25,6 +25,7 @@ import {
   createAssetSprite,
   createMapLibreFallbackStyle,
 } from '@/lib/gisMapUtils';
+import { STACK_PX } from '@/data/overviewEvents';
 import { ASSET_LAYERS, CABLE_LAYERS } from './networkLayers';
 import { OVERVIEW_Z_INDEX } from './overviewLayers';
 
@@ -34,6 +35,9 @@ interface HoverTooltipData {
   screenX: number;
   screenY: number;
 }
+
+/** Above the point, or under it near the top edge. Near a side the tooltip slides along, so it stays on the map. */
+const tooltipTransform = ({ screenX, screenY, mapWidth }: HoverTooltipData & { mapWidth: number }) => `translate(${-Math.min(100, Math.max(0, (screenX / mapWidth) * 100))}%, ${screenY < 72 ? '20px' : 'calc(-100% - 20px)'})`;
 
 export interface OverviewGisMapProps {
   stagingMapLayers: StagingMapLayers;
@@ -64,6 +68,8 @@ export interface OverviewGisMapProps {
   initialView?: { lng: number; lat: number; zoom: number };
   /** The map moves to this box when it changes. */
   fitTo?: [west: number, south: number, east: number, north: number] | null;
+  /** The popup is a sheet at the bottom of the map, so a picked record stands in the part above it. */
+  popupAtBottom?: boolean;
   /** The map information layer that is on, drawn under the network. */
   info?: MapInfoView | null;
   /** The picked place of that layer. */
@@ -100,13 +106,14 @@ const SIGNAL = 'falcon-signal-range';
 const ACTIVITY = 'falcon-camera-activity';
 const OVERLAY = 'falcon-overlay';
 
+/** The same colours as PriorityBadge and the key in the Layers panel. Red stays free for what is offline. */
 const TONE_CLASS: Record<MarkerTone, string> = {
-  high: 'bg-destructive',
-  medium: 'bg-severity-high',
-  low: 'bg-primary',
+  high: 'bg-severity-high',
+  medium: 'bg-severity-medium',
+  low: 'bg-severity-low',
   none: 'bg-status-stale',
   online: 'bg-status-online',
-  offline: 'bg-destructive',
+  offline: 'bg-status-offline',
   stale: 'bg-status-stale',
   roller: 'bg-category-green',
 };
@@ -127,7 +134,7 @@ function getNetworkData() {
 }
 
 /** The element of one marker: a 44 px hit box around a round mark, in the tone of its record. */
-function createMarkerElement(marker: OverviewMarker, icons: HTMLElement | null): HTMLDivElement {
+function createMarkerElement(marker: OverviewMarker, icons: HTMLElement | null, onImagery: boolean): HTMLDivElement {
   const hit = document.createElement('div');
   hit.className = 'falcon-marker-hit group rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary';
   hit.dataset.markerId = marker.id;
@@ -137,7 +144,9 @@ function createMarkerElement(marker: OverviewMarker, icons: HTMLElement | null):
   const visual = document.createElement('div');
   const isCamera = marker.mark === 'camera';
   // A camera is neutral with a status dot, so an offline one never looks like a high priority event.
-  visual.className = `falcon-marker-visual h-7 min-w-7 shrink-0 gap-1 rounded-full border-2 text-xs font-bold tabular-nums group-data-[selected=true]:ring-4 group-data-[selected=true]:ring-primary ${isCamera ? 'border-border-strong bg-popover text-foreground' : `border-current text-primary-foreground ${TONE_CLASS[marker.tone]}`}`;
+  visual.className = `falcon-marker-visual ${marker.tone === 'high' ? 'h-8 min-w-8' : 'h-7 min-w-7'} shrink-0 gap-1 rounded-full border-2 text-xs font-bold tabular-nums group-data-[selected=true]:ring-4 group-data-[selected=true]:ring-primary ${isCamera ? 'border-border-strong bg-popover text-foreground' : `border-current text-background ${TONE_CLASS[marker.tone]}`}`;
+  // Satellite imagery is dark in both themes. The bright colours stand out on it and High and Medium differ more.
+  if (onImagery && !isCamera) visual.classList.add('theme_dark');
   const icon = icons?.querySelector(`[data-mark="${marker.mark}"]`)?.firstElementChild;
   if (icon) {
     const copy = icon.cloneNode(true) as Element;
@@ -153,7 +162,7 @@ function createMarkerElement(marker: OverviewMarker, icons: HTMLElement | null):
   }
   if (isCamera) {
     const dot = document.createElement('span');
-    dot.className = `absolute -right-1 -top-1 size-3 rounded-full border-2 border-popover ${marker.tone === 'offline' ? 'bg-status-offline' : TONE_CLASS[marker.tone]}`;
+    dot.className = `absolute -right-1 -top-1 size-3 rounded-full border-2 border-popover ${TONE_CLASS[marker.tone]}`;
     visual.appendChild(dot);
   }
   hit.appendChild(visual);
@@ -184,11 +193,11 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
   const fittedRef = useRef(false);
 
   // A short delay on both sides, so moving across the map does not flash tooltips.
-  const [tooltip, setTooltip] = useState<HoverTooltipData | null>(null);
+  const [tooltip, setTooltip] = useState<(HoverTooltipData & { mapWidth: number }) | null>(null);
   const tooltipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const planTooltip = (next: HoverTooltipData | null) => {
     if (tooltipTimerRef.current) clearTimeout(tooltipTimerRef.current);
-    tooltipTimerRef.current = setTimeout(() => setTooltip(next), next ? 120 : 100);
+    tooltipTimerRef.current = setTimeout(() => setTooltip(next && { ...next, mapWidth: containerRef.current?.clientWidth || 1 }), next ? 120 : 100);
   };
 
   const emitAnchor = () => {
@@ -383,7 +392,10 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
       }
       map.addControl(new lib.NavigationControl({ showZoom: true, showCompass: true, visualizePitch: true }), 'top-right');
       map.addControl(new lib.ScaleControl({ maxWidth: 100, unit: 'metric' }), 'bottom-right');
-      map.addControl(new lib.AttributionControl({ compact: false }), 'bottom-right');
+      // On a narrow map the credit is folded into its button, so it never lies under the map controls.
+      const narrow = containerRef.current!.clientWidth < 1024;
+      map.addControl(new lib.AttributionControl({ compact: narrow }), 'bottom-right');
+      if (narrow) map.once('load', () => containerRef.current?.querySelector('.maplibregl-ctrl-attrib, .mapboxgl-ctrl-attrib')?.classList.remove('maplibregl-compact-show', 'mapboxgl-compact-show'));
       mapRef.current = map;
       markerCtorRef.current = lib.Marker;
 
@@ -494,7 +506,7 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
     registry.forEach(({ marker }) => marker.remove());
     registry.clear();
     for (const data of markers) {
-      const element = createMarkerElement(data, iconsRef.current);
+      const element = createMarkerElement(data, iconsRef.current, mapStyle === 'satellite');
       const open = (event: Event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -507,16 +519,16 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
       element.addEventListener('keydown', (event) => (event.key === 'Enter' || event.key === ' ') && open(event));
       element.addEventListener('mouseenter', () => {
         const point = map.project([data.lng, data.lat]);
-        planTooltip({ title: data.title, subtitle: data.subtitle, screenX: point.x + (data.shift ?? 0), screenY: point.y });
+        planTooltip({ title: data.title, subtitle: data.subtitle, screenX: point.x, screenY: point.y + (data.shift ?? 0) });
       });
       element.addEventListener('mouseleave', () => planTooltip(null));
-      const marker = new markerCtorRef.current({ element, anchor: 'center', offset: [data.shift ?? 0, 0] }).setLngLat([data.lng, data.lat]).addTo(map);
+      const marker = new markerCtorRef.current({ element, anchor: 'center', offset: [0, data.shift ?? 0] }).setLngLat([data.lng, data.lat]).addTo(map);
       registry.set(data.id, { marker, element, data });
     }
     syncLayers();
     syncSelection();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, markers]);
+  }, [ready, markers, mapStyle]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(syncLayers, [stagingMapLayers]);
@@ -546,13 +558,13 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
     const map = mapRef.current;
     const coordinates = flyToSignal?.coordinates;
     if (!map || typeof coordinates?.lat !== 'number' || typeof coordinates.lng !== 'number') return;
-    // The centre between the paddings lands just under the tallest popup.
+    // The centre between the paddings lands just under the tallest popup, also for the second mark of a stack.
     const height = map.getContainer().clientHeight;
     map.flyTo({
       center: [coordinates.lng, coordinates.lat],
       zoom: Math.max(map.getZoom(), SELECTED_ZOOM),
       duration: 1200,
-      padding: { top: Math.max(0, (2 * POPUP_HEIGHT_SHARE - 1) * height + 160), bottom: 60, left: 60, right: propsRef.current.activePanel ? 392 : 64 },
+      padding: propsRef.current.popupAtBottom ? { top: 40, bottom: height * 0.6, left: 40, right: 40 } : { top: Math.min(height - 160, (2 * POPUP_HEIGHT_SHARE - 1) * height + 160 + 4 * STACK_PX), bottom: 60, left: 60, right: propsRef.current.activePanel ? 392 : 64 },
     });
   }, [flyToSignal]);
 
@@ -583,7 +595,7 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
       {tooltip && (
         <div
           role="tooltip"
-          style={{ zIndex: OVERVIEW_Z_INDEX.markerHoverTooltip, left: tooltip.screenX, top: tooltip.screenY, transform: 'translate(-50%, calc(-100% - 20px))' }}
+          style={{ zIndex: OVERVIEW_Z_INDEX.markerHoverTooltip, left: tooltip.screenX, top: tooltip.screenY, transform: tooltipTransform(tooltip) }}
           className="pointer-events-none absolute select-none whitespace-nowrap rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs text-foreground"
         >
           <div className="font-mono font-semibold">{tooltip.title}</div>

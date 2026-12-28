@@ -5,7 +5,7 @@
 import type { ThreatId } from '../features/threats/types.ts';
 import type { FalconEvent } from './events.ts';
 import { effectiveRiskKey } from './eventSelectors.ts';
-import { groupEvents, spreadMarks } from './overviewEvents.ts';
+import { groupEvents, stackMarks } from './overviewEvents.ts';
 import type { StagingDevice, StagingRoller } from './overviewStagingFixtures.ts';
 
 export type MarkerTone = 'high' | 'medium' | 'low' | 'none' | 'online' | 'offline' | 'stale' | 'roller';
@@ -21,7 +21,7 @@ export interface OverviewMarker {
   layer: 'rollers' | 'devices' | 'events';
   lat: number;
   lng: number;
-  /** Pixels to the side, so it does not cover another marker. */
+  /** Pixels up (negative) or down in the stack of its place. */
   shift?: number;
   title: string;
   subtitle: string;
@@ -84,6 +84,6 @@ export function buildOverviewMarkers({ events, devices, rollers, zoom, threatNam
     target: { type: 'asset', id: roller.code },
     memberIds: [roller.id],
   }));
-  // Events keep their place and cameras and rollers move. The last one draws on top, so the most urgent comes last.
-  return spreadMarks([...groups, ...cameras, ...rollerMarks], zoom).reverse();
+  // Cameras keep their place, the most urgent event is the nearest to it. The last one draws on top.
+  return stackMarks([...cameras, ...rollerMarks, ...groups], zoom).reverse();
 }

@@ -10,7 +10,7 @@ import type { FalconEvent } from './events.ts';
 
 /** What the Overview shows: the events waiting now, or those of the picked History dates. */
 export interface OverviewWindow {
-  mode: 'Active now' | 'History';
+  mode: 'Waiting' | 'History';
   range: DateRange | null;
 }
 
@@ -36,13 +36,36 @@ export function urgentFirst(events: readonly FalconEvent[]): FalconEvent[] {
     .map(({ event }) => event);
 }
 
+/** The newest first. */
+export function newestFirst(events: readonly FalconEvent[]): FalconEvent[] {
+  return events
+    .map((event) => ({ event, time: capturedTime(event) }))
+    .sort((a, b) => b.time - a.time)
+    .map(({ event }) => event);
+}
+
+/**
+ * One row per kind of alert: the same camera, threat, text and level again and again is one row with a
+ * number. A manual report always has its own. The order of the rows is the order of their first event.
+ */
+export function joinRepeats(events: readonly FalconEvent[]): FalconEvent[][] {
+  const rows = new Map<string, FalconEvent[]>();
+  for (const event of events) {
+    const key = event.device ? [event.device, event.threatId, event.type, effectiveRiskKey(event)].join('|') : event.id;
+    const row = rows.get(key);
+    if (row) row.push(event);
+    else rows.set(key, [event]);
+  }
+  return [...rows.values()];
+}
+
 /** The events of a window that the role may see, the most urgent first. Null in History until dates are picked. */
 export function eventsInWindow(events: readonly FalconEvent[], { mode, range }: OverviewWindow, threats: readonly ThreatId[]): FalconEvent[] | null {
   if (mode === 'History' && !range) return null;
   return urgentFirst(
     events.filter((event) => {
       if (!event.threatId || !threats.includes(event.threatId)) return false;
-      if (mode === 'Active now') return event.state === 'New';
+      if (mode === 'Waiting') return event.state === 'New';
       const captured = getCapturedInstant(event.captured)?.date;
       return captured !== undefined && isInRange(mytDay(captured), range);
     }),
@@ -63,8 +86,10 @@ const JOIN_PX = 80;
 /** Size of a mark on screen. One with a number is wider. */
 const MARK_PX = 30;
 const markWidth = (count = 1) => (count > 1 ? 38 + 8 * String(count).length : MARK_PX);
-/** How far a mark may move aside: past three threats of one place at most. Further would point at the wrong place. */
-const SHIFTS = [0, 20, -20, 34, -34, 48, -48, 68, -68, 92, -92, 116, -116];
+/** Height of one place in a stack, so the touch area of a mark never covers its neighbour. */
+export const STACK_PX = 36;
+/** Where a mark may stand, in steps from its true place. Cameras never move, so an event is always read from its camera. */
+const STEPS = { devices: [0], rollers: [0, 1, 2, 3], events: [0, -1, -2, -3, -4, 1, 2, -5] };
 
 /** Position on screen in pixels at a zoom level (web mercator, 512 px tiles as in the map). */
 export function project({ lat, lng }: Point, zoom: number): [x: number, y: number] {
@@ -88,15 +113,18 @@ export function groupEvents(events: readonly FalconEvent[], zoom: number): Event
   return groups.map(({ threatId, events: own }) => ({ threatId, events: own, lat: own[0].location!.lat, lng: own[0].location!.lng }));
 }
 
-/** Moves marks a little to the side, in pixels, so none covers one that comes before it in the list. */
-export function spreadMarks<T extends Point & { count?: number }>(marks: readonly T[], zoom: number): (T & { shift: number })[] {
+/**
+ * Stacks marks that share a place: events above the camera, rollers under it. `shift` is in pixels, down is
+ * positive. A mark never covers one that comes before it in the list, as long as a step is free.
+ */
+export function stackMarks<T extends Point & { count?: number; layer: keyof typeof STEPS }>(marks: readonly T[], zoom: number): (T & { shift: number })[] {
   const placed: { x: number; y: number; width: number }[] = [];
   return marks.map((mark) => {
     const [x, y] = project(mark, zoom);
     const width = markWidth(mark.count);
-    const free = (shift: number) => placed.every((other) => Math.abs(other.y - y) >= MARK_PX || Math.abs(other.x - x - shift) >= (other.width + width) / 2);
-    const shift = SHIFTS.find(free) ?? 0;
-    placed.push({ x: x + shift, y, width });
+    const free = (shift: number) => placed.every((other) => Math.abs(other.y - y - shift) >= MARK_PX || Math.abs(other.x - x) >= (other.width + width) / 2);
+    const shift = STEPS[mark.layer].map((step) => step * STACK_PX).find(free) ?? 0;
+    placed.push({ x, y: y + shift, width });
     return { ...mark, shift };
   });
 }

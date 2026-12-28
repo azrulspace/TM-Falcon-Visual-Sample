@@ -20,9 +20,10 @@ export function usePopupPlacement(content: unknown, anchor: { x: number; y: numb
     const el = popupRef.current;
     if (!el || !content) return;
     const measure = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        setMeasured((prev) => (Math.abs(prev.width - rect.width) > 2 || Math.abs(prev.height - rect.height) > 2 ? { width: Math.round(rect.width), height: Math.round(rect.height) } : prev));
+      // The layout size: the popup is drawn smaller while it opens.
+      const { offsetWidth: width, offsetHeight: height } = el;
+      if (width > 0 && height > 0) {
+        setMeasured((prev) => (Math.abs(prev.width - width) > 2 || Math.abs(prev.height - height) > 2 ? { width, height } : prev));
       }
     };
     measure();

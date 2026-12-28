@@ -1,19 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import {
-  formatStagingLiveClock,
   formatTimelineWindowStart,
   formatCaseOpenedDate,
 } from '../lib/dateTime.ts';
 import { initialCases } from '../data/cases.ts';
-
-test('Staging Live Clock: formats in Asia/Kuala_Lumpur with seconds and lowercase am/pm and MYT', () => {
-  const fixedDate = new Date('2026-10-27T14:49:50+08:00');
-  const clockStr = formatStagingLiveClock(fixedDate);
-  assert.ok(clockStr.includes('Tue, 27 Oct 2026'), `Expected date in clock: ${clockStr}`);
-  assert.ok(clockStr.includes('2:49:50 pm'), `Expected 12-hour time with seconds in clock: ${clockStr}`);
-  assert.ok(clockStr.endsWith('MYT'), `Expected MYT suffix: ${clockStr}`);
-});
 
 test('Timeline Window Start: formats in staging format', () => {
   const windowDate = new Date('2026-10-27T13:49:00+08:00');

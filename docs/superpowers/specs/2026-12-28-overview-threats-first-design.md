@@ -151,3 +151,17 @@ event, and a waiting count per threat.
    Hotspots does not change: only Animal and rodent has that page, and its events already stood at their camera.
 4. A click on a number first zoomed in or opened one event, so "3" could show one. It now lists all of them.
 5. Cameras DEV-003 and DEV-005, which raise the construction events, are on the map with the three of staging.
+6. After the design critique (28 Dec 2026):
+   - The bar under the map is gone. "Waiting | History" stands beside Layers. "Live" and the clock said nothing an
+     operator acts on; a notice shows only when there is no connection or live data is paused.
+   - Cameras stand at their true place, always. Events stack above them, rollers under them. Before, marks moved
+     sideways, up to 116 px from their pole.
+   - Priority colours are the severity tokens everywhere: High orange, Medium amber, Low blue, Not rated slate. Red is
+     left for offline. The number is dark on the bright colours (7.1:1 or better, white was 1.9 to 2.8:1). High and
+     Medium are the closest pair, so a High marker is also larger. On satellite imagery the bright set is used in both
+     themes, because the ink colours of the light theme are too alike for a colour blind operator.
+   - The same alert of one camera is one row with a number, and the list sorts by most urgent or newest.
+   - Acknowledge is the one main action of the popup. The popup stays on the event and shows its new status, so the
+     operator sees that it was saved (opening the next event by itself was tried and dropped). Escape closes only the
+     dialog, and what was typed is kept.
+   - History has no inbox link: the inbox cannot filter by dates, so the list holds every event itself.

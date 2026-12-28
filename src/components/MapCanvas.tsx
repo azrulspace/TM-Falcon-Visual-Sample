@@ -41,7 +41,7 @@ export interface MapCanvasProps {
 export const MapCanvas: React.FC<MapCanvasProps> = ({
   selectedId,
   onMarkerClick,
-  timeMode = 'Active now',
+  timeMode = 'Waiting',
   basemap = 'satellite',
   activeLayers = {
     events: true,

@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { events, type FalconEvent } from '../data/events.ts';
 import { effectiveRiskKey } from '../data/eventSelectors.ts';
-import { countByThreat, eventsInWindow, groupEvents, onlyCameraOf, project, raisedBy, SEPARATE_ZOOM, placesOf, spreadMarks, type OverviewWindow } from '../data/overviewEvents.ts';
+import { countByThreat, eventsInWindow, groupEvents, joinRepeats, newestFirst, onlyCameraOf, project, raisedBy, SEPARATE_ZOOM, STACK_PX, placesOf, type OverviewWindow } from '../data/overviewEvents.ts';
 import { buildOverviewMarkers } from '../data/overviewMarkers.ts';
 import { stagingDevices, stagingRollers } from '../data/overviewStagingFixtures.ts';
 import { THREAT_IDS } from '../features/threats/config.ts';
 import type { ThreatId } from '../features/threats/types.ts';
 
-const NOW: OverviewWindow = { mode: 'Active now', range: null };
+const NOW: OverviewWindow = { mode: 'Waiting', range: null };
 const waiting = eventsInWindow(events, NOW, THREAT_IDS)!;
 const place = { lat: 2.9236, lng: 101.4682, coordinatesText: '' };
 const event = (id: string, threatId: ThreatId, priority: string, over: Partial<FalconEvent> = {}) =>
@@ -56,9 +56,8 @@ test('Overview markers: joining never mixes threats and never loses an event', (
   assert.ok(groupEvents(spread, 14.3).length < spread.length / 2, 'joined when zoomed out');
 });
 
-test('Overview markers: at the opening zoom no camera or event is covered by another one', () => {
-  const markers = draw(waiting).filter((marker) => marker.layer !== 'rollers');
-  const boxes = markers.map((marker) => ({ id: marker.id, x: project(marker, 14.3)[0] + (marker.shift ?? 0), y: project(marker, 14.3)[1] }));
+test('Overview markers: at the opening zoom no camera, roller or event is covered by another one', () => {
+  const boxes = draw(waiting).map((marker) => ({ id: marker.id, x: project(marker, 14.3)[0], y: project(marker, 14.3)[1] + (marker.shift ?? 0) }));
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) assert.ok(Math.abs(a.x - b.x) >= 30 || Math.abs(a.y - b.y) >= 30, `${a.id} and ${b.id}`);
 });
 
@@ -85,13 +84,23 @@ test('Overview: the map opens on every place, and not at all without one', () =>
   assert.equal(placesOf([event('A', 'animal', 'Low', { location: undefined })]), null);
 });
 
-test('Overview markers: threats and a camera on one place stand side by side', () => {
-  const marks = spreadMarks([{ ...place }, { ...place }, { ...place }, { ...place }], 15);
-  assert.equal(new Set(marks.map((mark) => mark.shift)).size, 4);
-  const [x] = project(place, 15);
-  assert.ok(Number.isFinite(x));
-  const three = draw(THREAT_IDS.map((id) => event(id, id, 'Low')), 17).filter((marker) => marker.layer === 'events');
-  assert.equal(new Set(three.map((marker) => marker.shift)).size, 3);
+test('Overview markers: a camera never leaves its place, and the events of its place stack above it', () => {
+  const camera = stagingDevices[0];
+  const at = THREAT_IDS.map((id) => event(id, id, 'Low', { location: { ...place, ...camera.coordinates } }));
+  const three = draw(at, 17).filter((marker) => marker.layer === 'events').map((marker) => marker.shift);
+  assert.deepEqual(three.sort((a, b) => b! - a!), [-STACK_PX, -2 * STACK_PX, -3 * STACK_PX]);
+  for (const list of [[], at, waiting, waiting.filter((item) => item.threatId === 'theft')])
+    for (const zoom of [11, 14.3, 17]) assert.ok(draw(list, zoom).filter((marker) => marker.layer === 'devices').every((marker) => marker.shift === 0));
+});
+
+test('Needs attention: the same alert of one camera is one row, and no event is lost', () => {
+  const list = [event('A', 'animal', 'Low', { device: 'D1', type: 'Person' }), event('B', 'animal', 'High', { device: 'D1', type: 'Person' }), event('C', 'animal', 'Low', { device: 'D1', type: 'Person' }), event('D', 'animal', 'Low', { type: 'Person' }), event('E', 'animal', 'Low', { type: 'Person' })];
+  assert.deepEqual(joinRepeats(list).map((row) => row.map((item) => item.id)), [['A', 'C'], ['B'], ['D'], ['E']]);
+  const rows = joinRepeats(waiting);
+  assert.equal(rows.flat().length, waiting.length);
+  assert.ok(rows.length < 60, `${rows.length} rows`);
+  const times = newestFirst(waiting).map((item) => new Date(item.captured).getTime());
+  assert.ok(times.every((time, i) => i === 0 || time <= times[i - 1]));
 });
 
 test('Every camera event stands at its camera, and every waiting one has its camera on the map', () => {

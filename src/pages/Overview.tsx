@@ -4,18 +4,20 @@ import { TILE_ERROR_CONFIG } from '@/components/map/mapConfig';
 import { OverviewGisMap } from '@/components/overview/OverviewGisMap';
 import { OverviewMapPopup } from '@/components/overview/popups/OverviewMapPopup';
 import { MapLegendOverlays } from '@/components/overview/MapLegendOverlays';
-import { TimeBar } from '@/components/overview/TimeBar';
+import { NotLiveNotice, TimeSwitch } from '@/components/overview/TimeSwitch';
 import { FloatingIconStack } from '@/components/overview/FloatingIconStack';
 import { LayersControl } from '@/components/overview/LayersControl';
 import { ThreatBar } from '@/components/overview/ThreatBar';
 import { OVERVIEW_Z_INDEX } from '@/components/overview/overviewLayers';
 import { useOverview } from '@/contexts/OverviewContext';
+import { useUiMode } from '@/hooks/useUiMode';
 import { useMapInfo } from '@/features/mapInfo/hooks';
 import { MapInfoPanel } from '@/features/mapInfo/MapInfoPanel';
 import { MapInfoPopup } from '@/features/mapInfo/MapInfoPopup';
 import type { MapBounds, MapInfoKey, MapInfoPick } from '@/features/mapInfo/types';
+import type { AttentionList, AttentionOrder } from '@/components/overview/panels/NeedsAttentionPanel';
 import { opensOwnPage, useOverviewEvents } from '@/components/overview/useOverviewEvents';
-import { placesOf } from '@/data/overviewEvents';
+import { joinRepeats, newestFirst, placesOf } from '@/data/overviewEvents';
 import { buildOverviewMarkers } from '@/data/overviewMarkers';
 import { OVERVIEW_SITE_CENTER, stagingDevices, stagingRollers } from '@/data/overviewStagingFixtures';
 import { threatById } from '@/features/threats/rules';
@@ -38,10 +40,6 @@ export default function Overview() {
     mapStyle,
     toastNotification,
     setToastNotification,
-    timeMode,
-    setTimeMode,
-    historyRange,
-    setHistoryRange,
   } = useOverview();
 
   const [anchorScreenPos, setAnchorScreenPos] = useState<{ x: number; y: number } | null>(null);
@@ -187,7 +185,7 @@ export default function Overview() {
   // Half zoom steps: a small pan or zoom does not draw the markers again.
   const zoomStep = Math.round((mapView?.zoom ?? OVERVIEW_SITE_CENTER.zoom) * 2) / 2;
   const markers = useMemo(() => buildOverviewMarkers({ events: feed.shown, devices: stagingDevices, rollers: stagingRollers, zoom: zoomStep, threatName: (id) => threatById(id).name, opensPage: opensOwnPage }), [feed.shown, zoomStep]);
-  // The events of the marker that was clicked, listed in Needs attention. One that is acknowledged leaves the list.
+  // The events of the marker or repeated alert that was clicked, listed in Needs attention. One that is acknowledged leaves the list.
   const [listedIds, setListedIds] = useState<string[] | null>(null);
   const listed = useMemo(() => {
     const ids = new Set(listedIds);
@@ -204,6 +202,19 @@ export default function Overview() {
     [closePopup, setSummaryFilter, setActivePanel]
   );
   const clearListed = useCallback(() => setListedIds(null), []);
+  const [order, setOrder] = useState<AttentionOrder>('urgent');
+  const rows = useMemo(() => {
+    const events = order === 'newest' ? newestFirst(listed ?? feed.shown) : (listed ?? feed.shown);
+    return listed ? events.map((event) => [event]) : joinRepeats(events);
+  }, [listed, feed.shown, order]);
+  const list: AttentionList = { rows, isListed: listed !== null, order, onOrderChange: setOrder, onOpenList: openList, onClearListed: clearListed };
+  // The popup points at the marker where it is drawn in its stack. An event acknowledged just now has left its
+  // marker, so the marker of its threat at the same place keeps the popup still.
+  const atPopup = markers.filter((marker) => activePopup && marker.lat === popupCoordinates?.lat && marker.lng === popupCoordinates.lng);
+  const own = atPopup.find((marker) => marker.memberIds.includes(activePopup!.id) || ('id' in marker.target && marker.target.id === activePopup!.id));
+  const stackShift = (own ?? atPopup.find((marker) => marker.mark === activePopup!.data.event?.threatId))?.shift ?? 0;
+  const popupAnchor = anchorScreenPos && { x: anchorScreenPos.x, y: anchorScreenPos.y + stackShift };
+  const { isTablet, orientation, viewportWidth } = useUiMode();
   const openEvent = useCallback((routeId: string) => navigate(`/events/${routeId}`), [navigate]);
 
   return (
@@ -211,10 +222,11 @@ export default function Overview() {
       className="w-full h-full min-h-0 flex flex-col relative overflow-hidden select-none font-sans bg-background text-foreground transition-colors"
       data-testid="overview-page-root"
     >
+      <h1 className="sr-only">Overview</h1>
       {/* 1. Threat switches */}
       <ThreatBar feed={feed} />
 
-      {/* 2. Map Workspace (fills exact remaining viewport height between threat bar and bottom bar) */}
+      {/* 2. Map Workspace (fills exact remaining viewport height under the threat bar) */}
       <div className="flex-1 min-h-0 w-full relative overflow-hidden">
         {/* 2a. Full-bleed GIS Map Engine (zIndex: 0) */}
         <div style={{ zIndex: OVERVIEW_Z_INDEX.map }} className="absolute inset-0 w-full h-full">
@@ -226,6 +238,7 @@ export default function Overview() {
             activePanel={activePanel}
             popupCoordinates={popupCoordinates}
             flyToSignal={flyToSignal}
+            popupAtBottom={(isTablet && orientation === 'portrait') || viewportWidth < 640}
             onSelectEntity={handleMapSelectEntity}
             onEmptyMapClick={handleEmptyMapClick}
             onAnchorScreenPosChange={setAnchorScreenPos}
@@ -274,27 +287,29 @@ export default function Overview() {
         {/* 2c. Unified Anchored MapPopup (zIndex: 30) */}
         <OverviewMapPopup
           activePopup={activePopup}
-          anchorScreenPos={anchorScreenPos}
+          anchorScreenPos={popupAnchor}
           containerSize={mapContainerSize}
           activePanel={activePanel}
           onClose={closePopup}
         />
         {shownPick && <MapInfoPopup pick={shownPick} info={info} dayIndex={infoDay} anchorScreenPos={anchorScreenPos} containerSize={mapContainerSize} panelOpen={Boolean(activePanel)} onClose={closeInfoPopup} />}
 
-        {/* 2d. Right-side Floating Panels & Icons (zIndex: 40, clear of zoom controls & bottom bar) */}
+        {/* 2d. Right-side Floating Panels & Icons (zIndex: 40, clear of zoom controls and map credit) */}
         <div
           style={{ zIndex: OVERVIEW_Z_INDEX.rightPanelsAndFloatingIcons }}
-          className="absolute top-3 right-14 bottom-12 pointer-events-none flex flex-col items-end max-h-[calc(100%-60px)]"
+          className="absolute top-3 right-14 bottom-16 pointer-events-none flex flex-col items-end max-h-[calc(100%-76px)]"
         >
-          <FloatingIconStack feed={feed} listed={listed} onClearListed={clearListed} />
+          <FloatingIconStack feed={feed} list={list} />
         </div>
 
-        {/* 2e. Layers (always visible, zIndex: 20) */}
+        {/* 2e. Layers and the time of the events (always visible, zIndex: 20) */}
         <div
           style={{ zIndex: OVERVIEW_Z_INDEX.toolbarAndLegend }}
-          className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] pointer-events-none"
+          className="pointer-events-none absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap-reverse items-center gap-2"
         >
           <LayersControl feed={feed} infoLayer={mapInfoLayer} onInfoLayerChange={handleInfoLayerChange} maxPanelHeight={mapContainerSize.height - 72} />
+          <TimeSwitch />
+          <NotLiveNotice />
         </div>
 
         {/* 2f. Session Layer Toast Notification */}
@@ -307,9 +322,6 @@ export default function Overview() {
           </div>
         )}
       </div>
-
-      {/* 3. Time bar: Active now or History */}
-      <TimeBar timeMode={timeMode} onTimeModeChange={setTimeMode} historyRange={historyRange} onHistoryRangeChange={setHistoryRange} />
     </div>
   );
 }

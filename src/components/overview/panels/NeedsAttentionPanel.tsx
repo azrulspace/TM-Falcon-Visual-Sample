@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CheckCircle, ChevronLeft, ChevronRight, EyeOff, Router } from 'lucide-react';
+import { ArrowRight, CalendarDays, CheckCircle, ChevronLeft, ChevronRight, EyeOff, Router } from 'lucide-react';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
+import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { useOverview } from '@/contexts/OverviewContext';
@@ -11,6 +12,7 @@ import { onlyCameraOf, raisedBy } from '@/data/overviewEvents';
 import { ATTENTION_PAGE_SIZE, attentionDevices } from '@/data/overviewStagingFixtures';
 import { threatById, threatPath } from '@/features/threats/rules';
 import { ThreatIcon } from '@/features/threats/ThreatIcon';
+import { rangeLabel } from '@/lib/calendar';
 import { useUiMode } from '@/hooks/useUiMode';
 import { formatOverviewRelativeMYT } from '@/lib/dateTime';
 import { cn, EMPTY_VALUE } from '@/lib/utils';
@@ -18,6 +20,24 @@ import { opensOwnPage, type OverviewEvents } from '../useOverviewEvents';
 import { PanelHeader } from './PanelHeader';
 
 type AttentionTab = 'events' | 'devices';
+export type AttentionOrder = 'urgent' | 'newest';
+
+/** What the list shows. The page owns it, because a click on a marker changes it. */
+export interface AttentionList {
+  /** Each row is one event, or the same alert of one camera many times. */
+  rows: FalconEvent[][];
+  /** The rows are the events of one marker or one repeated alert, not the full list. */
+  isListed: boolean;
+  order: AttentionOrder;
+  onOrderChange: (order: AttentionOrder) => void;
+  onOpenList: (ids: string[]) => void;
+  onClearListed: () => void;
+}
+
+const ORDERS = [
+  { value: 'urgent', label: 'Most urgent' },
+  { value: 'newest', label: 'Newest' },
+] as const;
 
 /** One record of the list: its icon, what it is and when, then where and its badge. */
 function Row({ icon, title, time, detail, badge, selected, onOpen }: { icon: ReactNode; title: string; time: string; detail: ReactNode; badge: ReactNode; selected: boolean; onOpen: () => void }) {
@@ -57,12 +77,17 @@ function Empty({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   );
 }
 
-function EventRow({ event }: { event: FalconEvent }) {
+function EventRow({ events, onOpenList }: { events: FalconEvent[]; onOpenList: (ids: string[]) => void }) {
   const { selectEntity, selectedEntity } = useOverview();
   const navigate = useNavigate();
+  const [event] = events;
   const level = effectivePriority(event);
-  // A manual event without an address already says the place in its text.
-  const where = event.location ? (event.location.label ?? event.device) : 'No location';
+  const repeats = events.length > 1;
+  const open = () => {
+    if (repeats) onOpenList(events.map((item) => item.id));
+    else if (opensOwnPage(event)) navigate(`/events/${event.uuid ?? event.id}`);
+    else selectEntity('event', event.id, { fly: true, source: 'panel' });
+  };
   return (
     <Row
       icon={
@@ -75,29 +100,54 @@ function EventRow({ event }: { event: FalconEvent }) {
       time={formatOverviewRelativeMYT(event.captured)}
       detail={
         <>
-          <span className="font-mono">{event.id}</span>
-          {where && ` · ${where}`}
+          <span className="font-mono">{repeats ? event.device : event.id}</span>
+          {repeats ? <span className="font-semibold text-foreground"> · {events.length.toLocaleString('en-US')} events</span> : ` · ${event.device ?? 'Manual report'}`}
         </>
       }
       badge={level ? <PriorityBadge priority={level} showIcon={false} /> : <span className="shrink-0 text-muted-foreground">Not rated</span>}
-      selected={selectedEntity?.id === event.id}
-      onOpen={() => (opensOwnPage(event) ? navigate(`/events/${event.uuid ?? event.id}`) : selectEntity('event', event.id, { fly: true, source: 'panel' }))}
+      selected={events.some((item) => item.id === selectedEntity?.id)}
+      onOpen={open}
     />
   );
 }
 
-/** The events one marker counts, all of them, with the way back to the full list. */
-function ListedEvents({ events, feed, onBack }: { events: FalconEvent[]; feed: OverviewEvents; onBack: () => void }) {
+/** The first rows of a list, with more on request. */
+function EventRows({ label, rows, onOpenList }: { label: string; rows: FalconEvent[][]; onOpenList: (ids: string[]) => void }) {
+  const { isTablet } = useUiMode();
+  const [count, setCount] = useState(ATTENTION_PAGE_SIZE);
+  return (
+    <>
+      <ul className="divide-y divide-border" aria-label={label}>
+        {rows.slice(0, count).map((events) => (
+          <EventRow key={events[0].id} events={events} onOpenList={onOpenList} />
+        ))}
+      </ul>
+      {rows.length > count && (
+        <div className="border-t border-border p-2">
+          <Button variant="ghost" className={cn('w-full text-xs', isTablet ? 'h-11' : 'h-8')} onClick={() => setCount(count + ATTENTION_PAGE_SIZE)}>
+            Show {Math.min(ATTENTION_PAGE_SIZE, rows.length - count)} more
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The text all of the events share, or null. */
+const sameType = (events: readonly FalconEvent[]) => (events.length > 1 && events.every((event) => event.type === events[0].type) ? events[0].type : null);
+
+/** The events of one marker or one repeated alert, all of them, with the way back to the full list. */
+function ListedEvents({ list, feed }: { list: AttentionList; feed: OverviewEvents }) {
   const { isTablet } = useUiMode();
   const { closePopup, timeMode } = useOverview();
   const navigate = useNavigate();
-  const [rows, setRows] = useState(ATTENTION_PAGE_SIZE);
+  const events = list.rows.flat();
   // A keyboard or screen reader user lands on the list that the marker opened.
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => titleRef.current?.focus(), []);
   const count = events.length.toLocaleString('en-US');
   const threatId = events[0].threatId!;
-  const camera = timeMode === 'Active now' ? onlyCameraOf(events, feed.shown) : null;
+  const camera = timeMode === 'Waiting' ? onlyCameraOf(events, feed.shown) : null;
   const button = cn('w-full gap-1.5 text-xs', isTablet ? 'h-11' : 'h-8');
   return (
     <>
@@ -106,7 +156,7 @@ function ListedEvents({ events, feed, onBack }: { events: FalconEvent[]; feed: O
           type="button"
           onClick={() => {
             closePopup();
-            onBack();
+            list.onClearListed();
           }}
           className={cn('-ml-1 flex cursor-pointer items-center gap-1 rounded-md pr-2 text-xs font-medium text-link hover:text-link-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', isTablet ? 'min-h-11' : 'min-h-7')}
         >
@@ -118,21 +168,10 @@ function ListedEvents({ events, feed, onBack }: { events: FalconEvent[]; feed: O
           <h3 ref={titleRef} tabIndex={-1} className="truncate outline-hidden text-sm font-semibold text-foreground">{threatById(threatId).name}</h3>
           <span className="rounded-full bg-muted px-1.5 font-mono text-xs font-semibold tabular-nums">{count}</span>
         </div>
-        <p className="mt-0.5 text-xs text-muted-foreground">{raisedBy(events)}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{[sameType(events), raisedBy(events)].filter(Boolean).join(' · ')}</p>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <ul className="divide-y divide-border" aria-label={`${count} events of this marker`}>
-          {events.slice(0, rows).map((event) => (
-            <EventRow key={event.id} event={event} />
-          ))}
-        </ul>
-        {events.length > rows && (
-          <div className="border-t border-border p-2">
-            <Button variant="ghost" className={button} onClick={() => setRows(rows + ATTENTION_PAGE_SIZE)}>
-              Show {Math.min(ATTENTION_PAGE_SIZE, events.length - rows)} more
-            </Button>
-          </div>
-        )}
+        <EventRows label={`${count} listed events`} rows={list.rows} onOpenList={list.onOpenList} />
       </div>
       {camera && (
         <div className="shrink-0 border-t border-border p-2">
@@ -148,11 +187,11 @@ function ListedEvents({ events, feed, onBack }: { events: FalconEvent[]; feed: O
 
 /**
  * Needs attention: the same events as the map, the most urgent first, and the cameras that are not
- * online. The first rows show here; View all opens the full list of what is on. A click on a marker with
- * a number lists the events of that marker (`listed`) in its place.
+ * online. The same alert of one camera is one row with a number. A click on that row, or on a marker with a
+ * number, lists its events in place of the full list.
  */
-export function NeedsAttentionPanel({ feed, listed, onClearListed, onClose }: { feed: OverviewEvents; listed: FalconEvent[] | null; onClearListed: () => void; onClose: () => void }) {
-  const { selectEntity, selectedEntity, closePopup, summaryFilter, setSummaryFilter, showAllThreats, timeMode } = useOverview();
+export function NeedsAttentionPanel({ feed, list, onClose }: { feed: OverviewEvents; list: AttentionList; onClose: () => void }) {
+  const { selectEntity, selectedEntity, closePopup, summaryFilter, setSummaryFilter, showAllThreats, timeMode, historyRange } = useOverview();
   const { isTablet } = useUiMode();
   const navigate = useNavigate();
   const [tab, setTab] = useState<AttentionTab>(summaryFilter === 'attention' ? 'devices' : 'events');
@@ -161,13 +200,14 @@ export function NeedsAttentionPanel({ feed, listed, onClearListed, onClose }: { 
     setShownFilter(summaryFilter);
     setTab(summaryFilter === 'attention' ? 'devices' : 'events');
   }
-  const now = timeMode === 'Active now';
+  const now = timeMode === 'Waiting';
   const on = feed.threats.filter((item) => item.on);
   // One threat on: its own list. Otherwise the inbox with every threat.
-  const allEvents = `${on.length === 1 ? threatPath(on[0].threat.id, 'analysis', 'events') : '/events'}${now ? '?ack=pending' : ''}`;
+  const allEvents = `${on.length === 1 ? threatPath(on[0].threat.id, 'analysis', 'events') : '/events'}?ack=pending`;
+  const title = now ? 'Needs attention' : historyRange ? `History, ${rangeLabel(historyRange)}` : 'History';
   const total = feed.needsDates ? EMPTY_VALUE : feed.shown.length.toLocaleString('en-US');
   const tabs = [
-    { key: 'events' as const, label: 'Events', count: total, href: allEvents, all: 'View all events' },
+    { key: 'events' as const, label: 'Events', count: total, href: now ? allEvents : null, all: 'View all events' },
     { key: 'devices' as const, label: 'Cameras', count: String(attentionDevices.length), href: '/assets/inventory', all: 'View all devices' },
   ];
   const active = tabs.find((item) => item.key === tab)!;
@@ -193,7 +233,7 @@ export function NeedsAttentionPanel({ feed, listed, onClearListed, onClose }: { 
       <Empty icon={<CheckCircle className="size-5" />}>Every camera is online.</Empty>
     );
   } else if (feed.needsDates) {
-    body = <Empty icon={<CheckCircle className="size-5" />}>Pick dates to see the events of that time.</Empty>;
+    body = <Empty icon={<CalendarDays className="size-5" />}>Pick dates to see the events of that time.</Empty>;
   } else if (feed.threats.length > 0 && on.length === 0) {
     body = (
       <Empty icon={<EyeOff className="size-5" />}>
@@ -207,26 +247,28 @@ export function NeedsAttentionPanel({ feed, listed, onClearListed, onClose }: { 
     body = <Empty icon={<CheckCircle className="size-5" />}>{now ? 'Nothing is waiting.' : 'No events in these dates.'}</Empty>;
   } else {
     body = (
-      <ul className="divide-y divide-border">
-        {feed.shown.slice(0, ATTENTION_PAGE_SIZE).map((event) => (
-          <EventRow key={event.id} event={event} />
-        ))}
-      </ul>
+      <>
+        <div className="border-b border-border px-3.5 py-2">
+          <SegmentedRadio label="Order of the events" options={ORDERS} value={list.order} onChange={list.onOrderChange} className="*:flex-1" />
+        </div>
+        <EventRows key={list.order} label="Events" rows={list.rows} onOpenList={list.onOpenList} />
+      </>
     );
   }
 
-  if (listed) {
+  if (list.isListed) {
+    const events = list.rows.flat();
     return (
       <div id="needs-attention-panel" className="flex max-h-full min-h-0 flex-col text-foreground" data-testid="needs-attention-panel">
-        <PanelHeader title="Needs attention" onClose={onClose} />
-        <ListedEvents key={listed[0].threatId! + raisedBy(listed)} events={listed} feed={feed} onBack={onClearListed} />
+        <PanelHeader title={title} onClose={onClose} />
+        <ListedEvents key={[events[0].threatId, sameType(events), raisedBy(events)].join('|')} list={list} feed={feed} />
       </div>
     );
   }
 
   return (
     <div id="needs-attention-panel" className="flex max-h-full min-h-0 flex-col text-foreground" data-testid="needs-attention-panel">
-      <PanelHeader title="Needs attention" onClose={onClose} />
+      <PanelHeader title={title} onClose={onClose} />
       <div role="tablist" aria-label="Needs attention" className="flex shrink-0 gap-1 border-b border-border px-3.5">
         {tabs.map((item) => (
           <button
@@ -253,12 +295,15 @@ export function NeedsAttentionPanel({ feed, listed, onClearListed, onClose }: { 
       <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel" aria-label={active.label}>
         {body}
       </div>
-      <div className="shrink-0 border-t border-border p-2">
-        <Button variant="outline" className={cn('w-full gap-1.5 text-xs', isTablet ? 'h-11' : 'h-8')} onClick={() => navigate(active.href)}>
-          {active.all}
-          <ArrowRight className="size-3.5" />
-        </Button>
-      </div>
+      {/* The inbox cannot be filtered by picked dates, so History has no link: every event is in the list above. */}
+      {active.href && (
+        <div className="shrink-0 border-t border-border p-2">
+          <Button variant="outline" className={cn('w-full gap-1.5 text-xs', isTablet ? 'h-11' : 'h-8')} onClick={() => navigate(active.href!)}>
+            {active.all}
+            <ArrowRight className="size-3.5" />
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
