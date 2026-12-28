@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { EyeOff, Plus } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAppContext } from '@/contexts/AppContext';
 import { useOverview } from '@/contexts/OverviewContext';
 import { attentionDevices } from '@/data/overviewStagingFixtures';
@@ -16,9 +16,9 @@ import { PastEventsButton } from './PastEvents';
 import type { OverviewEvents } from './useOverviewEvents';
 
 /**
- * Bar above the Overview map, for what the page shows: one checkbox per threat with its number of events, and
- * past dates. Then the cameras that are offline or stale, and Create event. A checkbox works on the map and on the
- * list. Its count stays when it is off, so waiting work is never forgotten.
+ * Bar above the Overview map, for what the page shows: one toggle button per threat with its number of events,
+ * and past dates. Then the cameras that are offline or stale, and Create event. A toggle works on the map and on the
+ * list. A hidden threat has a crossed-out eye and keeps its count, so waiting work is never forgotten.
  */
 export function ThreatBar({ feed }: { feed: OverviewEvents }) {
   const { setThreatOn, pastRange, summaryFilter, toggleSummaryFilter } = useOverview();
@@ -35,19 +35,28 @@ export function ThreatBar({ feed }: { feed: OverviewEvents }) {
   return (
     <div style={{ zIndex: OVERVIEW_Z_INDEX.headerAndBars }} className={cn('relative flex w-full shrink-0 select-none items-center gap-2 border-b border-border bg-card px-3 lg:gap-3 lg:px-4', isTablet ? 'h-16' : 'h-12')} data-testid="overview-threat-bar">
       <div role="group" aria-label="Events shown by threat" className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1">
-        {feed.threats.map(({ threat, count, on }) => {
-          return (
-            <label
-              key={threat.id}
-              className={cn('flex shrink-0 cursor-pointer items-center rounded-lg border font-semibold transition-colors hover:bg-muted', control, 'gap-1.5 max-sm:px-2 sm:gap-2', on ? 'border-border-strong bg-muted text-foreground' : 'border-border bg-card text-muted-foreground')}
+        {feed.threats.map(({ threat, count, on }) => (
+          <Tooltip key={threat.id}>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`Show ${threat.name}, ${count} ${pastRange ? 'in these dates' : 'not acknowledged'}`}
+                  onClick={() => setThreatOn(threat.id, !on)}
+                  className={cn('flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-border-strong font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary max-sm:px-2 sm:gap-2', control, on ? 'bg-segment-active text-foreground hover:bg-muted' : 'border-dashed bg-card text-muted-foreground hover:bg-muted hover:text-foreground')}
+                />
+              }
             >
-              <Checkbox checked={on} onCheckedChange={(next) => setThreatOn(threat.id, Boolean(next))} aria-label={`Show ${threat.name}, ${count} ${pastRange ? 'in these dates' : 'not acknowledged'}`} />
-              <ThreatIcon threatId={threat.id} className="size-4 shrink-0" />
+              {!on && <EyeOff className="size-4 shrink-0" strokeWidth={1.5} />}
+              {/* A phone has no room for the name, so the threat icon stays there when it is off. */}
+              <ThreatIcon threatId={threat.id} className={cn('size-4 shrink-0', !on && 'sm:hidden')} />
               <span className="hidden whitespace-nowrap sm:inline">{threat.name}</span>
               <span className="font-mono tabular-nums">{count.toLocaleString('en-US')}</span>
-            </label>
-          );
-        })}
+            </TooltipTrigger>
+            <TooltipContent className="text-xs">{`${on ? 'Hide' : 'Show'} ${threat.name} events`}</TooltipContent>
+          </Tooltip>
+        ))}
         <PastEventsButton />
       </div>
       {!pastRange && cameraTrouble && (

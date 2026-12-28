@@ -166,8 +166,9 @@ event, and a waiting count per threat.
      dialog, and what was typed is kept.
    - History has no inbox link: the inbox cannot filter by dates, so the list holds every event itself.
 7. After a review of the layout (28 Dec 2026), which replaces "Waiting | History" of point 6:
-   - Top row: what the page shows. A checkbox per threat (a click on the eye button hid the events without saying so)
-     and Past events. PagerDuty opens on unresolved incidents and keeps status and time filters together; Grafana has
+   - Top row: what the page shows. a toggle button per threat, and Past events. A hidden threat gets a crossed-out eye,
+     grey text and a dashed border, and a tooltip says what a click does. (Checkboxes were tried first; three blue
+     boxes were the brightest thing in the row and competed with Create event.) PagerDuty opens on unresolved incidents and keeps status and time filters together; Grafana has
      its time picker at the top of the page.
    - Past dates add a strip with "Back to now", so old events are never read as the current situation.
    - Threats left the Layers panel, which repeated them. Layers holds only the map: devices, network, keys,
