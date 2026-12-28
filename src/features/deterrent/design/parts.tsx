@@ -92,7 +92,7 @@ export function ModelFiles({ files }: { files: ReadonlyArray<{ label: string; de
 /** Card of a design page: the bento frame of the threat pages, with text or any content. */
 export function DesignCard({ title, id, icon, description, action, children, className }: { title: string; id?: string; icon?: LucideIcon; description?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div id={id} className={cn('scroll-mt-16', className)}>
+    <div id={id} className={cn('scroll-mt-[calc(var(--sticky-tabs,0px)+4rem)] xl:scroll-mt-[calc(var(--sticky-tabs,0px)+1rem)]', className)}>
       <BentoCard title={title} icon={icon} description={description} action={action} className="h-full" bodyClassName="flex flex-1 flex-col gap-3 text-sm text-foreground">
         {children}
       </BentoCard>

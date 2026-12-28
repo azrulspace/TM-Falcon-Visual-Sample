@@ -265,7 +265,8 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
         </div>
       )}
 
-      <div ref={mapRow} className="grid scroll-mt-4 gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      {/* isolate: the map controls have a high z-index and must stay below the sticky tabs. */}
+      <div ref={mapRow} className="isolate grid scroll-mt-[calc(var(--sticky-tabs,0px)+1rem)] gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <HotspotsMap events={events} shapes={shapes} fitTo={fitTo} onPickCode={pickCode} />
         <BentoCard flush title="Hotspots" icon={ListOrdered} description="Ranked by distinct event days, then count." info={<p>Under each place: how bad it was (severity) and how often it came back (frequency). The dot colour matches the map.</p>} className="max-h-[520px]">
           <div className="border-b border-border p-2">

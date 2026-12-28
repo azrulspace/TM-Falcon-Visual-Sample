@@ -8,7 +8,7 @@ export interface TabNavItem<K extends string = string> {
   key: K;
   label: string;
   route: string;
-  count?: number;
+  count?: number | string;
   icon?: ReactNode;
   /** A tab that exists in the structure but cannot be opened yet. `hint` says why. */
   disabled?: boolean;
@@ -16,11 +16,11 @@ export interface TabNavItem<K extends string = string> {
 }
 
 /** Underlined module tabs under a page header. Each tab is its own route. */
-export function TabNav<K extends string>({ label, tabs, activeKey }: { label: string; tabs: TabNavItem<K>[]; activeKey: K }) {
+export function TabNav<K extends string>({ label, tabs, activeKey, className }: { label: string; tabs: TabNavItem<K>[]; activeKey: K; className?: string }) {
   const navigate = useNavigate();
   const { isTablet } = useUiMode();
   return (
-    <div className="border-b border-border mb-4 select-none">
+    <div className={cn('border-b border-border mb-4 select-none', className)}>
       <nav role="tablist" aria-label={label} className="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar -mb-px">
         {tabs.map((tab) => {
           const isActive = activeKey === tab.key;
@@ -56,7 +56,7 @@ export function TabNav<K extends string>({ label, tabs, activeKey }: { label: st
               aria-selected={isActive}
               onClick={() => navigate(tab.route)}
               className={cn(
-                'flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
+                'flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary',
                 isTablet ? 'px-4 py-3 text-sm min-h-[44px]' : 'px-3.5 py-2.5 text-xs font-medium',
                 isActive ? 'border-ring text-primary font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
               )}

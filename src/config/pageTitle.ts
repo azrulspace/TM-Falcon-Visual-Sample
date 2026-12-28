@@ -3,7 +3,7 @@ import { isThreatId, threatById } from '../features/threats/rules.ts';
 
 export interface PageTitle {
   title: string;
-  /** True on the page of one record and on forms. The site picker does not apply there. */
+  /** True on the page of one record, on forms and on Animal and rodent. The site picker does not apply there. */
   record: boolean;
 }
 
@@ -36,6 +36,8 @@ export function pageTitle(path: string, { section, name }: TitleLookup): PageTit
 
   if (root === 'threats' && fourth === 'requests' && fifth) return record(sixth === 'record' ? `Record installation for ${fifth}` : fifth);
   if (root === 'threats' && fourth === 'effectiveness' && fifth) return record(`Before and after ${fifth}`);
+  // The site picker changes nothing on the Animal and rodent pages.
+  if (root === 'threats' && second === 'animal') return { title: section, record: true };
   if (root === 'events') return second ? record(name('event', second) ?? second) : { title: 'Event inbox', record: false };
   if (root === 'cases') return second ? record(second) : { title: 'Cases', record: false };
   if (root === 'cables' && second) return record(name('cable', second));

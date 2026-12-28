@@ -73,14 +73,14 @@ export function InstallationGuide() {
   const [section, setSection] = useState<string>('layout');
   const total = BEFORE.length + FINAL_CHECKS.length;
 
-  // The bar marks the section that is at the top of the page.
+  // The bar marks the section at the top of the page, counted from below the header, the sticky tabs and this bar.
   useEffect(() => {
     const seen = new IntersectionObserver(
       (entries) => {
         const top = entries.filter((entry) => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
         if (top) setSection(top.target.id.replace('guide-', ''));
       },
-      { rootMargin: '-10% 0px -70% 0px' },
+      { rootMargin: '-240px 0px -60% 0px' },
     );
     for (const [id] of SECTIONS) {
       const target = document.getElementById(`guide-${id}`);
@@ -111,7 +111,7 @@ export function InstallationGuide() {
       </DesignHead>
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[13rem_minmax(0,1fr)]">
-        <nav aria-label="Guide sections" className="print-hidden sticky top-0 z-20 flex gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1.5 no-scrollbar xl:top-4 xl:flex-col">
+        <nav aria-label="Guide sections" className="print-hidden sticky top-[calc(var(--sticky-tabs,0px)-1rem)] z-20 flex gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1.5 no-scrollbar lg:top-[calc(var(--sticky-tabs,0px)-1.5rem)] xl:top-[calc(var(--sticky-tabs,0px)-0.5rem)] xl:flex-col">
           {SECTIONS.map(([id, label], index) => (
             <button key={id} type="button" aria-current={section === id ? 'true' : undefined} onClick={() => open(id)} className={cn('flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 text-left font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', control, section === id ? 'bg-segment-active font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground')}>
               <span aria-hidden="true" className="font-mono tabular-nums text-muted-foreground">{index + 1}</span>

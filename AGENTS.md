@@ -542,9 +542,10 @@ Read records by the threat on the record (`eventsOfThreat`), never by a UI filte
 | Component | Use for |
 | --- | --- |
 | `ThreatChip`, `ThreatIcon` | The threat of a record, and the one icon per threat. |
-| `ThreatPageHeader` | Threat page header: full breadcrumb (threat, section, page, each a link back), name, description and the "At a glance" metrics strip. |
+| `ThreatPageHeader` | Threat page header: full breadcrumb (threat, section, page, each a link back), name, description and the "At a glance" metrics strip (left out on Animal and rodent, which has Needs action). |
+| `TodayPage`, `todayRows` (`today.ts`), `useTodayRows` | Needs action, the first page of Animal and rodent (`/threats/animal`): one line per kind of waiting work, most urgent first, with how long the oldest waits, that links to the page where it is handled, then the top pattern and the forecast. A new kind of waiting work is a row in `todayRows`, counted with the rule of the page it opens. |
 | `ThreatPageBar`, `ThreatPageTitle` | First row of every threat page: page title (from the `ThreatPageTitle` context), description and live meta on the left, page actions on the right. A link that leaves a section passes `CameFrom` router state, and the bar then starts with "Back to X". |
-| `ThreatPageSteps` | Previous and next page cards at the foot of a threat page, across sections. |
+| `ThreatPageSteps` | Previous and next page cards at the foot of a threat page, across sections. Not on Animal and rodent: its two tab rows are sticky, and anything else that sticks or scrolls into view there starts below `var(--sticky-tabs)`. |
 | `ThreatEmptyState` | Empty or locked page. |
 | `HistoryPage`, `HotspotsPage`, `LiveCameraPage`, `DeterrentMethodsPage` | Threat pages. |
 | `TableCard`, `TableHeadRow`, `CODE_LINK`, `usePage` (`tabs/`) | Table frame of the threat pages (pass `title` and `icon` for the bento frame), the head row with column info tips, the record code link, and paging. |
