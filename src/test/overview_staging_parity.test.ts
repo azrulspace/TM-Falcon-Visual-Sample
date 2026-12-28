@@ -1,17 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  allOverviewEvents,
   attentionDevices,
-  getOverviewEvents,
   getOverviewMetrics,
   HEARTBEAT_THRESHOLD_MINUTES,
   stagingAssets,
   stagingAttentionEvents,
   stagingDevices,
-  stagingRollers,
 } from '../data/overviewStagingFixtures.ts';
-import { buildOverviewMarkers } from '../data/overviewMarkers.ts';
 import { findNetworkRecord, getOverviewNetwork, isNetworkCable, NETWORK_TOTALS } from '../data/overviewNetwork.ts';
 import { buildStagingEvents } from '../data/events.ts';
 import { resolveEntityData } from '../lib/selection.ts';
@@ -28,25 +24,17 @@ test('Overview: z-index order', () => {
   order.slice(1).forEach((key, i) => assert.ok(OVERVIEW_Z_INDEX[order[i]] < OVERVIEW_Z_INDEX[key], `${order[i]} under ${key}`));
 });
 
-test('Overview: the summary row and badges match staging', () => {
+test('Overview: the network and device totals match staging', () => {
   const metrics = getOverviewMetrics();
   assert.equal(HEARTBEAT_THRESHOLD_MINUTES, 60);
-  assert.equal(metrics.eventsLabel, '30+');
-  assert.equal(metrics.attentionDevicesCount, 2);
-  assert.equal(metrics.bellBadgeLabel, '32+');
+  assert.equal(metrics.attentionDevicesCount, 3);
   assert.equal(metrics.assetsCount, 2597);
   assert.equal(metrics.cablesCount, 5542);
-  assert.equal(metrics.devicesCount, 3);
-  assert.equal(metrics.onlineDevicesCount, 1);
-  assert.equal(metrics.totalAssetsBadgeCount, 8142);
+  assert.equal(metrics.devicesCount, 5);
+  assert.equal(metrics.onlineDevicesCount, 2);
 });
 
-test('Overview: History lists nothing until dates are picked', () => {
-  assert.deepEqual(getOverviewEvents({ mode: 'History', range: null }), { list: [], total: null });
-  assert.equal(getOverviewMetrics({ mode: 'History', range: null }).eventsInList, 0);
-});
-
-test('Overview: the event list holds the 30 newest events that nobody acknowledged', () => {
+test('Overview: the staging page of 30 events is the newest that nobody acknowledged', () => {
   assert.equal(stagingAttentionEvents.length, 30);
   assert.equal(stagingAttentionEvents[0].id, 'EVT-1147');
   for (const event of stagingAttentionEvents) {
@@ -66,9 +54,9 @@ test('Staging events: 490 animal events, 487 not acknowledged, 2 high, on the sa
   }
 });
 
-test('Overview: three devices, one online, two needing attention', () => {
-  assert.deepEqual(stagingDevices.map((device) => [device.id, device.connectivity]), [['DEV-001', 'Online'], ['GS6306385', 'Offline'], ['GS6306423', 'Offline']]);
-  assert.deepEqual(attentionDevices.map((device) => device.id), ['GS6306385', 'GS6306423']);
+test('Overview: the three staging devices and the two construction cameras, three needing attention', () => {
+  assert.deepEqual(stagingDevices.map((device) => [device.id, device.connectivity]), [['DEV-001', 'Online'], ['GS6306385', 'Offline'], ['GS6306423', 'Offline'], ['DEV-003', 'Stale'], ['DEV-005', 'Online']]);
+  assert.deepEqual(attentionDevices.map((device) => device.id), ['DEV-003', 'GS6306385', 'GS6306423']);
 });
 
 test('Overview network: totals, unique ids and codes shown as they are', () => {
@@ -82,17 +70,6 @@ test('Overview network: totals, unique ids and codes shown as they are', () => {
   assert.equal(formatId('TPG_F999-0033'), 'TPG_F999-0033');
   const cable = findNetworkRecord(network.cables[0].id);
   assert.ok(cable && isNetworkCable(cable) && cable.path.length >= 2);
-});
-
-test('Overview markers: one per camera with its latest event, one per manual event, one per roller', () => {
-  const events = allOverviewEvents.filter((event) => event.deviceId === 'DEV-001').slice(0, 3);
-  const markers = buildOverviewMarkers({ events, devices: stagingDevices, rollers: stagingRollers });
-  assert.equal(markers.length, stagingDevices.length + stagingRollers.length);
-  const camera = markers.find((marker) => marker.id === 'DEV-001')!;
-  assert.deepEqual([camera.glyph, camera.title, camera.memberIds.length], ['!', events[0].id, 4]);
-  assert.deepEqual(markers.filter((marker) => marker.glyph === 'D').map((marker) => marker.tone), ['offline', 'offline']);
-  const manual = buildOverviewMarkers({ events: [], devices: [], rollers: [], manual: [{ id: 'EVT-2000', routeId: 'u1', title: 'Test', priority: 'High', lat: 2.9, lng: 101.4 }] });
-  assert.deepEqual([manual[0].tone, manual[0].target], ['high', { route: 'u1' }]);
 });
 
 test('Calendar: a month starts on Sunday, and the second day closes the range in either direction', () => {

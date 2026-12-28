@@ -71,7 +71,7 @@ function buildGroups(): PanelGroup[] {
 
 /** Assets & devices: every record of the site in groups, also the ones without coordinates. */
 export const AssetsAndDevicesPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const { selectEntity, selectedEntity, totalFeaturesCount, onlineDevices, offlineDevices } = useOverview();
+  const { selectEntity, selectedEntity, polesCount, cableSpansCount, devicesCount, onlineDevices, offlineDevices } = useOverview();
   const isTablet = useUiMode().resolvedMode === 'tablet';
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
@@ -108,7 +108,7 @@ export const AssetsAndDevicesPanel: React.FC<{ onClose: () => void }> = ({ onClo
 
   return (
     <div id="assets-and-devices-panel" className="flex max-h-full min-h-0 flex-col text-foreground" data-testid="assets-and-devices-panel">
-      <PanelHeader title="Assets & devices" badge={String(totalFeaturesCount)} badgeClass="bg-primary text-primary-foreground" onClose={onClose}>
+      <PanelHeader title="Assets & devices" onClose={onClose}>
         <span className="flex items-center gap-2 font-mono text-xs tabular-nums text-muted-foreground">
           <span className="inline-flex items-center gap-1" title={`${onlineDevices} online`}>
             <span className="size-2 rounded-full bg-status-online" />
@@ -145,7 +145,9 @@ export const AssetsAndDevicesPanel: React.FC<{ onClose: () => void }> = ({ onClo
             </button>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">Records without coordinates appear here only.</p>
+        <p className="text-xs text-muted-foreground">
+          {polesCount.toLocaleString('en-US')} assets, {cableSpansCount.toLocaleString('en-US')} cables, {devicesCount} devices. Records without coordinates appear here only.
+        </p>
       </div>
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto" style={{ height: Math.max(rows.length, 3) * itemHeight }}>
         {rows.length === 0 ? (

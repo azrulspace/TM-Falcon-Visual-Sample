@@ -54,7 +54,7 @@ export function HotspotsMap({ events, shapes, fitTo, onPickCode, legend, initial
   const navigate = useNavigate();
   const { isTablet } = useUiMode();
   const [basemap, setBasemap] = useState<MapStyleMode>('satellite');
-  const [layers, setLayers] = useState<StagingMapLayers>({ assets: true, devices: true, signal: false, cameraActivity: false, rt: true, fdc: true, fdp: true, fcbl: true, fdcbl: true, jnt: true, trunk: false });
+  const [layers, setLayers] = useState<StagingMapLayers>({ rollers: false, devices: true, signal: false, cameraActivity: false, rt: true, fdc: true, fdp: true, fcbl: true, fdcbl: true, jnt: true, trunk: false });
   const markers = useMemo(() => hotspotMarkers(events ?? NO_EVENTS), [events]);
   const item = (key: keyof StagingMapLayers, label: string) => (
     <DropdownMenuCheckboxItem key={key} checked={layers[key]} closeOnClick={false} onCheckedChange={(checked) => setLayers((current) => ({ ...current, [key]: checked }))} className={cn('text-xs', isTablet && 'min-h-11')}>

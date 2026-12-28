@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ClipboardCheck, ExternalLink, ShieldPlus, Tag, type LucideIcon } from 'lucide-react';
 import { EvidenceViewer } from '@/components/evidence/EvidenceViewer';
 import { Button } from '@/components/ui/button';
@@ -62,6 +62,7 @@ export function EventPopupContent({ entity, onClose }: EventPopupContentProps) {
   const device = stagingDevices.find((item) => item.id === deviceId);
   const online = (device?.status ?? entity.deviceStatus) === 'online';
   const threatId = event?.threatId;
+  const waitingHere = deviceId ? events.filter((item) => item.device === deviceId && item.state === 'New').length : 0;
 
   const openPage = (path: string) => {
     sessionStorage.setItem('falcon_return_to_map', JSON.stringify({ entityId: entity.id, entityType: 'event' }));
@@ -108,6 +109,11 @@ export function EventPopupContent({ entity, onClose }: EventPopupContentProps) {
             </button>
           ) : (
             'Manual report'
+          )}
+          {waitingHere > 1 && (
+            <Link to={`/events?ack=pending&device=${encodeURIComponent(deviceId!)}`} onClick={onClose} className="ml-3 font-medium text-link hover:text-link-hover">
+              All {waitingHere.toLocaleString('en-US')} waiting events of this camera
+            </Link>
           )}
         </PopupField>
       </dl>

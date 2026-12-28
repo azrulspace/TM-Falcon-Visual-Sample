@@ -2,13 +2,15 @@ import { useNavigate } from 'react-router-dom';
 import { Battery, Camera, Clock, ExternalLink } from 'lucide-react';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
+import { useEvents } from '@/contexts/EventsContext';
 import { useOverview } from '@/contexts/OverviewContext';
-import { allOverviewEvents, stagingDevices } from '@/data/overviewStagingFixtures';
+import { urgentFirst } from '@/data/overviewEvents';
+import { stagingDevices } from '@/data/overviewStagingFixtures';
 import type { ResolvedEntity } from '@/lib/selection';
 import { EMPTY_VALUE, formatId } from '@/lib/utils';
 import { PopupField } from './PopupField';
 
-/** How many events the popup lists before "and N older". */
+/** How many waiting events the popup lists before "and N more". */
 const SHOWN_EVENTS = 4;
 
 export interface DevicePopupContentProps {
@@ -26,7 +28,7 @@ function lastContactText(minutes: number): string {
   return `${days} ${days === 1 ? 'day' : 'days'} ago`;
 }
 
-/** Device popup of the maps: what it is, its current health and the latest events it captured. */
+/** Device popup of the maps: what it is, its current health and the most urgent events it raised that still wait. */
 export function DevicePopupContent({ entity, onClose }: DevicePopupContentProps) {
   const navigate = useNavigate();
   const { selectEntity } = useOverview();
@@ -34,7 +36,8 @@ export function DevicePopupContent({ entity, onClose }: DevicePopupContentProps)
   const id = device?.id ?? entity.id;
   const status = device?.status ?? entity.deviceStatus ?? 'offline';
   const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
-  const captured = allOverviewEvents.filter((event) => event.deviceId === id);
+  const { events } = useEvents();
+  const waiting = urgentFirst(events.filter((event) => event.device === id && event.state === 'New'));
   const box = 'rounded-lg border border-border p-3';
   const boxTitle = 'font-semibold uppercase tracking-wider text-muted-foreground';
 
@@ -85,33 +88,33 @@ export function DevicePopupContent({ entity, onClose }: DevicePopupContentProps)
         </dl>
       </section>
 
-      <section aria-label="Events captured" className={`space-y-2 ${box}`}>
+      <section aria-label="Waiting events" className={`space-y-2 ${box}`}>
         <div className="flex items-center justify-between gap-2">
-          <h4 className={boxTitle}>Events captured ({captured.length})</h4>
+          <h4 className={boxTitle}>Waiting events ({waiting.length.toLocaleString('en-US')})</h4>
           <button
             type="button"
             onClick={() => {
               onClose();
-              navigate(`/events?device=${encodeURIComponent(id)}`);
+              navigate(`/events?ack=pending&device=${encodeURIComponent(id)}`);
             }}
             className="cursor-pointer font-semibold text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
           >
             View all
           </button>
         </div>
-        {captured.length === 0 ? (
-          <p className="text-muted-foreground">No events captured yet.</p>
+        {waiting.length === 0 ? (
+          <p className="text-muted-foreground">Nothing from this camera is waiting.</p>
         ) : (
           <ul className="space-y-1">
-            {captured.slice(0, SHOWN_EVENTS).map((event) => (
+            {waiting.slice(0, SHOWN_EVENTS).map((event) => (
               <li key={event.id}>
                 <button type="button" onClick={() => selectEntity('event', event.id, { fly: true })} className="flex w-full cursor-pointer items-center gap-3 rounded py-0.5 text-left hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
                   <span className="shrink-0 font-mono font-semibold text-foreground">{event.id}</span>
-                  <span className="truncate text-muted-foreground">{event.title}</span>
+                  <span className="truncate text-muted-foreground">{event.type}</span>
                 </button>
               </li>
             ))}
-            {captured.length > SHOWN_EVENTS && <li className="text-muted-foreground">and {captured.length - SHOWN_EVENTS} older</li>}
+            {waiting.length > SHOWN_EVENTS && <li className="text-muted-foreground">and {(waiting.length - SHOWN_EVENTS).toLocaleString('en-US')} more</li>}
           </ul>
         )}
       </section>

@@ -1,13 +1,12 @@
 /**
- * Overview records of Teluk Panglima Garang, aligned to staging (17 Dec 2026): three devices, the
- * newest unacknowledged events, the network totals and the counts of the stats bar and badges.
+ * Overview records of Teluk Panglima Garang, aligned to staging (17 Dec 2026): three devices and two sample cameras, the
+ * newest unacknowledged events and the network totals. The events on the page: data/overviewEvents.ts.
  * Events come from data/events.ts and the network from data/overviewNetwork.ts, so the Overview
  * never becomes a second source for them. Times are relative to load time.
  */
-import { isInRange, mytDay, type DateRange } from '../lib/calendar.ts';
-import { formatOverviewPopupMYT, getServerNow, parseDate } from '../lib/dateTime.ts';
-import { EMPTY_VALUE } from '../lib/utils.ts';
-import { STAGING_EVENTS, type FalconEvent } from './events.ts';
+import { formatOverviewPopupMYT, getServerNow } from '../lib/dateTime.ts';
+import { STAGING_EVENTS, events, type FalconEvent } from './events.ts';
+import { CAMERA_PLACES } from './eventSeed.ts';
 import { ASSET_KIND_LABELS, NETWORK_SITE, NETWORK_TOTALS, getOverviewNetwork, type NetworkAssetKind } from './overviewNetwork.ts';
 import { LAST_CONTACT_MINUTES, SNAPSHOT_PLACES } from './stagingAnimalEvents.ts';
 
@@ -87,28 +86,30 @@ export const OVERVIEW_SITE_CENTER = {
 /** If the last contact is older than this many minutes, a camera is no longer Online. */
 export const HEARTBEAT_THRESHOLD_MINUTES = 60;
 
-/** How many events the Needs attention list loads. More are waiting, so the counts show a plus. */
+/** How many events the Needs attention list shows. The rest is behind View all events. */
 export const ATTENTION_PAGE_SIZE = 30;
 
 const loadedAt = getServerNow();
 const minutesAgo = (minutes: number) => new Date(loadedAt.getTime() - minutes * 60_000).toISOString();
-const eventsOf = (deviceId: string) => STAGING_EVENTS.filter((event) => event.device === deviceId).length;
+const eventsOf = (deviceId: string) => events.filter((event) => event.device === deviceId).length;
 
 interface DeviceSeed extends Pick<StagingDevice, 'id' | 'rawId' | 'alias' | 'serial' | 'type' | 'model' | 'manufacturer' | 'installedPoleId' | 'batteryPercent' | 'lastContactMinutesAgo'> {
   x: number;
   y: number;
   place: { lat: number; lng: number };
+  /** Still reports now and then, so it is not offline. */
+  stale?: boolean;
 }
 
-const device = ({ x, y, place, ...seed }: DeviceSeed): StagingDevice => {
-  const online = seed.lastContactMinutesAgo <= HEARTBEAT_THRESHOLD_MINUTES;
+const device = ({ x, y, place, stale, ...seed }: DeviceSeed): StagingDevice => {
+  const connectivity = seed.lastContactMinutesAgo <= HEARTBEAT_THRESHOLD_MINUTES ? 'Online' : stale ? 'Stale' : 'Offline';
   return {
     ...seed,
     name: seed.id,
     site: NETWORK_SITE,
-    connectivity: online ? 'Online' : 'Offline',
-    status: online ? 'online' : 'offline',
-    registryStatus: online ? 'Online' : 'Offline',
+    connectivity,
+    status: connectivity.toLowerCase() as StagingDevice['status'],
+    registryStatus: connectivity,
     lastContactAt: minutesAgo(seed.lastContactMinutesAgo),
     eventCount: eventsOf(seed.id),
     hasLocation: true,
@@ -116,7 +117,8 @@ const device = ({ x, y, place, ...seed }: DeviceSeed): StagingDevice => {
   };
 };
 
-export const stagingDevices: StagingDevice[] = [
+/** The three cameras of the staging snapshot. Asset maps shows only these. */
+export const snapshotDevices: StagingDevice[] = [
   device({
     id: 'DEV-001', rawId: 'DEV_001', alias: 'KT-01-GQ7752681', serial: 'GQ7752681', type: 'Camera', model: 'DS-2CFSP4/4G', manufacturer: 'Hikvision',
     installedPoleId: 'TGP_P010', batteryPercent: null, lastContactMinutesAgo: 4, x: 260, y: 310, place: SNAPSHOT_PLACES.jalanManggis,
@@ -128,6 +130,19 @@ export const stagingDevices: StagingDevice[] = [
   device({
     id: 'GS6306423', rawId: 'GS6306423', alias: 'KT-002', serial: 'GS6306423', type: 'Camera', model: 'DS-2CFSP4/4G', manufacturer: 'Hikvision',
     installedPoleId: null, batteryPercent: null, lastContactMinutesAgo: LAST_CONTACT_MINUTES.GS6306423, x: 238, y: 388, place: SNAPSHOT_PLACES.jalanManggisKt002,
+  }),
+];
+
+/** The cameras of the Overview: staging, and the two that raise the construction events of the sample data. */
+export const stagingDevices: StagingDevice[] = [
+  ...snapshotDevices,
+  device({
+    id: 'DEV-003', rawId: 'DEV_003', serial: 'SN_DEV_003', type: 'Camera', model: 'DS-2CFSP4/4G', manufacturer: 'Hikvision',
+    installedPoleId: 'TGP_P004', batteryPercent: 79, lastContactMinutesAgo: 190, stale: true, x: 120, y: 390, place: CAMERA_PLACES['DEV-003'],
+  }),
+  device({
+    id: 'DEV-005', rawId: 'DEV_005', serial: 'SN_DEV_005', type: 'Camera', model: 'DS-2CFSP4/4G', manufacturer: 'Hikvision',
+    installedPoleId: 'TGP_P005', batteryPercent: 77, lastContactMinutesAgo: 6, x: 252, y: 312, place: CAMERA_PLACES['DEV-005'],
   }),
 ];
 
@@ -187,57 +202,16 @@ export const stagingAttentionEvents: StagingEvent[] = STAGING_EVENTS.filter((eve
   .slice(0, ATTENTION_PAGE_SIZE)
   .map(toOverviewEvent);
 
-/** A count that shows a plus when the list holds more than it loaded. */
-export const cappedCount = (count: number, capped: boolean) => `${count}${capped ? '+' : ''}`;
-
-/** What the Overview shows: the events waiting now, or those of the picked History dates. */
-export interface OverviewWindow {
-  mode: 'Active now' | 'History';
-  range: DateRange | null;
-}
-
-const ACTIVE_NOW: OverviewWindow = { mode: 'Active now', range: null };
-
-/** Every event of a window, newest first: the ones nobody acknowledged yet, or those of the picked dates. */
-export function getOverviewMapEvents({ mode, range }: OverviewWindow = ACTIVE_NOW): StagingEvent[] {
-  if (mode === 'History' && !range) return [];
-  return STAGING_EVENTS.filter((event) => {
-    if (mode === 'Active now') return event.state === 'New';
-    const captured = parseDate(event.captured);
-    return captured !== null && isInRange(mytDay(captured), range);
-  }).map(toOverviewEvent);
-}
-
-/** The loaded events of a window. `total` is null in History until dates are picked. */
-export function getOverviewEvents(window: OverviewWindow = ACTIVE_NOW): { list: StagingEvent[]; total: number | null } {
-  if (window.mode === 'History' && !window.range) return { list: [], total: null };
-  const all = getOverviewMapEvents(window);
-  return { list: all.slice(0, ATTENTION_PAGE_SIZE), total: all.length };
-}
-
-/** Every count of the Overview, from the records above. */
-export function getOverviewMetrics(window: OverviewWindow = ACTIVE_NOW) {
-  const { list, total } = getOverviewEvents(window);
-  const hasMoreEvents = (total ?? 0) > list.length;
-  const attentionDevicesCount = attentionDevices.length;
+/** Every network and device count of the Overview, from the records above. */
+export function getOverviewMetrics() {
   const { rt, fdc, fdp, fcbl, fdcbl, jnt } = NETWORK_TOTALS;
-  const assetsCount = rt + fdc + fdp;
-  const cablesCount = fcbl + fdcbl + jnt;
-  const devicesCount = stagingDevices.length;
   const onlineDevicesCount = stagingDevices.filter((item) => item.connectivity === 'Online').length;
   return {
-    eventsInList: list.length,
-    eventsLabel: total === null ? EMPTY_VALUE : cappedCount(list.length, hasMoreEvents),
-    attentionDevicesCount,
-    /** Bell badge: the loaded events and the devices needing attention. */
-    bellBadgeCount: list.length + attentionDevicesCount,
-    bellBadgeLabel: cappedCount(list.length + attentionDevicesCount, hasMoreEvents),
-    assetsCount,
-    cablesCount,
-    devicesCount,
+    attentionDevicesCount: attentionDevices.length,
+    assetsCount: rt + fdc + fdp,
+    cablesCount: fcbl + fdcbl + jnt,
+    devicesCount: stagingDevices.length,
     onlineDevicesCount,
-    offlineDevicesCount: devicesCount - onlineDevicesCount,
-    /** Assets and devices badge: every record of the site. */
-    totalAssetsBadgeCount: assetsCount + cablesCount + devicesCount,
+    offlineDevicesCount: stagingDevices.length - onlineDevicesCount,
   };
 }

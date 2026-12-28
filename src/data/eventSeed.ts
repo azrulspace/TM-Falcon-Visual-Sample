@@ -149,25 +149,18 @@ export const AI_MODEL = 'openai/gpt-6-luna-decisions-20261006';
 export const AI_SUMMARY_MODEL = 'anthropic/claude-haiku-5.5';
 const BASE_LOCATION = { lat: 2.923637, lng: 101.468205 };
 
-/** Cameras that watch a fixed place away from the main camera. */
-const CAMERA_POINTS: Record<string, { lat: number; lng: number }> = {
+/** Where each camera of the seed stands: its pole. A camera event has no other place than its camera. */
+export const CAMERA_PLACES: Readonly<Record<string, { lat: number; lng: number }>> = {
+  'DEV-001': BASE_LOCATION,
   'DEV-002': { lat: 2.94514, lng: 101.47732 },
-  'DEV-006': { lat: 2.90712, lng: 101.44612 },
+  'DEV-003': { lat: 2.923571, lng: 101.445354 },
   'DEV-004': { lat: 2.93799, lng: 101.42857 },
+  'DEV-005': { lat: 2.923604, lng: 101.466503 },
+  'DEV-006': { lat: 2.90712, lng: 101.44612 },
 };
 
 /** The seed event placed on a camera that is now offline, so that state shows on an event. */
 const SEED_DEVICE_OVERRIDES: Readonly<Record<number, string>> = { [DEMO_SEQS.highWithCase]: 'DEV-004' };
-
-/** A point beside the camera, from the already drawn spread (no extra random draws). */
-function cameraPoint(deviceId: string, spread: { lat: number; lng: number }) {
-  const anchor = CAMERA_POINTS[deviceId];
-  if (!anchor) return spread;
-  return {
-    lat: +(anchor.lat + (spread.lat - BASE_LOCATION.lat) * 0.08).toFixed(6),
-    lng: +(anchor.lng + (spread.lng - BASE_LOCATION.lng) * 0.08).toFixed(6),
-  };
-}
 
 const DEVICE_INFO: Record<string, { status: SeedEvent['deviceStatus']; asset: string }> = {
   'DEV-001': { status: 'online', asset: 'AST-002' },
@@ -294,9 +287,7 @@ export function generateEventSeed(profile: EventSeedProfile, now: Date): EventSe
     const received = new Date(captured.getTime() + receivedDelay * 60_000);
     const uuid = seq === 554 ? 'bf2504f1-18ec-478a-8708-9b3a0975bd0a' : uuidFrom(rand);
     // Kept so the random sequence of the rest of the seed stays the same.
-    rand();
-    const location =
-      seq === 554 ? { ...BASE_LOCATION } : { lat: +(BASE_LOCATION.lat + (rand() - 0.5) * 0.02).toFixed(6), lng: +(BASE_LOCATION.lng + (rand() - 0.5) * 0.02).toFixed(6) };
+    for (let draw = seq === 554 ? 1 : 3; draw > 0; draw--) rand();
 
     // AI plan.
     const aiRoll = rand();
@@ -348,7 +339,7 @@ export function generateEventSeed(profile: EventSeedProfile, now: Date): EventSe
       ingestedAt: received.toISOString(),
       observedAt: null,
       minutesAgo,
-      location: cameraPoint(device.id, location),
+      location: { ...(CAMERA_PLACES[device.id] ?? BASE_LOCATION) },
       attributes,
       riskLevel: riskLevelOf(attributes),
       ai: aiRecordOf(attributes),

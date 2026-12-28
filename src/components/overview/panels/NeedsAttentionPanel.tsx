@@ -1,59 +1,159 @@
-import React, { useMemo, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CheckCircle, ChevronRight, Router, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { ArrowRight, CheckCircle, ChevronLeft, ChevronRight, EyeOff, Router } from 'lucide-react';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { useOverview } from '@/contexts/OverviewContext';
-import { attentionDevices } from '@/data/overviewStagingFixtures';
-import { useUserManualEvents } from '@/components/overview/useUserManualEvents';
+import { effectivePriority } from '@/data/eventSelectors';
+import type { FalconEvent } from '@/data/events';
+import { onlyCameraOf, raisedBy } from '@/data/overviewEvents';
+import { ATTENTION_PAGE_SIZE, attentionDevices } from '@/data/overviewStagingFixtures';
+import { threatById, threatPath } from '@/features/threats/rules';
+import { ThreatIcon } from '@/features/threats/ThreatIcon';
+import { useUiMode } from '@/hooks/useUiMode';
 import { formatOverviewRelativeMYT } from '@/lib/dateTime';
-import { cn } from '@/lib/utils';
+import { cn, EMPTY_VALUE } from '@/lib/utils';
+import { opensOwnPage, type OverviewEvents } from '../useOverviewEvents';
 import { PanelHeader } from './PanelHeader';
 
 type AttentionTab = 'events' | 'devices';
 
-interface AttentionRow {
-  id: string;
-  title: string;
-  time: string;
-  badge: React.ReactNode;
-  icon: LucideIcon;
-  iconClass: string;
-  onOpen: () => void;
-}
-
-/** One record of the list: icon tile, id and time, then what it is and its badge. */
-function Row({ row, selected }: { row: AttentionRow; selected: boolean }) {
-  const Icon = row.icon;
+/** One record of the list: its icon, what it is and when, then where and its badge. */
+function Row({ icon, title, time, detail, badge, selected, onOpen }: { icon: ReactNode; title: string; time: string; detail: ReactNode; badge: ReactNode; selected: boolean; onOpen: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={row.onOpen}
-      aria-current={selected || undefined}
-      className={cn('flex w-full cursor-pointer items-center gap-3 rounded-lg border p-2.5 text-left text-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', selected ? 'border-transparent bg-status-info-tint ring-1 ring-inset ring-primary' : 'border-border bg-card hover:border-border-strong')}
-    >
-      <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-md', row.iconClass)}>
-        <Icon className="size-4" />
-      </span>
-      <span className="min-w-0 flex-1 space-y-1">
-        <span className="flex items-center justify-between gap-2">
-          <span className="truncate font-mono font-semibold text-foreground">{row.id}</span>
-          <span className="shrink-0 text-muted-foreground">{row.time}</span>
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-current={selected || undefined}
+        className={cn('flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left text-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary', selected ? 'bg-status-info-tint' : 'hover:bg-muted')}
+      >
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-foreground">{icon}</span>
+        <span className="min-w-0 flex-1 space-y-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="truncate font-semibold text-foreground" title={title}>
+              {title}
+            </span>
+            <span className="shrink-0 text-muted-foreground">{time}</span>
+          </span>
+          <span className="flex items-center justify-between gap-2">
+            <span className="truncate text-muted-foreground">{detail}</span>
+            {badge}
+          </span>
         </span>
-        <span className="flex items-center justify-between gap-2">
-          <span className="truncate text-muted-foreground">{row.title}</span>
-          {row.badge}
-        </span>
-      </span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-    </button>
+        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+      </button>
+    </li>
   );
 }
 
-/** Needs attention: the events waiting for a review and the devices that lost contact. */
-export const NeedsAttentionPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const { selectEntity, selectedEntity, closePopup, summaryFilter, eventsCountLabel, overviewEvents, bellBadgeLabel, timeMode, historyRange } = useOverview();
+function Empty({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-2 p-6 text-center text-xs text-muted-foreground">
+      {icon}
+      {children}
+    </div>
+  );
+}
+
+function EventRow({ event }: { event: FalconEvent }) {
+  const { selectEntity, selectedEntity } = useOverview();
+  const navigate = useNavigate();
+  const level = effectivePriority(event);
+  // A manual event without an address already says the place in its text.
+  const where = event.location ? (event.location.label ?? event.device) : 'No location';
+  return (
+    <Row
+      icon={
+        <>
+          <ThreatIcon threatId={event.threatId!} className="size-4" />
+          <span className="sr-only">{threatById(event.threatId!).name}</span>
+        </>
+      }
+      title={event.type}
+      time={formatOverviewRelativeMYT(event.captured)}
+      detail={
+        <>
+          <span className="font-mono">{event.id}</span>
+          {where && ` · ${where}`}
+        </>
+      }
+      badge={level ? <PriorityBadge priority={level} showIcon={false} /> : <span className="shrink-0 text-muted-foreground">Not rated</span>}
+      selected={selectedEntity?.id === event.id}
+      onOpen={() => (opensOwnPage(event) ? navigate(`/events/${event.uuid ?? event.id}`) : selectEntity('event', event.id, { fly: true, source: 'panel' }))}
+    />
+  );
+}
+
+/** The events one marker counts, all of them, with the way back to the full list. */
+function ListedEvents({ events, feed, onBack }: { events: FalconEvent[]; feed: OverviewEvents; onBack: () => void }) {
+  const { isTablet } = useUiMode();
+  const { closePopup, timeMode } = useOverview();
+  const navigate = useNavigate();
+  const [rows, setRows] = useState(ATTENTION_PAGE_SIZE);
+  // A keyboard or screen reader user lands on the list that the marker opened.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => titleRef.current?.focus(), []);
+  const count = events.length.toLocaleString('en-US');
+  const threatId = events[0].threatId!;
+  const camera = timeMode === 'Active now' ? onlyCameraOf(events, feed.shown) : null;
+  const button = cn('w-full gap-1.5 text-xs', isTablet ? 'h-11' : 'h-8');
+  return (
+    <>
+      <div className="shrink-0 border-b border-border px-3.5 pb-3">
+        <button
+          type="button"
+          onClick={() => {
+            closePopup();
+            onBack();
+          }}
+          className={cn('-ml-1 flex cursor-pointer items-center gap-1 rounded-md pr-2 text-xs font-medium text-link hover:text-link-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', isTablet ? 'min-h-11' : 'min-h-7')}
+        >
+          <ChevronLeft className="size-3.5" />
+          All events
+        </button>
+        <div className="mt-1 flex items-center gap-2">
+          <ThreatIcon threatId={threatId} className="size-4 shrink-0" />
+          <h3 ref={titleRef} tabIndex={-1} className="truncate outline-hidden text-sm font-semibold text-foreground">{threatById(threatId).name}</h3>
+          <span className="rounded-full bg-muted px-1.5 font-mono text-xs font-semibold tabular-nums">{count}</span>
+        </div>
+        <p className="mt-0.5 text-xs text-muted-foreground">{raisedBy(events)}</p>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <ul className="divide-y divide-border" aria-label={`${count} events of this marker`}>
+          {events.slice(0, rows).map((event) => (
+            <EventRow key={event.id} event={event} />
+          ))}
+        </ul>
+        {events.length > rows && (
+          <div className="border-t border-border p-2">
+            <Button variant="ghost" className={button} onClick={() => setRows(rows + ATTENTION_PAGE_SIZE)}>
+              Show {Math.min(ATTENTION_PAGE_SIZE, events.length - rows)} more
+            </Button>
+          </div>
+        )}
+      </div>
+      {camera && (
+        <div className="shrink-0 border-t border-border p-2">
+          <Button variant="outline" className={button} onClick={() => navigate(`${threatPath(threatId, 'analysis', 'events')}?ack=pending&device=${encodeURIComponent(camera)}`)}>
+            View all {count} in the event inbox
+            <ArrowRight className="size-3.5" />
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * Needs attention: the same events as the map, the most urgent first, and the cameras that are not
+ * online. The first rows show here; View all opens the full list of what is on. A click on a marker with
+ * a number lists the events of that marker (`listed`) in its place.
+ */
+export function NeedsAttentionPanel({ feed, listed, onClearListed, onClose }: { feed: OverviewEvents; listed: FalconEvent[] | null; onClearListed: () => void; onClose: () => void }) {
+  const { selectEntity, selectedEntity, closePopup, summaryFilter, setSummaryFilter, showAllThreats, timeMode } = useOverview();
+  const { isTablet } = useUiMode();
   const navigate = useNavigate();
   const [tab, setTab] = useState<AttentionTab>(summaryFilter === 'attention' ? 'devices' : 'events');
   const [shownFilter, setShownFilter] = useState(summaryFilter);
@@ -61,53 +161,72 @@ export const NeedsAttentionPanel: React.FC<{ onClose: () => void }> = ({ onClose
     setShownFilter(summaryFilter);
     setTab(summaryFilter === 'attention' ? 'devices' : 'events');
   }
-  const added = useUserManualEvents();
-
-  const rows = useMemo<Record<AttentionTab, AttentionRow[]>>(
-    () => ({
-      events: [
-        // Events the user created here come first. They open their own page.
-        ...added.map((event) => ({
-          id: event.id,
-          title: event.title,
-          time: formatOverviewRelativeMYT(event.captured),
-          badge: <PriorityBadge priority={event.priority} label={`${event.priority} priority`} showIcon={false} />,
-          icon: TriangleAlert,
-          iconClass: 'bg-status-info-tint text-status-info',
-          onOpen: () => navigate(`/events/${event.routeId}`),
-        })),
-        ...overviewEvents.map((event) => ({
-          id: event.id,
-          title: event.title,
-          time: formatOverviewRelativeMYT(event.capturedAt),
-          badge: <PriorityBadge priority={event.priority} label={`${event.priority} priority`} showIcon={false} />,
-          icon: TriangleAlert,
-          iconClass: 'bg-status-info-tint text-status-info',
-          onOpen: () => selectEntity('event', event.id, { fly: true, source: 'panel' }),
-        })),
-      ],
-      devices: attentionDevices.map((device) => ({
-        id: device.id,
-        title: device.alias ?? device.id,
-        time: formatOverviewRelativeMYT(device.lastContactAt),
-        badge: <StatusBadge status={device.status} label={device.connectivity} showIcon={false} />,
-        icon: Router,
-        iconClass: 'bg-status-offline-tint text-status-offline',
-        onOpen: () => selectEntity('device', device.id, { fly: true, source: 'panel' }),
-      })),
-    }),
-    [added, overviewEvents, selectEntity, navigate],
-  );
-
-  const tabs: { key: AttentionTab; label: string; count: string; href: string; all: string; empty: string }[] = [
-    { key: 'events', label: 'Events', count: eventsCountLabel, href: '/events', all: 'View all events', empty: timeMode === 'History' && !historyRange ? 'Pick dates to see the events of that time.' : 'No events to review.' },
-    { key: 'devices', label: 'Devices', count: String(attentionDevices.length), href: '/assets/inventory', all: 'View all devices', empty: 'No devices need attention right now.' },
+  const now = timeMode === 'Active now';
+  const on = feed.threats.filter((item) => item.on);
+  // One threat on: its own list. Otherwise the inbox with every threat.
+  const allEvents = `${on.length === 1 ? threatPath(on[0].threat.id, 'analysis', 'events') : '/events'}${now ? '?ack=pending' : ''}`;
+  const total = feed.needsDates ? EMPTY_VALUE : feed.shown.length.toLocaleString('en-US');
+  const tabs = [
+    { key: 'events' as const, label: 'Events', count: total, href: allEvents, all: 'View all events' },
+    { key: 'devices' as const, label: 'Cameras', count: String(attentionDevices.length), href: '/assets/inventory', all: 'View all devices' },
   ];
   const active = tabs.find((item) => item.key === tab)!;
 
+  let body: ReactNode;
+  if (tab === 'devices') {
+    body = attentionDevices.length ? (
+      <ul className="divide-y divide-border">
+        {attentionDevices.map((device) => (
+          <Row
+            key={device.id}
+            icon={<Router className="size-4" strokeWidth={1.5} />}
+            title={device.alias ?? device.id}
+            time={formatOverviewRelativeMYT(device.lastContactAt)}
+            detail={<span className="font-mono">{device.id}</span>}
+            badge={<StatusBadge status={device.status} label={device.connectivity} showIcon={false} />}
+            selected={selectedEntity?.id === device.id}
+            onOpen={() => selectEntity('device', device.id, { fly: true, source: 'panel' })}
+          />
+        ))}
+      </ul>
+    ) : (
+      <Empty icon={<CheckCircle className="size-5" />}>Every camera is online.</Empty>
+    );
+  } else if (feed.needsDates) {
+    body = <Empty icon={<CheckCircle className="size-5" />}>Pick dates to see the events of that time.</Empty>;
+  } else if (feed.threats.length > 0 && on.length === 0) {
+    body = (
+      <Empty icon={<EyeOff className="size-5" />}>
+        All threats are off.
+        <Button variant="outline" onClick={showAllThreats} className={isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs'}>
+          Show all
+        </Button>
+      </Empty>
+    );
+  } else if (feed.shown.length === 0) {
+    body = <Empty icon={<CheckCircle className="size-5" />}>{now ? 'Nothing is waiting.' : 'No events in these dates.'}</Empty>;
+  } else {
+    body = (
+      <ul className="divide-y divide-border">
+        {feed.shown.slice(0, ATTENTION_PAGE_SIZE).map((event) => (
+          <EventRow key={event.id} event={event} />
+        ))}
+      </ul>
+    );
+  }
+
+  if (listed) {
+    return (
+      <div id="needs-attention-panel" className="flex max-h-full min-h-0 flex-col text-foreground" data-testid="needs-attention-panel">
+        <PanelHeader title="Needs attention" onClose={onClose} />
+        <ListedEvents key={listed[0].threatId! + raisedBy(listed)} events={listed} feed={feed} onBack={onClearListed} />
+      </div>
+    );
+  }
+
   return (
     <div id="needs-attention-panel" className="flex max-h-full min-h-0 flex-col text-foreground" data-testid="needs-attention-panel">
-      <PanelHeader title="Needs attention" badge={bellBadgeLabel} badgeClass="bg-destructive text-destructive-foreground" onClose={onClose} />
+      <PanelHeader title="Needs attention" onClose={onClose} />
       <div role="tablist" aria-label="Needs attention" className="flex shrink-0 gap-1 border-b border-border px-3.5">
         {tabs.map((item) => (
           <button
@@ -116,12 +235,14 @@ export const NeedsAttentionPanel: React.FC<{ onClose: () => void }> = ({ onClose
             role="tab"
             aria-selected={tab === item.key}
             onClick={() => {
-              if (tab !== item.key) closePopup();
-              setTab(item.key);
+              if (tab === item.key) return;
+              closePopup();
+              setSummaryFilter(item.key === 'devices' ? 'attention' : null);
             }}
             className={cn(
-              'relative flex min-h-9 cursor-pointer items-center gap-1.5 px-2 text-xs font-semibold focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
-              tab === item.key ? 'text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary' : 'text-muted-foreground hover:text-foreground',
+              'relative flex cursor-pointer items-center gap-1.5 px-2 text-xs font-semibold focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary',
+              isTablet ? 'min-h-11' : 'min-h-9',
+              tab === item.key ? 'text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-ring' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {item.label}
@@ -129,22 +250,15 @@ export const NeedsAttentionPanel: React.FC<{ onClose: () => void }> = ({ onClose
           </button>
         ))}
       </div>
-      <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2" role="tabpanel" aria-label={active.label}>
-        {rows[tab].length ? (
-          rows[tab].map((row) => <Row key={row.id} row={row} selected={selectedEntity?.id === row.id} />)
-        ) : (
-          <div className="flex flex-col items-center gap-1.5 p-6 text-center text-xs text-muted-foreground">
-            <CheckCircle className="size-5" />
-            {active.empty}
-          </div>
-        )}
+      <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel" aria-label={active.label}>
+        {body}
       </div>
       <div className="shrink-0 border-t border-border p-2">
-        <Button variant="outline" className="h-9 w-full gap-1.5 text-xs" onClick={() => navigate(active.href)}>
+        <Button variant="outline" className={cn('w-full gap-1.5 text-xs', isTablet ? 'h-11' : 'h-8')} onClick={() => navigate(active.href)}>
           {active.all}
           <ArrowRight className="size-3.5" />
         </Button>
       </div>
     </div>
   );
-};
+}

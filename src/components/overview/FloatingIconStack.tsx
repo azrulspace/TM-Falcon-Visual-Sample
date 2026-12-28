@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { Bell, HardHat, Plus, Router, type LucideIcon } from 'lucide-react';
+import { Bell, HardHat, Router, type LucideIcon } from 'lucide-react';
 import { AssetsAndDevicesPanel } from '@/components/overview/panels/AssetsAndDevicesPanel';
 import { NeedsAttentionPanel } from '@/components/overview/panels/NeedsAttentionPanel';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -10,56 +9,58 @@ import { canThreat } from '@/features/threats/rules';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAppContext } from '@/contexts/AppContext';
 import { useOverview } from '@/contexts/OverviewContext';
-import { canCreateManualEvent } from '@/features/manualEvents/rules';
-import { manualEventsStore } from '@/features/manualEvents/store';
+import type { FalconEvent } from '@/data/events';
 import { useUiMode } from '@/hooks/useUiMode';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
+import type { OverviewEvents } from './useOverviewEvents';
 
 type PanelKey = 'attention' | 'assets' | 'field';
 
 const iconButton = 'pointer-events-auto relative flex shrink-0 items-center justify-center rounded-xl border focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary';
 
 /**
- * Right side of the Overview map: Needs attention, Assets & devices, Field activity and Create event. An open panel
+ * Right side of the Overview map: Needs attention, Assets & devices and Field activity. An open panel
  * takes the place of its icon, and the other icons stay around it.
  */
-export const FloatingIconStack: React.FC = () => {
-  const { activePanel, setActivePanel, bellBadgeLabel, totalFeaturesCount, activePopup, closePopup, setSummaryFilter } = useOverview();
+export const FloatingIconStack: React.FC<{ feed: OverviewEvents; listed: FalconEvent[] | null; onClearListed: () => void }> = ({ feed, listed, onClearListed }) => {
+  const { activePanel, setActivePanel, needingAttentionCount, activePopup, closePopup, setSummaryFilter } = useOverview();
   const { accountLabel } = useAppContext();
   const { resolvedMode, orientation } = useUiMode();
   const isTablet = resolvedMode === 'tablet';
   const asSheet = isTablet && orientation === 'portrait';
   const role = getRoleFromAccountLabel(accountLabel);
-  const canCreate = canCreateManualEvent(role) && manualEventsStore.available;
   const fieldRunning = useTasks(null).filter((task) => task.status === 'in_progress').length;
 
   const close = () => {
     setActivePanel(null);
     setSummaryFilter(null);
+    onClearListed();
   };
   const open = (panel: PanelKey) => {
     closePopup();
     setSummaryFilter(null);
+    onClearListed();
     setActivePanel(panel);
   };
 
-  // Escape closes the popup first, then the panel.
+  // Escape closes the popup first, then the list of one marker, then the panel.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || activePopup || !activePanel) return;
+      if (listed) return onClearListed();
       setActivePanel(null);
       setSummaryFilter(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activePopup, activePanel, setActivePanel, setSummaryFilter]);
+  }, [activePopup, activePanel, listed, onClearListed, setActivePanel, setSummaryFilter]);
 
-  const panels: { key: PanelKey; label: string; icon: LucideIcon; badge: string; badgeClass: string; content: React.ReactNode }[] = [
-    { key: 'attention', label: 'Needs attention', icon: Bell, badge: bellBadgeLabel, badgeClass: 'bg-destructive text-destructive-foreground', content: <NeedsAttentionPanel onClose={close} /> },
-    { key: 'assets', label: 'Assets & devices', icon: Router, badge: String(totalFeaturesCount), badgeClass: 'bg-primary text-primary-foreground', content: <AssetsAndDevicesPanel onClose={close} /> },
+  const panels: { key: PanelKey; label: string; icon: LucideIcon; badge?: number; badgeClass?: string; content: React.ReactNode }[] = [
+    { key: 'attention', label: 'Needs attention', icon: Bell, badge: feed.shown.length + needingAttentionCount, badgeClass: 'bg-destructive text-destructive-foreground', content: <NeedsAttentionPanel feed={feed} listed={listed} onClearListed={onClearListed} onClose={close} /> },
+    { key: 'assets', label: 'Assets & devices', icon: Router, content: <AssetsAndDevicesPanel onClose={close} /> },
     ...(canThreat(role, 'animal', 'preventive.view')
-      ? [{ key: 'field' as const, label: 'Field activity', icon: HardHat, badge: String(fieldRunning), badgeClass: 'bg-primary text-primary-foreground', content: <FieldActivityPanel onClose={close} /> }]
+      ? [{ key: 'field' as const, label: 'Field activity', icon: HardHat, badge: fieldRunning, badgeClass: 'bg-primary text-primary-foreground', content: <FieldActivityPanel onClose={close} /> }]
       : []),
   ];
 
@@ -74,31 +75,17 @@ export const FloatingIconStack: React.FC = () => {
           <Tooltip key={key}>
             <TooltipTrigger
               render={
-                <button type="button" onClick={() => (activePanel === key ? close() : open(key))} aria-expanded={activePanel === key} aria-label={`${label} (${badge})`} className={cn(iconButton, 'cursor-pointer border-border bg-popover text-foreground hover:bg-muted', isTablet ? 'size-12' : 'size-10')}>
+                <button type="button" onClick={() => (activePanel === key ? close() : open(key))} aria-expanded={activePanel === key} aria-label={badge ? `${label} (${badge})` : label} className={cn(iconButton, 'cursor-pointer border-border bg-popover text-foreground hover:bg-muted', isTablet ? 'size-12' : 'size-10')}>
                   <Icon className="size-4" />
-                  <span className={cn('absolute -right-2 -top-2 rounded-full px-1.5 font-mono text-xs font-bold tabular-nums', badgeClass)}>{badge}</span>
+                  {Boolean(badge) && <span className={cn('absolute -right-2 -top-2 rounded-full px-1.5 font-mono text-xs font-bold tabular-nums', badgeClass)}>{badge! > 99 ? '99+' : badge}</span>}
                 </button>
               }
             />
             <TooltipContent side="left" className="text-xs">
-              {label} ({badge})
+              {label}
             </TooltipContent>
           </Tooltip>
         ),
-      )}
-      {canCreate && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Link to="/events/new" aria-label="Create event" className={cn(iconButton, 'border-transparent bg-destructive text-destructive-foreground', isTablet ? 'size-12' : 'size-10')}>
-                <Plus className="size-4" />
-              </Link>
-            }
-          />
-          <TooltipContent side="left" className="text-xs">
-            Create event
-          </TooltipContent>
-        </Tooltip>
       )}
       {asSheet &&
         panels.map(({ key, label, content }) => (

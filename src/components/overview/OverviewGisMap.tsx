@@ -1,4 +1,5 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
+import { Cctv, Cylinder, MapPinOff } from 'lucide-react';
 import type { FeatureCollection, Geometry } from 'geojson';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -11,6 +12,8 @@ import type { MarkerTone, OverviewMarker } from '@/data/overviewMarkers';
 import { getOverviewNetwork } from '@/data/overviewNetwork';
 import { OVERVIEW_SITE_CENTER, stagingDevices } from '@/data/overviewStagingFixtures';
 import { readCategoryColour, readImageryCategoryColour, readImageryToken } from '@/features/assets/palette';
+import { THREAT_IDS } from '@/features/threats/config';
+import { ThreatIcon } from '@/features/threats/ThreatIcon';
 import { drawMapInfo, MAP_INFO_SOURCE, mapInfoAt, selectMapInfo, type MapInfoView } from '@/features/mapInfo/draw';
 import type { MapBounds, MapInfoPick } from '@/features/mapInfo/types';
 import type { EntityType, SelectedEntity } from '@/lib/selection';
@@ -35,7 +38,7 @@ interface HoverTooltipData {
 export interface OverviewGisMapProps {
   stagingMapLayers: StagingMapLayers;
   mapStyle: MapStyleMode;
-  /** Events, devices and rollers, from buildOverviewMarkers. */
+  /** Events, cameras and rollers, from buildOverviewMarkers. */
   markers: OverviewMarker[];
   selectedEntity: SelectedEntity | null;
   activePanel: 'attention' | 'assets' | 'field' | null;
@@ -48,6 +51,10 @@ export interface OverviewGisMapProps {
   } | null;
   onSelectEntity: (type: EntityType, id: string, source: 'map') => void;
   onOpenEvent: (routeId: string) => void;
+  /** A click on a marker that stands for events at several places. */
+  onOpenList?: (eventIds: string[]) => void;
+  /** The events listed beside the map. Their marker shows as selected until one event is picked. */
+  listedIds?: readonly string[] | null;
   onEmptyMapClick: () => void;
   onAnchorScreenPosChange: (pos: { x: number; y: number } | null) => void;
   onContainerSizeChange: (size: { width: number; height: number }) => void;
@@ -97,6 +104,7 @@ const TONE_CLASS: Record<MarkerTone, string> = {
   high: 'bg-destructive',
   medium: 'bg-severity-high',
   low: 'bg-primary',
+  none: 'bg-status-stale',
   online: 'bg-status-online',
   offline: 'bg-destructive',
   stale: 'bg-status-stale',
@@ -119,7 +127,7 @@ function getNetworkData() {
 }
 
 /** The element of one marker: a 44 px hit box around a round mark, in the tone of its record. */
-function createMarkerElement(marker: OverviewMarker): HTMLDivElement {
+function createMarkerElement(marker: OverviewMarker, icons: HTMLElement | null): HTMLDivElement {
   const hit = document.createElement('div');
   hit.className = 'falcon-marker-hit group rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary';
   hit.dataset.markerId = marker.id;
@@ -127,13 +135,26 @@ function createMarkerElement(marker: OverviewMarker): HTMLDivElement {
   hit.setAttribute('tabindex', '0');
   hit.setAttribute('aria-label', `${marker.title}, ${marker.subtitle}`);
   const visual = document.createElement('div');
-  visual.className = `falcon-marker-visual size-7 rounded-full border-2 border-current text-sm font-bold text-primary-foreground group-data-[selected=true]:ring-4 group-data-[selected=true]:ring-primary ${TONE_CLASS[marker.tone]}`;
-  if (marker.glyph) {
-    visual.textContent = marker.glyph;
+  const isCamera = marker.mark === 'camera';
+  // A camera is neutral with a status dot, so an offline one never looks like a high priority event.
+  visual.className = `falcon-marker-visual h-7 min-w-7 shrink-0 gap-1 rounded-full border-2 text-xs font-bold tabular-nums group-data-[selected=true]:ring-4 group-data-[selected=true]:ring-primary ${isCamera ? 'border-border-strong bg-popover text-foreground' : `border-current text-primary-foreground ${TONE_CLASS[marker.tone]}`}`;
+  const icon = icons?.querySelector(`[data-mark="${marker.mark}"]`)?.firstElementChild;
+  if (icon) {
+    const copy = icon.cloneNode(true) as Element;
+    copy.classList.add('shrink-0');
+    visual.appendChild(copy);
   } else {
-    // The Lucide cylinder, the roller icon of the asset register.
-    visual.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/></svg>';
+    visual.classList.replace('text-xs', 'text-sm');
+    visual.textContent = marker.mark;
+  }
+  if ((marker.count ?? 1) > 1) {
+    visual.classList.add('px-2');
+    visual.append(marker.count!.toLocaleString('en-US'));
+  }
+  if (isCamera) {
+    const dot = document.createElement('span');
+    dot.className = `absolute -right-1 -top-1 size-3 rounded-full border-2 border-popover ${marker.tone === 'offline' ? 'bg-status-offline' : TONE_CLASS[marker.tone]}`;
+    visual.appendChild(dot);
   }
   hit.appendChild(visual);
   return hit;
@@ -141,7 +162,7 @@ function createMarkerElement(marker: OverviewMarker): HTMLDivElement {
 
 /**
  * The Overview map: network points and cables, signal and camera activity around the cameras, and
- * one marker per event place, device and roller. The map is created once; every later change goes
+ * one marker per group of events, camera and roller. The map is created once; every later change goes
  * through refs and effects, so it never flickers.
  */
 const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
@@ -156,7 +177,11 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
   const domMarkersRef = useRef(new Map<string, { marker: any; element: HTMLDivElement; data: OverviewMarker }>());
   const hoveredRef = useRef<{ source: string; id: number } | null>(null);
   const selectedFeatureRef = useRef<{ source: string; id: number } | null>(null);
+  const iconsRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  /** The first fit is where the map opens, so it does not move into place. */
+  const fittedRef = useRef(false);
 
   // A short delay on both sides, so moving across the map does not flash tooltips.
   const [tooltip, setTooltip] = useState<HoverTooltipData | null>(null);
@@ -192,20 +217,21 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
     show(`${SIGNAL}-fill`, layers.signal);
     show(`${SIGNAL}-outline`, layers.signal);
     show(ACTIVITY, layers.cameraActivity);
-    const assetKinds = layers.assets ? ASSET_LAYERS.map((layer) => layer.key).filter((key) => layers[key]) : [];
+    const assetKinds = ASSET_LAYERS.map((layer) => layer.key).filter((key) => layers[key]);
     const cableKinds = CABLE_LAYERS.map((layer) => layer.key).filter((key) => layers[key]);
     for (const id of [`${ASSETS}-ring`, `${ASSETS}-icons`]) map.setFilter(id, ['in', ['get', 'kind'], ['literal', assetKinds]]);
     for (const id of [`${CABLES}-line`, `${CABLES}-hit`]) map.setFilter(id, ['in', ['get', 'kind'], ['literal', cableKinds]]);
     domMarkersRef.current.forEach(({ element, data }) => {
-      element.style.display = layers[data.layer] ? '' : 'none';
+      element.style.display = data.layer === 'events' || layers[data.layer] ? '' : 'none';
     });
   };
 
   const syncSelection = () => {
     const map = mapRef.current;
-    const selected = propsRef.current.selectedEntity;
+    const { selectedEntity: selected, listedIds } = propsRef.current;
+    const picked = new Set(selected ? [selected.id] : listedIds);
     domMarkersRef.current.forEach(({ element, data }) => {
-      element.dataset.selected = String(Boolean(selected && data.memberIds.includes(selected.id)));
+      element.dataset.selected = String(data.memberIds.some((id) => picked.has(id)));
     });
     if (!map?.getSource(ASSETS)) return;
     if (selectedFeatureRef.current) map.setFeatureState(selectedFeatureRef.current, { selected: false });
@@ -435,7 +461,8 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
       });
       themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     };
-    void start();
+    // Without WebGL the map cannot start. The rest of the page still works.
+    start().catch(() => !cancelled && setFailed(true));
 
     return () => {
       cancelled = true;
@@ -467,22 +494,23 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
     registry.forEach(({ marker }) => marker.remove());
     registry.clear();
     for (const data of markers) {
-      const element = createMarkerElement(data);
+      const element = createMarkerElement(data, iconsRef.current);
       const open = (event: Event) => {
         event.preventDefault();
         event.stopPropagation();
         planTooltip(null);
         if ('route' in data.target) propsRef.current.onOpenEvent(data.target.route);
+        else if ('list' in data.target) propsRef.current.onOpenList?.(data.memberIds);
         else propsRef.current.onSelectEntity(data.target.type, data.target.id, 'map');
       };
       element.addEventListener('click', open);
       element.addEventListener('keydown', (event) => (event.key === 'Enter' || event.key === ' ') && open(event));
       element.addEventListener('mouseenter', () => {
         const point = map.project([data.lng, data.lat]);
-        planTooltip({ title: data.title, subtitle: data.subtitle, screenX: point.x, screenY: point.y });
+        planTooltip({ title: data.title, subtitle: data.subtitle, screenX: point.x + (data.shift ?? 0), screenY: point.y });
       });
       element.addEventListener('mouseleave', () => planTooltip(null));
-      const marker = new markerCtorRef.current({ element, anchor: 'center' }).setLngLat([data.lng, data.lat]).addTo(map);
+      const marker = new markerCtorRef.current({ element, anchor: 'center', offset: [data.shift ?? 0, 0] }).setLngLat([data.lng, data.lat]).addTo(map);
       registry.set(data.id, { marker, element, data });
     }
     syncLayers();
@@ -493,7 +521,7 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(syncLayers, [stagingMapLayers]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(syncSelection, [selectedEntity]);
+  useEffect(syncSelection, [selectedEntity, props.listedIds]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(emitAnchor, [popupCoordinates]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -507,10 +535,11 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
   }, [props.overlay, ready]);
 
   useEffect(() => {
-    if (!props.fitTo) return;
+    if (!props.fitTo || !ready) return;
     const [west, south, east, north] = props.fitTo;
-    mapRef.current?.fitBounds([[west, south], [east, north]], { padding: 56, maxZoom: 17, duration: 800 });
-  }, [props.fitTo]);
+    mapRef.current?.fitBounds([[west, south], [east, north]], { padding: { top: 56, bottom: 56, left: 56, right: propsRef.current.activePanel ? 464 : 56 }, maxZoom: 17, duration: fittedRef.current ? 800 : 0 });
+    fittedRef.current = true;
+  }, [props.fitTo, ready]);
 
   // Fly to a picked record, with room above it for the popup and clear of the open panel.
   useEffect(() => {
@@ -530,6 +559,27 @@ const OverviewGisMapInner: React.FC<OverviewGisMapProps> = (props) => {
   return (
     <div className="falcon-gis-container relative h-full w-full overflow-hidden bg-background" data-testid="overview-gis-map" data-map-engine={IS_USING_MAPLIBRE_FALLBACK ? 'maplibre-esri-fallback' : 'mapbox-gl'} data-map-ready={ready}>
       <div ref={containerRef} className="h-full w-full" />
+      {/* The marks of the markers, copied into each marker element. */}
+      <div ref={iconsRef} hidden>
+        {THREAT_IDS.map((id) => (
+          <span key={id} data-mark={id}>
+            <ThreatIcon threatId={id} className="size-4" />
+          </span>
+        ))}
+        <span data-mark="camera">
+          <Cctv className="size-4" strokeWidth={1.5} />
+        </span>
+        <span data-mark="roller">
+          <Cylinder className="size-4" />
+        </span>
+      </div>
+      {failed && (
+        <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-6 text-center text-xs text-muted-foreground">
+          <MapPinOff className="size-5" />
+          <p className="text-sm font-semibold text-foreground">The map could not load</p>
+          <p>This browser cannot draw it. Everything outside the map still works.</p>
+        </div>
+      )}
       {tooltip && (
         <div
           role="tooltip"

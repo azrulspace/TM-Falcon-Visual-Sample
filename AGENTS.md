@@ -494,7 +494,9 @@ There are no Radix primitives left, so `asChild` works nowhere. Do not add `@rad
 | `AssetsModuleTabs` | `components/assets/` | Poles / Cable spans / Devices module switcher. |
 | `MapPopupShell` | `components/overview/popups/` | Map popup frame (type chip, id, footer actions, drawer mode). |
 | `readImageryCategoryColour`, `readImageryToken` | `features/assets/palette.ts` | Colours of lines and areas drawn on satellite imagery, which is dark in both themes. |
-| `OverviewGisMap` | `components/overview/` | The network map with event markers. Optional `overlay` (areas, lines, dots, rings), `initialView` and `fitTo`. |
+| `OverviewGisMap` | `components/overview/` | The network map with event markers. Optional `overlay` (areas, lines, dots, rings), `initialView` and `fitTo`. Markers come from `buildOverviewMarkers` (`data/overviewMarkers.ts`): an event marker shows the threat icon, the colour of its highest priority and a count. A click on a count lists exactly those events in `NeedsAttentionPanel` (`onOpenList`), never one of them. |
+| `useOverviewEvents`, `data/overviewEvents.ts` | `components/overview/` | The events of the Overview, from the live store: count and on or off per threat, and `shown`, which the map and the list both read. The rules (window, order, joining markers) are pure. Events are layers of their own, one per threat (`threatsOff` in `OverviewContext`, `?off=` in the address), never part of the Devices layer. |
+| `ThreatBar`, `LayersControl` | `components/overview/` | Threat switches at the top of the Overview, and the one Layers panel with every other map switch and its legend. A new layer is a row in `LayersControl`, not a new map button. |
 | `ASSET_LAYERS`, `CABLE_LAYERS` | `components/overview/networkLayers.ts` | Name, colour and count of every network layer. Read them from here in maps, menus and legends. |
 | `PanelHeader`, `PopupField`, `NetworkPopupContent` | `components/overview/panels/`, `popups/` | Overview side panel header, popup fields, and the popup of an asset or cable. |
 | `initMapLibre`, `mapConfig`, `mapSprites` | `components/map/` | **Always** use these to create MapLibre maps. |
@@ -527,7 +529,8 @@ Hooks (`hooks.ts`): `useTags`, `useTagUsage`, `useEventTags`, `useTagAudit`, `us
 
 `data/stagingAnimalEvents.ts` holds the staging snapshot of 17 Dec 2026 (490 Animal and rodent events and the
 events of GS6306385). `events` is that snapshot (`STAGING_EVENTS`) followed by the older seed
-(`SEED_EVENTS_LIST`). The Overview network (2,597 assets, 5,542 cables) is built in `data/overviewNetwork.ts`.
+(`SEED_EVENTS_LIST`). A camera event always stands at its camera (`CAMERA_PLACES` in `data/eventSeed.ts`); only a manual
+event has a place of its own. The Overview network (2,597 assets, 5,542 cables) is built in `data/overviewNetwork.ts`.
 
 `data/eventSeed.ts` builds the 309 event seed (demo or staging profile, `data/eventsConfig.ts`). `data/eventAiRules.ts` has `riskLevelOf`, `aiRecordOf` and `aiSectionModel`. Inbox filters and counts live in `data/eventSelectors.ts` (`parseInboxUrlState`, `getInboxCounts`, `effectiveRiskKey`). Checks: `data/eventChecks.ts` (E1 to E11) and `data/eventDetailChecks.ts` (D1 to D18), run from `components/events/EventsTools.tsx` in Prototype tools. `EMPTY_VALUE` (`lib/utils.ts`) is the empty placeholder.
 
@@ -626,7 +629,7 @@ The old Reports module was removed. `/reports` opens Predictive.
 
 ### 7.4h Map information: `src/features/mapInfo/`
 
-The six layers behind the icons in the Overview toolbar: weather forecast, weather warnings, tree cover, flood
+The six layers under Map information in the Overview Layers panel: weather forecast, weather warnings, tree cover, flood
 history, buildings and traffic. One is on at a time (`mapInfoLayer` in `OverviewContext`). `config.ts` holds the
 name, legend, colour token, source and credit of each layer; the map and the legend both read the token from there.
 `rules.ts` is pure (parsing, matching districts, counting), `api.ts` loads and caches, `useMapInfo` joins it all and

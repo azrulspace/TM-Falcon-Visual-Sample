@@ -1,6 +1,6 @@
 import {
   stagingAssets,
-  stagingDevices,
+  snapshotDevices,
   stagingAttentionEvents,
 } from './overviewStagingFixtures.ts';
 import {
@@ -191,7 +191,7 @@ export function getStagingAssetMapFeatures(): AssetMapFeature[] {
     };
   });
 
-  const tpgDevices: DeviceMapFeature[] = stagingDevices.map((d) => ({
+  const tpgDevices: DeviceMapFeature[] = snapshotDevices.map((d) => ({
     id: d.id,
     kind: 'device',
     code: d.id,

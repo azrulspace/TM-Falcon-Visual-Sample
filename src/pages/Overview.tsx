@@ -6,17 +6,19 @@ import { OverviewMapPopup } from '@/components/overview/popups/OverviewMapPopup'
 import { MapLegendOverlays } from '@/components/overview/MapLegendOverlays';
 import { TimeBar } from '@/components/overview/TimeBar';
 import { FloatingIconStack } from '@/components/overview/FloatingIconStack';
-import { MapLayersToolbar } from '@/components/overview/MapLayersToolbar';
-import { NetworkSummaryRow } from '@/components/overview/NetworkSummaryRow';
+import { LayersControl } from '@/components/overview/LayersControl';
+import { ThreatBar } from '@/components/overview/ThreatBar';
 import { OVERVIEW_Z_INDEX } from '@/components/overview/overviewLayers';
 import { useOverview } from '@/contexts/OverviewContext';
 import { useMapInfo } from '@/features/mapInfo/hooks';
 import { MapInfoPanel } from '@/features/mapInfo/MapInfoPanel';
 import { MapInfoPopup } from '@/features/mapInfo/MapInfoPopup';
 import type { MapBounds, MapInfoKey, MapInfoPick } from '@/features/mapInfo/types';
-import { useUserManualEvents } from '@/components/overview/useUserManualEvents';
+import { opensOwnPage, useOverviewEvents } from '@/components/overview/useOverviewEvents';
+import { placesOf } from '@/data/overviewEvents';
 import { buildOverviewMarkers } from '@/data/overviewMarkers';
-import { stagingDevices, stagingRollers } from '@/data/overviewStagingFixtures';
+import { OVERVIEW_SITE_CENTER, stagingDevices, stagingRollers } from '@/data/overviewStagingFixtures';
+import { threatById } from '@/features/threats/rules';
 import type { EntityType } from '@/lib/selection';
 
 export default function Overview() {
@@ -26,16 +28,14 @@ export default function Overview() {
     activePopup,
     closePopup,
     activePanel,
+    setActivePanel,
+    setSummaryFilter,
     flyToSignal,
     stagingMapLayers,
-    toggleStagingLayer,
-    setAssetSubLayer,
-    setCableSubLayer,
+    threatsOff,
     mapInfoLayer,
     setMapInfoLayer,
     mapStyle,
-    setMapStyle,
-    overviewMapEvents,
     toastNotification,
     setToastNotification,
     timeMode,
@@ -61,6 +61,14 @@ export default function Overview() {
       document.body.style.overflow = prevBodyOverflow;
     };
   }, []);
+
+  // The hidden threats stay in the address, so a view can be shared and survives a reload.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (threatsOff.length) url.searchParams.set('off', threatsOff.join(','));
+    else url.searchParams.delete('off');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search);
+  }, [threatsOff]);
 
   // Auto-dismiss layer toast notification
   useEffect(() => {
@@ -121,7 +129,9 @@ export default function Overview() {
   // Map information layers: the picked day and place, and what the panel needs to know of the map.
   const [infoDay, setInfoDay] = useState(0);
   const [infoPick, setInfoPick] = useState<MapInfoPick | null>(null);
-  const [fitTo, setFitTo] = useState<MapBounds | null>(null);
+  // The map opens on every event that shows, unless a link picks a record.
+  const feed = useOverviewEvents();
+  const [fitTo, setFitTo] = useState<MapBounds | null>(() => (/[?&](selected|id|asset|pole|event|device)=/.test(window.location.search) || sessionStorage.getItem('falcon_return_to_map') ? null : placesOf(feed.shown)));
   const [mapView, setMapView] = useState<{ bounds: MapBounds; zoom: number } | null>(null);
   const [tilesFailed, setTilesFailed] = useState(false);
   const info = useMapInfo(mapInfoLayer, infoDay);
@@ -174,8 +184,26 @@ export default function Overview() {
   }, [shownPick, activePopup?.data?.coordinates?.lat, activePopup?.data?.coordinates?.lng]);
 
   const navigate = useNavigate();
-  const manual = useUserManualEvents();
-  const markers = useMemo(() => buildOverviewMarkers({ events: overviewMapEvents, devices: stagingDevices, rollers: stagingRollers, manual }), [overviewMapEvents, manual]);
+  // Half zoom steps: a small pan or zoom does not draw the markers again.
+  const zoomStep = Math.round((mapView?.zoom ?? OVERVIEW_SITE_CENTER.zoom) * 2) / 2;
+  const markers = useMemo(() => buildOverviewMarkers({ events: feed.shown, devices: stagingDevices, rollers: stagingRollers, zoom: zoomStep, threatName: (id) => threatById(id).name, opensPage: opensOwnPage }), [feed.shown, zoomStep]);
+  // The events of the marker that was clicked, listed in Needs attention. One that is acknowledged leaves the list.
+  const [listedIds, setListedIds] = useState<string[] | null>(null);
+  const listed = useMemo(() => {
+    const ids = new Set(listedIds);
+    const list = feed.shown.filter((event) => ids.has(event.id));
+    return list.length ? list : null;
+  }, [feed.shown, listedIds]);
+  const openList = useCallback(
+    (ids: string[]) => {
+      closePopup();
+      setSummaryFilter(null);
+      setListedIds(ids);
+      setActivePanel('attention');
+    },
+    [closePopup, setSummaryFilter, setActivePanel]
+  );
+  const clearListed = useCallback(() => setListedIds(null), []);
   const openEvent = useCallback((routeId: string) => navigate(`/events/${routeId}`), [navigate]);
 
   return (
@@ -183,10 +211,10 @@ export default function Overview() {
       className="w-full h-full min-h-0 flex flex-col relative overflow-hidden select-none font-sans bg-background text-foreground transition-colors"
       data-testid="overview-page-root"
     >
-      {/* 1. Network Summary Row (Stats Bar) */}
-      <NetworkSummaryRow />
+      {/* 1. Threat switches */}
+      <ThreatBar feed={feed} />
 
-      {/* 2. Map Workspace (fills exact remaining viewport height between stats bar and bottom bar) */}
+      {/* 2. Map Workspace (fills exact remaining viewport height between threat bar and bottom bar) */}
       <div className="flex-1 min-h-0 w-full relative overflow-hidden">
         {/* 2a. Full-bleed GIS Map Engine (zIndex: 0) */}
         <div style={{ zIndex: OVERVIEW_Z_INDEX.map }} className="absolute inset-0 w-full h-full">
@@ -203,6 +231,8 @@ export default function Overview() {
             onAnchorScreenPosChange={setAnchorScreenPos}
             onContainerSizeChange={setMapContainerSize}
             onOpenEvent={openEvent}
+            onOpenList={openList}
+            listedIds={listedIds}
             fitTo={fitTo}
             info={info.view}
             infoSelectedId={shownPick?.id ?? null}
@@ -212,7 +242,7 @@ export default function Overview() {
           />
         </div>
 
-        {/* 2b. Map information panel and Camera activity legend, above the toolbar (zIndex: 20) */}
+        {/* 2b. Map information panel and Camera activity legend, above the Layers button (zIndex: 20) */}
         <div style={{ zIndex: OVERVIEW_Z_INDEX.toolbarAndLegend }} className="pointer-events-none absolute bottom-20 left-3 top-3 flex max-w-[calc(100%-7.5rem)] flex-col items-start gap-2">
           {mapInfoLayer && (
             <MapInfoPanel
@@ -256,25 +286,15 @@ export default function Overview() {
           style={{ zIndex: OVERVIEW_Z_INDEX.rightPanelsAndFloatingIcons }}
           className="absolute top-3 right-14 bottom-12 pointer-events-none flex flex-col items-end max-h-[calc(100%-60px)]"
         >
-          <FloatingIconStack />
+          <FloatingIconStack feed={feed} listed={listed} onClearListed={clearListed} />
         </div>
 
-        {/* 2e. Bottom-Left Toolbar & Map Controls (ALWAYS visible in all states, zIndex: 20) */}
+        {/* 2e. Layers (always visible, zIndex: 20) */}
         <div
           style={{ zIndex: OVERVIEW_Z_INDEX.toolbarAndLegend }}
           className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] pointer-events-none"
         >
-          <MapLayersToolbar
-            stagingMapLayers={stagingMapLayers}
-            onToggleStagingLayer={toggleStagingLayer}
-            onSetAssetSubLayer={setAssetSubLayer}
-            onSetCableSubLayer={setCableSubLayer}
-            infoLayer={mapInfoLayer}
-            onInfoLayerChange={handleInfoLayerChange}
-            mapStyle={mapStyle}
-            onMapStyleChange={setMapStyle}
-            maxPanelHeight={mapContainerSize.height - 88}
-          />
+          <LayersControl feed={feed} infoLayer={mapInfoLayer} onInfoLayerChange={handleInfoLayerChange} maxPanelHeight={mapContainerSize.height - 72} />
         </div>
 
         {/* 2f. Session Layer Toast Notification */}
