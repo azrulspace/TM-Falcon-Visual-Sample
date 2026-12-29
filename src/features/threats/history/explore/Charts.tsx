@@ -319,11 +319,11 @@ export function WeekHourHeatmap({ cells, counts, rowTotals, colTotals, total, me
         <div role="row" className="contents">
           <span className="flex h-8 items-center pl-1 text-xs text-muted-foreground">{slow ? 'Median' : 'All'}</span>
           {colTotals.map((value, b) => (
-            <span key={b} className={cn('flex h-8 items-center justify-center border-t border-border font-mono text-xs tabular-nums', inCol(b) ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+            <span key={b} className={cn('flex h-8 items-center justify-center font-mono text-xs tabular-nums', inCol(b) ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
               {num(value)}
             </span>
           ))}
-          <span className="flex h-8 items-center justify-end border-t border-border pr-1 font-mono text-xs font-semibold tabular-nums text-foreground">{num(total)}</span>
+          <span className="flex h-8 items-center justify-end pr-1 font-mono text-xs font-semibold tabular-nums text-foreground">{num(total)}</span>
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

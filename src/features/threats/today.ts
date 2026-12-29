@@ -45,8 +45,8 @@ export interface TodayInput {
 export const EVENTS_PATH = threatPath('animal', 'analysis', 'events');
 export const REPORTS_PATH = `${EVENTS_PATH}?source=manual`;
 
-/** How many lines a card under the waiting work shows, and how far ahead Coming up looks. */
-export const TODAY_CFG = { cardRows: 3, comingUpDays: 14 } as const;
+/** How many lines the other cards of the page show, and how far ahead Coming up looks. */
+export const TODAY_CFG = { cardRows: 3, comingUpRows: 5, comingUpDays: 14 } as const;
 
 const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 const dayOf = (instant: string | null | undefined) => (instant ? todayMyt(new Date(instant)) : null);

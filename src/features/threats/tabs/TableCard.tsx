@@ -1,11 +1,12 @@
 import type { LucideIcon } from 'lucide-react';
 import { ArrowDown, ArrowUp, ArrowUpDown, MoreHorizontal, SearchX } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BentoCard, InfoTip } from '@/components/common/Bento';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useUiMode } from '@/hooks/useUiMode';
+import { scrolledUnder } from '@/lib/pinnedColumns';
 import { cn } from '@/lib/utils';
 import { PINNED, TD_ACTION, TH } from './table';
 import type { SortDirection } from './tableRules';
@@ -47,7 +48,7 @@ function SortButton({ head, sort }: { head: TableHead; sort: TableSort }) {
 /** Head row of a threat table, shared by the framed and unframed tables. */
 export function TableHeadRow({ heads, sort }: { heads: readonly TableHead[]; sort?: TableSort }) {
   return (
-    <thead className="border-b border-border-strong bg-accent">
+    <thead className="bg-accent">
       <tr>
         {heads.map((head) => {
           const sortable = Boolean(sort && head.sortKey);
@@ -78,6 +79,30 @@ export function TableHeadRow({ heads, sort }: { heads: readonly TableHead[]; sor
   );
 }
 
+/** Sideways scroll of a threat table. It tells the pinned action column when other columns pass under it, the only time its line shows. */
+export function TableScroll({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const mark = () => element.toggleAttribute('data-under', scrolledUnder(element.scrollLeft, element.clientWidth, element.scrollWidth).right);
+    mark();
+    const observer = new ResizeObserver(mark);
+    observer.observe(element);
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
+    element.addEventListener('scroll', mark, { passive: true });
+    return () => {
+      observer.disconnect();
+      element.removeEventListener('scroll', mark);
+    };
+  }, []);
+  return (
+    <div ref={box} className="group/scroll overflow-x-auto overscroll-x-contain">
+      {children}
+    </div>
+  );
+}
+
 export interface TableCardProps {
   label: string;
   heads: TableHead[];
@@ -104,12 +129,12 @@ export function TableCard({ label, heads, minWidth, sort, footer, children, fram
   const table = (
     <>
       {toolbar}
-      <div className="overflow-x-auto overscroll-x-contain">
+      <TableScroll>
         <table aria-label={label} className={`w-full border-collapse text-xs ${minWidth}`}>
           <TableHeadRow heads={heads} sort={sort} />
           <tbody className="divide-y divide-border">{children}</tbody>
         </table>
-      </div>
+      </TableScroll>
       {footer}
     </>
   );
@@ -128,7 +153,7 @@ export const CODE_LINK = 'rounded font-semibold text-link hover:text-link-hover 
 /** The row above a table: search and filters on the left, the number of rows they leave on the right. */
 export function TableToolbar({ children, count }: { children: ReactNode; count?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
+    <div className="flex flex-wrap items-center gap-2 px-4 py-3">
       {children}
       {count && (
         <p role="status" aria-live="polite" className="ml-auto text-xs tabular-nums text-muted-foreground">

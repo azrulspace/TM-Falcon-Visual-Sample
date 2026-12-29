@@ -19,7 +19,7 @@ import { useUiMode } from '@/hooks/useUiMode';
 import type { UserRole } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 
-const ROW = 'group flex min-h-11 items-center gap-3 px-4 py-2 transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary';
+const ROW = 'group flex min-h-11 items-center gap-3 rounded-md px-2.5 py-2 transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary';
 const BACK: CameFrom = { from: { label: 'Needs action', to: ANIMAL_HOME } };
 const ICONS: Record<TodayRow['tone'], LucideIcon> = { critical: CircleAlert, warning: TriangleAlert, info: ClipboardList };
 
@@ -33,44 +33,59 @@ function Go({ children }: { children: ReactNode }) {
 }
 
 /**
- * Needs action: the first page of Animal and rodent. The waiting work has a row of its own, because it grows with the
- * work. The cards under it stay level: each shows three lines at most and links to the full list.
+ * Needs action: the first page of Animal and rodent. The waiting work leads the wide column, with the
+ * reports people sent under it. What comes next stands beside it: the planned work and the areas to look at first.
  */
 export function TodayPage({ role, rows, events, requests, site, actions }: { role: UserRole; rows: TodayRow[]; events: FalconEvent[]; requests: InstallationRequest[]; site: string; actions?: ReactNode }) {
   const seesEvents = canThreat(role, 'animal', 'events.view');
+  const seesPlans = canThreat(role, 'animal', 'preventive.view') || canThreat(role, 'animal', 'deterrent.view');
+  const seesForecast = canThreat(role, 'animal', 'analytics.view');
   const pending = seesEvents ? allPending(events) : 0;
   return (
     <div className="flex flex-col gap-4">
       <ThreatPageBar description="What is waiting, most urgent first." actions={actions} />
-      <BentoCard flush title="Waiting work" icon={ListChecks} description={rows.length ? 'Each line opens the page where it is handled.' : undefined}>
-        {rows.length ? (
-          <ul className="divide-y divide-border">
-            {rows.map((row) => (
-              <WorkRow key={row.key} row={row} />
-            ))}
-          </ul>
-        ) : (
-          <div className="flex items-center gap-3 px-4 py-6">
-            <IconTile icon={CheckCircle2} tone="online" />
-            <div className="flex flex-col gap-0.5">
-              <p className="text-sm font-semibold text-foreground">Nothing is waiting</p>
-              <p className="text-xs text-muted-foreground">New work shows here as soon as it comes in.</p>
-            </div>
+      <div className="grid gap-4 lg:grid-cols-12">
+        <div className={cn('flex min-w-0 flex-col gap-4 *:last:flex-1', seesPlans || seesForecast ? 'lg:col-span-6 xl:col-span-7' : 'lg:col-span-12')}>
+          <BentoCard
+            flush
+            title="Waiting work"
+            icon={ListChecks}
+            description={rows.length ? 'Each line opens the page where it is handled.' : undefined}
+            footer={
+              pending > 0 && (
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    <span className="font-mono tabular-nums">{pending.toLocaleString('en-US')}</span> {pending === 1 ? 'event' : 'events'} not acknowledged
+                  </p>
+                  <MoreLink to={`${EVENTS_PATH}?ack=pending`}>View all</MoreLink>
+                </>
+              )
+            }
+          >
+            {rows.length ? (
+              <CardList>
+                {rows.map((row) => (
+                  <WorkRow key={row.key} row={row} />
+                ))}
+              </CardList>
+            ) : (
+              <div className="flex items-center gap-3 px-4 py-6">
+                <IconTile icon={CheckCircle2} tone="online" />
+                <div className="flex flex-col gap-0.5">
+                  <p className="text-sm font-semibold text-foreground">Nothing is waiting</p>
+                  <p className="text-xs text-muted-foreground">New work shows here as soon as it comes in.</p>
+                </div>
+              </div>
+            )}
+          </BentoCard>
+          {seesEvents && <Reports events={events} />}
+        </div>
+        {(seesPlans || seesForecast) && (
+          <div className="flex min-w-0 flex-col gap-4 *:last:flex-1 lg:col-span-6 xl:col-span-5">
+            {seesPlans && <ComingUp role={role} requests={requests} />}
+            {seesForecast && <WhereToLook site={site} />}
           </div>
         )}
-        {pending > 0 && (
-          <Link to={`${EVENTS_PATH}?ack=pending`} state={BACK} className={cn(ROW, 'justify-between border-t border-border')}>
-            <span className="text-xs text-muted-foreground">
-              <span className="font-mono tabular-nums">{pending.toLocaleString('en-US')}</span> {pending === 1 ? 'event' : 'events'} not acknowledged in total
-            </span>
-            <Go>View events</Go>
-          </Link>
-        )}
-      </BentoCard>
-      <div className="grid gap-4 xl:auto-cols-fr xl:grid-flow-col">
-        {seesEvents && <Reports events={events} />}
-        {(canThreat(role, 'animal', 'preventive.view') || canThreat(role, 'animal', 'deterrent.view')) && <ComingUp role={role} requests={requests} />}
-        {canThreat(role, 'animal', 'analytics.view') && <WhereToLook site={site} />}
       </div>
     </div>
   );
@@ -94,7 +109,7 @@ function WorkRow({ row }: { row: TodayRow }) {
   );
 }
 
-/** One line of a card under the waiting work. `meta` stands before the arrow. */
+/** One line of a card beside or under the waiting work. `meta` stands before the arrow. */
 function CardRow({ to, title, detail, meta, onClick }: { to: string; title: ReactNode; detail?: ReactNode; meta?: ReactNode; onClick?: () => void }) {
   return (
     <li>
@@ -110,7 +125,7 @@ function CardRow({ to, title, detail, meta, onClick }: { to: string; title: Reac
   );
 }
 
-const CardList = ({ children }: { children: ReactNode }) => <ul className="divide-y divide-border">{children}</ul>;
+const CardList = ({ children }: { children: ReactNode }) => <ul className="flex flex-col gap-0.5 p-1.5">{children}</ul>;
 const CardEmpty = ({ children }: { children: ReactNode }) => <p className="px-4 py-4 text-xs text-muted-foreground">{children}</p>;
 
 /** What people reported. Camera events far outnumber them, so they are easy to miss in the full list. */
@@ -147,7 +162,7 @@ function Reports({ events }: { events: FalconEvent[] }) {
 function ComingUp({ role, requests }: { role: UserRole; requests: InstallationRequest[] }) {
   const items = useComingUp(role, requests);
   const list = items[0]?.list ?? { to: EFFECTIVENESS_PATH, label: 'View effectiveness' };
-  const shown = items.slice(0, TODAY_CFG.cardRows);
+  const shown = items.slice(0, TODAY_CFG.comingUpRows);
   return (
     <BentoCard
       flush

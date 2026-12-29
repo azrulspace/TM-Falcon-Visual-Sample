@@ -887,7 +887,8 @@ html.theme_light .text-border {
 }
 
 .pin_table.pin_table_strong thead tr > * {
-  border-bottom-color: var(--border-strong);
+  /* The fill sets the head apart, so it needs no line as well. */
+  border-bottom-color: var(--pin_head);
 }
 
 .pin_table thead tr > *,

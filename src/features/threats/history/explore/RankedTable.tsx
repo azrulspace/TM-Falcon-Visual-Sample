@@ -108,7 +108,7 @@ export function RankedTable({
       }
       description={level === 'dp' ? 'Open a row for its ticket records. DPs are the lowest level.' : 'Open a row for its ticket records. Select a name to look inside it.'}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-4 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2">
       <nav aria-label="Place trail" className="flex flex-wrap items-center gap-1.5 text-xs">
         <span className="text-muted-foreground">Where</span>
         {trail.map((step, index) => (
@@ -131,7 +131,8 @@ export function RankedTable({
         </div>
       )}
       </div>
-      {notice && <div className="border-b border-border px-4 py-2">{notice}</div>}
+      {/* The notice can draw nothing, so its frame closes when it is empty. */}
+      <div className="px-4 pb-2 empty:hidden">{notice}</div>
       {rows.length === 0 ? (
         <div className="flex flex-col items-center gap-3 px-4 py-10 text-center text-xs">
           <SearchX aria-hidden="true" className="size-5 text-muted-foreground" />
@@ -155,7 +156,7 @@ export function RankedTable({
                 <col className="w-28" />
                 {mapped && <col className="w-32" />}
               </colgroup>
-              <thead className="border-b border-border-strong bg-accent">
+              <thead className="bg-accent">
                 <tr>
                   <th scope="col" className={cn(TH, 'px-2')}><span className="sr-only">Open records</span></th>
                   <th scope="col" className={cn(TH, 'px-2')}>Rank</th>
@@ -270,7 +271,7 @@ function Records({ query, selection, placeKey, viewKey, recordsFor }: { query: H
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-card">
       <table aria-label={`${records.length} ticket records`} className="w-full border-collapse text-xs">
-        <thead className="border-b border-border bg-accent">
+        <thead className="bg-accent">
           <tr>
             {columns.map(([key, label]) => (
               <SortHeader key={key} label={label} field={key} sortKey={sort.key} direction={sort.direction} onSort={onSort} className="h-8 px-3 py-0" />

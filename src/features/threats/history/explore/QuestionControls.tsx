@@ -204,7 +204,7 @@ export function FilterChips({ query, onChange }: { query: ExploreQuery; onChange
     onChange(settle({ ...query, filters }));
   };
   return (
-    <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2 text-xs">
+    <div className="flex flex-wrap items-center gap-1.5 text-xs">
       <span className="font-semibold text-foreground">Filtered by</span>
       {active.map(([id, keys]) => {
         const labels = valuesOf(FIELD[id], query).filter((v) => keys.includes(v.key)).map((v) => v.label);

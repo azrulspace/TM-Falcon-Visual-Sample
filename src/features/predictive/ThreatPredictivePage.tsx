@@ -56,7 +56,7 @@ function Summary({ threat, data, description }: { threat: ThreatDefinition; data
       <PredictionFigures data={data} site={site} />
       <div className="grid gap-4 xl:grid-cols-12">
         <BentoCard flush title="Where to look first" icon={ListOrdered} description={`Chance of at least one ticket ${inPeriod(horizon, null)}.`} info={<p>The chance of at least one {data.noun} fault ticket {inPeriod(horizon, null)}, highest first. Choose an area to open it on the map of the full prediction.</p>} className="xl:col-span-5">
-          <ol className="divide-y divide-border">
+          <ol className="flex flex-col py-1">
             {areas.map((area, index) => (
               <li key={area.id}>
                 <Link to={predictivePath(threat.id, { horizon, place: area.id })} className="group flex items-center gap-2 px-4 py-3 transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary">

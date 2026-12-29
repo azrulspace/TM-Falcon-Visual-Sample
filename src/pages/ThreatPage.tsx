@@ -34,6 +34,8 @@ import { TodayPage } from '@/features/threats/pages/TodayPage';
 import { waitingCount } from '@/features/threats/today';
 import { useTodayRows } from '@/features/threats/useTodayRows';
 import { canOpenPage, canThreat, canViewThreat, firstPage, isThreatId, threatById, threatOfDevice, threatPage, threatPath, threatSection, threatSections } from '@/features/threats/rules';
+import { NeedsActionLink, StickyTabs } from '@/features/threats/StickyTabs';
+import { stickyTabsHeight } from '@/features/threats/stickyTabsLayout';
 import { ThreatEmptyState } from '@/features/threats/ThreatEmptyState';
 import { ThreatPageBar, ThreatPageTitle } from '@/features/threats/ThreatPageBar';
 import { ThreatPageSteps, type ThreatStep } from '@/features/threats/ThreatPageSteps';
@@ -48,11 +50,6 @@ const ALL_SECTIONS: ReadonlyArray<{ id: ThreatSection; label: string }> = [
   { id: 'deterrent', label: 'Deterrent' },
   { id: 'preventive', label: 'Preventive' },
 ];
-
-/** The tabs of Animal and rodent stay in view while the page scrolls, over the full width of <main>. The negative offsets undo its padding. */
-const STICKY_TABS = 'print-hidden sticky -top-4 z-30 -mx-4 mb-4 flex flex-col gap-2 border-b border-border bg-background px-4 pb-2 lg:-top-6 lg:-mx-6 lg:px-6';
-/** Their height, for anything else that sticks or scrolls into view under them (`--sticky-tabs`). */
-const stickyTabsHeight = (isTablet: boolean) => ({ '--sticky-tabs': isTablet ? '7.25rem' : '5.75rem' }) as CSSProperties;
 
 /** Old tab routes (TFV 357 first structure) and where they live now. */
 const LEGACY: Record<string, [string, string]> = {
@@ -79,7 +76,7 @@ export default function ThreatPage() {
   const navigate = useNavigate();
   const { accountLabel } = useAppContext();
   const role = getRoleFromAccountLabel(accountLabel);
-  const { isTablet } = useUiMode();
+  const { isTablet, viewportWidth } = useUiMode();
   const { events } = useEvents();
   const { richDevices } = useDeviceContext();
   const preventive = usePreventive();
@@ -116,6 +113,7 @@ export default function ThreatPage() {
     return <Navigate to={target} replace />;
   }
   const isAnimal = id === 'animal';
+  const tabsStyle = isAnimal ? ({ '--sticky-tabs': stickyTabsHeight(isTablet, viewportWidth) } as CSSProperties) : undefined;
   const canCreate = canCreateManualEvent(role) && manualEventsStore.available;
   const createEvent = canCreate && (
     <Button size="sm" onClick={() => navigate(`/events/new?threat=${id}`)} className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>
@@ -128,9 +126,8 @@ export default function ThreatPage() {
     <TabNav
       label={`${threat.name} sections`}
       activeKey={activeKey}
-      className={isAnimal ? 'mb-0' : undefined}
+      className={isAnimal ? cn('mb-0 border-b-0', isTablet ? '[&_[role=tab]]:h-14' : '[&_[role=tab]]:h-12') : undefined}
       tabs={[
-        ...(isAnimal ? [{ key: 'today', label: 'Needs action', route: ANIMAL_HOME, count: waitingCount(waiting) > 99 ? '99+' : waitingCount(waiting) || undefined }] : []),
         ...ALL_SECTIONS.map(({ id: sectionId, label }) => {
           const defined = sections.find((item) => item.id === sectionId);
           return defined
@@ -140,12 +137,14 @@ export default function ThreatPage() {
       ]}
     />
   );
+  // The waiting work comes from every section, so its link stands apart from the section tabs.
+  const needsAction = <NeedsActionLink to={ANIMAL_HOME} count={waitingCount(waiting)} tone={waiting[0]?.tone} active={!section} />;
   if (isAnimal && !section)
     return (
-      <div ref={root} style={isAnimal ? stickyTabsHeight(isTablet) : undefined} className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-6 pb-8 animate-in fade-in duration-200">
+      <div ref={root} style={tabsStyle} className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-6 pb-8 animate-in fade-in duration-200">
         <ThreatPageHeader threat={threat} crumbs={[{ label: threat.name }]} cells={[]} />
         <div className="flex flex-col">
-          <div className={cn(STICKY_TABS, 'border-b-0 pb-0')}>{sectionTabs('today')}</div>
+          <StickyTabs sections={sectionTabs('')} action={needsAction} />
           <ThreatPageTitle.Provider value="Needs action">
             <TodayPage role={role} rows={waiting} events={threatEvents} requests={requests} site={siteLabel(siteId)} actions={createEvent} />
           </ThreatPageTitle.Provider>
@@ -191,45 +190,51 @@ export default function ThreatPage() {
     { label: currentPage.label },
   ];
 
+  const pageTabs = current.pages.length > 1 && (
+      <div role="tablist" aria-label={`${current.label} pages`} className={cn('flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted p-0.5 no-scrollbar', !isAnimal && 'mb-4')}>
+        {current.pages.map((item) => {
+          const active = item.id === currentPage.id;
+          const locked = !canOpenPage(role, id, item);
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              title={item.description}
+              onClick={() => navigate(threatPath(id, current.id, item.id))}
+              className={cn(
+                'flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
+                isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs',
+                active ? 'bg-segment-active font-semibold text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {locked && <Lock className="size-3 shrink-0" aria-label="Locked" />}
+              {item.label}
+              {pageCount(item.id) !== undefined && (
+                <span className="rounded-md bg-background px-1.5 font-mono text-xs tabular-nums text-muted-foreground">{pageCount(item.id)}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    );
+
   return (
-    <div ref={root} style={isAnimal ? stickyTabsHeight(isTablet) : undefined} className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-6 pb-8 animate-in fade-in duration-200">
+    <div ref={root} style={tabsStyle} className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-6 pb-8 animate-in fade-in duration-200">
       <ThreatPageHeader threat={threat} crumbs={crumbs} cells={isAnimal ? [] : cells} />
 
       <div className="flex flex-col">
-        <div className={isAnimal ? STICKY_TABS : undefined}>
-        {sectionTabs(current.id)}
-
-        {current.pages.length > 1 && (
-          <div role="tablist" aria-label={`${current.label} pages`} className={cn('flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted p-0.5 no-scrollbar', !isAnimal && 'mb-4')}>
-            {current.pages.map((item) => {
-              const active = item.id === currentPage.id;
-              const locked = !canOpenPage(role, id, item);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  title={item.description}
-                  onClick={() => navigate(threatPath(id, current.id, item.id))}
-                  className={cn(
-                    'flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
-                    isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs',
-                    active ? 'bg-segment-active font-semibold text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {locked && <Lock className="size-3 shrink-0" aria-label="Locked" />}
-                  {item.label}
-                  {pageCount(item.id) !== undefined && (
-                    <span className="rounded-md bg-background px-1.5 font-mono text-xs tabular-nums text-muted-foreground">{pageCount(item.id)}</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+        {isAnimal ? (
+          <StickyTabs sections={sectionTabs(current.id)} action={needsAction}>
+            {pageTabs}
+          </StickyTabs>
+        ) : (
+          <>
+            {sectionTabs(current.id)}
+            {pageTabs}
+          </>
         )}
-
-        </div>
 
         <ThreatPageTitle.Provider value={currentPage.label}>
         {!allowed ? (

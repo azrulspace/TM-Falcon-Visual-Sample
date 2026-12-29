@@ -278,7 +278,7 @@ export function HistoryPage() {
         </div>
         <FilterChips query={query} onChange={choose} />
         {(chartPicks.length > 0 || cellLabel) && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="font-semibold text-foreground">Picked on charts</span>
             {barLabel && <PickChip label={barLabel} onClear={() => pickChange({ ...selection, bar: null })} />}
             {seriesLabel && <PickChip label={seriesLabel} onClear={() => pickChange({ ...selection, series: null })} />}

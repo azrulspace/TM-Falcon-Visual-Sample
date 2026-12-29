@@ -7,7 +7,7 @@ import { useUiMode } from '@/hooks/useUiMode';
 import { cn } from '@/lib/utils';
 import { dateLabel } from '../history/summary';
 import { ROW, TD } from '../tabs/table';
-import { ActionCell, CODE_LINK, NoMatchRow, RowAction, TableHeadRow, TableToolbar } from '../tabs/TableCard';
+import { ActionCell, CODE_LINK, NoMatchRow, RowAction, TableHeadRow, TableScroll, TableToolbar } from '../tabs/TableCard';
 import type { SortValue } from '../tabs/tableRules';
 import { useTableView } from '../tabs/usePage';
 import { FAULT_TICKETS, type FaultTable } from './faultTickets';
@@ -81,7 +81,7 @@ function LevelTable<Row extends { id: string; last: string | null }>({
           <SearchField label={`Search ${title.toLowerCase()}`} placeholder="Zone code" value={view.query} onChange={view.search} />
         </TableToolbar>
       )}
-      <div className="overflow-x-auto overscroll-x-contain">
+      <TableScroll>
         <table aria-label={title} className="w-full min-w-[1080px] border-collapse text-xs">
           <TableHeadRow
             sort={view.sort}
@@ -129,7 +129,7 @@ function LevelTable<Row extends { id: string; last: string | null }>({
             </tr>
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </BentoCard>
   );
 }

@@ -269,7 +269,7 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
       <div ref={mapRow} className="isolate grid scroll-mt-[calc(var(--sticky-tabs,0px)+1rem)] gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <HotspotsMap events={events} shapes={shapes} fitTo={fitTo} onPickCode={pickCode} />
         <BentoCard flush title="Hotspots" icon={ListOrdered} description="Ranked by distinct event days, then count." info={<p>Under each place: how bad it was (severity) and how often it came back (frequency). The dot colour matches the map.</p>} className="max-h-[520px]">
-          <div className="border-b border-border p-2">
+          <div className="p-2">
             <SearchField label="Search hotspots" placeholder="Street, cabinet or feeder" value={query} onChange={setQuery} className="sm:w-full" />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -281,7 +281,7 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
               const found = (own ?? tickets)!.some((row) => matchesQuery(query, ['label' in row ? row.label : row.id]));
               return (
                 <Fragment key={level.id}>
-                  <h4 className="sticky top-0 z-10 border-y border-border bg-muted px-4 py-2 text-xs font-semibold text-foreground first:border-t-0">{level.label}</h4>
+                  <h4 className="sticky top-0 z-10 bg-muted px-4 py-2 text-xs font-semibold text-foreground">{level.label}</h4>
                   {!found && <p className="px-4 py-3 text-xs text-muted-foreground">{query ? `No match for "${query}".` : 'No event in this choice.'}</p>}
                   {own?.map((row, index) => matchesQuery(query, [row.label]) && (
                     <ZoneItem

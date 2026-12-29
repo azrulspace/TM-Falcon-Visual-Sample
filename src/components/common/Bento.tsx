@@ -182,10 +182,10 @@ export function MetricStrip({ title, description, icon, tone, info, action, sour
   return (
     <BentoCard title={title} description={description} icon={icon} tone={tone} info={info} action={action} source={source} flush className={className}>
       <dl className={cn('grid grid-cols-1 sm:grid-cols-2', items.length >= 5 ? 'lg:grid-cols-5' : columns)}>
-        {items.map((item, index) => {
+        {items.map((item) => {
           const body = (
             <>
-              <dt className="flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
+              <dt className="flex min-h-6 items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
                 <span className="min-w-0">{item.label}</span>
                 {item.to ? <ChevronRight aria-hidden="true" className="ml-auto size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" /> : item.info ? <InfoTip label={item.infoLabel ?? (typeof item.label === 'string' ? item.label.toLowerCase() : 'this figure')}>{item.info}</InfoTip> : null}
               </dt>
@@ -201,9 +201,10 @@ export function MetricStrip({ title, description, icon, tone, info, action, sour
               </dd>
             </>
           );
-          const cell = cn('group flex min-w-0 flex-col gap-2 border-border p-4', index > 0 && 'border-t sm:border-t-0', index % 2 === 1 && 'sm:border-l', index >= 2 && 'sm:border-t lg:border-t-0', index > 0 && 'lg:border-l');
+          // No lines between the cells: the large figures and the space around them already set them apart.
+          const cell = 'group flex min-w-0 flex-col gap-1 p-4';
           return item.to ? (
-            <Link key={item.key} to={item.to} className={cn(cell, 'transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary')}>
+            <Link key={item.key} to={item.to} className={cn(cell, 'rounded-md transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary')}>
               {body}
             </Link>
           ) : (
@@ -315,7 +316,7 @@ export function Details({ title, children, defaultOpen = false, className }: { t
         <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-data-panel-open:rotate-180" />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className="flex flex-col gap-2 border-t border-border px-3 py-3 text-xs text-muted-foreground">{children}</div>
+        <div className="flex flex-col gap-2 px-3 pb-3 pt-1 text-xs text-muted-foreground">{children}</div>
       </CollapsibleContent>
     </Collapsible>
   );
