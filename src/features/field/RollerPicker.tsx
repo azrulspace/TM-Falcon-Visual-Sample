@@ -27,13 +27,13 @@ export function RollerPicker({ rollers, value, onChange, blocked }: { rollers: R
           return reason ? (
             <div key={row.key} className="flex min-h-14 flex-col justify-center px-3 py-2">
               <span className="font-mono text-sm text-muted-foreground">{row.code}</span>
-              <span className="text-sm text-muted-foreground">{reason}</span>
+              <span className="text-xs text-muted-foreground">{reason}</span>
             </div>
           ) : (
             <ChoiceRow key={row.key} active={row.key === value} onChoose={() => onChange(row.key)} title={<span className="font-mono">{row.code}</span>} detail={place} />
           );
         })}
-        {!shown.length && <p className="px-3 py-4 text-center text-sm text-muted-foreground">No roller matches.</p>}
+        {!shown.length && <p className="px-3 py-4 text-center text-xs text-muted-foreground">No roller matches.</p>}
       </div>
     </>
   );

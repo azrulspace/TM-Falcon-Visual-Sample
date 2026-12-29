@@ -137,7 +137,7 @@ export default function FieldNewRequest() {
                 {matches.map((event) => (
                   <ChoiceRow key={event.id} active={event.id === eventId} onChoose={() => choose(event)} title={event.type} detail={about(event)} trailing={event.source === 'Field report' ? <SentPill status="Field report" tone="waiting" /> : undefined} />
                 ))}
-                {!matches.length && <p className="px-3 py-4 text-center text-sm text-muted-foreground">No event matches.</p>}
+                {!matches.length && <p className="px-3 py-4 text-center text-xs text-muted-foreground">No event matches.</p>}
               </div>
               <div className="flex">
                 <SecondaryLink to={FIELD_PATHS.newEvent({ street: area?.name })}>Report an event</SecondaryLink>

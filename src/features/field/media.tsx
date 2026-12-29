@@ -1,10 +1,8 @@
 /** Photos of the field app: the camera button, and the picture that shows what a job is about. */
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
-import { Camera, ImageOff, Images } from 'lucide-react';
+import { Camera, Images, X } from 'lucide-react';
 import { useEvents } from '@/contexts/EventsContext';
-import { LineMap, type MapLine } from '@/features/assets/LineMap';
-import { readImageryToken } from '@/features/assets/palette';
 import { useDeterrent, useRollers } from '@/features/deterrent/store';
 import type { EvidenceFile } from '@/features/manualEvents/types';
 import { usePreventive } from '@/features/preventive/store';
@@ -23,16 +21,6 @@ const watchTouch = (listener: () => void) => {
 
 /** True on a phone or a tablet, where "take a photo" opens the camera. A laptop chooses a file. */
 export const useHasCamera = () => useSyncExternalStore(watchTouch, () => window.matchMedia(touch).matches);
-
-const wideScreen = '(min-width: 1024px)';
-const watchWide = (listener: () => void) => {
-  const query = window.matchMedia(wideScreen);
-  query.addEventListener('change', listener);
-  return () => query.removeEventListener('change', listener);
-};
-
-/** True where the job list stays beside the work: a tablet on its side or a laptop. */
-export const useWideField = () => useSyncExternalStore(watchWide, () => window.matchMedia(wideScreen).matches);
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png'];
 
@@ -79,7 +67,7 @@ export function PhotoButton({ label, onPhoto, className, errorClass = 'bottom-2'
       />
       {reading ? <span>Reading photo...</span> : children}
       {error && (
-        <span role="alert" className={cn('absolute inset-x-2 rounded-lg border border-status-offline-border bg-card px-3 py-2 text-center text-sm font-medium text-destructive', errorClass)}>
+        <span role="alert" className={cn('absolute inset-x-2 z-10 rounded-lg border border-status-offline-border bg-card px-2 py-1.5 text-center text-xs font-medium text-destructive', errorClass)}>
           {error}
         </span>
       )}
@@ -90,49 +78,45 @@ export function PhotoButton({ label, onPhoto, className, errorClass = 'bottom-2'
 /** A photo as the evidence file of a report. */
 export const photoFile = (url: string, name = 'photo.jpg'): EvidenceFile => ({ name, type: 'image/jpeg', size: Math.round((url.length * 3) / 4), url });
 
-const TILE_BUTTON = 'flex h-11 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted';
-
 /**
- * One photo of a job: empty it offers the camera and the gallery, filled it shows the photo and the same
- * two ways to replace it. A laptop has the file window only. `name` says which photo: "Before photo".
+ * One photo of a form. Empty it takes a photo, with the gallery below it; filled it shows the photo with
+ * Replace and Remove. A laptop has the file window only, which also takes a dropped file.
  */
-export function PhotoTile({ name, hint, value, onPhoto, className }: { name: string; hint?: string; value: string | null; onPhoto: (url: string) => void; className?: string }) {
+export function PhotoTile({ label, value, onChange }: { label: string; value: string | null; onChange: (url: string | null) => void }) {
   const camera = useHasCamera();
-  const lower = name.toLowerCase();
-  const button = (gallery: boolean, icon: ReactNode, text: string, label: string, look: string) => (
-    <PhotoButton label={label} gallery={gallery} onPhoto={onPhoto} className={cn(TILE_BUTTON, look)} errorClass="bottom-full mb-2">
-      {icon}
-      {text}
-    </PhotoButton>
-  );
+  const lower = label.toLowerCase();
+  const icon = 'flex size-11 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
   if (value)
     return (
-      <div className={cn('relative overflow-hidden rounded-xl border border-border-strong bg-muted', className)}>
-        <img src={value} alt={name} className="absolute inset-0 size-full object-cover" />
-        <span className="absolute left-2 top-2 rounded-lg bg-card px-2 py-1 text-sm font-semibold text-foreground">{name}</span>
-        <div className="absolute inset-x-2 bottom-2 flex justify-end gap-2">
-          {camera && button(false, <Camera className="size-5" />, '', `Take ${lower} again`, 'w-11 px-0')}
-          {button(true, <Images className="size-5" />, camera ? '' : 'Change', `Choose another ${lower}`, camera ? 'w-11 px-0' : '')}
+      <div className="relative h-36 overflow-hidden rounded-lg border border-border bg-muted">
+        <img src={value} alt={label} className="size-full object-cover" />
+        <span aria-hidden="true" className="absolute bottom-1.5 left-1.5 rounded-md border border-border bg-card px-2 py-0.5 text-xs font-medium text-foreground">
+          {label}
+        </span>
+        <div className="absolute right-1.5 top-1.5 flex gap-1.5">
+          <PhotoButton label={`Replace ${lower}`} onPhoto={onChange} className={icon} errorClass="right-0 left-auto top-full mt-1 w-40">
+            <Camera className="size-4" />
+          </PhotoButton>
+          <button type="button" aria-label={`Remove ${lower}`} onClick={() => onChange(null)} className={icon}>
+            <X className="size-4" />
+          </button>
         </div>
       </div>
     );
   return (
-    <div className={cn('flex flex-col justify-between gap-2 rounded-xl border-2 border-dashed border-border-strong bg-card p-2', className)}>
-      <div className="px-1 pt-1">
-        <p className="type-16 font-semibold text-foreground">{name}</p>
-        {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
-      </div>
-      <div className="flex flex-col gap-2">
-        {camera && button(false, <Camera className="size-5" />, 'Take photo', `Take ${lower}`, '')}
-        {button(true, <Images className="size-5" />, camera ? 'Gallery' : 'Choose photo', camera ? `${name} from gallery` : `Choose ${lower}`, '')}
-      </div>
+    <div className="space-y-2">
+      <PhotoButton label={label} onPhoto={onChange} className={cn('flex w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-strong bg-muted px-2 text-center text-sm font-medium text-foreground hover:bg-card', camera ? 'h-24' : 'h-36')}>
+        <Camera className="size-5 text-muted-foreground" strokeWidth={1.5} />
+        {label}
+      </PhotoButton>
+      {camera && (
+        <PhotoButton label={`${label} from gallery`} gallery onPhoto={onChange} className="flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card text-sm font-medium text-foreground hover:bg-muted" errorClass="top-full mt-1">
+          <Images className="size-4" strokeWidth={1.5} />
+          Gallery
+        </PhotoButton>
+      )}
     </div>
   );
-}
-
-/** Short text on a photo. */
-export function PhotoCaption({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn('absolute bottom-3 left-3 flex items-center gap-1.5 rounded-lg bg-card px-2.5 py-1.5 text-sm font-semibold text-foreground', className)}>{children}</span>;
 }
 
 export interface JobPicture {
@@ -165,32 +149,4 @@ export function useJobPhoto(task: Pick<Task, 'type' | 'sourceId' | 'code'> | nul
     const photo = code && requests.find((item) => (item.record?.rollerCodes ?? [item.record?.rollerCode]).includes(code))?.record?.photosAfter?.[0];
     return photo ? { src: photo, caption: 'After installation' } : null;
   }, [task, events, requests, inspections, rollers]);
-}
-
-/** The picture of a job over its frame, with its caption. Without signal it may not load; the frame then stays calm. */
-export function JobImage({ photo, alt }: { photo: JobPicture; alt: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed)
-    return (
-      <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
-        <ImageOff className="size-6" strokeWidth={1.5} />
-        Photo shows when there is signal
-      </span>
-    );
-  return (
-    <>
-      <img src={photo.src} alt={alt} onError={() => setFailed(true)} className="absolute inset-0 size-full object-cover" />
-      <PhotoCaption>{photo.caption}</PhotoCaption>
-    </>
-  );
-}
-
-const NONE: MapLine[] = [];
-
-/** The exact place of a job: one pin, and its cable when it is known. */
-export function PlaceMap({ place, lines = NONE, className }: { place: { lat: number; lng: number }; lines?: MapLine[]; className?: string }) {
-  const { lat, lng } = place;
-  const paint = readImageryToken('--primary');
-  const marker = useMemo(() => ({ lat, lng, colour: paint }), [lat, lng, paint]);
-  return <LineMap label="Place of the job" lines={lines} fitKey={`${lat}:${lng}`} focus={{ lat, lng, zoom: 17 }} marker={marker} className={cn('rounded-none border-0', className)} />;
 }

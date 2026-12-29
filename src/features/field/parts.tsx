@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Check, ChevronRight, CloudOff, Minus, Navigation, Plus, Search } from 'lucide-react';
+import { AlertCircle, Check, ChevronRight, ClipboardCheck, CloudOff, Hammer, Minus, Navigation, Plus, ScanEye, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PROTECTION_CABLE_CODE } from '@/features/assets/config';
 import { cableLine, closestOnLine } from '@/features/assets/geometry';
@@ -17,7 +17,7 @@ import { useSites } from '@/features/sites/hooks';
 import { formatCoordinates } from '@/lib/geo';
 import { cn } from '@/lib/utils';
 import { AREA_LEVEL_LABEL, FIELD_CFG, FIELD_MESSAGES } from './config';
-import { trackerStep } from './paths';
+import { FIELD_PATHS, trackerStep } from './paths';
 import { directionsUrl, placeName } from './place';
 import { dueText, type SentTone } from './rules';
 import type { AiInsightKind, Task } from './types';
@@ -25,7 +25,7 @@ import type { AiInsightKind, Task } from './types';
 /** A card of a field screen. */
 export function FieldCard({ title, icon, action, children, className }: { title?: string; icon?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn('rounded-xl border border-border-strong bg-card p-4 shadow-xs', className)}>
+    <section className={cn('rounded-xl border border-border bg-card p-4 shadow-xs', className)}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
@@ -48,10 +48,10 @@ export function FieldGroup({ label, hint, error, children, htmlFor }: { label: s
       <Tag {...(htmlFor && { htmlFor })} className="block text-sm font-semibold text-foreground">
         {label}
       </Tag>
-      {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       {children}
       {error && (
-        <p role="alert" className="flex items-center gap-1.5 text-sm text-destructive">
+        <p role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
           <AlertCircle className="size-3.5 shrink-0" />
           {error}
         </p>
@@ -62,7 +62,7 @@ export function FieldGroup({ label, hint, error, children, htmlFor }: { label: s
 
 export function FieldAlert({ children }: { children: ReactNode }) {
   return (
-    <div role="alert" className="flex items-start gap-2 rounded-lg border border-status-offline-border bg-status-offline-tint px-3 py-2 text-sm text-destructive">
+    <div role="alert" className="flex items-start gap-2 rounded-lg border border-status-offline-border bg-status-offline-tint px-3 py-2 text-xs text-destructive">
       <AlertCircle className="mt-0.5 size-4 shrink-0" />
       <span>{children}</span>
     </div>
@@ -72,7 +72,7 @@ export function FieldAlert({ children }: { children: ReactNode }) {
 /** Shown after a write was kept in the offline queue. */
 export function QueuedNotice({ what }: { what: string }) {
   return (
-    <div role="status" className="flex items-start gap-2 rounded-lg border border-status-warning-border bg-status-warning-tint px-3 py-2 text-sm text-foreground">
+    <div role="status" className="flex items-start gap-2 rounded-lg border border-status-warning-border bg-status-warning-tint px-3 py-2 text-xs text-foreground">
       <CloudOff className="mt-0.5 size-4 shrink-0 text-status-warning" />
       <span>
         <span className="font-semibold">{FIELD_MESSAGES.pendingSync}.</span> {what} is saved on this device and sent automatically when online.
@@ -137,7 +137,7 @@ export function RequestTracker({ stage }: { stage: RequestStage | null }) {
         return (
           <li key={label} aria-current={step === reached + 1 && !rejected ? 'step' : undefined} className="flex flex-col gap-1.5">
             <span className={cn('h-1.5 rounded-full', failed ? 'bg-status-offline' : done ? 'bg-primary' : 'bg-muted')} />
-            <span className={cn('text-sm', done || failed ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{failed ? 'Rejected' : label}</span>
+            <span className={cn('text-xs', done || failed ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{failed ? 'Rejected' : label}</span>
           </li>
         );
       })}
@@ -145,10 +145,11 @@ export function RequestTracker({ stage }: { stage: RequestStage | null }) {
   );
 }
 
+const TASK_ICON = { installation: Hammer, inspection: ClipboardCheck, verify_event: ScanEye } as const;
 /** What a person does in a task, in two words. */
-export const TASK_ACTION = { installation: 'Install rollers', inspection: 'Inspect roller', verify_event: 'Verify event' } as const;
+export const TASK_ACTION = { installation: 'Install rollers', inspection: 'Inspect a roller', verify_event: 'Verify event' } as const;
 
-const PILL = 'inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-[6px] border px-2 text-sm font-medium';
+const PILL = 'inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-[6px] border px-2 text-xs font-medium';
 const INFO = 'border-status-info-border bg-status-info-tint text-status-info';
 const GOOD = 'border-status-online-border bg-status-online-tint text-status-online';
 const WARNING = 'border-status-warning-border bg-status-warning-tint text-status-warning';
@@ -182,7 +183,7 @@ export function ListRow({ to, icon, iconClass, title, detail, trailing, stack }:
       <span className={cn('flex min-w-0 flex-1', stack ? 'flex-col items-start gap-1.5 @md:flex-row @md:items-center @md:gap-3' : 'items-center gap-3')}>
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-sm font-medium text-foreground">{title}</span>
-          {detail && <span className="line-clamp-2 text-sm text-muted-foreground">{detail}</span>}
+          {detail && <span className="line-clamp-2 text-xs text-muted-foreground">{detail}</span>}
         </span>
         {trailing}
       </span>
@@ -202,9 +203,40 @@ export function ListRow({ to, icon, iconClass, title, detail, trailing, stack }:
 /** A list of rows in one card. */
 export function RowList({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="@container divide-y divide-border overflow-hidden rounded-xl border border-border-strong bg-card shadow-xs">
+    <div role="group" aria-label={label} className="@container divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-xs">
       {children}
     </div>
+  );
+}
+
+/** What a task waits for, when that says more than its date: a signal to be sent, or an answer of the Operator. */
+export type TaskState = 'waiting' | 'blocked' | null;
+
+/** Where a task stands: its date, or what it waits for. */
+export function TaskPill({ task, today, state }: { task: Pick<Task, 'dueDate' | 'status'>; today: string; state?: TaskState }) {
+  if (!state) return <DuePill task={task} today={today} />;
+  return <SentPill status={state === 'waiting' ? FIELD_MESSAGES.pendingSync : 'With Operator'} tone="returned" />;
+}
+
+/** A task of the team: what to do, where, and when. `away` is how far it is, when the phone knows. */
+export function TaskRow({ task, today, state, away }: { task: Task; today: string; state?: TaskState; away?: string | null }) {
+  const Icon = TASK_ICON[task.type];
+  const where = placeName(task.place);
+  return (
+    <ListRow
+      to={FIELD_PATHS.task(task.id)}
+      icon={<Icon className="size-4" strokeWidth={1.5} />}
+      title={TASK_ACTION[task.type]}
+      detail={
+        <>
+          {away && `${away} · `}
+          {where ? `${where} · ` : ''}
+          <span className="font-mono">{task.code}</span>
+        </>
+      }
+      trailing={<TaskPill task={task} today={today} state={state} />}
+      stack={Boolean(state)}
+    />
   );
 }
 
@@ -214,17 +246,16 @@ export function EmptyNote({ icon, title, children }: { icon?: ReactNode; title: 
     <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-4 py-10 text-center">
       {icon}
       <p className="text-sm font-semibold text-foreground">{title}</p>
-      {children && <p className="max-w-sm text-sm text-muted-foreground">{children}</p>}
+      {children && <p className="max-w-sm text-xs text-muted-foreground">{children}</p>}
     </div>
   );
 }
 
 /** Opens the maps app of the phone with the way to a place. */
-export function DirectionsLink({ place, className, label = 'Directions', name }: { place: { lat: number; lng: number }; className?: string; label?: string; /** Read out when the label alone is too short. */ name?: string }) {
+export function DirectionsLink({ place, className, label = 'Directions' }: { place: { lat: number; lng: number }; className?: string; label?: string }) {
   return (
     <a
       href={directionsUrl(place)}
-      aria-label={name}
       target="_blank"
       rel="noreferrer"
       className={cn('inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', className)}
@@ -235,15 +266,15 @@ export function DirectionsLink({ place, className, label = 'Directions', name }:
   );
 }
 
-export const PRIMARY = 'flex h-14 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 type-16 font-semibold text-primary-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
+export const PRIMARY = 'flex h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60';
 
 /** The main action of a screen, fixed at the bottom where the thumb is, with what is still missing above it. */
 export function ActionBar({ note, below, children }: { note?: ReactNode; /** A quiet way out under the button. */ below?: ReactNode; children: ReactNode }) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 mt-auto border-t border-border-strong bg-card px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:-mx-6 md:px-6">
-      {note && <p className="mb-2 text-sm text-muted-foreground">{note}</p>}
-      <div className="flex gap-2 lg:max-w-2xl">{children}</div>
-      {below && <div className="-mb-2 flex justify-center lg:max-w-2xl">{below}</div>}
+    <div className="sticky bottom-0 z-10 -mx-4 mt-auto border-t border-border-strong bg-card px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:mx-0 md:rounded-t-xl md:border-x md:pb-4">
+      {note && <p className="mb-2 text-xs text-muted-foreground">{note}</p>}
+      <div className="flex gap-2">{children}</div>
+      {below && <div className="-mb-2 mt-1 flex justify-center">{below}</div>}
     </div>
   );
 }
@@ -265,8 +296,8 @@ export function SubmitButton({ saving, savingLabel, children, disabled }: { savi
   );
 }
 
-/** What a form shows after it was sent or kept for later: what happens now, and the next steps. */
-export function SentScreen({ queued, title, children, actions }: { queued: boolean; title: string; children: ReactNode; actions: ReactNode }) {
+/** What a form shows after it was sent or kept for later: what happens now, and the next steps. `next` is the next task. */
+export function SentScreen({ queued, title, children, next, actions }: { queued: boolean; title: string; children: ReactNode; next?: ReactNode; actions: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col gap-4 animate-in fade-in duration-200">
       <div role="status" className="flex flex-1 flex-col items-center justify-center gap-3 px-2 py-10 text-center">
@@ -274,12 +305,13 @@ export function SentScreen({ queued, title, children, actions }: { queued: boole
         <h2 className="type-18 font-semibold text-foreground">{queued ? 'Saved on this device' : title}</h2>
         <div className="max-w-sm space-y-2 text-sm text-muted-foreground">{queued ? <p>You are offline. It is sent automatically when you are online again.</p> : children}</div>
       </div>
+      {next}
       <ActionBar>{actions}</ActionBar>
     </div>
   );
 }
 
-export const SECONDARY = 'flex h-14 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-card px-4 type-16 font-medium text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
+const SECONDARY = 'flex h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary';
 
 export function SecondaryLink({ to, icon, children, className }: { to: string; icon?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -315,12 +347,12 @@ export function PlaceCard({ place, title = 'Place', name }: { place: { lat: numb
   const { lat, lng } = place;
   const marker = useMemo(() => ({ lat, lng, colour: paint }), [lat, lng, paint]);
   return (
-    <section aria-label={title} className="overflow-hidden rounded-xl border border-border-strong bg-card shadow-xs">
+    <section aria-label={title} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
       <LineMap label={`${title} map`} lines={NO_LINES} fitKey={`${lat}:${lng}`} focus={{ lat, lng, zoom: 17 }} marker={marker} className="h-44 rounded-none border-0" />
       <div className="flex items-center gap-3 border-t border-border p-3 pl-4">
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-sm font-medium text-foreground">{name ?? placeName(place) ?? 'Pin on the map'}</p>
-          <p className="truncate font-mono text-sm tabular-nums text-muted-foreground">{formatCoordinates(place)}</p>
+          <p className="truncate font-mono text-xs tabular-nums text-muted-foreground">{formatCoordinates(place)}</p>
         </div>
         <DirectionsLink place={place} className="shrink-0" />
       </div>
@@ -388,11 +420,11 @@ export function CablePicker({ siteId, place, value, onChange }: { siteId: string
     if (item) onChange(id, point ?? { lat: item.point.lat, lng: item.point.lng });
   };
 
-  if (!centre) return <p className="text-sm text-muted-foreground">This site has no centre point yet.</p>;
+  if (!centre) return <p className="text-xs text-muted-foreground">This site has no centre point yet.</p>;
   return (
     <div className="space-y-2">
       <LineMap label="Cable map" lines={lines} fitKey={`${centre.lat.toFixed(4)}:${centre.lng.toFixed(4)}`} focus={{ ...centre, zoom: 17 }} marker={marker} onPickLine={(ids, point) => ids[0] && pick(ids[0], point)} className="h-44 rounded-lg" />
-      {!nearest && place && <p className="text-sm text-status-warning">No cable is drawn near this place. Leave it open, or choose one on the map.</p>}
+      {!nearest && place && <p className="text-xs text-status-warning">No cable is drawn near this place. Leave it open, or choose one on the map.</p>}
       <div role="radiogroup" aria-label="Cable" className="divide-y divide-border overflow-hidden rounded-lg border border-border">
         {shown.map((item) => (
           <ChoiceRow
@@ -404,7 +436,7 @@ export function CablePicker({ siteId, place, value, onChange }: { siteId: string
             trailing={nearest === item ? <span className={cn(PILL, PLAIN)}>Nearest</span> : undefined}
           />
         ))}
-        {!shown.length && <p className="px-3 py-4 text-center text-sm text-muted-foreground">No cables at this site.</p>}
+        {!shown.length && <p className="px-3 py-4 text-center text-xs text-muted-foreground">No cables at this site.</p>}
       </div>
     </div>
   );
@@ -425,7 +457,7 @@ export function ChoiceRow({ active, onChoose, title, detail, trailing }: { activ
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-foreground">{title}</span>
-        {detail && <span className="block truncate text-sm text-muted-foreground">{detail}</span>}
+        {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
       </span>
       {trailing}
     </button>

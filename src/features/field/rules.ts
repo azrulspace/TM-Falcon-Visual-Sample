@@ -215,6 +215,27 @@ export function fieldActivity(tasks: Task[]) {
   };
 }
 
+/** The tasks of today: everything late or active, plus what is due today. */
+export const todayTasks = (tasks: readonly Task[], today: string) => tasks.filter((task) => task.status === 'in_progress' || (task.status === 'todo' && task.dueDate === today));
+
+export interface TaskLists {
+  today: Task[];
+  upcoming: Task[];
+  done: Task[];
+}
+
+/**
+ * The three lists of the Tasks screen. A task whose record waits in the offline queue is done for the
+ * team, so nobody records it twice. A task the team could not do stays open, after the ones it can do.
+ */
+export function taskLists(tasks: readonly Task[], today: string, waiting: ReadonlySet<string> = new Set(), blocked: ReadonlySet<string> = new Set()): TaskLists {
+  const finished = (task: Task) => task.status === 'done' || waiting.has(task.id);
+  const open = tasks.filter((task) => !finished(task));
+  const now = todayTasks(open, today);
+  const possibleFirst = (list: Task[]) => [...list].sort((a, b) => Number(blocked.has(a.id)) - Number(blocked.has(b.id)));
+  return { today: possibleFirst(now), upcoming: possibleFirst(open.filter((task) => !now.includes(task))), done: tasks.filter(finished) };
+}
+
 /** When a task is due, in words: "Today", "12 days late", "In 3 days". */
 export function dueText(task: Pick<Task, 'dueDate' | 'status'>, today: string): { text: string; tone: 'late' | 'today' | 'ahead' | 'done' } {
   if (task.status === 'done') return { text: 'Done', tone: 'done' };
@@ -311,14 +332,14 @@ export interface SentSources {
 }
 
 export const REQUEST_STATUS = {
-  Requested: ['With Operator', 'waiting', true],
-  Approved: ['Planned', 'planned', true],
+  Requested: ['Waiting for approval', 'waiting', true],
+  Approved: ['Scheduled', 'planned', true],
   Completed: ['Installed', 'done', false],
   Rejected: ['Rejected', 'closed', false],
 } as const;
 export const INSPECTION_STATUS = {
   Requested: ['Needs a date', 'waiting', true],
-  Confirmed: ['Planned', 'planned', true],
+  Confirmed: ['Scheduled', 'planned', true],
   Returned: ['Returned to you', 'returned', true],
   Rejected: ['Rejected', 'closed', false],
   Completed: ['Inspected', 'done', false],
@@ -326,12 +347,12 @@ export const INSPECTION_STATUS = {
 
 /** What became of an event a field person reported, in the words of someone who cannot review it. */
 export function eventStatus(state: string): { status: string; tone: SentTone; open: boolean } {
-  if (state === 'New') return { status: 'With Operator', tone: 'waiting', open: true };
+  if (state === 'New') return { status: 'Waiting for review', tone: 'waiting', open: true };
   if (state === 'Dismissed') return { status: 'Closed, no action', tone: 'closed', open: false };
   return { status: state === 'Acknowledged' ? 'Reviewed' : state, tone: 'done', open: false };
 }
 
-/** "Planned 29 Dec" once there is a date. */
+/** "Scheduled 29 Dec" once there is a date. */
 const planned = (status: string, tone: SentTone, date?: string) => (tone === 'planned' && date ? `${status} ${dayMonth(date)}` : status);
 
 /** Everything one person sent from this site, newest first. */
@@ -344,7 +365,7 @@ export function sentBy(sources: SentSources, input: { me: string; siteId: string
   for (const request of sources.requests) {
     if (request.requestedBy !== input.me || request.siteId !== input.siteId) continue;
     const [status, tone, open] = REQUEST_STATUS[request.stage];
-    items.push({ id: request.id, kind: 'roller', title: 'Roller request', at: request.requestedAt, status: planned(status, tone, request.plannedFor), tone, open, target: { type: 'request', id: request.id }, place: { lat: request.lat, lng: request.lng } });
+    items.push({ id: request.id, kind: 'roller', title: `Roller near ${request.event.id}`, at: request.requestedAt, status: planned(status, tone, request.plannedFor), tone, open, target: { type: 'request', id: request.id }, place: { lat: request.lat, lng: request.lng } });
   }
   for (const inspection of sources.inspections) {
     const roller = sources.rollers.get(inspection.rollerKey);
@@ -360,10 +381,31 @@ export function sentBy(sources: SentSources, input: { me: string; siteId: string
   }
   for (const job of sources.blocked ?? []) {
     if (job.by !== input.me) continue;
-    const answer = !job.closedAt ? 'With Operator' : job.newDate ? `Planned ${dayMonth(job.newDate)}` : 'Closed';
+    const answer = !job.closedAt ? 'Waiting for a new date' : job.newDate ? `Scheduled ${dayMonth(job.newDate)}` : 'Closed';
     items.push({ id: job.id, kind: 'blocked', title: `Could not do: ${job.title}`, at: job.at, status: answer, tone: !job.closedAt ? 'waiting' : job.newDate ? 'planned' : 'done', open: !job.closedAt, target: { type: 'task', id: job.taskId }, place: job.place });
   }
   return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id.localeCompare(a.id));
+}
+
+/** What one filter of Activity shows. A task that could not be done stands with its own kind of work. */
+export function sentOfKind(items: readonly SentItem[], kind: Exclude<SentKind, 'blocked'> | null): SentItem[] {
+  if (!kind) return [...items];
+  const kindOf = (item: SentItem) => (item.kind !== 'blocked' ? item.kind : item.target?.id.startsWith(inspectionTaskId('')) ? 'check' : 'roller');
+  return items.filter((item) => kindOf(item) === kind);
+}
+
+/** The figures at the top of the field Home: work due now, work planned later, and what waits for someone else. */
+export const homeSummary = (lists: Pick<TaskLists, 'today' | 'upcoming'>, sent: ReadonlyArray<Pick<SentItem, 'tone'>>) => ({
+  today: lists.today.length,
+  upcoming: lists.upcoming.length,
+  waiting: sent.filter((item) => item.tone === 'waiting').length,
+});
+
+/** The name of a check and what good looks like: "Cable: no bites" reads as "Cable" and "No bites". */
+export function checkParts(label: string): { name: string; good: string | null } {
+  const at = label.indexOf(':');
+  const good = at > 0 ? label.slice(at + 1).trim() : '';
+  return good ? { name: label.slice(0, at).trim(), good: good[0].toUpperCase() + good.slice(1) } : { name: label, good: null };
 }
 
 /** Tasks whose record waits in the offline queue. They are finished for the team, so nobody records them twice. */
@@ -416,6 +458,3 @@ export function groupPlaces(items: readonly MapItem[]): Array<{ id: string; lat:
   }
   return groups;
 }
-
-/** "09:12" in Malaysia time. */
-export const clockTime = (value: string | Date) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur' }).format(new Date(value));

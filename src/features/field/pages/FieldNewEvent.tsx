@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertCircle, CloudOff, MapPin, Plus, Shield } from 'lucide-react';
+import { CloudOff, Shield, TriangleAlert } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { useAppContext } from '@/contexts/AppContext';
 import { MANUAL_EVENT_CFG } from '@/features/manualEvents/config';
 import type { ManualLevel } from '@/features/manualEvents/types';
@@ -10,39 +11,30 @@ import type { ThreatId } from '@/features/threats/types';
 import { ThreatIcon } from '@/features/threats/ThreatIcon';
 import { getServerNow } from '@/lib/dateTime';
 import { getRoleFromAccountLabel } from '@/lib/permissions';
-import { cn } from '@/lib/utils';
 import { useFieldActions } from '../actions';
 import { FIELD_CFG } from '../config';
 import { EvidenceCapture } from '../EvidenceCapture';
-import { useFieldSiteId, useMyPosition } from '../hooks';
-import { LocationPicker, PHONE_TEXT } from '../LocationPicker';
-import { ActionBar, ChoiceRow, FIELD_TEXTAREA, FieldAlert, FieldGroup, PrimaryLink, SECONDARY, SecondaryLink, SentScreen, stillNeeded, SubmitButton } from '../parts';
+import { useFieldSiteId } from '../hooks';
+import { LocationPicker } from '../LocationPicker';
+import { ActionBar, ChipGroup, ChoiceRow, FIELD_TEXTAREA, FieldAlert, FieldCard, FieldGroup, PrimaryLink, SecondaryLink, SentScreen, stillNeeded, SubmitButton } from '../parts';
 import { FIELD_PATHS } from '../paths';
-import { forecastStreet, placeParts, streetPlace } from '../place';
+import { forecastStreet, streetPlace } from '../place';
 import { validateFieldEvent } from '../rules';
-import { draftStore, EMPTY_REPORT, type ReportDraft, useDraft } from '../useDraft';
+import { EMPTY_REPORT, type ReportDraft, useDraft } from '../useDraft';
 
 const LEVELS: ReadonlyArray<{ value: ManualLevel; label: string; hint: string }> = [
-  { value: 'High', label: 'High', hint: 'Cable cut or no service' },
-  { value: 'Medium', label: 'Medium', hint: 'Damaged, still works' },
-  { value: 'Low', label: 'Low', hint: 'Only signs, such as a nest' },
+  { value: 'High', label: 'High', hint: 'A cable is cut or the service is down' },
+  { value: 'Medium', label: 'Medium', hint: 'There is damage, the service still works' },
+  { value: 'Low', label: 'Low', hint: 'Only signs, such as a nest or animals' },
 ];
-const NEEDS = { evidence: 'a photo', location: 'the place', threat: 'what it is', level: 'how bad it is', note: 'a shorter note' } as const;
-
-function Problem({ children }: { children: string }) {
-  return (
-    <p role="alert" className="flex items-center gap-1.5 pt-2 text-sm text-destructive">
-      <AlertCircle className="size-4 shrink-0" />
-      {children}
-    </p>
-  );
-}
+const NEEDS = { evidence: 'evidence', location: 'location', threat: 'threat type', level: 'how serious it is', note: 'a shorter note' } as const;
 
 const thisMinute = (now: Date) => new Date(Math.floor(now.getTime() / 60_000) * 60_000).toISOString();
 
 /**
  * Report an event, in the order a person works on site: show it, say where, say what. A photo or a
- * video is required. It becomes an event with the source Field report, which an Operator reviews.
+ * video is required. It becomes an event with the source Field report, which an Operator reviews. An
+ * unfinished report is kept on the device.
  */
 function Report({ asked }: { asked: string | null }) {
   const { accountLabel, actor } = useAppContext();
@@ -60,18 +52,8 @@ function Report({ asked }: { asked: string | null }) {
   const { evidence, place, note } = draft;
   const threatId = draft.threatId as ThreatId | null;
   const level = draft.level as ManualLevel | null;
-  const hasEvidence = Boolean(evidence.photo || evidence.video);
-  // The device looks for the place again until there is a photo: only then does the place belong to it.
-  const { state, position } = useMyPosition(!place || (place.from === 'phone' && !hasEvidence));
-  useEffect(() => {
-    if (!position) return;
-    const now = draftStore.read<ReportDraft>(street ? `report:${street.name}` : 'report')?.value.place;
-    if (!now || now.from === 'phone') patch({ place: { ...position, from: 'phone' } });
-  }, [position, patch, street]);
-  const lost = !place && (state === 'outside' || state === 'denied' || state === 'unavailable');
-  const [moving, setMoving] = useState(false);
-  const [writing, setWriting] = useState(false);
-  const form = useRef<HTMLFormElement>(null);
+  // A place the phone gave belongs to the report only once there is evidence; before that it is looked up again.
+  const [oldPlace] = useState(place?.from === 'phone' && !evidence.photo && !evidence.video);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,16 +62,12 @@ function Report({ asked }: { asked: string | null }) {
   // The area stays in the text, so an Operator reads why the person was there.
   const suffix = street ? `\nChecked the AI risk area ${street.name}.` : '';
   const noteMax = Math.min(FIELD_CFG.noteMaxLength, MANUAL_EVENT_CFG.descriptionMaxLength) - suffix.length;
-  const errors = validateFieldEvent({ hasEvidence, lat: place?.lat ?? null, lng: place?.lng ?? null, threatId, level, note }, allowed);
+  const errors = validateFieldEvent({ hasEvidence: Boolean(evidence.photo || evidence.video), lat: place?.lat ?? null, lng: place?.lng ?? null, threatId, level, note }, allowed);
   const missing = (Object.keys(errors) as Array<keyof typeof NEEDS>).map((key) => NEEDS[key]);
 
   const submit = async () => {
     setSubmitted(true);
-    if (missing.length || !place || !threatId || !level) {
-      // The first thing that is missing comes into view, with its message.
-      requestAnimationFrame(() => form.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: 'center' }));
-      return;
-    }
+    if (missing.length || !place || !threatId || !level) return;
     setSaving(true);
     setError(null);
     const now = getServerNow();
@@ -122,8 +100,6 @@ function Report({ asked }: { asked: string | null }) {
 
   const again = () => {
     clear();
-    setMoving(false);
-    setWriting(false);
     setSubmitted(false);
     setSent(null);
   };
@@ -133,18 +109,18 @@ function Report({ asked }: { asked: string | null }) {
     return (
       <SentScreen
         queued={!sent.id}
-        title="Report sent"
+        title="Event sent"
         actions={
           <>
-            <button type="button" onClick={again} className={SECONDARY}>
+            <Button type="button" variant="outline" onClick={again} className="h-12 flex-1 text-sm">
               Report another
-            </button>
+            </Button>
             <PrimaryLink to={FIELD_PATHS.home}>Done</PrimaryLink>
           </>
         }
       >
         <p>
-          <span className="font-mono text-foreground">{sent.id}</span> is with the Operator now. Follow it in Sent.
+          <span className="font-mono text-foreground">{sent.id}</span> is with the Operator now. You can follow it in Activity.
         </p>
         {canAsk && (
           <div className="flex w-full pt-4">
@@ -157,94 +133,71 @@ function Report({ asked }: { asked: string | null }) {
     );
   }
 
-  const label = place ? (place.label ?? placeParts(place).title) : state === 'locating' ? 'Finding your location...' : 'Place not set';
-  const open = moving || lost;
   return (
     <form
-      ref={form}
       noValidate
-      className="flex flex-1 flex-col animate-in fade-in duration-200"
+      className="flex flex-1 flex-col gap-4 animate-in fade-in duration-200"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
-      <EvidenceCapture value={evidence} onChange={(next) => patch({ evidence: next })} />
-      {submitted && errors.evidence && <Problem>{errors.evidence}</Problem>}
-      {evidence.video && (
-        <p className="flex items-start gap-1.5 pt-2 text-sm text-foreground">
-          <CloudOff className="mt-0.5 size-4 shrink-0 text-status-warning" />
-          {online ? 'Keep this app open until the video is sent.' : 'No signal. Keep this app open until the video is sent, or add a photo too.'}
-        </p>
-      )}
-
-      <div className="w-full flex-1 space-y-6 py-4 lg:max-w-2xl">
-        <section aria-label="Place" className="space-y-3">
-          <div className="flex items-center gap-3">
-            <MapPin className={cn('size-6 shrink-0', place ? 'text-status-online' : 'text-muted-foreground')} strokeWidth={1.5} />
-            <div role="status" className="min-w-0 flex-1">
-              <p className="type-18 font-bold text-foreground">{label}</p>
-              <p className="text-sm text-muted-foreground">{street && place?.from === 'area' ? 'Move the pin to the exact spot' : place?.from === 'phone' ? 'Found by this device' : place ? 'Set by you' : PHONE_TEXT[state]}</p>
-            </div>
-            {!lost && (
-              <button type="button" aria-expanded={open} onClick={() => setMoving((value) => !value)} className="-mr-2 h-11 shrink-0 rounded-md px-2 text-sm font-semibold text-link focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-                {open ? 'Close' : 'Change'}
-              </button>
-            )}
-          </div>
-          {open && <LocationPicker siteId={siteId} value={place} auto={false} onChange={(next) => { setMoving(true); patch({ place: next }); }} />}
-          {submitted && errors.location && <Problem>{errors.location}</Problem>}
-        </section>
-
-        <FieldGroup label="What is it?" error={submitted ? errors.threat : undefined}>
-          <div role="radiogroup" aria-label="Threat type" className="grid auto-cols-fr grid-flow-col gap-2">
-            {allowed.map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={threatId === id}
-                onClick={() => patch({ threatId: id })}
-                className={cn('flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-xl border-2 px-1.5 py-2 text-center text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring', threatId === id ? 'border-ring bg-muted' : 'border-border-strong bg-card')}
-              >
-                <ThreatIcon threatId={id} className="size-6" />
-                {threatById(id).name}
-              </button>
-            ))}
-          </div>
-        </FieldGroup>
-
-        <FieldGroup label="How bad is it?" error={submitted ? errors.level : undefined}>
-          <div role="radiogroup" aria-label="How bad is it?" className="divide-y divide-border overflow-hidden rounded-xl border border-border-strong bg-card">
-            {LEVELS.map((option) => (
-              <ChoiceRow key={option.value} active={option.value === level} onChoose={() => patch({ level: option.value })} title={option.label} detail={option.hint} />
-            ))}
-          </div>
-        </FieldGroup>
-
-        {writing || note ? (
-          <FieldGroup label="Note" htmlFor="field-note" error={submitted ? errors.note : undefined}>
-            <textarea id="field-note" autoFocus={writing} rows={3} maxLength={noteMax} value={note} onChange={(event) => patch({ note: event.target.value })} placeholder="What did you see?" className={FIELD_TEXTAREA} />
-          </FieldGroup>
-        ) : (
-          <button type="button" onClick={() => setWriting(true)} className={cn(SECONDARY, 'w-full flex-none')}>
-            <Plus className="size-5" strokeWidth={1.5} />
-            Add a note
-          </button>
-        )}
-
-        <div className="flex justify-end">
-          {started && hasEvidence && (
-            <button type="button" onClick={again} className="h-11 text-sm font-semibold text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-              Start again
-            </button>
-          )}
+      {street && (
+        <div className="flex items-start gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-foreground">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-severity-high" strokeWidth={1.5} />
+          <span>
+            Checking <span className="font-semibold">{street.name}</span>. Move the pin to the exact place.
+          </span>
         </div>
-        {error && <FieldAlert>{error}</FieldAlert>}
-      </div>
+      )}
+      <FieldCard>
+        <FieldGroup label="Evidence" hint="Add a photo, a video, or both." error={submitted ? errors.evidence : undefined}>
+          <EvidenceCapture value={evidence} onChange={(next) => patch({ evidence: next })} />
+          {!online && evidence.video && (
+            <p className="flex items-start gap-1.5 text-xs text-status-warning">
+              <CloudOff className="mt-0.5 size-3.5 shrink-0" />
+              You are offline. Keep this app open until the video is sent, or add a photo too.
+            </p>
+          )}
+        </FieldGroup>
+      </FieldCard>
+
+      <FieldCard>
+        <FieldGroup label="Where is it?" error={submitted ? errors.location : undefined}>
+          <LocationPicker siteId={siteId} value={place} fresh={oldPlace} onChange={(next) => patch({ place: next })} />
+        </FieldGroup>
+      </FieldCard>
+
+      <FieldCard>
+        <div className="space-y-5">
+          <FieldGroup label="Threat type" error={submitted ? errors.threat : undefined}>
+            <ChipGroup label="Threat type" value={threatId} onChange={(next) => patch({ threatId: next })} options={allowed.map((id) => ({ value: id, label: threatById(id).name, icon: <ThreatIcon threatId={id} className="size-4 shrink-0" /> }))} />
+          </FieldGroup>
+          <FieldGroup label="How serious is it?" error={submitted ? errors.level : undefined}>
+            <div role="radiogroup" aria-label="How serious is it?" className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+              {LEVELS.map((option) => (
+                <ChoiceRow key={option.value} active={option.value === level} onChoose={() => patch({ level: option.value })} title={option.label} detail={option.hint} />
+              ))}
+            </div>
+          </FieldGroup>
+        </div>
+      </FieldCard>
+
+      <FieldCard>
+        <FieldGroup label="Note (optional)" htmlFor="field-note" error={submitted ? errors.note : undefined}>
+          <textarea id="field-note" rows={3} maxLength={noteMax} value={note} onChange={(event) => patch({ note: event.target.value })} placeholder="What did you see?" className={FIELD_TEXTAREA} />
+        </FieldGroup>
+      </FieldCard>
+
+      {started && (evidence.photo || evidence.video || level || note) && (
+        <button type="button" onClick={again} className="h-11 self-center rounded-md px-3 text-xs font-medium text-link hover:text-link-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
+          Clear and start again
+        </button>
+      )}
+      {error && <FieldAlert>{error}</FieldAlert>}
       <ActionBar note={stillNeeded(missing) ?? (kept ? undefined : 'This device is full. Keep the app open until this is sent.')}>
         <SubmitButton saving={saving} savingLabel="Sending...">
-          Send
+          Send event
         </SubmitButton>
       </ActionBar>
     </form>

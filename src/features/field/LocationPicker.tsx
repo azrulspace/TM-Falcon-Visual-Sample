@@ -20,11 +20,11 @@ export interface PickedPlace {
   label?: string;
 }
 
-export const PHONE_TEXT: Record<PositionState, string> = {
+const PHONE_TEXT: Record<PositionState, string> = {
   off: 'Tap the map to set the place.',
   locating: 'Finding your location...',
   found: 'Tap the map to set the place.',
-  outside: 'This device is not at the site. Tap the map, or choose a pole.',
+  outside: 'Your phone is not at this site. Tap the map, or choose a pole.',
   denied: 'Location is turned off for this app. Tap the map, or choose a pole.',
   unavailable: 'Your location could not be found. Tap the map, or choose a pole.',
 };
@@ -45,8 +45,8 @@ function usePoles(siteId: string) {
  * Where something happened: the phone finds it, and a tap on the map, a drag of the pin or a pole
  * corrects it. A position that is not at the site is not used, so no record gets a wrong place.
  */
-export function LocationPicker({ siteId, value, onChange, auto = true }: { siteId: string; value: PickedPlace | null; onChange: (place: PickedPlace) => void; /** False when the screen already asked the phone. */ auto?: boolean }) {
-  const { state, position, locate, site } = useMyPosition(auto && !value);
+export function LocationPicker({ siteId, value, onChange, fresh = false }: { siteId: string; value: PickedPlace | null; onChange: (place: PickedPlace) => void; /** Asks the phone again, for a place it gave in an earlier draft. */ fresh?: boolean }) {
+  const { state, position, locate, site } = useMyPosition(!value || fresh);
   const poles = usePoles(siteId);
   const [choosing, setChoosing] = useState(false);
   // Whether the person asked for the phone last, so a failed try is always answered.
@@ -78,7 +78,7 @@ export function LocationPicker({ siteId, value, onChange, auto = true }: { siteI
   };
   const name = value ? (value.label ?? placeName(value) ?? 'Pin on the map') : null;
   const noPhone = (state === 'outside' || state === 'denied' || state === 'unavailable') && (!value || asked);
-  const how = noPhone ? PHONE_TEXT[state] : value?.from === 'phone' ? 'From this device. Drag the pin to correct it.' : value ? 'Drag the pin or tap the map to correct it.' : PHONE_TEXT[state];
+  const how = noPhone ? PHONE_TEXT[state] : value?.from === 'phone' ? 'From your phone. Drag the pin to correct it.' : value ? 'Drag the pin or tap the map to correct it.' : PHONE_TEXT[state];
 
   return (
     <div className="space-y-2">
@@ -87,7 +87,7 @@ export function LocationPicker({ siteId, value, onChange, auto = true }: { siteI
         <MapPin className={cn('mt-0.5 size-4 shrink-0', value ? 'text-status-online' : 'text-muted-foreground')} strokeWidth={1.5} />
         <div className="min-w-0">
           {name && <p className="font-medium text-foreground">{name}</p>}
-          <p className={cn('text-sm', noPhone ? 'text-status-warning' : 'text-muted-foreground')}>{how}</p>
+          <p className={cn('text-xs', noPhone ? 'text-status-warning' : 'text-muted-foreground')}>{how}</p>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -116,7 +116,7 @@ export function LocationPicker({ siteId, value, onChange, auto = true }: { siteI
                 detail={item.kind}
               />
             ))}
-            {!matches.length && <p className="px-3 py-4 text-center text-sm text-muted-foreground">No code matches.</p>}
+            {!matches.length && <p className="px-3 py-4 text-center text-xs text-muted-foreground">No code matches.</p>}
           </div>
         </div>
       )}

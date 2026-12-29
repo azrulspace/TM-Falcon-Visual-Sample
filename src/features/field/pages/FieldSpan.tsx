@@ -13,7 +13,7 @@ import { FIELD_PATHS } from '../paths';
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-muted px-3 py-2">
-      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p className="type-18 font-mono font-bold tabular-nums text-foreground">{value}</p>
     </div>
   );
@@ -37,7 +37,7 @@ export default function FieldSpan() {
     <div className="space-y-4 animate-in fade-in duration-200">
       <FieldCard>
         <p className="font-mono text-sm font-semibold text-foreground">{cable.spanLabel ?? cable.code}</p>
-        {detail && <p className="text-sm text-muted-foreground">{detail}</p>}
+        {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
         <div className="mt-3 grid grid-cols-3 gap-2">
           <Figure label="Rollers" value={String(own.length)} />
           <Figure label="Observations" value={String(summary.total)} />
@@ -76,7 +76,7 @@ export default function FieldSpan() {
         {seen.length ? (
           <ul className="space-y-3">
             {seen.map((item) => (
-              <li key={item.id} className="border-l-2 border-border pl-3 text-sm">
+              <li key={item.id} className="border-l-2 border-border pl-3 text-xs">
                 <p className="font-semibold text-foreground">
                   {OBSERVATION_LABELS[item.status]} · {item.animals} {item.animals === 1 ? 'animal' : 'animals'}
                 </p>

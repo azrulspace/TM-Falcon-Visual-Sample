@@ -1,153 +1,140 @@
-import { useMemo } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, ClipboardCheck, Hammer } from 'lucide-react';
 import { RelativeTime } from '@/components/common/RelativeTime';
-import { PROTECTION_CABLE_CODE } from '@/features/assets/config';
-import { useCategories } from '@/features/assets/hooks';
-import { readImageryCategoryColour } from '@/features/assets/palette';
+import { useAssetsSnapshot } from '@/features/assets/hooks';
 import { useDeterrent, useRollers } from '@/features/deterrent/store';
-import { todayMyt } from '@/features/preventive/rules';
 import { usePreventive } from '@/features/preventive/store';
 import { calendarDate } from '@/features/threats/calendarDate';
-import { getServerNow } from '@/lib/dateTime';
+import { formatEventDate } from '@/lib/dateTime';
+import { cn } from '@/lib/utils';
 import { fieldCan } from '../access';
-import { useFieldActions } from '../actions';
 import { openBlocked } from '../blocked';
-import { useBlockedJobs, useFieldInspections, useFieldSiteId, useSession, useTasks } from '../hooks';
-import { checkParts } from '../jobList';
-import { PlaceMap, useJobPhoto } from '../media';
-import { ActionBar, DuePill, ListRow, PrimaryLink, QueuedNotice, RowList, TASK_ACTION, useNearCables } from '../parts';
+import { CantDo } from '../CantDo';
+import { useBlockedJobs, useFieldInspections, useFieldSettings } from '../hooks';
+import { useJobPhoto } from '../media';
+import { ActionBar, Facts, FieldCard, ListRow, PlaceCard, PrimaryLink, QueuedNotice, RowList, TASK_ACTION, TaskPill } from '../parts';
 import { FIELD_PATHS, taskForm } from '../paths';
-import { placeParts } from '../place';
-import { waitingTaskIds } from '../rules';
-import type { Task } from '../types';
+import { checkParts } from '../rules';
 import { emptyInstall, type InspectDraft, type InstallDraft, useDraft } from '../useDraft';
+import { useTaskLists } from '../useTaskLists';
 
-const H = 'text-sm font-semibold text-foreground';
-
-/** The page of one job on arrival: find the exact spot, know why, and begin with one button. */
-function Arrive({ task }: { task: Task }) {
+/** One task of the team: where, when and why, what will be asked, and the one button that starts it. */
+export default function FieldTask() {
+  const { taskId } = useParams();
+  const { tasks, today, stateOf } = useTaskLists();
+  const task = tasks.find((item) => item.id === taskId);
   const { requests } = usePreventive();
   const { inspections } = useDeterrent();
   const rollers = useRollers();
-  const stopped = openBlocked(useBlockedJobs()).get(task.id);
-  const { pending } = useFieldActions();
-  const saved = useFieldInspections().records.find((item) => item.taskId === task.id);
+  const { cables } = useAssetsSnapshot();
+  const { checklist } = useFieldSettings();
+  const saved = useFieldInspections().records.find((item) => item.taskId === taskId);
+  const stopped = openBlocked(useBlockedJobs()).get(taskId ?? '');
   const photo = useJobPhoto(task);
-  const { started } = useDraft<InstallDraft | InspectDraft>(`job:${task.id}`, emptyInstall);
-  const siteId = useFieldSiteId();
-  const { near, nearest } = useNearCables(siteId, task.place);
-  const paint = readImageryCategoryColour(useCategories().getCategory(PROTECTION_CABLE_CODE)?.colour);
-  const cable = near.find((item) => item.cable.id === task.spanId) ?? nearest;
-  const lines = useMemo(() => (cable ? [{ id: cable.cable.id, points: cable.line, colour: paint, width: 6 }] : []), [cable, paint]);
+  const { started } = useDraft<InstallDraft | InspectDraft>(`job:${taskId}`, emptyInstall);
+  if (!task) return <Navigate to={FIELD_PATHS.tasks} replace />;
 
-  const today = todayMyt(getServerNow());
-  const install = task.type === 'installation';
-  const request = install ? requests.find((item) => item.id === task.sourceId) : undefined;
-  const inspection = install ? undefined : inspections.find((item) => item.id === task.sourceId);
+  const request = task.type === 'installation' ? requests.find((item) => item.id === task.sourceId) : undefined;
+  const inspection = task.type === 'inspection' ? inspections.find((item) => item.id === task.sourceId) : undefined;
   const roller = rollers.find((row) => row.key === inspection?.rollerKey);
-  const asked = request ?? inspection;
-  const waits = waitingTaskIds(pending).has(task.id);
+  const cable = task.spanId ? cables.find((item) => item.id === task.spanId) : undefined;
+  const state = stateOf(task.id);
+  const waits = state === 'waiting';
   const form = waits ? null : taskForm(task);
-  const { near: nearCabinet } = placeParts(task.place);
-  const issues = saved?.items.filter((item) => item.result === 'issue').length ?? 0;
+  const steps = task.type === 'installation' ? ['A photo before and a photo after', 'The cable, chosen for you when it is near', 'How many rollers, and the metres they cover'] : checklist.map((label) => checkParts(label).name + (checkParts(label).good ? `: ${checkParts(label).good!.toLowerCase()}` : ''));
   const results = [
-    ...(request?.record ? [...(request.record.photosBefore ?? []).map((src) => ({ src, label: 'Before' })), ...(request.record.photosAfter ?? []).map((src) => ({ src, label: 'After' }))] : []),
+    ...(request?.record?.photosBefore ?? []).map((src) => ({ src, label: 'Before' })),
+    ...(request?.record?.photosAfter ?? []).map((src) => ({ src, label: 'After' })),
     ...(saved?.items ?? []).flatMap((item) => (item.photo ? [{ src: item.photo, label: checkParts(item.label).name }] : [])),
   ];
+  const reason = request?.reason ?? inspection?.reason;
 
   return (
-    <div className="flex flex-1 flex-col animate-in fade-in duration-200">
-      {task.place && (
-        <div className="-mx-4 h-60 shrink-0 md:-mx-6 md:h-96">
-          <PlaceMap place={task.place} lines={lines} className="h-full" />
+    <div className={cn('flex flex-1 flex-col gap-4 animate-in fade-in duration-200', !form && 'pb-4')}>
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-mono text-xs text-muted-foreground">{task.code}</span>
+          <TaskPill task={task} today={today} state={state} />
+        </div>
+        <h2 className="type-18 mt-1 font-semibold text-foreground">{TASK_ACTION[task.type]}</h2>
+        {reason && <p className="mt-1 text-sm text-muted-foreground">{reason}</p>}
+      </div>
+      {waits && <QueuedNotice what="This task" />}
+      {stopped && (
+        <div className="rounded-lg border border-status-warning-border bg-status-warning-tint px-3 py-2.5 text-sm text-foreground">
+          <p className="font-semibold">Not done: {stopped.reason}</p>
+          {stopped.note && <p>{stopped.note}</p>}
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {stopped.by} · <RelativeTime date={stopped.at} showTooltip={false} /> · The Operator sets a new date.
+          </p>
         </div>
       )}
-      <div className="flex-1 space-y-5 py-4 lg:grid lg:grid-cols-2 lg:gap-8 lg:space-y-0 lg:py-6">
-        <div className="space-y-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h2 className="type-24 font-bold tracking-tight text-foreground">{install ? TASK_ACTION.installation : <>{TASK_ACTION.inspection} <span className="font-mono">{task.code}</span></>}</h2>
-              <DuePill task={task} today={today} />
-            </div>
-            {nearCabinet && <p className="type-16 text-foreground">{nearCabinet.replace(/^n/, 'N')}</p>}
-          </div>
-          {asked && (
-            <blockquote className="type-16 border-l-2 border-border-strong pl-3 text-foreground">
-              {asked.reason}
-              <footer className="mt-1 text-sm text-muted-foreground">
-                {asked.requestedBy}, {calendarDate(asked.requestedAt.slice(0, 10))}
-              </footer>
-            </blockquote>
-          )}
-          {waits && <QueuedNotice what="This job" />}
-          {stopped && (
-            <div className="rounded-lg border border-status-warning-border bg-status-warning-tint px-3 py-2.5 text-sm text-foreground">
-              <p className="font-semibold">With Operator: {stopped.reason}</p>
-              {stopped.note && <p>{stopped.note}</p>}
-              <p className="text-muted-foreground">
-                {stopped.by}, <RelativeTime date={stopped.at} showTooltip={false} />
-              </p>
-            </div>
-          )}
-          {request && fieldCan('events.view') && (
-            <Link to={FIELD_PATHS.event(request.event.id)} className="flex min-h-20 items-center gap-3 overflow-hidden rounded-xl border border-border-strong bg-card pr-3 hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-              {photo && <img src={photo.src} alt="" className="h-20 w-28 shrink-0 object-cover" />}
-              <span className="min-w-0 flex-1 py-2 pl-1">
-                <span className="block text-sm font-semibold text-foreground">What was seen</span>
-                <span className="block text-sm text-muted-foreground">{photo?.caption ?? request.event.type}</span>
-              </span>
-              <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-            </Link>
-          )}
-        </div>
-        <div className="space-y-5">
-          {task.status === 'done' && (
-            <section className="space-y-2">
-              <h3 className={H}>What was recorded</h3>
-              <p className="type-16 text-foreground">
-                {request?.record ? (
-                  <>
-                    {`${request.record.rollerCount ?? 1} ${(request.record.rollerCount ?? 1) === 1 ? 'roller' : 'rollers'}: `}
-                    <span className="font-mono">{(request.record.rollerCodes ?? [request.record.rollerCode]).join(', ')}</span>
-                  </>
-                ) : issues ? (
-                  `${issues} of ${saved!.items.length} checks have an issue.`
-                ) : (
-                  'Every check is OK.'
-                )}
-              </p>
-              {results.length > 0 && (
-                <div className="grid grid-cols-2 gap-2">
-                  {results.map((item, index) => (
-                    <figure key={index} className="space-y-1">
-                      <img src={item.src} alt={item.label} className="h-32 w-full rounded-lg object-cover" />
-                      <figcaption className="text-sm text-muted-foreground">{item.label}</figcaption>
-                    </figure>
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
-          <RowList label="Related">
-            {request && <ListRow to={FIELD_PATHS.request(request.id)} title="Request" detail={<span className="font-mono">{request.id}</span>} />}
-            {inspection && <ListRow to={FIELD_PATHS.inspection(inspection.id)} title="Request" detail={<span className="font-mono">{inspection.id}</span>} />}
-            {cable && <ListRow to={FIELD_PATHS.span(cable.cable.id)} title={roller ? 'Cable and its rollers' : 'Cable'} detail={<span className="font-mono">{cable.cable.spanLabel ?? cable.cable.code}</span>} />}
-          </RowList>
-        </div>
-      </div>
+      {task.place && <PlaceCard place={task.place} />}
+      {request && fieldCan('events.view') && (
+        <Link to={FIELD_PATHS.event(request.event.id)} className="flex min-h-20 items-center gap-3 overflow-hidden rounded-xl border border-border bg-card pr-4 shadow-xs hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
+          {photo && <img src={photo.src} alt="" className="h-20 w-28 shrink-0 object-cover" />}
+          <span className={cn('min-w-0 flex-1 py-2', !photo && 'pl-4')}>
+            <span className="block text-sm font-medium text-foreground">What was seen</span>
+            <span className="block text-xs text-muted-foreground">
+              {request.event.type.replace(/\.$/, '')} · <span className="font-mono">{request.event.id}</span>
+              {photo && ` · ${photo.caption}`}
+            </span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+        </Link>
+      )}
       {form && (
-        <ActionBar>
-          <PrimaryLink to={form}>{started ? 'Continue job' : stopped ? 'Do the job now' : 'Start job'}</PrimaryLink>
+        <FieldCard title="What you will record">
+          <ul className="space-y-2 text-sm text-foreground">
+            {steps.map((step) => (
+              <li key={step} className="flex gap-2.5">
+                <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground" />
+                {step}
+              </li>
+            ))}
+          </ul>
+        </FieldCard>
+      )}
+      {results.length > 0 && (
+        <FieldCard title="Photos">
+          <div className="grid grid-cols-2 gap-3">
+            {results.map((item, index) => (
+              <figure key={index} className="space-y-1">
+                <img src={item.src} alt={item.label} className="h-32 w-full rounded-lg object-cover" />
+                <figcaption className="text-xs text-muted-foreground">{item.label}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </FieldCard>
+      )}
+      <FieldCard title="Details">
+        <Facts
+          rows={[
+            ['Date', calendarDate(task.dueDate)],
+            ['Team', task.assigneeTeam ?? 'No team yet'],
+            roller && ['Roller', <span className="font-mono">{roller.code}</span>],
+            cable && ['Cable', <span className="font-mono">{cable.spanLabel ?? cable.code}</span>],
+            request && ['Requested by', `${request.requestedBy}, ${formatEventDate(request.requestedAt)}`],
+            inspection && ['Requested by', `${inspection.requestedBy}, ${formatEventDate(inspection.requestedAt)}`],
+            request?.record && ['Installed', <span className="font-mono">{(request.record.rollerCodes ?? [request.record.rollerCode]).join(', ')}</span>],
+            saved && ['Result', saved.items.some((item) => item.result === 'issue') ? `${saved.items.filter((item) => item.result === 'issue').length} of ${saved.items.length} items have an issue` : 'Every item passed'],
+          ]}
+        />
+      </FieldCard>
+      {(request || inspection || cable) && (
+        <RowList label="Related">
+          {request && <ListRow to={FIELD_PATHS.request(request.id)} title="Request" detail={<span className="font-mono">{request.id}</span>} />}
+          {inspection && <ListRow to={FIELD_PATHS.inspection(inspection.id)} title="Request" detail={<span className="font-mono">{inspection.id}</span>} />}
+          {cable && <ListRow to={FIELD_PATHS.span(cable.id)} title="Cable, rollers and observations" detail={<span className="font-mono">{cable.spanLabel ?? cable.code}</span>} />}
+        </RowList>
+      )}
+      {form && (
+        <ActionBar below={!stopped && state !== 'blocked' && <CantDo task={task} />}>
+          <PrimaryLink to={form} icon={task.type === 'installation' ? <Hammer className="size-4" /> : <ClipboardCheck className="size-4" />}>
+            {started ? (task.type === 'installation' ? 'Continue record' : 'Continue inspection') : task.type === 'installation' ? 'Record installation' : 'Start inspection'}
+          </PrimaryLink>
         </ActionBar>
       )}
     </div>
   );
-}
-
-export default function FieldTask() {
-  const { taskId } = useParams();
-  const { team } = useSession();
-  const task = useTasks(team).find((item) => item.id === taskId);
-  return task ? <Arrive key={task.id} task={task} /> : <Navigate to={FIELD_PATHS.home} replace />;
 }

@@ -36,7 +36,7 @@ export default function FieldProfile() {
   return (
     <div className="space-y-4 animate-in fade-in duration-200">
       <FieldCard title="Account" icon={<UserRound className="size-4 text-foreground" strokeWidth={1.5} />}>
-        <dl className="space-y-3 text-sm">
+        <dl className="space-y-3 text-xs">
           {facts.map((fact) => (
             <div key={fact.label} className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">{fact.label}</dt>
@@ -46,7 +46,7 @@ export default function FieldProfile() {
         </dl>
         {impersonating && actualUser && role === 'Field' && (
           <div className="mt-4 space-y-1.5">
-            <p id="field-team-pick" className="text-sm font-semibold text-foreground">
+            <p id="field-team-pick" className="text-xs font-semibold text-foreground">
               View as team
             </p>
             <SegmentedRadio
@@ -56,7 +56,7 @@ export default function FieldProfile() {
               onChange={(next) => setViewAsRole('Field', next)}
               className="h-12 w-full"
             />
-            <p className="text-sm text-muted-foreground">Tasks and the map follow the chosen team.</p>
+            <p className="text-xs text-muted-foreground">Tasks and the map follow the chosen team.</p>
           </div>
         )}
         {impersonating && actualUser && (
@@ -75,9 +75,9 @@ export default function FieldProfile() {
       </FieldCard>
 
       <FieldCard title="Offline queue" icon={<CloudOff className="size-4 text-foreground" strokeWidth={1.5} />}>
-        <p className="mb-3 text-sm text-muted-foreground">{online ? 'This device is online.' : FIELD_MESSAGES.offline}</p>
+        <p className="mb-3 text-xs text-muted-foreground">{online ? 'This device is online.' : FIELD_MESSAGES.offline}</p>
         {pending.length ? (
-          <ul className="mb-3 divide-y divide-border overflow-hidden rounded-lg border border-border text-sm">
+          <ul className="mb-3 divide-y divide-border overflow-hidden rounded-lg border border-border text-xs">
             {pending.map((item) => (
               <li key={item.id} className="px-3 py-2">
                 <p className="font-medium text-foreground">{item.label}</p>
@@ -89,7 +89,7 @@ export default function FieldProfile() {
             ))}
           </ul>
         ) : (
-          <p className="mb-3 text-sm text-foreground">No actions are waiting to sync.</p>
+          <p className="mb-3 text-xs text-foreground">No actions are waiting to sync.</p>
         )}
         <Button variant="outline" disabled={!online || syncing || pending.length === 0} onClick={() => void syncNow()} className="h-11 w-full gap-1.5 text-sm">
           <RefreshCw className={syncing ? 'size-4 animate-spin' : 'size-4'} strokeWidth={1.5} />
@@ -108,7 +108,7 @@ export default function FieldProfile() {
             <div className="space-y-4 border-t border-border p-4">
               {grantedAccess().map((group) => (
                 <div key={group.name}>
-                  <p className="mb-1.5 text-sm text-muted-foreground">{group.name}</p>
+                  <p className="mb-1.5 text-xs text-muted-foreground">{group.name}</p>
                   <ul className="space-y-1.5 text-sm text-foreground">
                     {group.items.map((item) => (
                       <li key={item.id} className="flex gap-2">
@@ -119,7 +119,7 @@ export default function FieldProfile() {
                   </ul>
                 </div>
               ))}
-              <p className="text-sm text-muted-foreground">An Admin sets this under Edit role in sysadmin.</p>
+              <p className="text-xs text-muted-foreground">An Admin sets this under Edit role in sysadmin.</p>
             </div>
           </CollapsibleContent>
         </Collapsible>
@@ -127,7 +127,7 @@ export default function FieldProfile() {
 
       <FieldCard title="Team roller stock">
         <InlineNote variant="neutral" compact>
-          Not available yet: staging does not record roller stock per team or warehouse. The roller count is recorded with each installation.
+          Not available yet: staging does not record roller stock per team or warehouse. The roller count is recorded in Record installation.
         </InlineNote>
       </FieldCard>
 

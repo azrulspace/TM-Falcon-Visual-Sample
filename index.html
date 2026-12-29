@@ -17,8 +17,7 @@
           var params = new URLSearchParams(window.location.search);
           t = params.get("theme") || localStorage.getItem("ds_theme");
         } catch (e) {}
-        // The field app is read in the sun, so it starts light. The console starts dark.
-        if (!t) t = /^\/field(\/|$)/.test(window.location.pathname) ? "light" : "dark";
+        if (!t) t = "dark";
         document.documentElement.classList.remove("theme_light", "theme_dark", "dark");
         document.documentElement.classList.add("theme_" + t);
         if (t === "dark") {

@@ -6,18 +6,19 @@ import { useAssets } from '@/contexts/AssetsContext';
 import { useEvents } from '@/contexts/EventsContext';
 import { LineMap, type MapLine, type MapPoint } from '@/features/assets/LineMap';
 import { readImageryToken } from '@/features/assets/palette';
-import { todayMyt } from '@/features/preventive/rules';
-import { getServerNow } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
 import { fieldCan } from '../access';
 import { AREA_LEVEL_LABEL } from '../config';
-import { useAiInsights, useFieldSiteId, useMyPosition, useSent, useSession, useSiteRollers, useTasks } from '../hooks';
+import { useAiInsights, useFieldSiteId, useMyPosition, useSent, useSiteRollers } from '../hooks';
 import { DirectionsLink, TASK_ACTION } from '../parts';
 import { FIELD_PATHS } from '../paths';
 import { forecastStreet, placeName, streetPlace } from '../place';
 import { dueText, groupPlaces, type MapItem, type MapLayer } from '../rules';
+import { useTaskLists } from '../useTaskLists';
 
 const NO_LINES: MapLine[] = [];
+/** Keeps the pins clear of the location button and the map credit. */
+const ROOM = { top: 80, right: 60, bottom: 60, left: 60 };
 /** The most important layer first: it names a place that holds several things. */
 const LAYERS: ReadonlyArray<{ id: MapLayer; label: string; letter: string; token: string; dot: string }> = [
   { id: 'tasks', label: 'Tasks', letter: 'T', token: '--primary', dot: 'bg-primary' },
@@ -31,19 +32,17 @@ const CONNECTIVITY: Record<string, string> = { online: 'Online', offline: 'Offli
 
 /** Everything the work map can show: the work of the team, what this person sent, and what stands on site. */
 function useMapItems(): MapItem[] {
-  const { team } = useSession();
-  const tasks = useTasks(team);
+  const { lists, today, stateOf } = useTaskLists();
   const areas = useAiInsights();
   const sent = useSent();
   const rollers = useSiteRollers();
   const siteId = useFieldSiteId();
   const { events } = useEvents();
   const { richDevices } = useAssets();
-  const today = todayMyt(getServerNow());
   return useMemo(() => {
     const placeOf = new Map(events.filter((event) => event.location).map((event) => [event.id, event.location!]));
     return [
-      ...tasks.flatMap((task) => (task.place && task.status !== 'done' ? [{ id: task.id, layer: 'tasks' as const, ...task.place, title: TASK_ACTION[task.type], detail: `${task.code} · ${dueText(task, today).text}`, to: FIELD_PATHS.task(task.id) }] : [])),
+      ...[...lists.today, ...lists.upcoming].flatMap((task) => (task.place ? [{ id: task.id, layer: 'tasks' as const, ...task.place, title: TASK_ACTION[task.type], detail: `${task.code} · ${stateOf(task.id) ? 'With Operator' : dueText(task, today).text}`, to: FIELD_PATHS.task(task.id) }] : [])),
       ...areas.flatMap((area) => {
         const forecast = forecastStreet(area.street);
         const place = forecast && streetPlace(forecast.street);
@@ -60,7 +59,7 @@ function useMapItems(): MapItem[] {
             .map((device) => ({ id: `device:${device.identifier}`, layer: 'devices' as const, lat: device.location!.lat, lng: device.location!.lng, title: device.identifier, detail: fieldCan('devices.health') ? (CONNECTIVITY[device.connectivityState] ?? 'No status yet') : 'Device', to: null }))
         : []),
     ];
-  }, [tasks, areas, sent, rollers, siteId, events, richDevices, today]);
+  }, [lists, stateOf, areas, sent, rollers, siteId, events, richDevices, today]);
 }
 
 /** The card of a chosen place: everything that stands there, and the way to it. */
@@ -69,7 +68,7 @@ function PlaceSheet({ items, onClose }: { items: MapItem[]; onClose: () => void 
   return (
     <section aria-label="Chosen place" className="absolute inset-x-3 bottom-3 z-10 overflow-hidden rounded-xl border border-border bg-card shadow-xs md:left-4 md:right-auto md:w-96">
       <div className="flex items-center gap-2 border-b border-border pl-4 pr-1">
-        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{placeName(place) ?? 'Place on the map'}</p>
+        <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{placeName(place) ?? 'Place on the map'}</p>
         <button type="button" onClick={onClose} aria-label="Close" className="flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
           <X className="size-4" />
         </button>
@@ -81,7 +80,7 @@ function PlaceSheet({ items, onClose }: { items: MapItem[]; onClose: () => void 
               <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-full', LAYER[item.layer].dot)} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-foreground">{item.title}</span>
-                <span className="block truncate text-sm text-muted-foreground">{item.detail}</span>
+                <span className="block truncate text-xs text-muted-foreground">{item.detail}</span>
               </span>
               {item.to && <ChevronRight className="size-4 shrink-0 text-muted-foreground" />}
             </>
@@ -147,7 +146,7 @@ export default function FieldMap() {
             >
               <span aria-hidden="true" className={cn('size-2.5 rounded-full', on ? layer.dot : 'border border-border-strong')} />
               {layer.label}
-              <span className="font-mono text-sm tabular-nums text-muted-foreground">{count}</span>
+              <span className="font-mono text-xs tabular-nums text-muted-foreground">{count}</span>
             </button>
           );
         })}
@@ -160,6 +159,7 @@ export default function FieldMap() {
           focus={focus}
           marker={marker}
           points={points}
+          fitPadding={ROOM}
           selectedPointId={chosen?.id ?? null}
           onSelectPoint={setChosenId}
           className="h-full rounded-none border-0"
@@ -169,7 +169,7 @@ export default function FieldMap() {
           {state === 'locating' ? 'Finding...' : 'My location'}
         </Button>
         {trouble && (
-          <p role="status" className="absolute left-3 top-16 z-10 rounded-lg border border-status-warning-border bg-card px-3 py-2 text-sm text-status-warning">
+          <p role="status" className="absolute left-3 top-16 z-10 rounded-lg border border-status-warning-border bg-card px-3 py-2 text-xs text-status-warning">
             {trouble}
           </p>
         )}
