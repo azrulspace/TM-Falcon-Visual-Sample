@@ -4,9 +4,8 @@ import { createLocalDeterrentApi } from '../features/deterrent/localAdapter.ts';
 import { buildDeterrentSeed } from '../features/deterrent/seed.ts';
 import { createBlockedStore, openBlocked, readOnlyBlockedStore } from '../features/field/blocked.ts';
 import { createDraftStore } from '../features/field/drafts.ts';
-import { awayText, checkParts, groupJobs, jobLists } from '../features/field/jobList.ts';
-import { placeParts, streetPlace, forecastStreet } from '../features/field/place.ts';
-import { addDays, clockTime, shortDay, waitingTaskIds } from '../features/field/rules.ts';
+import { awayText, metresTo, nearestFirst } from '../features/field/nearby.ts';
+import { addDays, checkParts, shortDay, taskLists, waitingTaskIds } from '../features/field/rules.ts';
 import { withSampleInspections, withSampleRequests } from '../features/field/sampleJobs.ts';
 import type { Task } from '../features/field/types.ts';
 import { createLocalPreventiveApi } from '../features/preventive/localAdapter.ts';
@@ -58,23 +57,20 @@ test('a job that waits to be sent counts as done, so nobody records it twice', (
   ]);
   assert.deepEqual([...waiting], ['TSK-INS-PPR-1', 'TSK-INSP-1'], 'a job that could not be done stays open');
   const tasks = [task('TSK-INS-PPR-1', 'in_progress', '2026-12-18'), task('b', 'todo', '2026-12-19'), task('d', 'done', '2026-12-10')];
-  const { open, done } = jobLists(tasks, waiting);
-  assert.deepEqual([open, done].map((list) => list.map((item) => item.id)), [['b'], ['TSK-INS-PPR-1', 'd']]);
+  const { today, done } = taskLists(tasks, '2026-12-19', waiting);
+  assert.deepEqual([today, done].map((list) => list.map((item) => item.id)), [['b'], ['TSK-INS-PPR-1', 'd']]);
 });
 
 const MANGGIS = { lat: 2.923637, lng: 101.468205 };
 const KOKO = { lat: 2.9254, lng: 101.4555 };
-const at = (id: string, dueDate: string, place: Task['place'], type: Task['type'] = 'installation'): Task => ({ ...task(id, 'todo', dueDate), place, type });
+const at = (id: string, place: Task['place']): Task => ({ ...task(id, 'todo', '2026-12-20'), place });
 
-test('jobs at one place are together; the nearest or the most late place comes first', () => {
-  const jobs = [at('a', '2026-12-20', MANGGIS), at('b', '2026-12-28', KOKO), at('c', '2026-12-28', { ...MANGGIS, lng: 101.46928 }, 'inspection'), at('d', '2026-12-29', null)];
-  const ids = (options: Parameters<typeof groupJobs>[1]) => groupJobs(jobs, options).map((group) => group.jobs.map((job) => job.id));
-  assert.deepEqual(ids({ from: null, sort: 'near' }), [['a', 'c'], ['b'], ['d']], 'no position: the most late first');
-  assert.deepEqual(ids({ from: KOKO, sort: 'near' }), [['b'], ['a', 'c'], ['d']]);
-  assert.deepEqual(ids({ from: KOKO, sort: 'late' }), [['a', 'c'], ['b'], ['d']]);
-  assert.deepEqual(ids({ from: null, sort: 'late', blocked: new Set(['a', 'b']) }), [['c', 'a'], ['d'], ['b']], 'what waits for the Operator comes last');
-  const [koko] = groupJobs(jobs, { from: KOKO, sort: 'near' });
-  assert.deepEqual([koko.title, koko.metres], ['Jalan Koko', 0]);
+test('the nearest task comes first, and one without a place comes last', () => {
+  const tasks = [at('none', null), at('manggis', MANGGIS), at('koko', KOKO)];
+  const ids = (from: typeof KOKO | null) => nearestFirst(tasks, from).map((item) => item.id);
+  assert.deepEqual(ids(KOKO), ['koko', 'manggis', 'none']);
+  assert.deepEqual(ids(null), ['none', 'manggis', 'koko'], 'no position: the order stays');
+  assert.deepEqual([metresTo(KOKO, tasks[2]), metresTo(KOKO, tasks[0]), metresTo(null, tasks[1])], [0, null, null]);
 });
 
 test('a distance and a check read as people say them', () => {
@@ -118,15 +114,7 @@ test('only an Operator or Admin gives an approved job a new date, today or later
   await assert.rejects(deterrent.rescheduleInspection('INS-0014', '2026-12-30'), 'one that never had a date is scheduled, not moved');
 });
 
-test('days and times read as people say them, in Malaysia time', () => {
+test('days read as people say them', () => {
   assert.equal(shortDay('2026-12-28'), 'Mon 28 Dec');
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
-  assert.equal(clockTime('2026-12-28T01:12:00Z'), '09:12');
-});
-
-test('a place has a headline and what comes after it', () => {
-  assert.deepEqual(placeParts(null), { title: 'Place not known', near: null });
-  assert.equal(placeParts({ lat: 3.2, lng: 101.7 }).title, 'Pin on the map');
-  const parts = placeParts(streetPlace(forecastStreet('Jalan Balam')!.street));
-  assert.ok(parts.title && !parts.title.includes(','));
 });

@@ -47,13 +47,13 @@ test('the queue keeps a photo but not the page address of a video', () => {
 });
 
 test('field screens have a title, a tab, a layout and a way back on sub screens', () => {
-  assert.deepEqual(FIELD_TABS.map((tab) => tab.id), ['jobs', 'new', 'sent']);
-  assert.deepEqual(fieldScreen('/field'), { title: 'Jobs', tab: 'jobs', back: null, layout: 'list' });
+  assert.deepEqual(FIELD_TABS.map((tab) => tab.id), ['home', 'tasks', 'create', 'map', 'activity']);
+  assert.deepEqual(fieldScreen('/field'), { title: 'Home', tab: 'home', back: null, layout: 'list' });
   assert.equal(fieldScreen('/field/map').layout, 'map');
-  assert.deepEqual(fieldScreen('/field/create/event'), { title: 'Report a problem', tab: 'new', back: '/field/create', layout: 'job' });
+  assert.deepEqual(fieldScreen('/field/create/event'), { title: 'Report an event', tab: 'create', back: '/field', layout: 'form' });
   assert.equal(fieldScreen('/field/requests/PPR-0002').title, 'PPR-0002');
-  assert.equal(fieldScreen(FIELD_PATHS.install('PPR-0002')).taskId, 'TSK-INS-PPR-0002');
-  assert.equal(fieldScreen(FIELD_PATHS.install('PPR-0002')).back, '/field', 'back from the work goes to the jobs');
+  assert.equal(fieldScreen(FIELD_PATHS.install('PPR-0002')).title, 'Record installation');
+  assert.equal(fieldScreen(FIELD_PATHS.install('PPR-0002')).back, '/field/tasks/TSK-INS-PPR-0002');
   assert.equal(fieldScreen(FIELD_PATHS.area('Jalan Balam')).title, 'Jalan Balam');
   assert.deepEqual([trackerStep(null), trackerStep('Requested'), trackerStep('Approved'), trackerStep('Completed'), trackerStep('Rejected')], [0, 1, 3, 4, 0]);
   const task = (patch: Partial<Task>): Task => ({ id: 't', type: 'installation', title: '', code: 'PPR-0002', place: null, spanId: null, dueDate: '2026-12-19', status: 'in_progress', assigneeTeam: null, sourceId: 'PPR-0002', ...patch });
@@ -66,13 +66,11 @@ test('field screens have a title, a tab, a layout and a way back on sub screens'
 });
 
 test('addresses of the earlier field app open the same work', () => {
-  assert.equal(movedFieldPath('/field/requests'), '/field/activity');
+  assert.equal(movedFieldPath('/field/requests'), '/field/activity?show=rollers');
   assert.equal(movedFieldPath('/field/requests/new', '?event=EVT-0490'), '/field/create/roller?event=EVT-0490');
-  assert.equal(movedFieldPath('/field/schedule'), '/field');
+  assert.equal(movedFieldPath('/field/schedule'), '/field/tasks?show=upcoming');
   assert.equal(movedFieldPath('/field/schedule/PPR-0002/record'), '/field/tasks/TSK-INS-PPR-0002/install');
   assert.equal(movedFieldPath('/field/inspect/TSK-INSP-INS-0003'), '/field/tasks/TSK-INSP-INS-0003/inspect');
-  assert.equal(movedFieldPath('/field/tasks', '?show=done'), '/field?show=done');
-  assert.equal(movedFieldPath('/field/create/work'), '/field');
   assert.equal(movedFieldPath('/field/anything'), null);
 });
 
@@ -80,7 +78,7 @@ test('every field route of the paths file exists in App', () => {
   const app = readFileSync('src/App.tsx', 'utf8');
   const patterns = [...app.matchAll(/path="(\/field[^"]*)"/g)].map((match) => match[1]).filter((path) => !path.endsWith('*'));
   const matches = (path: string) => patterns.some((pattern) => new RegExp(`^${pattern.replace(/:\w+/g, '[^/]+')}$`).test(path.split('?')[0]));
-  const links = [FIELD_PATHS.home, FIELD_PATHS.jobsDone, FIELD_PATHS.task('T'), FIELD_PATHS.install('P'), FIELD_PATHS.inspect('T'), FIELD_PATHS.map, FIELD_PATHS.activity, FIELD_PATHS.create, FIELD_PATHS.newEvent(), FIELD_PATHS.newRequest(), FIELD_PATHS.newInspection(), FIELD_PATHS.newObservation(), FIELD_PATHS.area('Jalan Balam'), FIELD_PATHS.event('E'), FIELD_PATHS.request('P'), FIELD_PATHS.inspection('I'), FIELD_PATHS.span('c'), FIELD_PATHS.profile];
+  const links = [FIELD_PATHS.home, FIELD_PATHS.tasks, FIELD_PATHS.task('T'), FIELD_PATHS.install('P'), FIELD_PATHS.inspect('T'), FIELD_PATHS.map, FIELD_PATHS.activity, FIELD_PATHS.create, FIELD_PATHS.newEvent(), FIELD_PATHS.newRequest(), FIELD_PATHS.newInspection(), FIELD_PATHS.newObservation(), FIELD_PATHS.finishedWork, FIELD_PATHS.area('Jalan Balam'), FIELD_PATHS.event('E'), FIELD_PATHS.request('P'), FIELD_PATHS.inspection('I'), FIELD_PATHS.span('c'), FIELD_PATHS.profile];
   for (const link of links) assert.ok(matches(link), `${link} has a route`);
 });
 

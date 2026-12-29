@@ -1,5 +1,7 @@
 # Overview: threats first
 
+> Replaced on 29 December 2026: the owner asked for the earlier Overview (legend, icon toolbar, time bar) back. The live event data stays. Kept for reference.
+
 28 Dec 2026. Status: approved and built on `feature/overview-threat-layers`.
 
 ## 1. Intent

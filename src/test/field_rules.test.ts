@@ -120,7 +120,7 @@ test('a Field report needs a photo or a video, a place, an allowed threat and a 
   assert.deepEqual(validateFieldEvent(draft, ['animal', 'theft']), {});
   assert.deepEqual(Object.keys(validateFieldEvent({ ...draft, hasEvidence: false, lat: null, threatId: 'construction', level: null }, ['animal', 'theft'])).sort(), ['evidence', 'level', 'location', 'threat']);
   assert.deepEqual(Object.keys(validateFieldRequest({ eventId: null, reason: '  ' })).sort(), ['event', 'reason']);
-  assert.equal(validateInspectionItems([{ label: 'a', result: 'pass', photo: null }, { label: 'b', result: null, photo: null }]), 'Answer every check with OK or Issue.');
+  assert.equal(validateInspectionItems([{ label: 'a', result: 'pass', photo: null }, { label: 'b', result: null, photo: null }]), 'Mark every item Pass or Issue.');
   assert.equal(validateInspectionItems([{ label: 'a', result: 'issue', photo: null }]), 'An Issue item needs a photo.');
   assert.equal(validateInspectionItems([{ label: 'a', result: 'issue', photo: 'p' }]), undefined);
   assert.deepEqual(Object.keys(validateInstallation({ spanId: null, rollerCount: 0, protectedLengthM: null, photoBefore: null, photoAfter: 'x' })).sort(), ['length', 'photos', 'rollers', 'span']);

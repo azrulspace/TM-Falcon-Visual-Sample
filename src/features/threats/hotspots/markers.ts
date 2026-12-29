@@ -16,7 +16,7 @@ export function hotspotMarkers(events: readonly FalconEvent[]): OverviewMarker[]
     return {
       id: key,
       tone: latest.priority.toLowerCase() as MarkerTone,
-      mark: '!',
+      glyph: '!',
       layer: 'devices',
       lat: latest.location!.lat,
       lng: latest.location!.lng,

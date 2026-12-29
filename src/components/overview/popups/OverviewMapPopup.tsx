@@ -1,7 +1,7 @@
 import React from 'react';
 import { usePopupPlacement } from './usePopupPlacement';
 import { MapPopupShell } from './MapPopupShell';
-import { EventPopupContent, EventPopupFooter } from './EventPopupContent';
+import { EventPopupContent } from './EventPopupContent';
 import { DevicePopupContent, DevicePopupFooter } from './DevicePopupContent';
 import { CasePopupContent, CasePopupFooter } from './CasePopupContent';
 import { NetworkPopupContent } from './NetworkPopupContent';
@@ -61,7 +61,6 @@ export const OverviewMapPopup: React.FC<OverviewMapPopupProps> = ({
     badge = level ? <PriorityBadge priority={level} label={`${level} priority`} showIcon={false} /> : <span className="shrink-0 text-xs text-muted-foreground">Not rated</span>;
     subtitle = event?.threatId ? `${threatById(event.threatId).name} · ${data.title}` : data.title;
     body = <EventPopupContent entity={data} onClose={onClose} />;
-    footer = <EventPopupFooter entity={data} onClose={onClose} />;
   } else if (type === 'device') {
     const status = data.deviceStatus || 'offline';
     badge = <span className={cn('size-2 shrink-0 rounded-full', status === 'online' ? 'bg-status-online' : status === 'offline' ? 'bg-status-offline' : 'bg-status-stale')} title={status.charAt(0).toUpperCase() + status.slice(1)} />;

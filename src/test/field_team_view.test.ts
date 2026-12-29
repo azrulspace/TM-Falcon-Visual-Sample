@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FIELD_CFG } from '../features/field/config.ts';
 import { FIELD_ACCESS, fieldCan, grantedAccess } from '../features/field/access.ts';
-import { canOpenRequest, dueText, FIELD_USERS, groupPlaces, sentBy, teamOf, type MapItem } from '../features/field/rules.ts';
+import { canOpenRequest, dueText, FIELD_USERS, groupPlaces, homeSummary, sentBy, sentOfKind, taskLists, teamOf, type MapItem } from '../features/field/rules.ts';
 import { createSessionStore } from '../features/field/session.ts';
 import type { Task } from '../features/field/types.ts';
 import { createMemoryTextStorage } from '../lib/jsonStorage.ts';
@@ -71,7 +71,28 @@ test('activity lists what this person sent from this site, newest first, in word
     },
     { me: 'Field', siteId: 'site-tpg' },
   );
-  assert.deepEqual(sent.map((item) => [item.id, item.status]), [['OBS-1', 'Saved'], ['PPR-2', 'With Operator'], ['PPR-1', 'Planned 29 Dec'], ['INS-1', 'Returned to you'], ['EVT-1', 'With Operator']]);
+  assert.deepEqual(sent.map((item) => [item.id, item.status]), [['OBS-1', 'Saved'], ['PPR-2', 'Waiting for approval'], ['PPR-1', 'Scheduled 29 Dec'], ['INS-1', 'Returned to you'], ['EVT-1', 'Waiting for review']]);
+  const tasks = [task('a', 'in_progress', '2026-12-18'), task('b', 'todo', '2026-12-19'), task('c', 'todo', '2026-12-25'), task('d', 'done', '2026-12-19')];
+  const ids = (lists: ReturnType<typeof taskLists>) => [lists.today, lists.upcoming, lists.done].map((list) => list.map((item) => item.id));
+  assert.deepEqual(ids(taskLists(tasks, '2026-12-19')), [['a', 'b'], ['c'], ['d']]);
+  assert.deepEqual(ids(taskLists(tasks, '2026-12-19', new Set(['b']), new Set(['a']))), [['a'], ['c'], ['b', 'd']], 'a record that waits to be sent counts as done');
+  assert.deepEqual(ids(taskLists(tasks, '2026-12-19', new Set(), new Set(['a']))), [['b', 'a'], ['c'], ['d']], 'what waits for the Operator comes last');
+  assert.deepEqual(homeSummary(taskLists(tasks, '2026-12-19'), sent), { today: 2, upcoming: 1, waiting: 2 });
+});
+
+test('a task that could not be done shows in Activity with its own kind of work', () => {
+  const job = { title: 'Install rollers', place: null, note: '', photo: null, reason: 'Not safe now' as const, by: 'Field', at: '2026-12-10T00:00:00Z' };
+  const sent = sentBy(
+    {
+      events: [], requests: [], inspections: [], observations: [], rollers: new Map(),
+      blocked: [{ ...job, id: 'CND-0001', taskId: 'TSK-INS-PPR-0001' }, { ...job, id: 'CND-0002', taskId: 'TSK-INSP-INS-0001', closedAt: '2026-12-11T00:00:00Z', newDate: '2026-12-30' }, { ...job, id: 'CND-0003', taskId: 'x', by: 'Other' }],
+    },
+    { me: 'Field', siteId: 'site-tpg' },
+  );
+  assert.deepEqual(sent.map((item) => [item.id, item.status]), [['CND-0002', 'Scheduled 30 Dec'], ['CND-0001', 'Waiting for a new date']]);
+  assert.deepEqual(sentOfKind(sent, 'roller').map((item) => item.id), ['CND-0001']);
+  assert.deepEqual(sentOfKind(sent, 'check').map((item) => item.id), ['CND-0002']);
+  assert.deepEqual([sentOfKind(sent, 'event').length, sentOfKind(sent, null).length], [0, 2]);
 });
 
 test('a request opens for the person who sent it and for the team that does it, for nobody else', () => {

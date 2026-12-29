@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { formatId } from '@/lib/utils';
 import {
   type EntityType,
@@ -7,25 +7,20 @@ import {
   resolveEntityData,
   parseSelectionFromUrl,
 } from '@/lib/selection';
-import { events as seedEvents } from '@/data/events';
 import { getOverviewMetrics } from '@/data/overviewStagingFixtures';
-import { THREAT_IDS } from '@/features/threats/config';
-import { threatById } from '@/features/threats/rules';
-import type { ThreatId } from '@/features/threats/types';
 import type { DateRange } from '@/lib/calendar';
 import type { MapInfoKey } from '@/features/mapInfo/types';
 
 export interface StagingMapLayers {
-  /** Cameras. Events are not a map layer of devices: each threat has its own switch (`threatsOff`). */
+  assets: boolean;
   devices: boolean;
-  rollers: boolean;
   signal: boolean;
   cameraActivity: boolean;
-  // Assets
+  // Asset sub-layers (Map controls)
   rt: boolean;
   fdc: boolean;
   fdp: boolean;
-  // Cables
+  // Cable sub-layers (Map controls)
   fcbl: boolean;
   fdcbl: boolean;
   jnt: boolean;
@@ -57,17 +52,15 @@ export interface OverviewContextType {
   } | null;
   closePopup: () => void;
 
-  // Panel state: one at a time. Needs attention is open from the start on a wide screen
+  // Panel state: 'attention' | 'assets' | 'field' | null (One at a time, collapsed by default)
   activePanel: 'attention' | 'assets' | 'field' | null;
   setActivePanel: React.Dispatch<React.SetStateAction<'attention' | 'assets' | 'field' | null>>;
 
   // Map layers
   stagingMapLayers: StagingMapLayers;
-  setMapLayer: (key: keyof StagingMapLayers, on: boolean) => void;
-  /** The threats whose events are hidden, on the map and in the Needs attention list. */
-  threatsOff: readonly ThreatId[];
-  setThreatOn: (id: ThreatId, on: boolean) => void;
-  showAllThreats: () => void;
+  toggleStagingLayer: (key: keyof StagingMapLayers) => void;
+  setAssetSubLayer: (key: AssetLayerKey, checked: boolean) => void;
+  setCableSubLayer: (key: CableLayerKey, checked: boolean) => void;
   /** The map information layer that is on (weather, trees, floods, buildings or traffic). */
   mapInfoLayer: MapInfoKey | null;
   setMapInfoLayer: (layer: MapInfoKey | null) => void;
@@ -86,7 +79,7 @@ export interface OverviewContextType {
     timestamp: number;
   } | null;
 
-  // The chip that opens a tab of the Needs attention panel
+  // Summary row filter & staging metric counts
   summaryFilter: SummaryFilter | null;
   setSummaryFilter: React.Dispatch<React.SetStateAction<SummaryFilter | null>>;
   toggleSummaryFilter: (filter: SummaryFilter) => void;
@@ -100,11 +93,15 @@ export interface OverviewContextType {
 
   // Asset counts
   polesCount: number;
+  /** Assets, cables and devices together. */
+  totalFeaturesCount: number;
 
   // Time & Live simulation state
-  /** The dates of the past events that show, or null for the events that wait now. */
-  pastRange: DateRange | null;
-  setPastRange: (range: DateRange | null) => void;
+  timeMode: 'Active now' | 'History';
+  setTimeMode: (mode: 'Active now' | 'History') => void;
+  /** The picked dates of History, or null until dates are picked. */
+  historyRange: DateRange | null;
+  setHistoryRange: (range: DateRange | null) => void;
 
   // Live data feed
   liveState: 'live' | 'paused';
@@ -115,7 +112,6 @@ export interface OverviewContextType {
 /** Seconds between two refreshes of the live feed. */
 const REFRESH_INTERVAL_SECONDS = 15;
 
-const threatOfEvent = (id: string) => seedEvents.find((event) => formatId(event.id) === id)?.threatId;
 /** The network and the devices do not change while the app runs. */
 const METRICS = getOverviewMetrics();
 
@@ -131,8 +127,8 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     data: ResolvedEntityData;
   } | null>(null);
 
-  // The command center opens with its urgent list, unless the screen is too narrow to keep the map useful
-  const [activePanel, setActivePanel] = useState<'attention' | 'assets' | 'field' | null>(() => (typeof window !== 'undefined' && window.innerWidth >= 1280 ? 'attention' : null));
+  // Overview panel, collapsed by default
+  const [activePanel, setActivePanel] = useState<'attention' | 'assets' | 'field' | null>(null);
 
   const closePopup = useCallback(() => {
     setActivePopup(null);
@@ -146,34 +142,20 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, []);
 
-  // Events come first: the map opens with cameras, main cabinets and rollers. The 2,539 distribution
-  // points and the cables between them are one switch away in Layers.
+  // Every layer starts on, as in staging. Trunk cables start off: the site has none.
   const [stagingMapLayers, setStagingMapLayers] = useState<StagingMapLayers>({
+    assets: true,
     devices: true,
-    rollers: true,
-    signal: false,
-    cameraActivity: false,
+    signal: true,
+    cameraActivity: true,
     rt: true,
     fdc: true,
-    fdp: false,
-    fcbl: false,
-    fdcbl: false,
-    jnt: false,
+    fdp: true,
+    fcbl: true,
+    fdcbl: true,
+    jnt: true,
     trunk: false,
   });
-  // Read by selectEntity, which must not change with every switch.
-  const layersRef = useRef(stagingMapLayers);
-  layersRef.current = stagingMapLayers;
-  const setMapLayer = useCallback((key: keyof StagingMapLayers, on: boolean) => setStagingMapLayers((prev) => ({ ...prev, [key]: on })), []);
-
-  // "?off=theft" hides a threat, so a view can be shared and survives a reload.
-  const [threatsOff, setThreatsOff] = useState<readonly ThreatId[]>(() => {
-    const off = typeof window === 'undefined' ? [] : (new URLSearchParams(window.location.search).get('off') ?? '').split(',');
-    return THREAT_IDS.filter((id) => off.includes(id));
-  });
-  const threatsOffRef = useRef(threatsOff);
-  threatsOffRef.current = threatsOff;
-  const showAllThreats = useCallback(() => setThreatsOff([]), []);
 
   const [mapInfoLayer, setMapInfoLayer] = useState<MapInfoKey | null>(null);
 
@@ -192,14 +174,33 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, []);
 
-  /** Shows or hides the events of a threat. A popup of a hidden event closes with it. */
-  const setThreatOn = useCallback(
-    (id: ThreatId, on: boolean) => {
-      setThreatsOff((prev) => THREAT_IDS.filter((item) => (item === id ? !on : prev.includes(item))));
-      if (!on && activePopup?.type === 'event' && threatOfEvent(activePopup.id) === id) closePopup();
-    },
-    [activePopup, closePopup],
-  );
+  const toggleStagingLayer = useCallback((key: keyof StagingMapLayers) => {
+    setStagingMapLayers((prev) => {
+      if (key === 'assets') {
+        const nextAssets = !prev.assets;
+        // Turning Assets on with every asset layer unchecked checks them all again.
+        if (nextAssets && !prev.rt && !prev.fdc && !prev.fdp) {
+          return { ...prev, assets: true, rt: true, fdc: true, fdp: true };
+        }
+        return { ...prev, assets: nextAssets };
+      }
+      return { ...prev, [key]: !prev[key] };
+    });
+  }, []);
+
+  const setAssetSubLayer = useCallback((key: AssetLayerKey, checked: boolean) => {
+    setStagingMapLayers((prev) => {
+      const next = { ...prev, [key]: checked };
+      // The Assets toggle is off when no asset layer is checked.
+      if (!next.rt && !next.fdc && !next.fdp) next.assets = false;
+      else if (checked) next.assets = true;
+      return next;
+    });
+  }, []);
+
+  const setCableSubLayer = useCallback((key: CableLayerKey, checked: boolean) => {
+    setStagingMapLayers((prev) => ({ ...prev, [key]: checked }));
+  }, []);
 
   const [toastNotification, setToastNotification] = useState<string | null>(null);
   const [flyToSignal, setFlyToSignal] = useState<{
@@ -209,20 +210,11 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     timestamp: number;
   } | null>(null);
 
-  const [pastRange, setPastDates] = useState<DateRange | null>(null);
+  const [timeMode, setTimeMode] = useState<'Active now' | 'History'>('Active now');
+  const [historyRange, setHistoryRange] = useState<DateRange | null>(null);
 
   const [liveState, setLiveState] = useState<'live' | 'paused'>('live');
   const [summaryFilter, setSummaryFilter] = useState<SummaryFilter | null>(null);
-
-  /** Other events come up, so what was open about the ones before closes. */
-  const setPastRange = useCallback(
-    (range: DateRange | null) => {
-      closePopup();
-      setSummaryFilter(null);
-      setPastDates(range);
-    },
-    [closePopup],
-  );
 
   /** Turns a stats bar chip on, with the Needs attention panel, or off again. */
   const toggleSummaryFilter = useCallback((filter: SummaryFilter) => {
@@ -237,6 +229,7 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const polesCount = METRICS.assetsCount;
   const cableSpansCount = METRICS.cablesCount;
   const devicesCount = METRICS.devicesCount;
+  const totalFeaturesCount = METRICS.totalAssetsBadgeCount;
 
   // Shared selectEntity implementation
   const selectEntity = useCallback(
@@ -265,28 +258,28 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setSelectedEntity({ type, id: formattedId, rawId });
       setResolvedEntity(resolved);
 
-      // A picked record is always visible: its layer or threat turns on, with a notice.
-      const layers = layersRef.current;
-      const reveal = (key: keyof StagingMapLayers | undefined, name: string) => {
-        if (!key || layers[key]) return;
-        setMapLayer(key, true);
-        setToastNotification(`${name} turned on to show ${resolved.data?.code ?? formattedId}`);
-      };
-      if (type === 'event') {
-        const threatId = threatOfEvent(formattedId);
-        if (threatId && threatsOffRef.current.includes(threatId)) {
-          setThreatsOff((prev) => prev.filter((item) => item !== threatId));
-          setToastNotification(`${threatById(threatId).name} turned on to show ${formattedId}`);
+      // Ensure relevant GIS layer is visible when selecting an entity
+      if (type === 'device') {
+        if (!stagingMapLayers.devices) {
+          setStagingMapLayers((prev) => ({ ...prev, devices: true }));
+          setToastNotification(`Devices layer turned on to show ${formattedId}`);
         }
-      } else if (type === 'device') {
-        reveal('devices', 'Cameras');
       } else if (type === 'asset' || type === 'pole') {
-        const kind = resolved.data?.assetType as AssetLayerKey | undefined;
-        // Assets without a kind are the rollers. A pole of the older register has no layer.
-        reveal(kind ?? (type === 'asset' ? 'rollers' : undefined), kind ? kind.toUpperCase() : 'Rollers');
+        const assetGroup = resolved.data?.assetType as AssetLayerKey | undefined;
+        if (!stagingMapLayers.assets || (assetGroup && !stagingMapLayers[assetGroup])) {
+          setStagingMapLayers((prev) => ({
+            ...prev,
+            assets: true,
+            ...(assetGroup ? { [assetGroup]: true } : {}),
+          }));
+          setToastNotification(`Assets layer turned on to show ${formattedId}`);
+        }
       } else if (type === 'span') {
-        const kind = resolved.data?.cableType as CableLayerKey | undefined;
-        reveal(kind, (kind ?? '').toUpperCase());
+        const cableGroup = resolved.data?.cableType as CableLayerKey | undefined;
+        if (cableGroup && !stagingMapLayers[cableGroup]) {
+          setStagingMapLayers((prev) => ({ ...prev, [cableGroup]: true }));
+          setToastNotification(`${cableGroup.toUpperCase()} layer turned on to show ${resolved.title}`);
+        }
       }
 
       // Update URL deep link
@@ -320,7 +313,7 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         data: resolved,
       });
     },
-    [setMapLayer]
+    [stagingMapLayers]
   );
 
   // Deep Link handling on mount
@@ -347,10 +340,9 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     activePanel,
     setActivePanel,
     stagingMapLayers,
-    setMapLayer,
-    threatsOff,
-    setThreatOn,
-    showAllThreats,
+    toggleStagingLayer,
+    setAssetSubLayer,
+    setCableSubLayer,
     mapInfoLayer,
     setMapInfoLayer,
     mapStyle,
@@ -361,8 +353,11 @@ export const OverviewProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     onlineDevices,
     offlineDevices,
     polesCount,
-    pastRange,
-    setPastRange,
+    totalFeaturesCount,
+    timeMode,
+    setTimeMode,
+    historyRange,
+    setHistoryRange,
     liveState,
     setLiveState,
     refreshInterval: REFRESH_INTERVAL_SECONDS,

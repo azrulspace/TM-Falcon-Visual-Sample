@@ -206,12 +206,16 @@ export const stagingAttentionEvents: StagingEvent[] = STAGING_EVENTS.filter((eve
 export function getOverviewMetrics() {
   const { rt, fdc, fdp, fcbl, fdcbl, jnt } = NETWORK_TOTALS;
   const onlineDevicesCount = stagingDevices.filter((item) => item.connectivity === 'Online').length;
+  const assetsCount = rt + fdc + fdp;
+  const cablesCount = fcbl + fdcbl + jnt;
   return {
     attentionDevicesCount: attentionDevices.length,
-    assetsCount: rt + fdc + fdp,
-    cablesCount: fcbl + fdcbl + jnt,
+    assetsCount,
+    cablesCount,
     devicesCount: stagingDevices.length,
     onlineDevicesCount,
     offlineDevicesCount: stagingDevices.length - onlineDevicesCount,
+    /** Assets and devices badge: every record of the site. */
+    totalAssetsBadgeCount: assetsCount + cablesCount + stagingDevices.length,
   };
 }

@@ -1,11 +1,10 @@
 /**
- * The round markers of the Overview map: the events of each threat, the cameras and the rollers.
- * Events never depend on the cameras. Pure, reached by tests.
+ * The round markers of the Overview map: the most urgent event of each camera, every manual event,
+ * the cameras without events and the rollers. Pure, reached by tests.
  */
-import type { ThreatId } from '../features/threats/types.ts';
 import type { FalconEvent } from './events.ts';
 import { effectiveRiskKey } from './eventSelectors.ts';
-import { groupEvents, stackMarks } from './overviewEvents.ts';
+import { urgentFirst } from './overviewEvents.ts';
 import type { StagingDevice, StagingRoller } from './overviewStagingFixtures.ts';
 
 export type MarkerTone = 'high' | 'medium' | 'low' | 'none' | 'online' | 'offline' | 'stale' | 'roller';
@@ -13,77 +12,75 @@ export type MarkerTone = 'high' | 'medium' | 'low' | 'none' | 'online' | 'offlin
 export interface OverviewMarker {
   id: string;
   tone: MarkerTone;
-  /** The mark inside: the icon of a threat, a camera, a roller, or "!" for an event without a threat icon. */
-  mark: ThreatId | 'camera' | 'roller' | '!';
-  /** How many events it stands for. Shown from two. */
-  count?: number;
-  /** The layer that shows it. Overview events have no layer here: the page passes only the threats that are on. */
-  layer: 'rollers' | 'devices' | 'events';
+  /** "!" for events, "D" for devices, null for a roller, which shows its icon. */
+  glyph: '!' | 'D' | null;
+  /** The layer that shows it. Rollers belong to the assets, everything else to the devices. */
+  layer: 'assets' | 'devices';
   lat: number;
   lng: number;
-  /** Pixels up (negative) or down in the stack of its place. */
-  shift?: number;
   title: string;
   subtitle: string;
-  /** What a click opens: a popup, a page (`route`), or the list of its events (`list`). */
-  target: { type: 'event' | 'device' | 'asset'; id: string } | { route: string } | { list: true };
+  /** What a click opens. `route` opens the event page instead of the popup. */
+  target: { type: 'event' | 'device' | 'asset'; id: string } | { route: string };
   /** Every record this marker stands for, so it stays selected for each of them. */
   memberIds: string[];
 }
 
 export interface MarkerInput {
-  /** The events to draw, only of the threats that are on. */
   events: readonly FalconEvent[];
   devices: readonly StagingDevice[];
   rollers: readonly StagingRoller[];
-  zoom: number;
-  threatName: (id: ThreatId) => string;
   /** True for an event the popup cannot read. It opens its own page. */
   opensPage?: (event: FalconEvent) => boolean;
 }
 
-export function buildOverviewMarkers({ events, devices, rollers, zoom, threatName, opensPage = () => false }: MarkerInput): OverviewMarker[] {
-  const groups = groupEvents(events, zoom).map(({ threatId, events: own, lat, lng }): OverviewMarker => {
+export function buildOverviewMarkers({ events, devices, rollers, opensPage = () => false }: MarkerInput): OverviewMarker[] {
+  const located = urgentFirst(events.filter((event) => event.location));
+  const targetOf = (event: FalconEvent): OverviewMarker['target'] => (opensPage(event) ? { route: event.uuid ?? event.id } : { type: 'event', id: event.id });
+  const cameras = devices.map((device): OverviewMarker => {
+    const own = located.filter((event) => event.device === device.id);
+    const place = { id: device.id, layer: 'devices' as const, lat: device.coordinates.lat, lng: device.coordinates.lng };
     const [first] = own;
-    const level = effectiveRiskKey(first);
+    if (!first) {
+      return { ...place, tone: device.status, glyph: 'D', title: device.id, subtitle: `Device · ${device.connectivity}`, target: { type: 'device', id: device.id }, memberIds: [device.id] };
+    }
     return {
-      id: `${threatId}:${first.id}`,
-      tone: level,
-      mark: threatId,
-      count: own.length,
-      layer: 'events',
-      lat,
-      lng,
-      title: own.length === 1 ? first.id : `${own.length.toLocaleString('en-US')} events`,
-      subtitle: own.length === 1 ? first.type : `${threatName(threatId)} · ${level === 'none' ? 'not rated' : `highest priority ${level}`}`,
-      target: own.length > 1 ? { list: true } : opensPage(first) ? { route: first.uuid ?? first.id } : { type: 'event', id: first.id },
-      memberIds: own.map((event) => event.id),
+      ...place,
+      tone: effectiveRiskKey(first),
+      glyph: '!',
+      title: first.id,
+      subtitle: `${device.id} · ${own.length.toLocaleString('en-US')} ${own.length === 1 ? 'event' : 'events'}`,
+      target: targetOf(first),
+      memberIds: [device.id, ...own.map((event) => event.id)],
     };
   });
-  const cameras = devices.map((device): OverviewMarker => ({
-    id: device.id,
-    tone: device.status,
-    mark: 'camera',
-    layer: 'devices',
-    lat: device.coordinates.lat,
-    lng: device.coordinates.lng,
-    title: device.id,
-    subtitle: `Camera · ${device.connectivity}`,
-    target: { type: 'device', id: device.id },
-    memberIds: [device.id],
-  }));
-  const rollerMarks = rollers.map((roller): OverviewMarker => ({
+  const cameraIds = new Set(devices.map((device) => device.id));
+  const reported = located
+    .filter((event) => !event.device || !cameraIds.has(event.device))
+    .map((event): OverviewMarker => ({
+      id: event.id,
+      tone: effectiveRiskKey(event),
+      glyph: '!',
+      layer: 'devices',
+      lat: event.location!.lat,
+      lng: event.location!.lng,
+      title: event.id,
+      subtitle: event.type,
+      target: targetOf(event),
+      memberIds: [event.id],
+    }));
+  const rollerMarkers = rollers.map((roller): OverviewMarker => ({
     id: roller.id,
     tone: 'roller',
-    mark: 'roller',
-    layer: 'rollers',
+    glyph: null,
+    layer: 'assets',
     lat: roller.coordinates.lat,
     lng: roller.coordinates.lng,
     title: roller.code,
-    subtitle: roller.category,
+    subtitle: 'ROL · Roller',
     target: { type: 'asset', id: roller.code },
     memberIds: [roller.id],
   }));
-  // Cameras keep their place, the most urgent event is the nearest to it. The last one draws on top.
-  return stackMarks([...cameras, ...rollerMarks, ...groups], zoom).reverse();
+  // The last one draws on top: the most urgent event.
+  return [...rollerMarkers, ...cameras, ...reported.reverse()];
 }
