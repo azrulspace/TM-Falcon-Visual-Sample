@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { MapPin } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { BentoCard } from '@/components/common/Bento';
 import { SearchField } from '@/components/common/SearchField';
 import { useUiMode } from '@/hooks/useUiMode';
@@ -11,7 +10,7 @@ import { ActionCell, CODE_LINK, NoMatchRow, RowAction, TableHeadRow, TableScroll
 import type { SortValue } from '../tabs/tableRules';
 import { useTableView } from '../tabs/usePage';
 import { FAULT_TICKETS, type FaultTable } from './faultTickets';
-import { cabinetPath, gapText, type ZoneTable } from './zones';
+import { gapText, type ZoneTable } from './zones';
 
 interface Column<Row> {
   label: string;
@@ -39,7 +38,6 @@ function LevelTable<Row extends { id: string; last: string | null }>({
   selected,
   mono,
   onSelect,
-  link,
   info,
   action,
 }: {
@@ -53,8 +51,6 @@ function LevelTable<Row extends { id: string; last: string | null }>({
   selected: string | null;
   mono?: boolean;
   onSelect: (id: string) => void;
-  /** Where the zone code leads. */
-  link?: (row: Row) => { label: string; to: string };
   info?: ReactNode;
   /** Level switch and other controls of the card. */
   action?: ReactNode;
@@ -96,7 +92,6 @@ function LevelTable<Row extends { id: string; last: string | null }>({
           <tbody className="divide-y divide-border">
             {!view.rows.length && <NoMatchRow columns={columns.length + 4} message={view.query ? `No zone matches "${view.query}".` : 'No zone has an event in this choice.'} onClear={() => view.search('')} clearable={Boolean(view.query)} />}
             {view.rows.map(({ row, rank }) => {
-              const extra = link?.(row);
               const active = selected === row.id;
               return (
                 <tr key={row.id} aria-selected={active} onClick={() => onSelect(row.id)} className={cn(ROW, 'relative', active && 'bg-muted', isTablet && 'h-14')}>
@@ -105,13 +100,10 @@ function LevelTable<Row extends { id: string; last: string | null }>({
                     {rank}
                   </td>
                   <td className={cn(TD, 'font-semibold text-foreground', mono && 'font-mono')}>
-                    {extra ? (
-                      <Link to={extra.to} aria-label={`${extra.label}: ${labelOf(row)}`} onClick={(event) => event.stopPropagation()} className={CODE_LINK}>
-                        {labelOf(row)}
-                      </Link>
-                    ) : (
-                      labelOf(row)
-                    )}
+                    {/* The name stays on this page: it shows the place on the map above, like the button of the row. */}
+                    <button type="button" aria-label={`Show ${labelOf(row)} on the map`} onClick={(event) => { event.stopPropagation(); onSelect(row.id); }} className={cn(CODE_LINK, !mono && 'font-sans')}>
+                      {labelOf(row)}
+                    </button>
                   </td>
                   {cells(row)}
                   <td className={cn(TD, 'text-foreground')}>{row.last && dateLabel(row.last)}</td>
@@ -144,7 +136,7 @@ interface ZoneTableProps {
 }
 
 /** Events of one level: days, counts by priority, repeats and the typical gap. */
-export function EventZoneTable({ table, cabinetLink, ...rest }: ZoneTableProps & { table: ZoneTable; cabinetLink?: string }) {
+export function EventZoneTable({ table, ...rest }: ZoneTableProps & { table: ZoneTable }) {
   return (
     <LevelTable
       {...rest}
@@ -152,7 +144,6 @@ export function EventZoneTable({ table, cabinetLink, ...rest }: ZoneTableProps &
       unassigned={table.unassigned}
       assigned={`${table.assigned} of ${table.total} events have a known place`}
       lastLabel="Last event"
-      link={cabinetLink ? (row) => ({ label: cabinetLink, to: cabinetPath(row.cabinet!) }) : undefined}
       columns={[
         { label: 'Event days', value: (row) => row.days, strong: true, info: 'Days with at least one event here. Several events on one day count as one day.' },
         { label: 'Events', value: (row) => row.events },
@@ -167,7 +158,7 @@ export function EventZoneTable({ table, cabinetLink, ...rest }: ZoneTableProps &
 }
 
 /** Fault tickets of one level. */
-export function FaultTicketTable({ table, cabinetLink, ...rest }: Omit<ZoneTableProps, 'reason'> & { table: FaultTable; cabinetLink?: string }) {
+export function FaultTicketTable({ table, ...rest }: Omit<ZoneTableProps, 'reason'> & { table: FaultTable }) {
   const assigned = table.rows.reduce((sum, row) => sum + row.tickets, 0);
   const hours = (value: number) => `${value.toFixed(1)} h`;
   return (
@@ -178,7 +169,6 @@ export function FaultTicketTable({ table, cabinetLink, ...rest }: Omit<ZoneTable
       reason={table.reason}
       assigned={`${assigned} of ${FAULT_TICKETS} tickets have a known place`}
       lastLabel="Last ticket"
-      link={cabinetLink ? (row) => ({ label: cabinetLink, to: cabinetPath(row.id) }) : undefined}
       columns={[
         { label: 'Fault days', value: (row) => row.days, strong: true, info: 'Days with at least one ticket here. Several tickets on one day count as one day.' },
         { label: 'Tickets', value: (row) => row.tickets },

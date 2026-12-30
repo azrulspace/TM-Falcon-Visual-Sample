@@ -8,6 +8,7 @@ import {
   DEFAULT_EXPLORE,
   exploreFindings,
   exploreHeatmap,
+  exploreHours,
   exploreParams,
   exploreRanked,
   explorerTickets,
@@ -22,13 +23,14 @@ import {
   seriesOf,
   settle,
   unknownRain,
+  timePickLabel,
   viewTickets,
   OTHER,
   FINDING_CFG,
   type ExploreQuery,
 } from '../features/threats/history/explore/model.ts';
 import { exposureHours } from '../features/threats/history/explore/aggregate.ts';
-import { parseHistory, historyParams } from '../features/threats/history/explore/query.ts';
+import { hourRange, parseHistory, historyParams, startLabel } from '../features/threats/history/explore/query.ts';
 import { TICKET_STATES } from '../features/threats/history/places.ts';
 
 const q = (change: Partial<ExploreQuery>): ExploreQuery => ({ ...DEFAULT_EXPLORE, ...change });
@@ -79,7 +81,7 @@ test('auto picks a line for months and bars for the rest; the switch overrides i
 
 test('the address round trip keeps the question and the picks', () => {
   const view = q({ measure: 'restore', groupBy: 'month', compare: 'year', years: ['2025', '2026'], chart: 'bars', rainWindow: 'day', filters: { action: ['Re-splice', 'Transfer core'], rain: ['rainy'] } });
-  const pick = { bar: '3', series: '2026', weekday: 2, block: 9 };
+  const pick = { bar: '3', series: '2026', weekday: 2, block: 9, hour: null };
   const params = exploreParams(view, pick, historyParams(asHistory(view)));
   const { query: f } = parseHistory(params);
   assert.deepEqual(parseExplore(params, f.filters), { query: view, selection: pick });
@@ -234,4 +236,23 @@ test('finding check 6: not a field the view is narrowed to, grouped by or compar
   assert.ok(grouped.every((f) => f.fieldLabel !== 'Location'));
   const rain = all(exploreFindings(q({ measure: 'rate', filters: { rain: ['rainy'] } })));
   assert.ok(rain.every((f) => f.fieldLabel !== 'Rainy or dry'));
+});
+
+test('the hour view counts every ticket once, and a day narrows it while a picked hour does not', () => {
+  const all = exploreHours(DEFAULT_EXPLORE, NO_PICK);
+  assert.equal(all.hours.length, 24);
+  assert.equal(all.hours.reduce((sum, item) => sum + item.count, 0), viewTickets(DEFAULT_EXPLORE).length);
+  assert.equal(all.parts.reduce((sum, item) => sum + item.count, 0), viewTickets(DEFAULT_EXPLORE).length, 'the four parts of the day add up too');
+  const tuesday = exploreHours(DEFAULT_EXPLORE, { ...NO_PICK, weekday: 1 });
+  assert.ok(tuesday.hours[9].count < all.hours[9].count);
+  assert.equal(exploreHours(DEFAULT_EXPLORE, { ...NO_PICK, hour: 9 }).hours[10].count, all.hours[10].count);
+  assert.equal(pickedTickets(DEFAULT_EXPLORE, { ...NO_PICK, hour: 9 }).length, all.hours[9].count, 'the list shows what the bar counts');
+});
+
+test('a time reads as its whole hour until the file gives the minute', () => {
+  assert.equal(hourRange(9), '09:00 to 09:59');
+  assert.equal(startLabel({ hour: 9 }), '09:00 to 09:59');
+  assert.equal(startLabel({ hour: 9, minute: 3 }), '09:03');
+  assert.equal(timePickLabel({ weekday: 1, block: null, hour: 9 }), 'Tue, 09:00 to 09:59');
+  assert.equal(timePickLabel({ weekday: null, block: null, hour: null }), null);
 });

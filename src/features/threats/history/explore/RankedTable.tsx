@@ -10,24 +10,12 @@ import { cn, EMPTY_VALUE } from '@/lib/utils';
 import { TD, TH } from '../../tabs/table';
 import { dateLabel, hoursLabel } from '../summary';
 import { formatValue, rainOf, type HistoryTicket, RECORD_SORT_START, recordsOf, sortRecords, type PlaceLevel, type RankRow, type RecordSort } from './aggregate';
-import { hourLabel, MEASURES, PLACE_NOUN, placeNoun, type HistoryQuery, type Selection } from './query';
+import { HISTORY_SHOWS, MEASURES, PLACE_NOUN, placeNoun, startLabel, type HistoryQuery, type Selection } from './query';
+import { usePage } from './usePage';
 import { rainLabel } from './weather';
 
 const PAGE_SIZE = 25;
 const RECORD_PAGE = 10;
-
-/** Keeps a page number in range when the list under it shrinks, and starts over when the list itself changes. */
-function usePage(listKey: string, total: number, size: number) {
-  const [state, setState] = useState({ key: listKey, page: 1, size });
-  const pages = Math.max(1, Math.ceil(total / state.size));
-  const page = state.key === listKey ? Math.min(state.page, pages) : 1;
-  return {
-    page,
-    size: state.size,
-    setPage: (next: number) => setState({ key: listKey, page: next, size: state.size }),
-    setSize: (next: number) => setState({ key: listKey, page: 1, size: next }),
-  };
-}
 
 /**
  * The ranked places of one level inside the place in the filters, 25 to a page. The trail is Where;
@@ -246,7 +234,7 @@ export function RankedTable({
   );
 }
 
-/** The ticket records of one row, newest first, ten to a page, with the rain matched to each. */
+/** The ticket records of one row, newest first, ten to a page. */
 function Records({ query, selection, placeKey, viewKey, recordsFor }: { query: HistoryQuery; selection: Selection; placeKey: string; viewKey: string; recordsFor?: (key: string) => HistoryTicket[] }) {
   // The query objects are rebuilt from the address on every render, so the view key decides when to recount.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -258,14 +246,14 @@ function Records({ query, selection, placeKey, viewKey, recordsFor }: { query: H
   const first = (paging.page - 1) * paging.size;
   const onSort = (key: RecordSort) => setSort((now) => (now.key === key ? { key, direction: now.direction === 'asc' ? 'desc' : 'asc' } : { key, direction: RECORD_SORT_START[key] }));
   const columns: Array<[RecordSort, string]> = [
-    ['alarm', 'Alarm start'],
+    ['alarm', 'Fault started'],
     ['element', 'Cable'],
     ['cabinet', 'Cabinet'],
     ['dp', 'DP'],
     ['restore', 'Restore time'],
     ['services', 'Services cut'],
     ['placement', 'Placement'],
-    ['rain', 'Rain that day'],
+    ...(HISTORY_SHOWS.ticketRain ? ([['rain', 'Rain that day']] as Array<[RecordSort, string]>) : []),
     ['data', 'Source'],
   ];
   return (
@@ -282,7 +270,7 @@ function Records({ query, selection, placeKey, viewKey, recordsFor }: { query: H
           {records.slice(first, first + paging.size).map((t, i) => (
             <tr key={`${t.date}-${t.hour}-${t.element}-${first + i}`} className="h-9">
               <td className="px-3 font-mono tabular-nums">
-                {dateLabel(t.date)}, {hourLabel(t.hour)}
+                {dateLabel(t.date)}, {startLabel(t)}
               </td>
               <td className="px-3 font-mono">{t.element ?? EMPTY_VALUE}</td>
               <td className="px-3 font-mono text-muted-foreground">{t.cabinet ?? EMPTY_VALUE}</td>
@@ -290,7 +278,7 @@ function Records({ query, selection, placeKey, viewKey, recordsFor }: { query: H
               <td className={cn('px-3 font-mono tabular-nums', t.restoreHours > 24 && 'font-semibold text-status-warning')}>{hoursLabel(t.restoreHours)}</td>
               <td className="px-3 font-mono tabular-nums">{t.services.toLocaleString('en-US')}</td>
               <td className="px-3">{t.placement}</td>
-              <td className="px-3">{rainLabel(rainOf(t))}</td>
+              {HISTORY_SHOWS.ticketRain && <td className="px-3">{rainLabel(rainOf(t))}</td>}
               <td className="px-3 text-muted-foreground">{t.sample ? 'Sample' : 'Staging'}</td>
             </tr>
           ))}

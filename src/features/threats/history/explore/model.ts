@@ -8,13 +8,16 @@
  */
 import { mulberry32 } from '../../../../data/eventSeed.ts';
 import { elementKind, median } from '../summary.ts';
-import { exposureHours, filteredTickets, measureOf, placeDomain, placeKeyOf, rankTickets, historyTickets, type RankRow, type Scope, type HistoryTicket } from './aggregate.ts';
+import { exposureHours, filteredTickets, HEAT_MIN_TICKETS, measureOf, placeDomain, placeKeyOf, rankTickets, historyTickets, type RankRow, type Scope, type HistoryTicket } from './aggregate.ts';
 import {
   BLOCK_HOURS,
   blockLabel,
   blockOf,
+  DAY_PARTS,
   DEFAULT_QUERY,
   FIRST_MONTH,
+  hourLabel,
+  hourRange,
   LAST_MONTH,
   MEASURES,
   monthName,
@@ -258,9 +261,11 @@ export interface ExploreSelection {
   weekday: number | null;
   /** Start hour of a 3-hour block. */
   block: number | null;
+  /** One hour of the day, 0 to 23. Set instead of a block, never with it. */
+  hour: number | null;
 }
 
-export const NO_PICK: ExploreSelection = { bar: null, series: null, weekday: null, block: null };
+export const NO_PICK: ExploreSelection = { bar: null, series: null, weekday: null, block: null, hour: null };
 export const DEFAULT_EXPLORE: ExploreQuery = { measure: 'count', groupBy: 'month', compare: null, years: [], chart: 'auto', rainWindow: 'hour', rank: null, where: { state: null, exchange: null, cable: null, cabinet: null }, from: FIRST_MONTH, to: LAST_MONTH, filters: {} };
 
 /** The history query with the same place and period, to reuse its pickers and counts. */
@@ -357,7 +362,7 @@ export function parseExplore(params: URLSearchParams, where: HistoryFilters): { 
   });
   const int = (v: string | null, max: number) => (v !== null && /^\d+$/.test(v) && Number(v) <= max ? Number(v) : null);
   const block = int(params.get('sh'), 23);
-  return { query, selection: { bar: params.get('sb'), series: params.get('ss'), weekday: int(params.get('sw'), 6), block: block === null ? null : blockOf(block) } };
+  return { query, selection: { bar: params.get('sb'), series: params.get('ss'), weekday: int(params.get('sw'), 6), block: block === null ? null : blockOf(block), hour: block === null ? int(params.get('st'), 23) : null } };
 }
 
 /** The address of an Explorer view; the place and period use the history keys. Defaults are left out. */
@@ -374,6 +379,7 @@ export function exploreParams(q: ExploreQuery, s: ExploreSelection, placeAndPeri
   if (s.series !== null) out.set('ss', s.series);
   if (s.weekday !== null) out.set('sw', String(s.weekday));
   if (s.block !== null) out.set('sh', String(s.block));
+  if (s.hour !== null) out.set('st', String(s.hour));
   return out;
 }
 
@@ -398,7 +404,7 @@ export function groupsOf(q: ExploreQuery): Array<FieldValue & { title: string; s
   const kept = q.filters[q.groupBy];
   return valuesOf(field, q)
     .filter((v) => !kept || kept.includes(v.key))
-    .map((v) => ({ ...v, title: q.groupBy === 'month' ? monthName(Number(v.key)) : v.label, scope: field.scope?.(v.key, q) ?? {} }));
+    .map((v) => ({ ...v, label: q.groupBy === 'block' ? hourLabel(Number(v.key)) : v.label, title: q.groupBy === 'month' ? monthName(Number(v.key)) : v.label, scope: field.scope?.(v.key, q) ?? {} }));
 }
 
 export interface SeriesDef {
@@ -467,13 +473,13 @@ export function viewTickets(q: ExploreQuery): ExTicket[] {
 }
 
 /** Tickets narrowed by the chart picks, except the ones a view made itself. */
-export function pickedTickets(q: ExploreQuery, s: ExploreSelection, skip: 'chart' | 'cell' | null = null): ExTicket[] {
+export function pickedTickets(q: ExploreQuery, s: ExploreSelection, skip: 'chart' | 'cell' | 'hour' | null = null): ExTicket[] {
   const cmp = q.compare && q.compare !== 'baseline' ? FIELD[q.compare] : null;
   const series = cmp && s.series !== null && skip !== 'chart' ? seriesOf(q) : [];
   return viewTickets(q).filter(
     (t) =>
       (skip === 'chart' || ((s.bar === null || groupKeyOf(t, q) === s.bar) && (s.series === null || !cmp || inSeries(t, q, s.series, series)))) &&
-      (skip === 'cell' || ((s.weekday === null || t.weekday === s.weekday) && (s.block === null || t.block === s.block))),
+      (skip === 'cell' || ((s.weekday === null || t.weekday === s.weekday) && (skip === 'hour' || ((s.block === null || t.block === s.block) && (s.hour === null || t.hour === s.hour))))),
   );
 }
 
@@ -501,7 +507,7 @@ export function hoursOf(q: ExploreQuery, scope: ExScope): number {
 const ADDITIVE: readonly Measure[] = ['count', 'repeat', 'impact'];
 const merge = (...scopes: ExScope[]): ExScope => Object.assign({}, ...scopes);
 const valueFor = (list: readonly ExTicket[], q: ExploreQuery, scope: ExScope) => measureOf(list, q.measure, q.measure === 'rate' ? hoursOf(q, scope) : null);
-const cellScope = (s: ExploreSelection): ExScope => ({ ...(s.weekday !== null ? { weekday: s.weekday } : {}), ...(s.block !== null ? { hours: [s.block, s.block + BLOCK_HOURS] as const } : {}) });
+const cellScope = (s: ExploreSelection): ExScope => ({ ...(s.weekday !== null ? { weekday: s.weekday } : {}), ...(s.block !== null ? { hours: [s.block, s.block + BLOCK_HOURS] as const } : s.hour !== null ? { hours: [s.hour, s.hour + 1] as const } : {}) });
 
 export interface ExploreSeries {
   key: string;
@@ -629,6 +635,42 @@ export function exploreHeatmap(q: ExploreQuery, s: ExploreSelection) {
   };
 }
 
+/**
+ * Every hour of the day by the measure (the rate counts instead, as in the heatmap), for the picked day
+ * of the week or all of them. Its own hour or block pick is skipped, so every hour stays readable.
+ * A median of fewer than HEAT_MIN_TICKETS tickets is null. `top` is the hour with the highest value.
+ */
+export function exploreHours(q: ExploreQuery, s: ExploreSelection) {
+  const tickets = pickedTickets(q, s, 'hour');
+  const measure: Measure = q.measure === 'rate' ? 'count' : q.measure;
+  const value = (list: ExTicket[]) => (measure === 'restore' && list.length < HEAT_MIN_TICKETS ? null : (measureOf(list, measure) ?? 0));
+  const hours = Array.from({ length: 24 }, (_, hour) => {
+    const own = tickets.filter((t) => t.hour === hour);
+    return { hour, value: value(own), count: own.length };
+  });
+  const top = hours.reduce((best, item) => ((item.value ?? 0) > (best.value ?? 0) ? item : best));
+  return {
+    measure,
+    hours,
+    parts: DAY_PARTS.map((part) => {
+      const own = tickets.filter((t) => t.hour >= part.from && t.hour < part.to);
+      return { ...part, value: value(own), count: own.length };
+    }),
+    top: top.value ? top.hour : null,
+    total: value(tickets),
+    count: tickets.length,
+  };
+}
+
+/** "Tue, 09:00 to 09:59", for the chips and titles that name a picked time. */
+export function timePickLabel({ weekday, block, hour }: Pick<ExploreSelection, 'weekday' | 'block' | 'hour'>): string | null {
+  const parts = [weekday === null ? null : WEEKDAY_NAMES[weekday], hour !== null ? hourRange(hour) : block !== null ? blockLabel(block) : null].filter(Boolean);
+  return parts.length ? parts.join(', ') : null;
+}
+
+/** Every ticket of the view and its picks, newest first. */
+export const exploreTickets = (q: ExploreQuery, s: ExploreSelection): ExTicket[] => pickedTickets(q, s).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.hour - a.hour));
+
 /** The ranked table of the view and every pick. */
 export function exploreRanked(q: ExploreQuery, s: ExploreSelection, level: PlaceLevel): RankRow[] {
   return rankTickets(pickedTickets(q, s), level, q.measure, (key) => hoursOf(q, { place: { level, key } }));
@@ -697,7 +739,7 @@ const times = (r: number) => (Math.abs(r - 2) < 0.05 ? 'twice' : `${r.toFixed(1)
 const lower = (label: string) => label.charAt(0).toLowerCase() + label.slice(1);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-/** Where or when the faults of one value are, for a sentence: "in Sabah", "on overhead cable", "at 09:00–12:00". */
+/** Where or when the faults of one value are, for a sentence: "in Sabah", "on overhead cable", "from 09:00 to 11:59". */
 function whereOf(id: FieldId, v: FieldValue): string {
   switch (id) {
     case 'location': return `in ${v.label}`;
@@ -705,7 +747,7 @@ function whereOf(id: FieldId, v: FieldValue): string {
     case 'area': return `in ${lower(v.label)} areas`;
     case 'cableType': return v.key === 'No cable' ? 'with no cable' : `on ${lower(v.label)} cables`;
     case 'weekday': return `on ${DAY_NAMES[Number(v.key)]}`;
-    case 'block': return `at ${v.label}`;
+    case 'block': return `from ${v.label}`;
     case 'rain': return `in ${lower(v.label)}s`;
     default: return `with ${v.label}`;
   }

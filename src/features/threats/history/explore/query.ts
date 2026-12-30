@@ -29,7 +29,7 @@ export interface HistoryFilters {
   cable: string | null;
   /** A cabinet of the exchange (on the cable when one is set). */
   cabinet: string | null;
-  /** Start hour and end hour (exclusive), for example [6, 9] for 06:00–09:00. */
+  /** Start hour and end hour (exclusive), for example [6, 9] for 06:00 to 08:59. */
   hours: [number, number] | null;
   /** Monday = 0. Empty means every day. */
   weekdays: number[];
@@ -61,7 +61,8 @@ export interface Selection {
 export const BLOCK_HOURS = 3;
 export const blockOf = (hour: number) => hour - (hour % BLOCK_HOURS);
 export const inBlock = (hour: number, start: number) => hour >= start && hour < start + BLOCK_HOURS;
-export const blockLabel = (start: number) => `${hourLabel(start)}–${hourLabel((start + BLOCK_HOURS) % 24)}`;
+/** "06:00 to 08:59". The last minute is part of the label, so it is clear where 09:03 belongs. */
+export const blockLabel = (start: number) => spanLabel(start, start + BLOCK_HOURS);
 
 export { FIRST_MONTH, LAST_MONTH } from './range.ts';
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'] as const;
@@ -70,6 +71,22 @@ export const monthName = (index: number) => `${MONTH_NAMES[index % 12]} ${yearOf
 export const monthShort = (index: number) => (index % 12 === 0 ? `Jan '${String(yearOfMonth(index)).slice(2)}` : MONTH_NAMES[index % 12]);
 export const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 export const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+/** The time from one hour up to the last minute before another: 9 and 12 give "09:00 to 11:59". */
+export const spanLabel = (from: number, to: number) => `${hourLabel(from)} to ${hourLabel(to - 1).slice(0, 3)}59`;
+/** "09:00 to 09:59" */
+export const hourRange = (hour: number) => spanLabel(hour, hour + 1);
+/** When a ticket started: its minute when the import has one, or else the hour it falls in. */
+export const startLabel = (ticket: { hour: number; minute?: number }) => (ticket.minute === undefined ? hourRange(ticket.hour) : `${hourLabel(ticket.hour).slice(0, 3)}${String(ticket.minute).padStart(2, '0')}`);
+export const WEEKDAY_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+/** The four parts of a day, so an hour is found without reading a clock axis. `from` is the first hour, `to` is exclusive. */
+export const DAY_PARTS = [
+  { id: 'night', label: 'Night', from: 0, to: 6 },
+  { id: 'morning', label: 'Morning', from: 6, to: 12 },
+  { id: 'afternoon', label: 'Afternoon', from: 12, to: 18 },
+  { id: 'evening', label: 'Evening', from: 18, to: 24 },
+] as const;
+/** Parts of History that are built but not shown yet (developer meeting, 30 Dec 2026). */
+export const HISTORY_SHOWS: { savedViews: boolean; ticketRain: boolean } = { savedViews: false, ticketRain: false };
 export const PLACEMENTS: readonly Placement[] = ['Overhead', 'Underground', 'Both'];
 export const AREAS: readonly AreaKind[] = ['Urban', 'Suburban', 'Rural'];
 
@@ -235,7 +252,7 @@ export function filterChips(filters: HistoryFilters): Array<{ id: string; label:
   if (filters.exchange) chips.push({ id: 'exchange', label: filters.exchange, clear: (f) => ({ ...f, exchange: null, cable: null, cabinet: null }) });
   if (filters.cable) chips.push({ id: 'cable', label: `Cable ${filters.cable}`, clear: (f) => ({ ...f, cable: null, cabinet: null }) });
   if (filters.cabinet) chips.push({ id: 'cabinet', label: `Cabinet ${filters.cabinet}`, clear: (f) => ({ ...f, cabinet: null }) });
-  if (filters.hours) chips.push({ id: 'hours', label: `${hourLabel(filters.hours[0])}–${hourLabel(filters.hours[1] % 24)}`, clear: (f) => ({ ...f, hours: null }) });
+  if (filters.hours) chips.push({ id: 'hours', label: spanLabel(filters.hours[0], filters.hours[1]), clear: (f) => ({ ...f, hours: null }) });
   if (filters.weekdays.length) chips.push({ id: 'weekdays', label: [...filters.weekdays].sort().map((d) => WEEKDAY_NAMES[d]).join(', '), clear: (f) => ({ ...f, weekdays: [] }) });
   if (filters.rain.length) chips.push({ id: 'rain', label: `Rain: ${filters.rain.map(rainLabel).join(', ').toLowerCase()}`, clear: (f) => ({ ...f, rain: [] }) });
   if (filters.placement.length) chips.push({ id: 'placement', label: filters.placement.join(', '), clear: (f) => ({ ...f, placement: [] }) });

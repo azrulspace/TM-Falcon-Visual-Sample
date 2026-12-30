@@ -50,6 +50,16 @@ picked, and **Line** or **Bars** overrides it. Case 3 has no switch: bars are th
 - **Baseline** (the place one level up, scaled to this view's total) is a second grey series with a
   static legend; it cannot be picked.
 
+## Time of day
+
+- **When faults start** is the view to read the time from: the four parts of the day (night, morning,
+  afternoon, evening), one bar per hour, and the tickets behind the pick with their own time.
+- **An hour is written as a whole range**, "09:00 to 09:59". A fault at 09:03 belongs to that bar, and
+  nobody has to guess what "9 AM" means. Always the 24-hour clock.
+- **The exact minute** is shown in the ticket list as soon as the import gives it. The staging file only
+  has the hour, so the prototype shows the range and never invents minutes.
+- **Week at a glance** (day by 3-hour block) is a short summary under it, not the place to read values.
+
 ## Clicks
 
 A click on a point, a column or a bar picks that group; a click on a legend entry picks that value.

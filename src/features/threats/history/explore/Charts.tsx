@@ -4,7 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart';
 import { Bar, BarChart as RBarChart, CartesianGrid, Cell, Line, LineChart as RLineChart, ReferenceLine, XAxis, YAxis } from 'recharts';
 import { formatValue, HEAT_MIN_TICKETS } from './aggregate';
-import { BLOCK_HOURS, blockLabel, WEEKDAY_NAMES, type Measure } from './query';
+import { BLOCK_HOURS, blockLabel, hourLabel, WEEKDAY_NAMES, type Measure } from './query';
 
 const FOCUS = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary';
 const tick = (value: number) => (value >= 1000 ? `${(value / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}K` : value.toLocaleString('en-US', { maximumFractionDigits: 1 }));
@@ -237,7 +237,7 @@ const stepOf = (value: number, max: number) => (!value || !max ? 0 : Math.min(3,
 const BLOCKS = Array.from({ length: 24 / BLOCK_HOURS }, (_, b) => b * BLOCK_HOURS);
 
 /**
- * Day of week by 3-hour block, with the value in every cell and the totals of each day and block.
+ * Day of week by 3-hour block, the short summary under `FaultTimes`, with the value in every cell and the totals of each day and block.
  * A cell, a day or a block is a button: it selects that part and narrows the other views.
  */
 export function WeekHourHeatmap({ cells, counts, rowTotals, colTotals, total, measure, unit, weekday, hour, onPick, scaleMax = null, scaleNote }: { cells: number[][]; counts: number[][]; rowTotals: number[]; colTotals: number[]; total: number; measure: Measure; unit: string; weekday: number | null; hour: number | null; onPick: (weekday: number | null, hour: number | null) => void; /** Shade against this instead of the busiest cell shown, so views compared side by side share one scale. */ scaleMax?: number | null; /** Says the shades are shared, beside the key. */ scaleNote?: string }) {
@@ -257,27 +257,18 @@ export function WeekHourHeatmap({ cells, counts, rowTotals, colTotals, total, me
   const dimmed = (d: number, b: number) => (weekday !== null && !inRow(d)) || (block !== null && !inCol(b));
   const head = cn('flex items-center justify-center rounded-md font-mono text-xs tabular-nums text-muted-foreground hover:bg-muted hover:text-foreground', FOCUS);
   const size = isTablet ? 'h-11' : 'h-8';
-  // Three different questions, each named: one cell, a whole day, a whole block. They need not agree.
-  const word = slow ? 'Slowest' : 'Busiest';
-  const topDay = rowTotals.indexOf(Math.max(...rowTotals));
-  const topBlock = colTotals.indexOf(Math.max(...colTotals));
-  const valueOf = (v: number) => (slow ? `median ${formatValue(v, measure)}` : `${formatValue(v, measure)} ${unit}`);
-  const summary = [
-    [`${word} cell`, `${WEEKDAY_NAMES[peak[0]]} ${blockLabel(BLOCKS[peak[1]])}`, valueOf(max)],
-    [`${word} day`, `${WEEKDAY_NAMES[topDay]}, all blocks`, valueOf(rowTotals[topDay])],
-    [`${word} block`, `${blockLabel(BLOCKS[topBlock])}, all days`, valueOf(colTotals[topBlock])],
-  ] as const;
   return (
     <div className="flex flex-1 flex-col gap-3">
       <div role="grid" aria-label={`${unit} by day of week and 3-hour block`} className="grid grid-cols-[2.75rem_repeat(8,minmax(0,1fr))_3.75rem] gap-1">
         <div role="row" className="contents">
           <span />
           {BLOCKS.map((start, b) => (
-            <button key={start} type="button" role="columnheader" aria-pressed={inCol(b) && weekday === null} aria-label={`${blockLabel(start)}, every day: ${formatValue(colTotals[b], measure)} ${unit}`} onClick={() => onPick(null, inCol(b) && weekday === null ? null : start)} className={cn(head, 'h-7', inCol(b) && 'bg-segment-active font-semibold text-foreground')}>
-              {String(start).padStart(2, '0')}
+            <button key={start} type="button" role="columnheader" aria-pressed={inCol(b) && weekday === null} aria-label={`${blockLabel(start)}, every day: ${formatValue(colTotals[b], measure)} ${unit}`} onClick={() => onPick(null, inCol(b) && weekday === null ? null : start)} className={cn(head, 'flex-col', isTablet ? 'h-11' : 'h-9', inCol(b) && 'bg-segment-active font-semibold text-foreground')}>
+              <span>{hourLabel(start)}</span>
+              <span>{blockLabel(start).slice(-5)}</span>
             </button>
           ))}
-          <span role="columnheader" className="flex h-7 items-center justify-end pr-1 text-xs text-muted-foreground">{slow ? 'Median' : 'All'}</span>
+          <span role="columnheader" className="flex items-center justify-end pr-1 text-xs text-muted-foreground">{slow ? 'Median' : 'Total'}</span>
         </div>
         {cells.map((row, d) => (
           <div key={d} role="row" className="contents">
@@ -317,7 +308,7 @@ export function WeekHourHeatmap({ cells, counts, rowTotals, colTotals, total, me
           </div>
         ))}
         <div role="row" className="contents">
-          <span className="flex h-8 items-center pl-1 text-xs text-muted-foreground">{slow ? 'Median' : 'All'}</span>
+          <span className="flex h-8 items-center pl-1 text-xs text-muted-foreground">{slow ? 'Median' : 'Total'}</span>
           {colTotals.map((value, b) => (
             <span key={b} className={cn('flex h-8 items-center justify-center font-mono text-xs tabular-nums', inCol(b) ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
               {num(value)}
@@ -327,7 +318,7 @@ export function WeekHourHeatmap({ cells, counts, rowTotals, colTotals, total, me
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>{weekday !== null || hour !== null ? 'Click the selected cell, day or block again to clear it.' : 'Click a cell, a day or a block to narrow the other views.'}</span>
+        <span>{weekday !== null || hour !== null ? 'Select it again to clear it.' : 'Select a cell, a day or a time to filter the page.'}</span>
         {/* The numbers are in the cells, so the key only says which way the shades run. */}
         {scaleNote && <span className="ml-auto">{scaleNote}</span>}
         <span className="flex items-center gap-1.5" aria-hidden="true">
@@ -340,18 +331,7 @@ export function WeekHourHeatmap({ cells, counts, rowTotals, colTotals, total, me
           {slow ? 'Slower' : 'More'}
         </span>
       </div>
-      {max > 0 && (
-        <dl className="mt-auto grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1 rounded-lg bg-muted p-3 text-xs">
-          {summary.map(([label, where, v]) => (
-            <div key={label} className="contents">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="font-semibold text-foreground">{where}</dd>
-              <dd className="text-right font-mono tabular-nums text-foreground">{v}</dd>
-            </div>
-          ))}
-          {slow && <p className="col-span-3 pt-1 text-muted-foreground">Cells with fewer than {HEAT_MIN_TICKETS} tickets show {EMPTY_VALUE}.</p>}
-        </dl>
-      )}
+      {slow && max > 0 && <p className="text-xs text-muted-foreground">{`A cell with fewer than ${HEAT_MIN_TICKETS} tickets shows ${EMPTY_VALUE}.`}</p>}
     </div>
   );
 }

@@ -251,7 +251,7 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
             <span className="ml-auto flex items-center gap-2">
               {cabinet && (
                 <Link to={cabinetPath(cabinet)} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), button)}>
-                  Open cabinet page
+                  Open in Overview
                   <ArrowRight className="size-3.5" />
                 </Link>
               )}
@@ -331,7 +331,6 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
         reason={eventTable === 'streets' ? NO_STREET : eventTable === 'areas' ? NO_BOX : `${NO_BOX}, or corrected to no cabinet`}
         selected={idOf(eventTable)}
         mono={eventTable !== 'streets'}
-        cabinetLink={eventTable === 'streets' ? undefined : 'Open cabinet'}
         onSelect={(id) => showOnMap(eventTable, id)}
         action={<SegmentedRadio label="Level of the event table" options={EVENT_TABLES} value={eventTable} onChange={setEventTable} />}
       />
@@ -354,7 +353,6 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
         key={ticketTable}
         title={ticketTable === 'ticketCabinets' ? 'Ticket cabinets' : 'Ticket feeders'}
         table={ticketTable === 'ticketCabinets' ? TICKET_CABINETS : TICKET_FEEDERS}
-        cabinetLink={ticketTable === 'ticketCabinets' ? 'Open cabinet' : undefined}
         selected={idOf(ticketTable)}
         mono
         onSelect={(id) => showOnMap(ticketTable, id)}

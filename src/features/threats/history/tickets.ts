@@ -17,7 +17,10 @@ export interface AnimalTicket {
   stateId: string;
   /** Alarm date, YYYY-MM-DD in local time. */
   date: string;
+  /** Hour the alarm started, 0 to 23. The files hold no more than this. */
   hour: number;
+  /** Minute the alarm started, for an import that has it. Without it a time reads as its whole hour. */
+  minute?: number;
   /** TM's NE ID: a feeder, or a junction cable between two exchanges. Null when the ticket has none. */
   element: string | null;
   cabinet: string | null;

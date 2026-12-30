@@ -12,11 +12,12 @@ import { ThreatPageBar } from '../ThreatPageBar';
 import { measureOf } from './explore/aggregate';
 import { PeriodPicker, PlacePicker, SavedViewsMenu } from './explore/ScopeControls';
 import { FindingCard, ShowInCharts } from './explore/Finding';
-import { blockLabel, drillFilters, MEASURES, parseHistory, placeName, rankChoices, rankLevel, upOne, WEEKDAY_NAMES, historyParams, type PlaceLevel } from './explore/query';
+import { blockOf, drillFilters, HISTORY_SHOWS, MEASURES, parseHistory, placeName, rankChoices, rankLevel, upOne, historyParams, type PlaceLevel } from './explore/query';
 import { RANGE_LABEL, YEARS } from './explore/range';
 import { RankedTable } from './explore/RankedTable';
 import { deleteView, listViews, saveView, type SavedView } from './explore/savedViews';
 import { CategoryBars, TimeChart, WeekHourHeatmap } from './explore/Charts';
+import { FaultTickets, FaultTimes } from './explore/FaultTimes';
 import { FieldMenu, FilterChips, FilterPanel, MeasureMenu, NarrowedNote, YearPicker } from './explore/QuestionControls';
 import {
   asHistory,
@@ -26,9 +27,11 @@ import {
   DEFAULT_EXPLORE,
   exploreFindings,
   exploreHeatmap,
+  exploreHours,
   exploreParams,
   exploreRanked,
   exploreRecords,
+  exploreTickets,
   FIELD,
   FINDING_MIN,
   FINDING_RATIO,
@@ -43,6 +46,7 @@ import {
   resolvedChart,
   seriesOf,
   settle,
+  timePickLabel,
   unknownRain,
   usesRain,
   type ChartKind,
@@ -75,8 +79,8 @@ const TIME_FIELDS = ['month', 'quarter', 'weekday', 'block', 'year'];
 /**
  * History and patterns. The page is read top down: the scope (where, when,
  * filters) applies to every card; one finding follows it; the question card is what the engineer
- * builds (measure, group by, compare, chart); the heatmap and the ranked table follow the same
- * measure. A click on any chart narrows the other cards, which say so. Show in charts and a drill in the
+ * builds (measure, group by, compare, chart); when faults start (every hour, the tickets, the
+ * week in one grid) and the ranked table follow the same measure. A click on any chart narrows the other cards, which say so. Show in charts and a drill in the
  * table explore; only the engineer's own choices become "my view".
  */
 export function HistoryPage() {
@@ -108,6 +112,8 @@ export function HistoryPage() {
       selection,
       baseline: baselineRows(query, selection, rows),
       heat: exploreHeatmap(query, selection),
+      times: exploreHours(query, selection),
+      tickets: exploreTickets(query, selection),
       total: picked.length,
       value: measureOf(picked, query.measure, query.measure === 'rate' ? hoursOf(query, {}) : null),
       unknown: unknownRain(query, selection),
@@ -147,7 +153,7 @@ export function HistoryPage() {
   };
 
   useEffect(() => {
-    if (selection.bar === null && selection.series === null && selection.weekday === null && selection.block === null) return;
+    if (selection.bar === null && selection.series === null && timePickLabel(selection) === null) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !document.querySelector('[role="dialog"],[role="menu"]')) clearPicks();
     };
@@ -182,7 +188,8 @@ export function HistoryPage() {
   const rows = trimmed ? sortedRows.slice(0, BAR_ROWS) : sortedRows;
   const barLabel = selection.bar === null ? null : `${group.label}: ${(() => { const r = allRows.find((x) => x.key === selection.bar); return r ? (r.title || r.label) : selection.bar; })()}`;
   const seriesLabel = selection.series === null || !query.compare ? null : `${compareLabel(query.compare)}: ${data.series.find((s) => s.key === selection.series)?.label ?? selection.series}`;
-  const cellLabel = selection.weekday === null && selection.block === null ? null : [selection.weekday !== null ? WEEKDAY_NAMES[selection.weekday] : null, selection.block !== null ? blockLabel(selection.block) : null].filter(Boolean).join(' ');
+  const timeLabel = timePickLabel(selection);
+  const clearTime = () => pickChange({ ...selection, weekday: null, block: null, hour: null });
   const chartPicks = [barLabel, seriesLabel].filter((x): x is string => x !== null);
 
   const trail: Array<{ label: string; go?: () => void }> = [];
@@ -261,7 +268,7 @@ export function HistoryPage() {
                 Return to my view
               </Button>
             )}
-            <SavedViewsMenu
+            {HISTORY_SHOWS.savedViews && <SavedViewsMenu
               views={views}
               onLoadView={(view) => {
                 const saved = new URLSearchParams(view.params);
@@ -273,16 +280,16 @@ export function HistoryPage() {
               onSave={(name) => {
                 setViews(saveView(name, paramsOf(query).toString(), new Date()));
               }}
-            />
+            />}
           </div>
         </div>
         <FilterChips query={query} onChange={choose} />
-        {(chartPicks.length > 0 || cellLabel) && (
+        {(chartPicks.length > 0 || timeLabel) && (
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="font-semibold text-foreground">Picked on charts</span>
             {barLabel && <PickChip label={barLabel} onClear={() => pickChange({ ...selection, bar: null })} />}
             {seriesLabel && <PickChip label={seriesLabel} onClear={() => pickChange({ ...selection, series: null })} />}
-            {cellLabel && <PickChip label={cellLabel} onClear={() => pickChange({ ...selection, weekday: null, block: null })} />}
+            {timeLabel && <PickChip label={timeLabel} onClear={clearTime} />}
             <Button variant="link" size="sm" className="ml-auto h-7 px-1 text-xs" onClick={clearPicks}>
               Clear picks (Esc)
             </Button>
@@ -296,7 +303,7 @@ export function HistoryPage() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* 3. The question the engineer builds. */}
         <BentoCard
-          className="xl:col-span-7"
+          className="xl:col-span-12"
           title={title}
           icon={BarChart3}
           description={`${measure.unit === 'tickets' ? '' : `${measure.unit[0].toUpperCase()}${measure.unit.slice(1)} · `}${data.total.toLocaleString('en-US')} tickets`}
@@ -307,7 +314,7 @@ export function HistoryPage() {
               </p>
               {query.measure !== 'rate' && <p>Fault rate compares faults with the amount of network. It is off when a filter has no such figure, such as repair action.</p>}
               <p>Group by decides what each bar or point is. Compare adds a second line or bar, such as another year or the wider area.</p>
-              <p>Select a bar or a point to filter the heatmap and the table. Select it again, or press Esc, to clear it.</p>
+              <p>Select a bar or a point to filter the times and the tables. Select it again, or press Esc, to clear it.</p>
             </>
           }
         >
@@ -355,7 +362,7 @@ export function HistoryPage() {
               </span>
             </div>
           )}
-          <NarrowedNote by={cellLabel ? [cellLabel] : []} onClear={() => pickChange({ ...selection, weekday: null, block: null })} />
+          <NarrowedNote by={timeLabel ? [timeLabel] : []} onClear={clearTime} />
           {chart}
           {coverage && (
             <p className="text-xs text-muted-foreground">
@@ -369,16 +376,24 @@ export function HistoryPage() {
           )}
         </BentoCard>
 
-        {/* 4. When in the week, same measure. */}
-        <BentoCard
-          className="xl:col-span-5"
-          title="Day of week and time"
-          icon={Grid3x3}
-          description={`${heatMeasure.label}${heatMeasure.value === 'count' ? '' : ` (${heatMeasure.unit})`} by local alarm start time, in 3-hour blocks.${query.measure === 'rate' ? ' It shows the fault count, because the rate is not known per hour.' : ''}`}
-          info={<p>Each cell is one day of the week and one 3-hour block. Click a cell, a day or a block to narrow the main chart and the table.</p>}
-        >
-          <NarrowedNote by={chartPicks} onClear={() => pickChange({ ...selection, bar: null, series: null })} />
-          <WeekHourHeatmap cells={heat.cells} counts={heat.counts} rowTotals={heat.rowTotals} colTotals={heat.colTotals} total={heat.total} measure={heat.measure} unit={heatMeasure.unit} weekday={selection.weekday} hour={selection.block} onPick={(weekday, hour) => pickChange({ ...selection, weekday, block: hour })} />
+        {/* 4. When faults start: every hour in full, the tickets behind it, and the week in one short grid. */}
+        <div className="min-w-0 xl:col-span-12">
+          <FaultTimes times={data.times} dayTotals={heat.rowTotals} pick={selection} onPick={(time) => pickChange({ ...selection, ...time })} narrowedBy={chartPicks} onClearNarrowed={() => pickChange({ ...selection, bar: null, series: null })} />
+        </div>
+        <FaultTickets tickets={data.tickets} listKey={key} pickLabel={timeLabel} onClear={clearTime} />
+        <BentoCard className="xl:col-span-5" title="Week at a glance" icon={Grid3x3} description={`${heatMeasure.label}${heatMeasure.value === 'count' ? '' : ` (${heatMeasure.unit})`} by day and time. A stronger colour means ${heat.measure === 'restore' ? 'slower repairs' : 'more'}.`}>
+          <WeekHourHeatmap
+            cells={heat.cells}
+            counts={heat.counts}
+            rowTotals={heat.rowTotals}
+            colTotals={heat.colTotals}
+            total={heat.total}
+            measure={heat.measure}
+            unit={heatMeasure.unit}
+            weekday={selection.weekday}
+            hour={selection.hour === null ? selection.block : blockOf(selection.hour)}
+            onPick={(weekday, block) => pickChange({ ...selection, weekday, block, hour: null })}
+          />
         </BentoCard>
       </div>
 
@@ -398,7 +413,7 @@ export function HistoryPage() {
         onDrill={drill}
         onClearAll={() => choose({ ...DEFAULT_EXPLORE, where: query.where, from: query.from, to: query.to })}
         recordsFor={(placeKey) => exploreRecords(query, selection, rank, placeKey)}
-        notice={<NarrowedNote by={[...chartPicks, ...(cellLabel ? [cellLabel] : [])]} onClear={clearPicks} />}
+        notice={<NarrowedNote by={[...chartPicks, ...(timeLabel ? [timeLabel] : [])]} onClear={clearPicks} />}
       />
 
       <SourceNote>{`TM fault tickets of ${YEARS.join(' and ')} (NTT FIBER files): fault tickets, hourly rainfall at each exchange (GPM IMERG), and the assets in use per exchange for the fault rate.`}</SourceNote>
