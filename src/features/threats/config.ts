@@ -42,18 +42,18 @@ export const THREAT_TAG_IDS: Readonly<Record<ThreatId, string>> = {
 };
 
 const PAGE: Record<string, ThreatPageDefinition> = {
-  live: { id: 'live', label: 'Live camera', description: 'Cameras that watch for this threat, with their latest event.', requires: 'events.view' },
-  events: { id: 'events', label: 'Camera and manual events', description: 'Every event of this threat, from cameras and from operators.', requires: 'events.view' },
-  history: { id: 'history', label: 'History and patterns', description: 'Past incidents and peak hours.', requires: 'analytics.view' },
+  live: { id: 'live', label: 'Live camera', description: 'What the cameras for this threat see now, with the latest event of each camera.', requires: 'events.view' },
+  events: { id: 'events', label: 'Camera and manual events', description: 'Everything the cameras detected or a person reported for this threat.', requires: 'events.view' },
+  history: { id: 'history', label: 'History and patterns', description: 'When and where faults happened, and what they have in common.', requires: 'analytics.view' },
   hotspots: { id: 'hotspots', label: 'Hotspots', description: 'Places where animal events repeat.', requires: 'analytics.view' },
-  predictive: { id: 'predictive', label: 'Predictive', description: 'How many fault tickets to expect, and where to look first.', requires: 'analytics.view' },
-  inventory: { id: 'inventory', label: 'Rollers and cables', description: 'Every installed roller, the cable it protects and its condition.', requires: 'deterrent.view' },
-  effectiveness: { id: 'effectiveness', label: 'Effectiveness', description: 'Animals crossing before and after each installation.', requires: 'deterrent.view' },
-  design: { id: 'design', label: 'Design references', description: 'The protection designs used against animals and rodents, with their 3D models and specs.', requires: 'deterrent.view' },
+  predictive: { id: 'predictive', label: 'Predictive', description: 'How many faults to expect, and which places to check first.', requires: 'analytics.view' },
+  inventory: { id: 'inventory', label: 'Rollers and cables', description: 'A roller is a plastic tube around a cable. It turns when an animal steps on it, which makes the cable hard to walk on. This page lists every installed roller and its condition.', requires: 'deterrent.view' },
+  effectiveness: { id: 'effectiveness', label: 'Effectiveness', description: 'Shows if the rollers work, by counting the animals that cross a cable before and after the rollers go on.', requires: 'deterrent.view' },
+  design: { id: 'design', label: 'Design references', description: 'How the rollers are made and installed: 3D models, sizes, files to download and a step by step guide.', requires: 'deterrent.view' },
   methods: { id: 'methods', label: 'Deterrent methods', description: 'The deterrents in place for this threat.', requires: 'deterrent.view' },
-  requests: { id: 'requests', label: 'Installation requests', description: 'Roller installation requests, from the field team request to the completed installation.', requires: 'preventive.view' },
+  requests: { id: 'requests', label: 'Installation requests', description: 'Requests to put rollers on a cable. The field team asks, an Operator approves and sets the date, then the installation is recorded.', requires: 'preventive.view' },
   schedule: { id: 'schedule', label: 'Schedule', description: 'Installation dates of the approved requests.', requires: 'preventive.view' },
-  workflow: { id: 'workflow', label: 'Workflow', description: 'Preventive work started from events, tracked from to do to done.', requires: 'preventive.view' },
+  workflow: { id: 'workflow', label: 'Workflow', description: 'Preventive work started from events, followed until it is done.', requires: 'preventive.view' },
 };
 
 /**
@@ -63,19 +63,19 @@ const PAGE: Record<string, ThreatPageDefinition> = {
  */
 export const THREAT_STRUCTURE: Readonly<Record<ThreatId, readonly ThreatSectionDefinition[]>> = {
   animal: [
-    { id: 'analysis', label: 'Analysis', description: 'Understand monkey activity and behaviour.', pages: [PAGE.history, PAGE.hotspots, PAGE.predictive, { ...PAGE.events, label: 'Events' }, PAGE.live] },
-    { id: 'deterrent', label: 'Deterrent', description: 'Manage physical protection and evaluate its effectiveness.', pages: [PAGE.inventory, PAGE.effectiveness, PAGE.design] },
+    { id: 'analysis', label: 'Analysis', description: 'See where and when animals cause faults.', pages: [PAGE.history, PAGE.hotspots, PAGE.predictive, { ...PAGE.events, label: 'Events' }, PAGE.live] },
+    { id: 'deterrent', label: 'Deterrent', description: 'Check the rollers on the cables and see if they work.', pages: [PAGE.inventory, PAGE.effectiveness, PAGE.design] },
     {
       id: 'preventive',
       label: 'Preventive',
-      description: 'Coordinate actions to prevent animal related fibre damage.',
+      description: 'Plan and record new roller installations.',
       pages: [PAGE.requests, PAGE.schedule],
     },
   ],
   theft: [
     { id: 'analysis', label: 'Analysis', pages: [{ ...PAGE.events, label: 'Events' }, PAGE.predictive] },
     { id: 'deterrent', label: 'Deterrent', pages: [PAGE.methods] },
-    { id: 'preventive', label: 'Preventive', pages: [{ ...PAGE.workflow, label: 'Event to workflow', description: 'Preventive work started from an event, tracked from to do to done.', eventRequired: true }] },
+    { id: 'preventive', label: 'Preventive', pages: [{ ...PAGE.workflow, label: 'Event to workflow', description: 'Preventive work started from an event, followed until it is done.', eventRequired: true }] },
   ],
   construction: [{ id: 'analysis', label: 'Analysis', pages: [{ ...PAGE.events, label: 'Events' }, PAGE.predictive] }],
 };
@@ -150,12 +150,12 @@ export const THREAT_MESSAGES = {
   noEvents: 'No events for this threat yet.',
   noCameras: 'No cameras watch for this threat yet.',
   noInstallations: 'No rollers are recorded on the cables yet.',
-  noMethods: 'Deterrents such as sirens, lights or anti climb guards will be listed here once their records are defined.',
+  noMethods: 'Deterrents such as sirens, lights and anti climb guards will be listed here.',
   noRequests: 'No installation requests yet.',
   noWorkflow: 'No preventive work yet. Start it from an event.',
   noRollers: 'No rollers are installed yet. They appear here once an installation is recorded.',
-  noObservations: 'No crossing observations recorded yet.',
+  noObservations: 'No checks recorded yet.',
   noHotspots: 'No event has a location yet.',
   observedOnly: 'Observed data only.',
-  predictionNotAvailable: 'Not available yet: the prediction data of this threat is not loaded. It will show here with the same figures as the other threats.',
+  predictionNotAvailable: 'Not available yet: there is no prediction data for this threat.',
 } as const;

@@ -77,9 +77,9 @@ export function PredictiveDetail({ data, state, onChange }: { data: PredictionDa
   );
   const mapNote =
     level === 'streets'
-      ? 'The map colours the cabinet areas each street crosses, because a ticket carries a cabinet, not a GPS point.'
+      ? 'A ticket names a cabinet, not an exact point, so the map colours the cabinet areas that a street crosses.'
       : from !== null
-        ? `The map colours each cabinet area by its chance of ${data.withArticle} fault ticket. A past month splits the site by cable only: the area history of that day is not in this copy.`
+        ? `The map colours each cabinet area by its chance of ${data.withArticle} fault ticket. For a past month only the length of cable is used, not the earlier tickets of the area.`
         : `The map colours each cabinet area by its chance of ${data.withArticle} fault ticket. More cable means more risk${data.areaChance ? ', and past tickets in the area raise it' : ''}. Areas under 1% are left out.`;
 
   return (
@@ -93,7 +93,7 @@ export function PredictiveDetail({ data, state, onChange }: { data: PredictionDa
           icon={Lightbulb}
           description="Three things to know before you plan the work."
           className="xl:col-span-7"
-          footer={<p className="text-xs text-muted-foreground">An average such as {average(site.mean)} is not a count: some {horizon}s bring {site.low} tickets, some {site.high}.</p>}
+          footer={<p className="text-xs text-muted-foreground">The average of {average(site.mean)} is over many {horizon}s. One {horizon} can have {site.low} tickets, another {site.high}.</p>}
         >
           <ul className="flex flex-1 flex-col justify-between gap-2 text-xs text-muted-foreground">
             <ShortLine icon={TrendingUp}>
@@ -104,7 +104,7 @@ export function PredictiveDetail({ data, state, onChange }: { data: PredictionDa
               A typical ticket here cuts about {data.servicesTypical} customer services, but some cut hundreds, so the average is {data.servicesMean}. Expect about {strong(site.servicesAtRisk.toLocaleString('en-US'))} customer services at risk in all.
             </ShortLine>
             <ShortLine icon={MapPin}>
-              Look first at cabinet area {areaLink(areas[0].id)} ({percent(areas[0].chance)}), {areaLink(areas[1].id)} ({percent(areas[1].chance)}) and {areaLink(areas[2].id)} ({percent(areas[2].chance)}). Choose one to see it on the map.
+              Check first: cabinet area {areaLink(areas[0].id)} ({percent(areas[0].chance)}), {areaLink(areas[1].id)} ({percent(areas[1].chance)}) and {areaLink(areas[2].id)} ({percent(areas[2].chance)}). Choose one to see it on the map.
             </ShortLine>
           </ul>
         </BentoCard>
@@ -242,11 +242,11 @@ export function PredictiveDetail({ data, state, onChange }: { data: PredictionDa
         <TicketCard
           title="Can we trust it?"
           icon={CheckCircle2}
-          description="The prediction tested on past months. Choose a month to see its prediction."
+          description="We predicted past months again and compared them with what happened. Choose a month to see it."
           info={
             <>
-              <p>For each month from Jan 2026, the prediction was made again with only the 12 months before it, then checked against the tickets that really came.</p>
-              <p className="mt-2">Each column is one past month: the blue band is the predicted range, the blue line its average, and the dot the tickets that really came. A dot inside the band means the prediction was right that month.</p>
+              <p>For each month from Jan 2026, the prediction used only the 12 months before it. Then we compared it with the real tickets.</p>
+              <p className="mt-2">Each column is one month. The blue band is the predicted range and the dot is the real number. A dot inside the band means the prediction was right.</p>
             </>
           }
           source={TICKET_SOURCE}
@@ -269,7 +269,7 @@ export function PredictiveDetail({ data, state, onChange }: { data: PredictionDa
         title="How the prediction works"
         icon={BookOpen}
         tone="neutral"
-        description={`An empirical Bayes count model. Site figures passed a backtest (${insideCount} of ${tests.length} months inside the 80% range); area and street figures are an estimate from cable exposure.`}
+        description={`It looks at past tickets and at how much cable each place has. The site figures were right in ${insideCount} of ${tests.length} past months. Area and street figures are an estimate.`}
         footer={
           <div className="flex flex-col gap-1">
             <SourceNote>{TICKET_SOURCE}</SourceNote>
@@ -281,21 +281,19 @@ export function PredictiveDetail({ data, state, onChange }: { data: PredictionDa
           <Details title="The five steps of the calculation">
             <ol className="flex list-decimal flex-col gap-2.5 pl-4">
               <li>
-                {strong('Site rate.')} Every exchange&apos;s {data.noun} tickets in the last 12 months give a Gamma prior. The site&apos;s own {site.basedOn.tickets} tickets update it. The prior weighs less than one month of data, so the site&apos;s own
-                history decides the prediction.
+                {strong('Site rate.')} We start from the {data.noun} tickets of all exchanges in the last 12 months, then add the {site.basedOn.tickets} tickets of this site. The history of the site weighs the most. (Method: empirical Bayes with a Gamma prior.)
               </li>
               <li>
-                {strong('Split by cable.')} Each cabinet area takes the site rate by its share of the {CABLE_KM} km of distribution cable (FDCBL) in the areas. Cable length counts every line: where several cables run side by side along one road, each
-                one counts, because each can be damaged. So a street&apos;s cable is often longer than the street.
+                {strong('Split by cable.')} An area with more of the {CABLE_KM} km of cable gets more of the expected tickets. Cables that run side by side all count, because each one can be damaged. So the cable of a street is often longer than the street.
               </li>
               <li>
                 {strong('Area history.')} {data.areaHistory}
               </li>
               <li>
-                {strong('Count prediction.')} A negative binomial gives the expected count, the 80% range and the chance of at least one. A street takes its cabinet areas&apos; rates by its cable in each.
+                {strong('Count prediction.')} From this we calculate the expected number, the likely range (right 8 times out of 10) and the chance of at least one ticket. (Method: negative binomial.)
               </li>
               <li>
-                {strong('Impact.')} Services cut is the expected tickets times the site&apos;s mean of {data.servicesMean} services a ticket (TM&apos;s #MASS). The distribution points at risk are the FDPs under each cabinet.
+                {strong('Impact.')} Services at risk is the expected number of tickets times {data.servicesMean}, the average number of customer services one ticket cuts here.
               </li>
             </ol>
           </Details>

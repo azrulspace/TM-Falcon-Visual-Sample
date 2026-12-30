@@ -104,7 +104,7 @@ export function StopperDesign() {
           </>
         }
       >
-        Two printed L-shaped brackets with bought rubber pads grip the flat cable at each end of a row, so the rollers cannot slide away.
+        A stopper grips the cable at each end of a row, so the rollers cannot slide away. It has two printed brackets and two rubber pads.
       </DesignHead>
 
       <DesignStage
@@ -151,26 +151,25 @@ export function StopperDesign() {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <DesignCard title="1. Print the brackets" icon={Printer}>
-          <p>Each L-shaped piece is 30 mm wide overall, including its rounded cable-tie collars. A small 1 mm high rim on the inside locates your rubber pad. The cable-tie ribs have an R1 mm semicircular bead cross-section: 1 mm high and 2 mm wide, with rounded free ends and blended corners. Clear space between the ribs remains 6 mm. The outward stop leg still projects 6 mm.</p>
+          <p>Print two brackets for each stopper. Each one is 30 mm wide. A 1 mm rim on the inside holds the rubber pad in place, and two ribs on the outside keep the cable tie in a 6 mm channel. The leg that stops the rollers sticks out 6 mm.</p>
           <div className="flex flex-wrap gap-2"><MissingFile label="Final print files" /></div>
-          <Fine>Millimetres, 100% scale. Print with the flat axial end on the bed; height 22 mm. Add slicer support under the outward stop leg. The paired file has an 8 mm gap.</Fine>
+          <Fine>Print in millimetres at 100% scale, standing on the flat end, 22 mm tall. Add support under the leg. The file with both brackets has an 8 mm gap between them.</Fine>
         </DesignCard>
         <DesignCard title="2. Buy and cut the rubber" icon={Scissors}>
-          <p>Use your 20 mm wide × 5 mm thick sheet. Cut two 20 mm lengths from the strip to make two 20 × 20 × 5 mm pads.</p>
-          <p>Keep the full 20 mm rubber width across the stopper. Cut each pad 20 mm long along the cable. Fit each pad inside its 20.4 × 20.4 mm locating collar, with 0.2 mm clearance at each edge. The stopper is 22 mm long to make room for the end rims.</p>
-          <Fine>Rubber is a separately purchased material, not a printable part. The pads need no moulded ribs or custom channel.</Fine>
+          <p>Buy a rubber strip 20 mm wide and 5 mm thick. Cut two pieces of 20 mm, so each pad is 20 × 20 × 5 mm.</p>
+          <p>Each pad fits inside the 20.4 × 20.4 mm rim of its bracket, with 0.2 mm of space at each edge.</p>
+          <Fine>The rubber is bought, not printed. The pads need no ribs or grooves.</Fine>
         </DesignCard>
         <DesignCard title="3. Assemble" icon={Wrench}>
         <ol className="list-decimal space-y-1.5 pl-5">{ASSEMBLE.map((step) => <li key={step}>{step}</li>)}</ol>
-        
       </DesignCard>
       </div>
-      <Warning>The cable shown is the project's provisional 5.2 × 2 mm flat reference. Measure your cable before printing. Rubber compression depends on tie tightening and needs a physical trial; these brackets have no rigid closing stops.</Warning>
+      <Warning>Measure your cable before you print. The model uses a flat cable of 5.2 × 2 mm. How far the rubber presses together depends on how tight the tie is, so test it on a piece of the real cable first.</Warning>
 
-      <DesignCard title="Dimensions" icon={Ruler}>
+      <DesignCard title="Sizes" icon={Ruler}>
         <SpecRows rows={DIMENSIONS} />
-        <Fine>Estimated solid rigid mass: ASA 5.43 g · PETG 6.45 g. Rubber and tie excluded.</Fine>
-        <Fine>The rounded collars guide the tie against sliding along the bars. The small inner rims locate the rubber pads. Check your actual tie band and head fit before tightening. Holding force, print strength and cable pressure are unverified. Solid mass excludes rubber and tie.</Fine>
+        <Fine>Estimated weight of the printed parts: ASA 5.43 g, PETG 6.45 g, without rubber and tie.</Fine>
+        <Fine>Check that your tie and its head fit before you tighten it. The grip, the strength of the print and the pressure on the cable are not measured yet.</Fine>
       </DesignCard>
     </div>
   );

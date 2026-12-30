@@ -20,14 +20,14 @@ export function ConditionBadge({ condition }: { condition: RollerCondition | nul
   return <span className={cn(PILL, CONDITION[condition])}>{condition}</span>;
 }
 
-/** Where an inspection is, from requested to completed. */
+/** Where an inspection is, from requested to completed. Confirmed reads as Scheduled, the word of the button that sets it. */
 export function InspectionStatusBadge({ status }: { status: InspectionStatus }) {
-  return <span className={cn(PILL, INSPECTION[status])}>{status}</span>;
+  return <span className={cn(PILL, INSPECTION[status])}>{status === 'Confirmed' ? 'Scheduled' : status}</span>;
 }
 
 /** Whether the protection works, as the last observer recorded it. */
 export function ObservationBadge({ status }: { status: ObservationStatus | null }) {
-  if (!status) return <span className="text-muted-foreground">Not observed</span>;
+  if (!status) return <span className="text-muted-foreground">No result yet</span>;
   return <span className={cn(PILL, OBSERVATION[status])}>{OBSERVATION_LABELS[status]}</span>;
 }
 

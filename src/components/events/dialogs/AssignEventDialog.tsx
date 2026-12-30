@@ -62,7 +62,7 @@ export const AssignEventDialog: React.FC<AssignEventDialogProps> = ({
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs text-muted-foreground">
-              Select an analyst to take ownership of triage and verification.
+              Choose who checks this event.
             </DialogDescription>
           </DialogHeader>
 
@@ -74,7 +74,7 @@ export const AssignEventDialog: React.FC<AssignEventDialogProps> = ({
                   key={user.name}
                   onClick={() => setSelectedUser(user.name)}
                   className={cn(
-                    'flex items-center justify-between p-2.5 rounded-lg border border-border cursor-pointer transition-all hover:bg-muted/60',
+                    'flex items-center justify-between p-2.5 rounded-lg border border-border cursor-pointer transition-colors hover:bg-muted/60',
                     isSelected && 'border-primary bg-primary/5 ring-1 ring-primary'
                   )}
                 >

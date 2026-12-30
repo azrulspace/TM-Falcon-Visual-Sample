@@ -5,9 +5,9 @@ import {
   Minus,
   Maximize2,
   Layers,
-  ExternalLink,
   Sliders,
   MapPin,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MapPopupShell } from '@/components/overview/popups/MapPopupShell';
@@ -610,7 +610,7 @@ export const DeviceMapCanvas: React.FC<DeviceMapCanvasProps> = ({
                 className="h-8 px-3 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 cursor-pointer ml-auto"
               >
                 <span>Open device</span>
-                <ExternalLink className="size-3" />
+                <ChevronRight className="size-3" />
               </Button>
             </div>
           }

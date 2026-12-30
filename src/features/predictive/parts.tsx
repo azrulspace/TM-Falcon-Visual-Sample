@@ -27,12 +27,12 @@ export function PredictionFigures({ data, site }: { data: PredictionData; site: 
       title={`The prediction, ${period}`}
       description={`${data.noun[0].toUpperCase()}${data.noun.slice(1)} fault tickets at ${PREDICTIVE_SITE.code}.`}
       icon={TrendingUp}
-      info={<p>Figures from an empirical Bayes count model of TM&apos;s fault tickets. The likely range holds the real count in 8 {site.horizon}s out of 10.</p>}
+      info={<p>The prediction uses the past fault tickets of TM. In 8 {site.horizon}s out of 10 the real number is inside the likely range.</p>}
       items={[
         { key: 'expected', label: 'Tickets expected', value: aboutTickets(site.mean), caption: `On average ${average(site.mean)}`, spark: { values: [...recent, site.mean], label: `Tickets in the last ${recent.length} months, then the prediction` } },
         { key: 'range', label: 'Likely range', value: `${rangeText(site)}`, caption: `${site.high === 1 ? 'ticket' : 'tickets'}, 8 ${site.horizon}s in 10` },
         { key: 'chance', label: 'Chance of at least one', value: percent(site.chance), caption: site.chance >= 0.5 ? 'More likely than not' : 'Less likely than not', tone: site.chance >= 0.5 ? 'warning' : 'default' },
-        { key: 'services', label: 'Customer services at risk', value: site.servicesAtRisk.toLocaleString('en-US'), caption: 'Estimate, mass-market only', info: <p>Expected tickets times the mean of {data.servicesMean} services a ticket (TM&apos;s #MASS). It counts mass-market services only.</p>, infoLabel: 'services at risk' },
+        { key: 'services', label: 'Customer services at risk', value: site.servicesAtRisk.toLocaleString('en-US'), caption: 'Estimate, without business lines', info: <p>The expected number of tickets times {data.servicesMean}, the average number of home services one ticket cuts. Business lines are not counted.</p>, infoLabel: 'services at risk' },
         { key: 'based', label: 'Based on', value: `${site.basedOn.tickets} tickets`, caption: `${monthLabel(site.basedOn.first)} to ${monthLabel(site.basedOn.last)}` },
       ]}
     />
@@ -63,9 +63,9 @@ export function OutcomeNote({ data, site }: { data: PredictionData; site: SiteFo
             came {inPeriod(site.horizon, site.from)}, {inside ? 'inside' : 'outside'} the predicted range of {rangeText(site)}.
           </>
         ) : real.reason === 'weekly' ? (
-          'The real counts here are per month, so a past week has none to compare with. Choose next month or next quarter.'
+          'Real numbers are known per month, not per week. Choose next month or next quarter to compare.'
         ) : (
-          `The ticket file ends before ${periodName(site.horizon, site.from)} is over, so there is no real count to compare with yet.`
+          `${periodName(site.horizon, site.from)[0].toUpperCase()}${periodName(site.horizon, site.from).slice(1)} is not complete in the ticket data, so there is nothing to compare with yet.`
         )}
       </span>
     </p>

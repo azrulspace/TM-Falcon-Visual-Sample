@@ -778,7 +778,7 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const entry: PoleTimelineEntry = {
             id: `tl-${Date.now()}-del`,
             kind: 'Deleted',
-            message: `Pole soft deleted — ${cleanReason}`,
+            message: `Pole deleted. Reason: ${cleanReason}`,
             field: 'Lifecycle',
             fromValue: p.lifecycle,
             toValue: 'Deleted',
@@ -821,7 +821,7 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!permissions.canRestore) {
         return {
           ok: false,
-          error: permissions.restoreDisabledReason || 'Not available yet — restore endpoint required',
+          error: permissions.restoreDisabledReason || 'Not available yet. Poles cannot be restored.',
         };
       }
       const nowIso = getServerNow().toISOString();
@@ -1314,7 +1314,7 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             : {
                 id: `tl-${Date.now()}-uninst`,
                 kind: 'Uninstalled' as const,
-                message: `Uninstalled from pole ${prevPole || 'unknown'} — ${options?.reason?.trim()}`,
+                message: `Removed from pole ${prevPole || 'unknown'}. Reason: ${options?.reason?.trim()}`,
                 field: 'Installed on',
                 fromValue: prevPole,
                 toValue: 'Not installed',
@@ -1387,8 +1387,8 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           status: fails ? 'Failed' : 'Applied',
           errorMessage: fails
             ? isOffline
-              ? 'Device is Offline — Edge queued or timed out awaiting ACK.'
-              : 'Edge rejected value out of hardware ACK window.'
+              ? 'The device is offline and did not answer.'
+              : 'The device refused this value.'
             : undefined,
           reportedAt: fails ? null : nowIso,
         };
@@ -1480,7 +1480,7 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const dev = rawDevices.find((d) => d.identifier === identifier);
       if (!dev) return { ok: false, error: `Device "${identifier}" not found.` };
       if (dev.connectivityState === 'offline') {
-        addToast('error', `${identifier} is Offline — cannot apply setting until online.`);
+        addToast('error', `${identifier} is offline. Change the setting when it is back online.`);
         return { ok: false, error: `${identifier} is currently Offline.` };
       }
 
@@ -1590,7 +1590,7 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                   {
                     id: `tl-${Date.now()}-rb`,
                     kind: 'Configuration',
-                    message: `Rolled back configuration to ${targetVer.versionLabel} as ${nextLabel} — ${reason.trim()}`,
+                    message: `Restored the settings of ${targetVer.versionLabel} as ${nextLabel}. Reason: ${reason.trim()}`,
                     field: 'Configuration',
                     fromValue: d.configVersion,
                     toValue: nextLabel,
@@ -1643,7 +1643,7 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 id: `tl-${Date.now()}-chk`,
                 kind: 'Connection check',
                 message: isOffline
-                  ? 'Connection check failed — Edge ping timed out'
+                  ? 'The device did not answer the connection check'
                   : 'Connection check passed (44 ms)',
                 actor: actorName,
                 timestamp: nowIso,
@@ -1683,7 +1683,7 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!devicePermissions.canTriggerVendorSync) {
         return {
           ok: false,
-          error: devicePermissions.vendorSyncDisabledReason || 'Edge sync endpoint not available.',
+          error: devicePermissions.vendorSyncDisabledReason || 'Not available yet. Use Reload list.',
         };
       }
       setIsRefreshing(true);
@@ -1839,7 +1839,7 @@ export const AssetsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               {
                 id: `tl-${Date.now()}-ret`,
                 kind: 'Lifecycle',
-                message: `Lifecycle changed from ${d.lifecycle} to Retired — ${reason.trim()}`,
+                message: `Lifecycle changed from ${d.lifecycle} to Retired. Reason: ${reason.trim()}`,
                 field: 'Lifecycle',
                 fromValue: d.lifecycle,
                 toValue: 'Retired',

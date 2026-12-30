@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Cable, ClipboardCheck, ClipboardList, Cylinder, GitCompareArrows, ListChecks } from 'lucide-react';
 import { MetricStrip } from '@/components/common/Bento';
@@ -27,13 +27,18 @@ import { useUiMode } from '@/hooks/useUiMode';
 import type { UserRole } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { ConditionBadge, InspectionStatusBadge } from './badges';
-import { DETERRENT_CFG, DETERRENT_MESSAGES } from './config';
+import { DETERRENT_MESSAGES } from './config';
 import { InspectionDialog, RequestInspectionDialog } from './dialogs';
 import { latestInspection, openInspection, protectedCables } from './rules';
 import { deterrentApi, useDeterrent, useRollers } from './store';
-import type { RollerRow } from './types';
+import type { RollerCondition, RollerInspection, RollerRow } from './types';
 
-const FILTERS = ['All', ...DETERRENT_CFG.conditions] as const;
+/** What the list can be narrowed to. Broken and Under repair come from links of Needs action, so their chip shows only then. */
+const FILTERS = ['All', 'Good', 'Needs repair', 'Inspection open', 'Broken', 'Under repair'] as const;
+type Filter = (typeof FILTERS)[number];
+const ALWAYS: readonly Filter[] = ['All', 'Good', 'Needs repair', 'Inspection open'];
+const needsRepair = (condition: RollerCondition | undefined | null) => condition === 'Broken' || condition === 'Under repair';
+const filterPath = (filter: Filter) => `?condition=${encodeURIComponent(filter)}`;
 const VIEWS = [
   { value: 'rollers' as const, label: 'By roller' },
   { value: 'cables' as const, label: 'By cable' },
@@ -69,23 +74,28 @@ function LeaveForPreventiveDialog({ open, onOpenChange }: { open: boolean; onOpe
   );
 }
 
+/** What an open inspection waits for, in plain words. */
+const waitsFor = (item: RollerInspection) =>
+  item.status === 'Confirmed' ? [item.plannedFor && calendarDate(item.plannedFor), item.assignedTeam].filter(Boolean).join(', ') || 'Waits for the visit' : item.status === 'Returned' ? 'Needs more detail' : 'Waits for a date';
+
 /** One row per roller: where it is, when and why it was installed, and its condition. */
-function RollersTable({ rollers, role, onAsk, onOpenInspection }: { rollers: RollerRow[]; role: UserRole; onAsk: (key: string) => void; onOpenInspection: (key: string) => void }) {
+function RollersTable({ rollers, role, toggle, onAsk, onOpenInspection }: { rollers: RollerRow[]; role: UserRole; toggle: ReactNode; onAsk: (key: string) => void; onOpenInspection: (key: string) => void }) {
   const { isTablet } = useUiMode();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { inspections } = useDeterrent();
   const site = useSiteLabel();
-  const filter = FILTERS.find((item) => item === params.get('condition')) ?? 'All';
+  const filter: Filter = FILTERS.find((item) => item === params.get('condition')) ?? 'All';
   const all = rollers.map((row) => ({ ...row, latest: latestInspection(inspections, row.key), current: openInspection(inspections, row.key) }));
-  const shown = all.filter((row) => filter === 'All' || row.latest?.condition === filter);
+  const matches = (row: (typeof all)[number], item: Filter) => (item === 'All' ? true : item === 'Inspection open' ? Boolean(row.current) : item === 'Needs repair' ? needsRepair(row.latest?.condition) : row.latest?.condition === item);
+  const shown = all.filter((row) => matches(row, filter));
   const { rows, footer, sort, query, search } = useTableView(shown, {
     // A link from another page can arrive with a cable or roller to look for.
     initialQuery: params.get('q') ?? '',
     fields: (row) => [row.code, row.cableCode, row.span, site(row.siteId), row.requestId],
     values: { code: (row) => row.code, span: (row) => row.span, length: (row) => row.lengthM, installed: (row) => row.installedAt, inspected: (row) => row.latest?.inspectedAt },
   });
-  const choose = (item: (typeof FILTERS)[number]) => {
+  const choose = (item: Filter) => {
     const next = new URLSearchParams(params);
     if (item === 'All') next.delete('condition');
     else next.set('condition', item);
@@ -101,10 +111,15 @@ function RollersTable({ rollers, role, onAsk, onOpenInspection }: { rollers: Rol
     <TableCard
       title="Rollers"
       icon={Cylinder}
-      description="Open a row for its details, inspections and place."
-      action={
-        <div role="group" aria-label="Condition" className="flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted p-0.5 no-scrollbar">
-          {FILTERS.map((item) => (
+      description="Select a roller to see its history, inspections and place on the map."
+      action={toggle}
+      label="Rollers"
+      minWidth="min-w-[1000px]"
+      toolbar={
+        <TableToolbar count={`${footer.total} of ${all.length} rollers`}>
+          <SearchField label="Search rollers" placeholder="Roller, cable or site" value={query} onChange={search} />
+        <div role="group" aria-label="Show rollers" className="flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-muted p-0.5 no-scrollbar">
+          {FILTERS.filter((item) => ALWAYS.includes(item) || item === filter).map((item) => (
             <button
               key={item}
               type="button"
@@ -117,16 +132,10 @@ function RollersTable({ rollers, role, onAsk, onOpenInspection }: { rollers: Rol
               )}
             >
               {item}
-              <span className="rounded-md bg-card px-1.5 font-mono tabular-nums text-muted-foreground">{item === 'All' ? all.length : all.filter((row) => row.latest?.condition === item).length}</span>
+              <span className="rounded-md bg-card px-1.5 font-mono tabular-nums text-muted-foreground">{all.filter((row) => matches(row, item)).length}</span>
             </button>
           ))}
         </div>
-      }
-      label="Rollers"
-      minWidth="min-w-[1000px]"
-      toolbar={
-        <TableToolbar count={`${footer.total} of ${all.length} rollers`}>
-          <SearchField label="Search rollers" placeholder="Roller, cable, site or request" value={query} onChange={search} />
         </TableToolbar>
       }
       sort={sort}
@@ -134,14 +143,14 @@ function RollersTable({ rollers, role, onAsk, onOpenInspection }: { rollers: Rol
         { label: 'Roller', sortKey: 'code', className: 'w-[17%]' },
         { label: 'Cable', sortKey: 'span', className: 'w-[22%]' },
         { label: 'Length', align: 'right', sortKey: 'length', className: 'w-[9%]' },
-        { label: 'Installed', sortKey: 'installed', first: 'desc', className: 'w-[17%]', info: 'The day it was installed and the request it came from. Older rollers were added by hand, without a request.' },
-        { label: 'Condition', className: 'w-[13%]', info: 'The state of the roller itself, from its last completed inspection.' },
-        { label: 'Inspection', sortKey: 'inspected', first: 'desc', info: 'An inspection that is still open, or the day of the last one. A roller can be inspected again as soon as the open one is closed.' },
+        { label: 'Installed', sortKey: 'installed', first: 'desc', className: 'w-[17%]', info: 'The day the roller went on the cable, and the request that led to it. Older rollers have no request.' },
+        { label: 'Condition', className: 'w-[13%]', info: 'What the last finished inspection found: Good, Broken or Under repair.' },
+        { label: 'Inspection', sortKey: 'inspected', first: 'desc', info: 'The inspection that is still open and what it waits for, or else the day of the last one.' },
         { label: 'Actions', hidden: true, action: true },
       ]}
       footer={<TablePagination {...footer} range noun={['roller', 'rollers']} />}
     >
-      {!rows.length && <NoMatchRow columns={7} message={query ? `No roller matches "${query}".` : `No roller is marked ${filter.toLowerCase()}.`} onClear={clear} />}
+      {!rows.length && <NoMatchRow columns={7} message={query ? `No roller matches "${query}".` : filter === 'Inspection open' ? 'No roller has an open inspection.' : filter === 'Needs repair' ? 'No roller needs repair.' : `No roller is marked ${filter.toLowerCase()}.`} onClear={clear} />}
       {rows.map((row) => (
         <tr key={row.key} className={ROW} onClick={() => navigate(rollerPath(row.key))}>
           <td className={TD}>
@@ -173,7 +182,7 @@ function RollersTable({ rollers, role, onAsk, onOpenInspection }: { rollers: Rol
                   {row.requestId}
                 </Link>
               ) : (
-                <span className="text-muted-foreground">Added by hand</span>
+                <span className="text-muted-foreground">No request</span>
               )}
             </span>
           </td>
@@ -182,7 +191,10 @@ function RollersTable({ rollers, role, onAsk, onOpenInspection }: { rollers: Rol
           </td>
           <td className={TD}>
             {row.current ? (
-              <InspectionStatusBadge status={row.current.status} />
+              <span className="flex flex-col items-start gap-1">
+                <InspectionStatusBadge status={row.current.status} />
+                <span className="text-muted-foreground">{waitsFor(row.current)}</span>
+              </span>
             ) : row.latest ? (
               <span className="flex flex-col">
                 <span className="text-foreground">{calendarDate(row.latest.inspectedAt!)}</span>
@@ -211,12 +223,12 @@ function RollersTable({ rollers, role, onAsk, onOpenInspection }: { rollers: Rol
 }
 
 /** One row per cable that carries rollers. */
-function CablesTable({ rollers }: { rollers: RollerRow[] }) {
+function CablesTable({ rollers, toggle }: { rollers: RollerRow[]; toggle: ReactNode }) {
   const site = useSiteLabel();
   const { inspections } = useDeterrent();
   const cables = protectedCables(rollers).map((cable) => ({
     ...cable,
-    needWork: rollers.filter((row) => (row.cableId ?? row.cableCode) === (cable.cableId ?? cable.cableCode) && (latestInspection(inspections, row.key)?.condition ?? 'Good') !== 'Good').length,
+    needWork: rollers.filter((row) => (row.cableId ?? row.cableCode) === (cable.cableId ?? cable.cableCode) && needsRepair(latestInspection(inspections, row.key)?.condition)).length,
   }));
   const { rows, footer, sort, query, search } = useTableView(cables, {
     fields: (row) => [row.cableCode, site(row.siteId)],
@@ -226,7 +238,8 @@ function CablesTable({ rollers }: { rollers: RollerRow[] }) {
     <TableCard
       title="Protected cables"
       icon={Cable}
-      description="Cables that carry at least one roller."
+      description="Cables with at least one roller, and how much of each cable is covered."
+      action={toggle}
       label="Protected cables"
       minWidth="min-w-[820px]"
       toolbar={
@@ -238,9 +251,9 @@ function CablesTable({ rollers }: { rollers: RollerRow[] }) {
       heads={[
         { label: 'Cable', sortKey: 'cable', className: 'w-1/5' },
         { label: 'Site', className: 'w-1/4' },
-        { label: 'Protected length', align: 'right', sortKey: 'length', className: 'w-[15%]' },
+        { label: 'Length covered', align: 'right', sortKey: 'length', className: 'w-[15%]' },
         { label: 'Last installed', sortKey: 'installed', first: 'desc', className: 'w-1/5' },
-        { label: 'Condition' },
+        { label: 'Roller condition' },
         { label: 'Actions', hidden: true, action: true },
       ]}
       footer={<TablePagination {...footer} range noun={['cable', 'cables']} />}
@@ -260,7 +273,7 @@ function CablesTable({ rollers }: { rollers: RollerRow[] }) {
           <td className={`${TD} text-foreground`}>{site(row.siteId)}</td>
           <td className={`${TD} text-right tabular-nums text-foreground`}>{row.lengthM} m</td>
           <td className={`${TD} text-foreground`}>{calendarDate(row.lastInstalled)}</td>
-          <td className={TD}>{row.needWork ? <span className="text-status-warning">{`${row.needWork} ${row.needWork === 1 ? 'roller needs' : 'rollers need'} work`}</span> : <span className="text-status-online">All rollers good</span>}</td>
+          <td className={TD}>{row.needWork ? <span className="text-status-warning">{`${row.needWork} ${row.needWork === 1 ? 'roller needs' : 'rollers need'} repair`}</span> : <span className="text-foreground">All rollers are good</span>}</td>
           <ActionCell>
             <RowMenu
               name={row.cableCode}
@@ -296,6 +309,7 @@ export function RollerInventoryPage({ role, description }: { role: UserRole; des
     setAsking(true);
   };
   const view = params.get('view') === 'cables' ? 'cables' : 'rollers';
+  const toggle = <SegmentedRadio label="List by" options={VIEWS} value={view} onChange={(next) => setParams(next === 'cables' ? { view: 'cables' } : {}, { replace: true })} className="w-fit" />;
   const requests = <ActionButton variant="outline" label="Installation requests" icon={ClipboardList} onClick={() => setLeaving(true)} />;
   const leaveDialog = <LeaveForPreventiveDialog open={leaving} onOpenChange={setLeaving} />;
 
@@ -303,13 +317,16 @@ export function RollerInventoryPage({ role, description }: { role: UserRole; des
     return (
       <div className="flex flex-col gap-4">
         <ThreatPageBar description={description} actions={requests} />
-        <ThreatEmptyState title="No rollers" message={THREAT_MESSAGES.noRollers} />
+        <ThreatEmptyState title="No rollers installed yet" message={THREAT_MESSAGES.noRollers} />
         {leaveDialog}
       </div>
     );
 
   const conditionOf = (row: RollerRow) => latestInspection(inspections, row.key)?.condition;
-  const needWork = rollers.filter((row) => (conditionOf(row) ?? 'Good') !== 'Good').length;
+  const count = (condition: RollerCondition | undefined) => rollers.filter((row) => conditionOf(row) === condition).length;
+  const broken = count('Broken');
+  const repairing = count('Under repair');
+  const uninspected = count(undefined);
   const waiting = rollers.filter((row) => openInspection(inspections, row.key)).length;
   const cables = protectedCables(rollers).length;
   const inspected = rollers.find((row) => row.key === inspecting) ?? null;
@@ -320,7 +337,7 @@ export function RollerInventoryPage({ role, description }: { role: UserRole; des
         description={description}
         actions={
           <>
-            <ActionButton variant="outline" label="Inspection checklist" icon={ListChecks} disabledReason={canEditFieldSettings(role) ? undefined : FIELD_MESSAGES.settingsForbidden} onClick={() => setEditingChecklist(true)} />
+            <ActionButton variant="outline" label="Edit checklist" icon={ListChecks} disabledReason={canEditFieldSettings(role) ? undefined : FIELD_MESSAGES.settingsForbidden} onClick={() => setEditingChecklist(true)} />
             {requests}
             <ActionButton label="Request inspection" icon={ClipboardCheck} disabledReason={deterrentBlocked(role)} onClick={() => ask(null)} />
           </>
@@ -328,28 +345,21 @@ export function RollerInventoryPage({ role, description }: { role: UserRole; des
       />
 
       <MetricStrip
-        title="Installed protection"
-        description="Rollers that keep animals off the cables."
+        title="Are the rollers in good condition?"
+        description="From the last finished inspection of each roller. Select a number to see those rollers."
         icon={Cylinder}
         items={[
-          { key: 'rollers', label: 'Rollers', value: String(rollers.length), caption: 'Installed and in the register', to: '?' },
-          { key: 'cables', label: 'Protected cables', value: String(cables), caption: `${rollers.reduce((sum, row) => sum + row.lengthM, 0).toLocaleString('en-US')} m covered`, to: '?view=cables' },
-          { key: 'work', label: 'Need work', value: String(needWork), caption: 'Broken or under repair', tone: needWork ? 'warning' : 'default' },
-          { key: 'waiting', label: 'Open inspections', value: String(waiting), caption: 'Asked for and not finished', tone: waiting ? 'info' : 'default' },
+          { key: 'rollers', label: 'Rollers installed', value: String(rollers.length), caption: `On ${cables} ${cables === 1 ? 'cable' : 'cables'}, ${rollers.reduce((sum, row) => sum + row.lengthM, 0).toLocaleString('en-US')} m covered`, to: '?' },
+          { key: 'good', label: 'In good condition', value: String(count('Good')), caption: uninspected ? `${uninspected} not inspected yet` : 'Nothing to do', to: filterPath('Good') },
+          { key: 'repair', label: 'Need repair', value: String(broken + repairing), caption: `${broken} broken, ${repairing} under repair`, tone: broken + repairing ? 'warning' : 'default', to: filterPath('Needs repair') },
+          { key: 'waiting', label: 'Inspections open', value: String(waiting), caption: 'Requested, not finished yet', to: filterPath('Inspection open') },
         ]}
       />
 
-      <SegmentedRadio
-        label="Show the list"
-        options={VIEWS}
-        value={view}
-        onChange={(next) => setParams(next === 'cables' ? { view: 'cables' } : {}, { replace: true })}
-        className="w-fit"
-      />
       {view === 'cables' ? (
-        <CablesTable rollers={rollers} />
+        <CablesTable rollers={rollers} toggle={toggle} />
       ) : (
-        <RollersTable key={params.get('q') ?? ''} rollers={rollers} role={role} onAsk={ask} onOpenInspection={setInspecting} />
+        <RollersTable key={params.get('q') ?? ''} rollers={rollers} role={role} toggle={toggle} onAsk={ask} onOpenInspection={setInspecting} />
       )}
 
       {leaveDialog}

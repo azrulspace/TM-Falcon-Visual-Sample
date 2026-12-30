@@ -1,19 +1,19 @@
 import { useMemo } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { ChevronRight, FileText } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { BENTO_HEAD, BENTO_PANEL, BENTO_SHELL } from '@/components/common/Bento';
 import { cn } from '@/lib/utils';
 import { threatPath } from '@/features/threats/rules';
 import { ThreatPageBar } from '@/features/threats/ThreatPageBar';
-import { InstallationGuide } from './design/InstallationGuide';
+import { GUIDE_SECTIONS, InstallationGuide } from './design/InstallationGuide';
 import { ModelCanvas } from './design/ModelCanvas';
 import { ROLLER_SPAN, ROLLER_VIEW, RollerDesign, rollerParts } from './design/RollerDesign';
 import { STOPPER_SPAN, STOPPER_VIEW, StopperDesign, stopperParts } from './design/StopperDesign';
 
 const DESIGNS = [
-  { id: 'roller', title: 'Roller', text: 'Two printed halves around the cable, joined by loose keys and held by two cable ties.' },
-  { id: 'stopper', title: 'Stopper', text: 'Two printed L-shaped brackets with bought rubber pads, held by a cable tie.' },
-  { id: 'guide', title: 'Installation guide', text: 'Step-by-step installation for the roller and stopper.' },
+  { id: 'roller', title: 'Roller', text: 'Goes around the cable and turns when an animal steps on it, which makes the cable hard to walk on.' },
+  { id: 'stopper', title: 'Stopper', text: 'Grips the cable at both ends of a row of rollers, so the rollers cannot slide away.' },
+  { id: 'guide', title: 'Installation guide', text: 'How to prepare, install and check a row of rollers, step by step.' },
 ] as const;
 
 const HOME = threatPath('animal', 'deterrent', 'design');
@@ -55,7 +55,18 @@ function DesignIndex({ description }: { description: string }) {
   const picture = {
     roller: <ModelCanvas label="Roller model" parts={roller} view={ROLLER_VIEW} span={ROLLER_SPAN} className="h-full" />,
     stopper: <ModelCanvas label="Stopper model" parts={stopper} view={STOPPER_VIEW} span={STOPPER_SPAN} className="h-full" />,
-    guide: <FileText className="size-10 text-muted-foreground" strokeWidth={1.25} aria-hidden="true" />,
+    guide: (
+      <span className="flex w-full flex-1 flex-col justify-center gap-3 p-5 text-xs">
+        {GUIDE_SECTIONS.map(([id, label], index) => (
+          <span key={id} className="flex items-center gap-3 text-foreground">
+            <span aria-hidden="true" className="w-4 text-right font-mono tabular-nums text-muted-foreground">
+              {index + 1}
+            </span>
+            {label}
+          </span>
+        ))}
+      </span>
+    ),
   };
   return (
     <div className="flex flex-col gap-4">

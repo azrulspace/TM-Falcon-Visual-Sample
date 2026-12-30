@@ -230,7 +230,7 @@ export default function CreateEvent() {
         <Breadcrumbs root={false} items={[...origin.crumbs, { label: 'Create event' }]} />
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Create event</h1>
         <p className="max-w-3xl text-xs text-muted-foreground">
-          Record an incident that a person reported. It becomes an event like a camera event, labelled Manual.
+          Report something that a person saw. It shows in the Event inbox like a camera event, marked Manual.
         </p>
       </header>
 
@@ -318,7 +318,7 @@ export default function CreateEvent() {
                 rows={3}
                 counter={`${input.description.length} of ${MANUAL_EVENT_CFG.descriptionMaxLength}`}
                 error={errors.description}
-                hint="Its first 100 characters are the activity in the Event inbox and on the map."
+                hint="The first 100 characters show in the Event inbox and on the map."
               />
             </BentoCard>
 

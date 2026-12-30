@@ -61,7 +61,7 @@ export default function Predictive() {
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Predictive</h1>
           {data && (
             <p className="mt-0.5 text-xs text-muted-foreground">
-              How many of TM&apos;s {data.noun} fault tickets to expect at {PREDICTIVE_SITE.name}, and where. Built from TM&apos;s fibre fault tickets in NTT FIBER 2025.xlsx and NTT FIBER 2026.xlsx, and the NEPS cable map.
+              How many {data.noun} faults to expect at {PREDICTIVE_SITE.name}, and where to check first. It uses the fault tickets of TM from 2025 and 2026 and the cable map.
             </p>
           )}
         </div>
@@ -93,7 +93,7 @@ export default function Predictive() {
                 </SelectContent>
               </Select>
               <InfoTip label="predict from">
-                <p>To set the prediction beside what really happened, choose a past month. The whole page then shows the prediction as it was made on that day.</p>
+                <p>Choose a past month to compare its prediction with what really happened.</p>
               </InfoTip>
             </span>
           </>

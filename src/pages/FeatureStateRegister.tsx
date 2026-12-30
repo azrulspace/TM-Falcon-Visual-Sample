@@ -98,7 +98,7 @@ export default function FeatureStateRegister() {
   return (
     <RegisterShell
       tab="feature_states"
-      intro="The life stage of each asset and cable, in the order every dropdown shows them. The code cannot change after it is saved. The NEPS data load uses ASB, UC, MOD, PAD and PPF."
+      intro="The stages an asset or cable can be in, such as planned or in use. Lists show them in this order. A code cannot change after it is saved."
       writes={canAdmin}
     >
       <div className="space-y-3">

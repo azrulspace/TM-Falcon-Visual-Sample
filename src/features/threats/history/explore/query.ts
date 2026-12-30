@@ -79,11 +79,11 @@ export const REPEAT_DAYS = 90;
 /** `column` heads the ranked table's value column: it names the measure, since a unit alone ("tickets") can repeat another column. */
 /** `short` is the one line shown in a menu; `definition` is the full text, behind an info tip. */
 export const MEASURES: ReadonlyArray<{ value: Measure; label: string; unit: string; column: string; short: string; definition: string }> = [
-  { value: 'count', label: 'Fault count', unit: 'tickets', column: 'Tickets', short: 'Number of animal fault tickets', definition: 'Distinct animal tickets, by alarm start time.' },
-  { value: 'rate', label: 'Fault rate', unit: 'per 100,000 asset-hours', column: 'Fault rate per 100,000 asset-hours', short: 'Faults per 100,000 asset-hours, so big and small areas compare fairly', definition: 'Faults for every 100,000 hours that in-service assets were monitored, in the same places, period and rain condition. Hours without faults count too, so a bigger or wetter place does not look worse just for having more hours. One asset-hour is one asset in service for one hour.' },
-  { value: 'restore', label: 'Restoration time', unit: 'hours, median', column: 'Median restore time', short: 'Typical hours from alarm to restored (median)', definition: 'Alarm start to restoration (TM Duration 2). Half of the tickets were restored within this time.' },
+  { value: 'count', label: 'Fault count', unit: 'tickets', column: 'Tickets', short: 'Number of animal fault tickets', definition: 'The number of fault tickets with an animal as the cause.' },
+  { value: 'rate', label: 'Fault rate', unit: 'per 100,000 asset-hours', column: 'Fault rate per 100,000 asset-hours', short: 'Faults compared with the size of the network, so big and small areas compare fairly', definition: 'Faults compared with the amount of network and time. One asset-hour is one asset in use for one hour. This way a large area does not look worse only because it has more cable.' },
+  { value: 'restore', label: 'Restoration time', unit: 'hours, median', column: 'Median restore time', short: 'Typical hours until the service works again', definition: 'The time from the alarm until the service works again. Half of the faults were fixed within this time.' },
   { value: 'repeat', label: 'Repeat faults', unit: 'tickets', column: 'Repeat tickets', short: 'Faults on a cable that also failed in the 90 days before', definition: `Tickets on a cable that had another animal ticket in the ${REPEAT_DAYS} days before.` },
-  { value: 'impact', label: 'Customer impact', unit: 'services cut', column: 'Services cut', short: 'Customer services cut by the faults', definition: "Sum of TM's #MASS on the tickets. A service cut twice counts twice." },
+  { value: 'impact', label: 'Customer impact', unit: 'services cut', column: 'Services cut', short: 'Customer services cut by the faults', definition: "How many customer services stopped. A service that stopped twice counts twice." },
 ];
 
 /** Quick periods beside the month pickers. Built from the last month of data, so they move with new data. */

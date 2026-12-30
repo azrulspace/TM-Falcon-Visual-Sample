@@ -46,9 +46,9 @@ function WhyCard({ record }: { record: PassiveProtection }) {
       <DetailCard
         bento
         icon={HelpCircle}
-        title="Why it is here"
+        title="Why it was installed"
         items={[]}
-        lead={<p className="text-foreground">{`${record.addedBy ?? 'Admin'} added it on ${formatEventDate(record.addedAt ?? record.updatedAt)}. It was added before protection requests, so no event led to it.`}</p>}
+        lead={<p className="text-foreground">{`${record.addedBy ?? 'Admin'} added it on ${formatEventDate(record.addedAt ?? record.updatedAt)}. Installation requests did not exist yet, so there is no event behind it.`}</p>}
       />
     );
   const { approvedBy, plannedFor } = request;
@@ -56,16 +56,16 @@ function WhyCard({ record }: { record: PassiveProtection }) {
     <DetailCard
       bento
       icon={HelpCircle}
-      title="Why it is here"
+      title="Why it was installed"
       columns={2}
       lead={
         <>
           <p>
-            Installed through protection request{' '}
+            Installed after request{' '}
             <Link to={requestPath(request.id)} className={`${CODE_LINK} font-mono`}>
               {request.id}
             </Link>
-            , asked for after this event.
+            , which was made because of this event.
           </p>
           <EventReference event={request.event} />
         </>
@@ -105,7 +105,7 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
     </Link>
   );
   const waiting = openInspection(doc.inspections, record.id);
-  const blocked = record.deleted ? 'This protection is deleted.' : deterrentBlocked(role);
+  const blocked = record.deleted ? 'This roller is deleted.' : deterrentBlocked(role);
   const tab = params.get('tab') === 'observations' ? 'observations' : 'inspections';
   const type = getCategory(record.typeCode)?.name ?? record.typeCode;
   const facts: Array<{ label: string; value: ReactNode; wide?: boolean }> = [
@@ -115,7 +115,7 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
     { label: 'Length', value: formatLength(record.lengthM) },
     { label: 'Installation date', value: calendarDate(record.installedAt) },
     { label: 'Condition', value: condition },
-    { label: 'Effectiveness', value: observed, wide: true },
+    { label: 'Does it work?', value: observed, wide: true },
     { label: 'Note', value: record.note || <NotSet />, wide: true },
     { label: 'Added', value: formatEventDate(record.addedAt ?? record.updatedAt) },
     { label: 'Last updated', value: formatEventDate(record.updatedAt) },
@@ -145,17 +145,17 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
       />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <DetailCard bento icon={Cylinder} title="Passive protection" columns={2} items={facts} />
+        <DetailCard bento icon={Cylinder} title="Roller details" columns={2} items={facts} />
         <WhyCard record={record} />
       </div>
 
       <PlaceCard
-        title="Place"
+        title="Where it is"
         place={record}
-        subject="this protection"
-        markerName={`This protection (${record.code})`}
+        subject="this roller"
+        markerName={`This roller (${record.code})`}
         ownKey={record.id}
-        note={`Position on the span is approximate. Confirm on site. The lines are the FDCBL distribution cables of ${site(record.siteId)}.`}
+        note={`The position on the cable is approximate, so confirm it on site. The lines are the distribution cables of ${site(record.siteId)}.`}
       />
 
       <Tabs

@@ -426,8 +426,8 @@ export default function CreateDevice() {
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
             {isEdit
-              ? 'Update placement, hardware details, or administrative lifecycle. Identifier cannot change.'
-              : 'Create a FALCON device record, categorize its role, and link it to Edge vendor hardware.'}
+              ? 'Change the place, details or lifecycle. The identifier cannot change.'
+              : 'Add a device: give it a name, choose its site and pole, then link the hardware.'}
           </p>
         </div>
 
@@ -508,7 +508,7 @@ export default function CreateDevice() {
                   <span>1. Device Identity</span>
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Unique registry identifier used across Overview, Events, Cases, and Poles.
+                  The code people see on the map, in events and in cases.
                 </p>
               </div>
               <span className="text-[11px] font-mono text-muted-foreground">Immutable key</span>
@@ -590,7 +590,7 @@ export default function CreateDevice() {
                   className={cn(UNIFIED_CONTROL_CLASS, 'w-full')}
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  Human-readable alias; defaults to identifier in tables and maps.
+                  Optional. Without a name, the identifier is shown.
                 </p>
               </div>
             </div>
@@ -601,7 +601,7 @@ export default function CreateDevice() {
             <div className="border-b border-border/60 pb-3">
               <h2 className="text-sm font-semibold text-foreground">2. Placement & lifecycle</h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Site boundary assignment, lifecycle stage, and physical pole mounting.
+                Where the device is, and if it is in use.
               </p>
             </div>
 
@@ -725,7 +725,7 @@ export default function CreateDevice() {
                       type="button"
                       onClick={() => setLifecycle(opt)}
                       className={cn(
-                        'px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer select-none',
+                        'px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer select-none',
                         isSelected
                           ? 'bg-segment-active text-foreground shadow-xs border border-border font-semibold ring-1 ring-primary/40'
                           : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -745,7 +745,7 @@ export default function CreateDevice() {
                 })}
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Sets baseline administrative lifecycle. Connectivity (Online/Offline) is computed from live Edge telemetry.
+                Says if the device is planned, in use or retired. Online and Offline come from the device itself.
               </p>
             </div>
           </section>
@@ -755,7 +755,7 @@ export default function CreateDevice() {
             <div className="border-b border-border/60 pb-3">
               <h2 className="text-sm font-semibold text-foreground">3. Hardware & vendor driver</h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Functional role category, Edge integration library, and vendor serial number binding.
+                What kind of device it is, who made it, and its serial number.
               </p>
             </div>
 
@@ -795,7 +795,7 @@ export default function CreateDevice() {
                         }
                       }}
                       className={cn(
-                        'px-3.5 py-2 rounded-lg text-xs font-medium border transition-all flex items-center gap-2 cursor-pointer select-none',
+                        'px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors flex items-center gap-2 cursor-pointer select-none',
                         isSelected
                           ? 'bg-primary/10 border-primary text-primary font-semibold ring-1 ring-primary/40 shadow-xs'
                           : 'bg-background border-border text-muted-foreground hover:text-foreground hover:border-border/80 hover:bg-muted/30'
@@ -808,7 +808,7 @@ export default function CreateDevice() {
                 })}
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Determines driver schema, audio/video telemetry channels, and configuration rules.
+                Decides which settings and video or audio options the device has.
               </p>
             </div>
 
@@ -926,7 +926,7 @@ export default function CreateDevice() {
                       </span>
                       <span className="block opacity-90">
                         {vendorSerialMatch.matchStatus === 'Not registered'
-                          ? `Ready to bind "${vendorSerialMatch.vendorName}" to this FALCON record.`
+                          ? `Found "${vendorSerialMatch.vendorName}". It is linked when you save.`
                           : vendorSerialMatch.matchedFalconId
                           ? `Currently linked to ${vendorSerialMatch.matchedFalconId}.`
                           : vendorSerialMatch.conflictReason}
@@ -944,7 +944,7 @@ export default function CreateDevice() {
               <div>
                 <h2 className="text-sm font-semibold text-foreground">4. Physical sub-components</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Sub-assemblies attached to this unit (one per line).
+                  Parts attached to this device, one per line.
                 </p>
               </div>
               <span className="text-[11px] font-mono text-muted-foreground">
@@ -1039,7 +1039,7 @@ export default function CreateDevice() {
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-muted-foreground">Driver binding</dt>
                 <dd className="font-medium text-foreground text-right truncate max-w-[200px]">
-                  {manufacturer ? `${manufacturer} (${library || 'driver pending'})` : '—'}
+                  {manufacturer ? `${manufacturer} (${library || 'library not set'})` : '—'}
                 </dd>
               </div>
 
@@ -1103,15 +1103,14 @@ export default function CreateDevice() {
             </div>
           </div>
 
-          {/* Card 2: Discovered on Edge Gateway (Quick-Fill Drawer) */}
+          {/* Card 2: Devices found on the network (Quick-Fill Drawer) */}
           <div className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-xs">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-border/60">
               <div className="flex items-center gap-2">
                 <div className="relative flex items-center justify-center">
                   <Radar className="size-4 text-emerald-500" />
-                  <span className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 </div>
-                <h3 className="text-xs font-semibold text-foreground">Discovered on Edge Gateway</h3>
+                <h3 className="text-xs font-semibold text-foreground">Devices found on the network</h3>
               </div>
               <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-medium">
                 {unmappedVendorRecords.length} available
@@ -1121,7 +1120,7 @@ export default function CreateDevice() {
             {unmappedVendorRecords.length > 0 ? (
               <div className="space-y-2.5">
                 <p className="text-[11px] text-muted-foreground">
-                  Live hardware detected by Edge ready for 1-click registration:
+                  These devices are online and not registered yet:
                 </p>
                 {unmappedVendorRecords.map((vr) => (
                   <div
@@ -1159,7 +1158,7 @@ export default function CreateDevice() {
                 <CheckCircle2 className="size-6 text-emerald-500 mx-auto" />
                 <p className="text-xs font-medium text-foreground">All Edge hardware registered</p>
                 <p className="text-[11px] text-muted-foreground">
-                  All 3 vendor devices detected by Edge Gateway are mapped to registry records.
+                  Every device that was found is already registered.
                 </p>
               </div>
             )}
@@ -1207,7 +1206,7 @@ export default function CreateDevice() {
             {allStandardsMet && (
               <div className="pt-2 border-t border-border/40 text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 font-medium">
                 <Check className="size-3.5 shrink-0" />
-                <span>All 5 standards satisfied. Ready to commit to registry.</span>
+                <span>Everything is filled in. You can register the device.</span>
               </div>
             )}
           </div>
@@ -1266,7 +1265,7 @@ export default function CreateDevice() {
               <span>Select from vendor discovery list</span>
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Prefill manufacturer, library, model, and serial directly from Edge vendor records.
+              Choose a device that was found, and its details are filled in for you.
             </DialogDescription>
           </DialogHeader>
 
@@ -1275,7 +1274,7 @@ export default function CreateDevice() {
               type="text"
               value={vendorSearch}
               onChange={(e) => setVendorSearch(e.target.value)}
-              placeholder="Filter by serial, vendor name, or model..."
+              placeholder="Serial number, name or model"
               className={cn(UNIFIED_CONTROL_CLASS, 'w-full')}
             />
 

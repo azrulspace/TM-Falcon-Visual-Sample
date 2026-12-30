@@ -61,7 +61,7 @@ export const CaseQueueHeader: React.FC<CaseQueueHeaderProps> = ({ filteredCases 
 
     return {
       liveStatus: 'live' as const,
-      badgeText: `Live • Updated just now`,
+      badgeText: `Updated just now`,
     };
   }, [overview.liveState, overview.refreshInterval, lastFetchedAt, tick]);
 
@@ -75,7 +75,7 @@ export const CaseQueueHeader: React.FC<CaseQueueHeaderProps> = ({ filteredCases 
 
   const handleExport = useCallback(() => {
     if (!filteredCases || filteredCases.length === 0) {
-      addToast('info', 'No cases to export for current filter criteria.');
+      addToast('info', 'No cases match the filters, so there is nothing to export.');
       return;
     }
     try {
@@ -100,13 +100,6 @@ export const CaseQueueHeader: React.FC<CaseQueueHeaderProps> = ({ filteredCases 
 
   return (
     <div className="flex flex-col gap-2 mb-4 select-none">
-      {/* Breadcrumb matching section 6.1: "Falcon / Cases" */}
-      <nav className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
-        <span>Falcon</span>
-        <span>/</span>
-        <span className="text-foreground font-semibold">Cases</span>
-      </nav>
-
       {/* Main Title Row & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -117,7 +110,6 @@ export const CaseQueueHeader: React.FC<CaseQueueHeaderProps> = ({ filteredCases 
               <span className="relative flex size-2">
                 {liveStatus === 'live' ? (
                   <>
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10b981] opacity-75" />
                     <span className="relative inline-flex rounded-full size-2 bg-[#10b981]" />
                   </>
                 ) : liveStatus === 'paused' ? (
@@ -132,7 +124,7 @@ export const CaseQueueHeader: React.FC<CaseQueueHeaderProps> = ({ filteredCases 
             </div>
           </div>
           <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
-            Follow-up work raised from events. Open a case to verify, record field findings and decide closure.
+            A case follows one event until the problem is solved: check it, record what the field team found, then close it.
           </p>
         </div>
 

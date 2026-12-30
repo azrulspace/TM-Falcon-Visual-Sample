@@ -10,8 +10,8 @@ import {
   MoreHorizontal,
   Copy,
   Download,
-  ExternalLink,
   Loader2,
+  Eye,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -201,7 +201,7 @@ export const CaseWorkspaceHeader: React.FC<CaseWorkspaceHeaderProps> = ({
           className={primaryBtnClass}
         >
           <CheckCircle className="size-4" />
-          <span>Go to Closure</span>
+          <span>Go to closure</span>
         </Button>
       );
     }
@@ -234,7 +234,7 @@ export const CaseWorkspaceHeader: React.FC<CaseWorkspaceHeaderProps> = ({
             onClick={handleBack}
             className={cn("border-border hover:bg-muted text-foreground", isTablet ? "h-11 px-4 text-sm" : "text-xs h-8 px-2.5")}
           >
-            <span>Back to Cases</span>
+            <span>Back to cases</span>
           </Button>
 
           {/* Primary Action Button (in header for desktop and landscape tablet) */}
@@ -274,7 +274,7 @@ export const CaseWorkspaceHeader: React.FC<CaseWorkspaceHeaderProps> = ({
                 onClick={() => navigate(`/events/${caseData.sourceEventId}`)}
                 className={cn("gap-2 cursor-pointer", isTablet ? "h-12 text-sm" : "h-8 text-xs")}
               >
-                <ExternalLink className="size-3.5 text-muted-foreground" />
+                <Eye className="size-3.5 text-muted-foreground" />
                 <span>Open source event</span>
               </DropdownMenuItem>
 

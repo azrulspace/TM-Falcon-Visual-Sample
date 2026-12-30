@@ -21,7 +21,7 @@ import { EventZoneTable, FaultTicketTable } from './HotspotTables';
 import { cabinetPath, dayTone, EVENT_LEVELS, EVENT_PERIODS, gapText, hotspotEvents, zoneTables, type DayTone, type EventLevel, type EventPeriod, type HotspotLevel, type ZoneRow } from './zones';
 
 const LEVELS: ReadonlyArray<{ id: HotspotLevel; label: string }> = [
-  { id: 'streets', label: 'Street zones' },
+  { id: 'streets', label: 'Streets' },
   { id: 'areas', label: 'Event areas' },
   { id: 'boxes', label: 'Street boxes' },
   { id: 'ticketCabinets', label: 'Ticket cabinets' },
@@ -31,7 +31,7 @@ const LEVELS: ReadonlyArray<{ id: HotspotLevel; label: string }> = [
 type EventZoneLevel = 'streets' | 'areas' | 'boxes';
 type TicketLevel = 'ticketCabinets' | 'ticketFeeders';
 const EVENT_TABLES: ReadonlyArray<{ value: EventZoneLevel; label: string }> = [
-  { value: 'streets', label: 'Street zones' },
+  { value: 'streets', label: 'Streets' },
   { value: 'areas', label: 'Event areas' },
   { value: 'boxes', label: 'Street boxes' },
 ];
@@ -45,7 +45,7 @@ const NO_BOX = 'No distribution point within 150 m';
 const TONE_DOT: Record<DayTone, string> = { most: 'bg-destructive', several: 'bg-severity-high', one: 'bg-status-stale' };
 const count = (value: number, one: string, many = `${one}s`) => `${value.toLocaleString('en-US')} ${value === 1 ? one : many}`;
 const severity = (row: ZoneRow) => `${row.high} high · ${row.medium} medium · ${row.low} low`;
-const frequency = (row: ZoneRow) => `${count(row.repeats, 'repeat')} in 90 d${row.gap === null ? '' : ` · typical gap ${gapText(row.gap)}`}`;
+const frequency = (row: ZoneRow) => `${count(row.repeats, 'repeat')} in 90 days${row.gap === null ? '' : `, ${gapText(row.gap)} apart`}`;
 
 /** One ranked zone of the side list: rank, tone, name and totals, then how bad and how often. */
 function ZoneItem({ rank, tone, label, mono, total, lines, active, onSelect }: { rank: number; tone: DayTone; label: string; mono: boolean; total: string; lines: ReadonlyArray<{ label: string; alert?: string; value: string }>; active: boolean; onSelect: () => void }) {
@@ -144,7 +144,7 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
   return (
     <div className="flex flex-col gap-4">
       <ThreatPageBar
-        description="Places where animal events and fault tickets repeat. Turn levels on to draw them on the map; choose a zone to zoom to it."
+        description="Places where animal events and fault tickets repeat. Choose what to show on the map, then select a place to zoom in."
         meta={`${filtered ? `${events.length.toLocaleString('en-US')} of ${all.length}` : all.length} events, ${TICKET_CABINETS.rows.length} ticket cabinets.`}
         actions={
           <>
@@ -162,31 +162,30 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
       <FromHistoryNote pickedTicketZone={selected?.level === 'ticketCabinets' || selected?.level === 'ticketFeeders'} />
 
       <MetricStrip
-        title="What the map can place"
-        description="How many events and tickets have a zone to count under."
+        title="Events and tickets on this map"
+        description="An event or ticket needs a known place before it can count for an area or street."
         icon={MapPinned}
         items={[
-          { key: 'areas', label: 'Events placed in an area', value: `${tables.areas.assigned} of ${tables.areas.assigned + tables.areas.unassigned.events}`, caption: count(tables.areas.rows.length, 'cabinet area'), info: <p>Each event counts under the cabinet of its nearest NEPS distribution point. Events past 150 m from any point, corrected to no cabinet, or under a cabinet with no area yet are left unassigned.</p> },
-          { key: 'streets', label: 'Street zones', value: '1,904', caption: `${count(tables.streets.unassigned.events, 'event')} near no named street`, info: <p>Each event counts under the nearest named street within 40 m. Main roads and streets over 4 km come in 500 m stretches. Streets © OpenStreetMap contributors.</p> },
-          { key: 'cables', label: 'Events on distribution cables', value: String(events.length), caption: '0 on drop fibres, 0 on a feeder', info: <p>Drop fibre means no NEPS cable within 15 m of the event.</p> },
-          { key: 'tickets', label: 'Fault tickets at the site', value: '28', caption: '15.1 a year, matched to NEPS cabinets', tone: 'warning', info: <p>Tickets from NTT FIBER 2025 and 2026, matched to cabinets and feeders by the FALCON PoC analysis (run 12 Dec 2026).</p> },
+          { key: 'areas', label: 'Events placed in an area', value: `${tables.areas.assigned} of ${tables.areas.assigned + tables.areas.unassigned.events}`, caption: count(tables.areas.rows.length, 'cabinet area'), info: <p>An event counts for the cabinet of the nearest distribution point. If that point is more than 150 m away, or its cabinet has no area yet, the event is left out.</p> },
+          { key: 'streets', label: 'Streets on the map', value: '1,904', caption: `${count(tables.streets.unassigned.events, 'event')} near no named street`, info: <p>An event counts for the nearest named street within 40 m. Long roads are split into parts of 500 m. Streets © OpenStreetMap contributors.</p> },
+          { key: 'cables', label: 'Events on distribution cables', value: String(events.length), caption: '0 on drop fibres, 0 on a feeder', info: <p>A drop fibre is the last piece of cable to a house. Here every event is close to a larger cable.</p> },
+          { key: 'tickets', label: 'Fault tickets at the site', value: '28', caption: '15.1 a year, each matched to a cabinet', tone: 'warning', info: <p>Fault tickets of TM from 2025 and 2026. FALCON matched each one to a cabinet or a feeder cable on 12 Dec 2026.</p> },
         ]}
       />
 
-      <Details title="How the zones are built">
+      <Details title="How the areas and streets are made">
         <p>
-          A cabinet area is the ground nearest to the points of that cabinet. Street boxes show the same events by the distribution point each one joined. Street zones count each event under the nearest named street within 40 m, from one end of the
-          street to the other.
+          A cabinet area is the ground closest to the distribution points of that cabinet. A street box is one distribution point. A street counts every event within 40 m of it.
         </p>
-        <p>Cabinet areas built Dec 14, 2026, 11:25 AM, from the NEPS points then; each NEPS import rebuilds them. NEPS points that TM&apos;s file puts in two places place no events until TM corrects them.</p>
-        <p>1904 street zones built Dec 14, 2026, 11:27 AM. Main roads and streets over 4 km come in 500 m stretches.</p>
+        <p>The cabinet areas were made on Dec 14, 2026, 11:25 AM, and are made again after each NEPS import. Points that stand in two places in the file of TM are not used until TM corrects them.</p>
+        <p>The 1,904 streets were made on Dec 14, 2026, 11:27 AM. Roads over 4 km are split into parts of 500 m.</p>
       </Details>
 
       <section aria-label="Map levels" className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-1.5 shadow-xs">
         <span className="flex items-center gap-1 pl-2 pr-1 text-xs font-medium text-muted-foreground">
-          Levels on the map
+          Show on the map
           <InfoTip label="levels">
-            <p>Never add levels together: each one totals its events or tickets at the site on its own.</p>
+            <p>Each level counts the same events again in another way, so do not add levels together.</p>
           </InfoTip>
         </span>
         {LEVELS.map((level) => {
@@ -229,7 +228,7 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
             </Button>
           )}
           <InfoTip label="the event filters">
-            <p>Period and risk level filter the events on the map, in the list and in the event tables. Fault tickets cover January 2025 to November 2026 and do not change.</p>
+            <p>These filters change the events on the map, in the list and in the event tables. Fault tickets always cover January 2025 to November 2026.</p>
           </InfoTip>
         </span>
       </section>
@@ -268,7 +267,7 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
       {/* isolate: the map controls have a high z-index and must stay below the sticky tabs. */}
       <div ref={mapRow} className="isolate grid scroll-mt-[calc(var(--sticky-tabs,0px)+1rem)] gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <HotspotsMap events={events} shapes={shapes} fitTo={fitTo} onPickCode={pickCode} />
-        <BentoCard flush title="Hotspots" icon={ListOrdered} description="Ranked by distinct event days, then count." info={<p>Under each place: how bad it was (severity) and how often it came back (frequency). The dot colour matches the map.</p>} className="max-h-[520px]">
+        <BentoCard flush title="Hotspots" icon={ListOrdered} description="The places with the most days with an event come first." info={<p>Under each place you see how serious the events were and how often they came back. The dot has the same colour as on the map.</p>} className="max-h-[520px]">
           <div className="p-2">
             <SearchField label="Search hotspots" placeholder="Street, cabinet or feeder" value={query} onChange={setQuery} className="sm:w-full" />
           </div>
@@ -324,7 +323,7 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
         </BentoCard>
       </div>
 
-      <BentoHeading title="Events by zone" description="One level at a time. Show on map zooms the map to the zone; the last row holds the events no zone could take." />
+      <BentoHeading title="Events by place" description="Which areas, street boxes or streets have the most events. The last row counts events without a known place." />
       <EventZoneTable
         key={eventTable}
         title={EVENT_TABLES.find((level) => level.value === eventTable)!.label}
@@ -338,18 +337,17 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
       />
       <Details title="How the event tables are counted">
         <p>
-          High, medium and low count each zone&apos;s events by their priority, as the markers colour them. A repeat is an event day within 90 days of the zone&apos;s previous one, and the typical gap is the middle number of days between event days.
-          Events carry no restore time, so there is no restore figure here.
+          High, medium and low are the risk levels of the events. A repeat is an event that comes back within 90 days. The typical gap is the usual number of days between two event days.
         </p>
-        <SourceNote>FALCON events from cameras and reports: priority and capture time</SourceNote>
+        <SourceNote>FALCON events from cameras and reports</SourceNote>
       </Details>
 
       <MetricStrip
         title="Fault tickets at the site"
-        description="FALCON PoC analysis of TM's tickets, run 12 Dec 2026."
+        description="Cable faults that TM recorded as caused by animals."
         icon={Receipt}
         tone="warning"
-        info={<p>From TM_NEPS_Deterrent_Platform_Analysis.py over NTT FIBER 2025 and 2026. Per year counts tickets from Jan 1, 2025 to Nov 11, 2026.</p>}
+        info={<p>From the fault tickets of TM, Jan 1, 2025 to Nov 11, 2026. FALCON matched them to cabinets and feeders on 12 Dec 2026.</p>}
         items={FAULT_SUMMARY.map((cell) => ({ key: cell.label, label: cell.label, value: cell.value }))}
       />
       <FaultTicketTable
@@ -364,10 +362,9 @@ export function HotspotsPage({ events: all }: { events: readonly FalconEvent[] }
       />
       <Details title="How the ticket tables are counted">
         <p>
-          Per year counts tickets from Jan 1, 2025 to Nov 11, 2026. A repeat is a fault day within 90 days of the last one in the same cabinet or feeder. Restore time runs from the alarm to restoration, and services cut adds up TM&apos;s #MASS for each
-          ticket. Only fault tickets carry these; events from cameras and reports don&apos;t.
+          The tickets are from Jan 1, 2025 to Nov 11, 2026. A repeat is a fault that comes back within 90 days in the same cabinet or feeder. Restore time is the time from the alarm until the service works again. Services cut is the number of customer services that stopped.
         </p>
-        <SourceNote>NTT FIBER 2025.xlsx and NTT FIBER 2026.xlsx: Duration 2 (Alarm Start), #MASS and alarm start time, matched to NEPS cabinets and feeders</SourceNote>
+        <SourceNote>TM fault tickets of 2025 and 2026 (NTT FIBER files), matched to NEPS cabinets and feeders</SourceNote>
       </Details>
     </div>
   );

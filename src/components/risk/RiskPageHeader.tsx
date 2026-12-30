@@ -33,7 +33,7 @@ export const RiskPageHeader: React.FC<RiskPageHeaderProps> = ({
       return;
     }
     if (filteredSegments.length === 0) {
-      addToast('info', 'No risk segments to export for current filter criteria.');
+      addToast('info', 'No segments match the filters, so there is nothing to export.');
       return;
     }
     try {
@@ -46,22 +46,13 @@ export const RiskPageHeader: React.FC<RiskPageHeaderProps> = ({
 
   return (
     <div className="flex flex-col gap-2 mb-4 select-none">
-      {/* 1. Breadcrumb navigation from navigation config (Section 5.2) */}
-      <nav className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium" aria-label="Breadcrumb">
-        <span>Falcon</span>
-        <span>/</span>
-        <span>Risk & preventive</span>
-        <span>/</span>
-        <span className="text-foreground font-semibold">Risk overview</span>
-      </nav>
-
       {/* 2. Main Title Row, Meta line, and Right Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         {/* Left: Title + Info + Meta chips */}
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground">
                 Risk overview
               </h1>
               <TooltipProvider>
@@ -79,7 +70,7 @@ export const RiskPageHeader: React.FC<RiskPageHeaderProps> = ({
                     }
                   />
                   <TooltipContent side="right" className="text-xs">
-                    Click to learn how ranking is computed
+                    How the ranking works
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
@@ -91,10 +82,10 @@ export const RiskPageHeader: React.FC<RiskPageHeaderProps> = ({
                 {ruleVersion}
               </span>
               <span className="text-xs text-muted-foreground hidden sm:inline">
-                Computed at {computedAtMYT}
+                Calculated at {computedAtMYT}
               </span>
               {/* Visible Sample data badge (Section 4 & 5.2) */}
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
                 Sample data
               </span>
             </div>
@@ -102,7 +93,7 @@ export const RiskPageHeader: React.FC<RiskPageHeaderProps> = ({
 
           {/* Subtitle - Exact copy preserved (Section 5.2) */}
           <p className="text-xs text-muted-foreground">
-            Where to inspect or protect next, ranked by versioned rules on incident history.
+            Which cable segments to inspect first, ranked by their past incidents.
           </p>
         </div>
 

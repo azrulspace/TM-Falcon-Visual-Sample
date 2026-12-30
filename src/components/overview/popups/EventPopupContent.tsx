@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ClipboardCheck, ExternalLink, ShieldPlus, Tag, type LucideIcon } from 'lucide-react';
+import { ClipboardCheck, ShieldPlus, Tag, type LucideIcon, Eye } from 'lucide-react';
 import { EvidenceViewer } from '@/components/evidence/EvidenceViewer';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -120,7 +120,7 @@ export function EventPopupContent({ entity, onClose }: EventPopupContentProps) {
       <RelatedEvents eventId={entity.id} onOpen={onClose} summary />
 
       <div className="grid grid-cols-3 gap-2 border-t border-border pt-3">
-        <ActionTile label="Open" icon={ExternalLink} onClick={() => openPage(eventPath)} />
+        <ActionTile label="Open" icon={Eye} onClick={() => openPage(eventPath)} />
         <ActionTile label="Review" icon={ClipboardCheck} onClick={() => setReviewing(true)} disabledReason={reviewReason} />
         <ActionTile label="Protect" icon={ShieldPlus} onClick={protect} disabledReason={canProtect ? undefined : 'No preventive work for this event'} />
       </div>

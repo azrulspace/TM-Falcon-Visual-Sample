@@ -320,7 +320,7 @@ export const RegisterPoleDialog: React.FC<RegisterPoleDialogProps> = ({
               <p className="mt-1 text-xs text-destructive">{identifierError}</p>
             ) : (
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Stored verbatim (underscores and case preserved). Checked against loaded records.
+                Saved exactly as you type it. It must be different from every other pole.
               </p>
             )}
           </div>
@@ -335,7 +335,7 @@ export const RegisterPoleDialog: React.FC<RegisterPoleDialogProps> = ({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Optional display name (defaults to identifier)"
+              placeholder="Optional. Without a name, the identifier is shown"
               className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40"
             />
           </div>
@@ -482,13 +482,13 @@ export const RegisterPoleDialog: React.FC<RegisterPoleDialogProps> = ({
                 )}
                 <span>
                   {formatDistance(distanceFromCentreMeters)} from {siteName} centre point
-                  {isFarFromSite && ' — over 5 km away, verify coordinates if unintended.'}
+                  {isFarFromSite && '. This is more than 5 km away, so check the location.'}
                 </span>
               </div>
             )}
 
             <p className="text-[11px] text-muted-foreground">
-              Click the map on the right or drag the blue pin to pick coordinates, or leave blank to record location later.
+              Click the map or drag the pin. You can also leave this empty and add the location later.
             </p>
           </div>
 
@@ -517,7 +517,7 @@ export const RegisterPoleDialog: React.FC<RegisterPoleDialogProps> = ({
               rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Optional site note or physical mounting observation"
+              placeholder="Optional. Example: next to the bus stop"
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/40 resize-none"
             />
           </div>
@@ -591,7 +591,7 @@ export const RegisterPoleDialog: React.FC<RegisterPoleDialogProps> = ({
           <SheetHeader className="px-0 pt-0 pb-3">
             <SheetTitle>Register pole</SheetTitle>
             <SheetDescription>
-              Add a new pole record and optionally place it on the site map.
+              Add a pole to a site. You can set its place on the map now or later.
             </SheetDescription>
           </SheetHeader>
           {formAndMapContent}
@@ -608,7 +608,7 @@ export const RegisterPoleDialog: React.FC<RegisterPoleDialogProps> = ({
             Register pole
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Add a new pole record to the site registry and optionally pin its coordinates on the map.
+            Add a pole to a site. You can set its place on the map now or later.
           </DialogDescription>
         </DialogHeader>
         {formAndMapContent}

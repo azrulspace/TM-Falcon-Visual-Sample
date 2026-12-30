@@ -2,7 +2,6 @@ import React, { useRef, useEffect, useCallback } from 'react';
 import {
   ChevronRight,
   MoreVertical,
-  ExternalLink,
   ShieldCheck,
   Eye,
   CheckCircle2,
@@ -119,7 +118,7 @@ export const RiskSegmentsColumn: React.FC<RiskSegmentsColumnProps> = ({
           )}
         </div>
         <p className="text-[11px] text-muted-foreground leading-tight">
-          Most urgent first based on priority and span confidence.
+          Most urgent first.
         </p>
       </div>
 
@@ -158,7 +157,7 @@ export const RiskSegmentsColumn: React.FC<RiskSegmentsColumnProps> = ({
               No segments need inspection
             </h3>
             <p className="text-xs text-muted-foreground max-w-[240px] mb-3">
-              All segments in this view meet safety thresholds or have been dismissed.
+              No segment in this view needs an inspection.
             </p>
             {onOpenHowRankingWorks && (
               <button
@@ -229,9 +228,9 @@ export const RiskSegmentsColumn: React.FC<RiskSegmentsColumnProps> = ({
                       <TooltipProvider>
                         <Tooltip>
                           <TooltipTrigger render={
-                            <div className="flex items-center gap-1 text-[10px] text-muted-foreground font-mono">
+                            <div className="flex items-center gap-1 text-xs text-muted-foreground">
                               <Clock className="size-3 text-muted-foreground" />
-                              <span>{s.lastIncidentTime.split(',')[1]?.trim() || s.lastIncidentTime}</span>
+                              <span>{s.lastIncidentTime.split(',').slice(0, 2).join(',')}</span>
                             </div>
                           } />
                           <TooltipContent side="top" className="text-xs">
@@ -306,7 +305,7 @@ export const RiskSegmentsColumn: React.FC<RiskSegmentsColumnProps> = ({
                           onClick={() => window.open(`/overview?asset=${s.spanId}`, '_self')}
                           className="flex items-center gap-2 cursor-pointer text-muted-foreground"
                         >
-                          <ExternalLink className="size-3.5" />
+                          <Eye className="size-3.5" />
                           <span>Open asset in Overview</span>
                         </DropdownMenuItem>
 

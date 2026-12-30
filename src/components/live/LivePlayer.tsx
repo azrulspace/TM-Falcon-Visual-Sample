@@ -210,7 +210,7 @@ export const LivePlayer: React.FC<LivePlayerProps> = ({
       setIsRefreshingStatus(false);
       addToast(
         'info',
-        `Checked telemetry for ${camera.identifier}. Device remains offline (last contact ${unifiedState.relativeTime}).`,
+        `${camera.identifier} is still offline. Last contact ${unifiedState.relativeTime}.`,
         'Status Checked'
       );
     }, 600);
@@ -425,7 +425,7 @@ export const LivePlayer: React.FC<LivePlayerProps> = ({
                   <div className="size-12 rounded-full bg-destructive/10 border border-destructive/20 flex items-center justify-center text-destructive">
                     <WifiOff className="size-6" />
                   </div>
-                  <h3 className="text-sm font-semibold text-foreground">Camera Offline</h3>
+                  <h3 className="text-sm font-semibold text-foreground">Camera is offline</h3>
                   <p className="text-xs text-muted-foreground">
                     The camera is offline. Last contact {camera.lastContactAt ? formatRelativeTime(camera.lastContactAt) : 'recently'}.
                   </p>
@@ -453,7 +453,7 @@ export const LivePlayer: React.FC<LivePlayerProps> = ({
                           </span>
                         } />
                         <TooltipContent side="top" className="text-xs">
-                          Retry is disabled because the camera is currently offline.
+                          The camera is offline. You can retry when it is back online.
                         </TooltipContent>
                       </Tooltip>
                     </TooltipProvider>
@@ -464,9 +464,9 @@ export const LivePlayer: React.FC<LivePlayerProps> = ({
                   <div className="size-12 rounded-full bg-status-warning-tint border border-status-warning-border flex items-center justify-center text-status-warning">
                     <AlertTriangle className="size-6" />
                   </div>
-                  <h3 className="text-sm font-semibold text-foreground">Vendor Registration Missing</h3>
+                  <h3 className="text-sm font-semibold text-foreground">Camera is not connected yet</h3>
                   <p className="text-xs text-muted-foreground">
-                    This camera is not registered with the vendor driver in Edge.
+                    This camera is not connected to FALCON yet. Ask an Admin to link it in Vendor discovery.
                   </p>
                   <div className="flex items-center gap-2 pt-2">
                     <Button
@@ -492,9 +492,9 @@ export const LivePlayer: React.FC<LivePlayerProps> = ({
                   <div className="size-12 rounded-full bg-destructive/10 border border-destructive/20 flex items-center justify-center text-destructive">
                     <XCircle className="size-6" />
                   </div>
-                  <h3 className="text-sm font-semibold text-foreground">Edge Gateway Unreachable</h3>
+                  <h3 className="text-sm font-semibold text-foreground">Camera does not answer</h3>
                   <p className="text-xs text-muted-foreground">
-                    Could not reach Edge gateway. Network timed out after 20 seconds.
+                    The camera did not answer within 20 seconds. Try again.
                   </p>
                   <div className="flex items-center gap-2 pt-2">
                     <Button
@@ -512,7 +512,7 @@ export const LivePlayer: React.FC<LivePlayerProps> = ({
                   <div className="size-12 rounded-full bg-destructive/10 border border-destructive/20 flex items-center justify-center text-destructive">
                     <ShieldAlert className="size-6" />
                   </div>
-                  <h3 className="text-sm font-semibold text-foreground">Permission Required</h3>
+                  <h3 className="text-sm font-semibold text-foreground">No permission</h3>
                   <p className="text-xs text-muted-foreground">
                     You do not have permission to watch live video.
                   </p>
@@ -522,7 +522,7 @@ export const LivePlayer: React.FC<LivePlayerProps> = ({
                   <div className="size-12 rounded-full bg-muted border border-border flex items-center justify-center text-muted-foreground">
                     <VideoOff className="size-6" />
                   </div>
-                  <h3 className="text-sm font-semibold text-foreground">Stream Unsupported</h3>
+                  <h3 className="text-sm font-semibold text-foreground">This video cannot play here</h3>
                   <p className="text-xs text-muted-foreground">
                     This camera does not provide live video.
                   </p>
@@ -543,7 +543,7 @@ export const LivePlayer: React.FC<LivePlayerProps> = ({
                   <div className="size-12 rounded-full bg-destructive/10 border border-destructive/20 flex items-center justify-center text-destructive">
                     <AlertTriangle className="size-6" />
                   </div>
-                  <h3 className="text-sm font-semibold text-foreground">Stream Error</h3>
+                  <h3 className="text-sm font-semibold text-foreground">The video stopped</h3>
                   <p className="text-xs text-muted-foreground">
                     {failureMessage || 'Could not initialize live video decoder.'}
                   </p>

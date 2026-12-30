@@ -2,7 +2,7 @@ import { SourceEventTags } from '@/features/tags/event/SourceEventTags';
 import { tagsPreview } from '@/features/tags/store';
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, ShieldAlert } from 'lucide-react';
+import { ShieldAlert, ChevronRight } from 'lucide-react';
 import { PriorityBadge } from '@/components/common/PriorityBadge';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { AssetChip } from '@/components/common/AssetChip';
@@ -38,7 +38,7 @@ export const CaseSourceEventCard: React.FC<CaseSourceEventCardProps> = ({ caseDa
           className="inline-flex items-center gap-1 text-xs text-primary hover:underline font-medium"
         >
           <span>Open event</span>
-          <ExternalLink className="size-3" />
+          <ChevronRight className="size-3" />
         </Link>
       </div>
 
@@ -46,7 +46,7 @@ export const CaseSourceEventCard: React.FC<CaseSourceEventCardProps> = ({ caseDa
       <dl className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 text-xs">
         {/* 1. Event ID with priority and event status badges */}
         <div className="space-y-1">
-          <dt className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+          <dt className="text-xs text-muted-foreground">
             Event
           </dt>
           <dd className="flex items-center gap-2 flex-wrap">
@@ -65,7 +65,7 @@ export const CaseSourceEventCard: React.FC<CaseSourceEventCardProps> = ({ caseDa
 
         {/* 2. Type */}
         <div className="space-y-1">
-          <dt className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+          <dt className="text-xs text-muted-foreground">
             Type
           </dt>
           <dd className="text-foreground font-medium">
@@ -75,7 +75,7 @@ export const CaseSourceEventCard: React.FC<CaseSourceEventCardProps> = ({ caseDa
 
         {/* 3. Affected asset */}
         <div className="space-y-1">
-          <dt className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+          <dt className="text-xs text-muted-foreground">
             Affected asset
           </dt>
           <dd>
@@ -89,7 +89,7 @@ export const CaseSourceEventCard: React.FC<CaseSourceEventCardProps> = ({ caseDa
 
         {/* 4. Device (with live device status dot from shared store) */}
         <div className="space-y-1">
-          <dt className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+          <dt className="text-xs text-muted-foreground">
             Device
           </dt>
           <dd>
@@ -103,7 +103,7 @@ export const CaseSourceEventCard: React.FC<CaseSourceEventCardProps> = ({ caseDa
 
         {/* 5. Captured */}
         <div className="space-y-1 sm:col-span-2">
-          <dt className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+          <dt className="text-xs text-muted-foreground">
             Captured
           </dt>
           <dd className="flex items-center gap-2 flex-wrap text-foreground">

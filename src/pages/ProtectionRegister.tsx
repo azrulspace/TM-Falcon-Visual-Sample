@@ -87,7 +87,7 @@ export default function ProtectionRegister() {
   return (
     <RegisterShell
       tab="rollers"
-      intro="Passive protection, such as rollers, on Distribution Cable (FDCBL) spans. A code opens it on the map."
+      intro="Rollers and other protection installed on cables. Select a code to see it on the map."
       action={
         canEdit && (
           <Button size="sm" className={cn('gap-1.5 font-semibold', button)} onClick={() => navigate('/assets/rollers/new')}>

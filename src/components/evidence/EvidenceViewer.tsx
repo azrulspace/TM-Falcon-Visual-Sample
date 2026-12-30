@@ -15,8 +15,8 @@ import {
   Sparkles,
   ZoomIn,
   ZoomOut,
-  ExternalLink,
   ImageOff,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -573,7 +573,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
                     className="p-1 rounded text-muted-foreground hover:text-foreground disabled:opacity-40 cursor-pointer"
                     aria-label={onOpenDetail ? 'Open event detail' : 'Watch live camera'}
                   >
-                    <ExternalLink className="size-3.5" />
+                    <ChevronRight className="size-3.5" />
                   </button>
                 }
               />
@@ -940,7 +940,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
                   This clip is no longer available.
                 </h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  The retention period for this recorded footage has elapsed. The snapshot remains available.
+                  The camera no longer keeps this video. You can still see the picture.
                 </p>
                 {clipState.requestable && (
                   <Button
@@ -971,7 +971,7 @@ export const EvidenceViewer: React.FC<EvidenceViewerProps> = ({
                 <AlertTriangle className="size-8 text-amber-500" />
                 <h3 className="text-sm font-semibold text-foreground">Permission required</h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  You do not have permission to request video recordings from edge cameras.
+                  Your role cannot ask a camera for video clips.
                 </p>
               </div>
             )}

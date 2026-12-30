@@ -308,7 +308,7 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
       pills.push({ key: 'device', label: 'Device', value: filters.device });
     }
     if (filters.sourceEventId) {
-      pills.push({ key: 'sourceEventId', label: 'Source Event', value: filters.sourceEventId });
+      pills.push({ key: 'sourceEventId', label: 'Source event', value: filters.sourceEventId });
     }
     if (filters.search) {
       pills.push({ key: 'search', label: 'Search', value: `"${filters.search}"` });
@@ -530,7 +530,7 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
               type="text"
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
-              placeholder="Search by ID, event, asset, device, owner..."
+              placeholder="Case, event, asset, device or owner"
               className={cn(
                 "w-full pr-7 bg-card border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary shadow-xs transition-colors",
                 isTablet ? "h-[44px] pl-9 text-sm" : "h-8 pl-8 text-xs"
@@ -603,7 +603,7 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
           />
           <PopoverContent className="w-52 p-2 bg-popover border border-border shadow-lg z-50 text-xs">
             <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-border font-semibold">
-              <span>Filter Status</span>
+              <span>Status</span>
               {filters.status && (
                 <button
                   type="button"
@@ -665,7 +665,7 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
           />
           <PopoverContent className="w-56 p-2 bg-popover border border-border shadow-lg z-50 text-xs">
             <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-border font-semibold">
-              <span>Filter Assignee</span>
+              <span>Assignee</span>
               {filters.assignee && (
                 <button
                   type="button"
@@ -835,7 +835,7 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
           />
           <PopoverContent className="w-48 p-2 bg-popover border border-border shadow-lg z-50 text-xs">
             <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-border font-semibold">
-              <span>Filter Priority</span>
+              <span>Priority</span>
               {filters.priority && (
                 <button
                   type="button"
@@ -897,7 +897,7 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
           />
           <PopoverContent className="w-56 p-2 bg-popover border border-border shadow-lg z-50 text-xs">
             <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-border font-semibold">
-              <span>Filter Event Type</span>
+              <span>Event type</span>
               {filters.type && (
                 <button
                   type="button"
@@ -992,7 +992,7 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
         <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-2xl p-0">
           <SheetHeader className="p-4 border-b border-border flex flex-row items-center justify-between">
             <div>
-              <SheetTitle className="text-base font-semibold">Filter Cases</SheetTitle>
+              <SheetTitle className="text-base font-semibold">Filter cases</SheetTitle>
               <SheetDescription className="text-xs text-muted-foreground">
                 Showing {totalFilteredCount} matching cases
               </SheetDescription>
@@ -1096,7 +1096,7 @@ export const CaseQueueToolbar: React.FC<CaseQueueToolbarProps> = ({
           </span>
           <span className="text-border">•</span>
           <span className="text-muted-foreground">
-            Cases are created from an event with the Create case action.
+            A case starts from an event. Open the event and choose Create case.
           </span>
           <Link
             to="/events"

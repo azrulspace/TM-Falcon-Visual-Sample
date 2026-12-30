@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Copy, ExternalLink, Plus, Minus, RotateCcw, Layers } from 'lucide-react';
+import { MapPin, Copy, Plus, Minus, RotateCcw, Layers, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/contexts/ToastContext';
 import { MapCanvas } from '@/components/MapCanvas';
@@ -69,8 +69,8 @@ export const CaseLocationCard: React.FC<CaseLocationCardProps> = ({ caseData }) 
           className="h-7 px-2 text-xs gap-1 border-border text-primary hover:bg-primary/10 cursor-pointer"
           title="Open selected asset on global Overview map"
         >
-          <span>Overview Map</span>
-          <ExternalLink className="size-3" />
+          <span>Overview map</span>
+          <ChevronRight className="size-3" />
         </Button>
       </div>
 

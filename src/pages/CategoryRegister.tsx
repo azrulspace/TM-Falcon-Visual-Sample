@@ -11,7 +11,7 @@ export default function CategoryRegister() {
   const { canAdmin } = useAssetPermissions();
   const load = useAssetsLoad();
   return (
-    <RegisterShell tab="categories" intro="The name, colour and icon of each category, as the lists and the map show them. The code and the kind cannot change." writes={canAdmin}>
+    <RegisterShell tab="categories" intro="How each kind of asset looks in lists and on the map. You can change its name, colour and icon." writes={canAdmin}>
       {load.status === 'loading' ? (
         <TableLoading label="Loading categories" />
       ) : load.status === 'error' ? (

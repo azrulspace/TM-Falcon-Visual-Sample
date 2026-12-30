@@ -40,8 +40,8 @@ export const PolesDeletedView: React.FC<PolesDeletedViewProps> = ({
         </h3>
         <p className="text-xs text-muted-foreground max-w-md mx-auto">
           {hasActiveFilters
-            ? 'No soft-deleted pole records match the active search or site filters.'
-            : 'Soft-deleted poles will appear here with their deletion timestamp, actor, and reason.'}
+            ? 'No deleted pole matches the search or the filters.'
+            : 'Deleted poles show here, with who deleted them, when and why.'}
         </p>
         {hasActiveFilters && onClearFilters && (
           <Button
@@ -63,7 +63,7 @@ export const PolesDeletedView: React.FC<PolesDeletedViewProps> = ({
       {!capabilities.restore && (
         <div className="rounded-lg border border-border bg-card px-4 py-2.5 text-xs text-muted-foreground flex items-center justify-between gap-2">
           <span>
-            Deleted pole records are read-only. Restore endpoint is not available yet in the staging API.
+            You can read deleted poles here. Restoring them is not available yet.
           </span>
         </div>
       )}

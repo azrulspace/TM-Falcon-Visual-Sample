@@ -26,7 +26,7 @@ export default function CableRegister() {
   return (
     <RegisterList
       tab="cable"
-      intro="FCBL, FDCBL, JNT and TRUNK lines from the base data. Their shape cannot change."
+      intro="Every fibre cable on the map. The lines come from the network data, so their shape cannot change."
       noun={['cable', 'cables']}
       icon={CableIcon}
       categoryCodes={CABLE_CATEGORY_CODES}

@@ -14,7 +14,8 @@ import { toView } from './mesh';
 import { ROLLER_VIEW } from './RollerDesign';
 import { STOPPER_VIEW } from './StopperDesign';
 
-const SECTIONS = [
+/** The parts of the guide, in order. */
+export const GUIDE_SECTIONS = [
   ['layout', 'Layout'],
   ['assembly', 'Assembly'],
   ['parts', 'Parts list'],
@@ -82,7 +83,7 @@ export function InstallationGuide() {
       },
       { rootMargin: '-240px 0px -60% 0px' },
     );
-    for (const [id] of SECTIONS) {
+    for (const [id] of GUIDE_SECTIONS) {
       const target = document.getElementById(`guide-${id}`);
       if (target) seen.observe(target);
     }
@@ -112,7 +113,7 @@ export function InstallationGuide() {
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[13rem_minmax(0,1fr)]">
         <nav aria-label="Guide sections" className="print-hidden sticky top-[calc(var(--sticky-tabs,0px)-1rem)] z-20 flex gap-0.5 overflow-x-auto rounded-xl border border-border bg-card p-1.5 no-scrollbar lg:top-[calc(var(--sticky-tabs,0px)-1.5rem)] xl:top-[calc(var(--sticky-tabs,0px)-0.5rem)] xl:flex-col">
-          {SECTIONS.map(([id, label], index) => (
+          {GUIDE_SECTIONS.map(([id, label], index) => (
             <button key={id} type="button" aria-current={section === id ? 'true' : undefined} onClick={() => open(id)} className={cn('flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 text-left font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary', control, section === id ? 'bg-segment-active font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground')}>
               <span aria-hidden="true" className="font-mono tabular-nums text-muted-foreground">{index + 1}</span>
               {label}

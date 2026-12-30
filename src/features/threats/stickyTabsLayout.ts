@@ -1,10 +1,8 @@
-/** Whether the section tabs, the page tabs and Needs action fit on one row once they fold (`StickyTabs`). */
-export function tabsFitOneRow(viewportWidth: number): boolean {
-  return viewportWidth >= 1280;
-}
-
-/** Height of the folded tabs, for anything else that sticks or scrolls into view under them (`--sticky-tabs`). */
-export function stickyTabsHeight(isTablet: boolean, viewportWidth: number): string {
-  if (tabsFitOneRow(viewportWidth)) return isTablet ? '3.5rem' : '3rem';
-  return isTablet ? '7.875rem' : '6.625rem';
+/**
+ * Height of the fixed tabs of Animal and rodent (`StickyTabs`), for anything else that sticks or scrolls into view
+ * under them (`--sticky-tabs`): the section row, and under it the page row with 16 px above and below.
+ */
+export function stickyTabsHeight(isTablet: boolean, hasPageTabs: boolean): string {
+  if (!hasPageTabs) return isTablet ? '3.5rem' : '3rem';
+  return isTablet ? '8.6875rem' : '7.4375rem';
 }

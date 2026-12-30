@@ -289,7 +289,7 @@ export const LiveViewPage: React.FC<LiveViewPageProps> = ({ mode: explicitMode }
           </h1>
           <p className="text-xs text-muted-foreground max-w-md mt-1">
             {permissions.canWatchLive
-              ? 'There are no cameras assigned that your account is permitted to view.'
+              ? 'Your account has no cameras to watch yet.'
               : permissions.watchDisabledReason || 'You do not have permission to view live cameras.'}
           </p>
         </div>
@@ -304,7 +304,7 @@ export const LiveViewPage: React.FC<LiveViewPageProps> = ({ mode: explicitMode }
       <div className="flex items-center justify-center min-h-[400px] text-muted-foreground">
         <div className="flex items-center gap-2">
           <Video className="size-5 animate-pulse text-primary" />
-          <span className="text-sm">Loading camera telemetry...</span>
+          <span className="text-sm">Loading cameras...</span>
         </div>
       </div>
     );
@@ -414,7 +414,7 @@ export const LiveViewPage: React.FC<LiveViewPageProps> = ({ mode: explicitMode }
             <button
               type="button"
               onClick={() => handleSwitchMode('single')}
-              className={`h-7 flex items-center gap-1.5 px-3 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+              className={`h-7 flex items-center gap-1.5 px-3 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                 effectiveMode === 'single'
                   ? 'bg-segment-active text-foreground shadow-xs border border-border'
                   : 'text-muted-foreground hover:text-foreground'
@@ -426,7 +426,7 @@ export const LiveViewPage: React.FC<LiveViewPageProps> = ({ mode: explicitMode }
             <button
               type="button"
               onClick={() => handleSwitchMode('monitor')}
-              className={`h-7 flex items-center gap-1.5 px-3 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+              className={`h-7 flex items-center gap-1.5 px-3 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                 effectiveMode === 'monitor'
                   ? 'bg-segment-active text-foreground shadow-xs border border-border'
                   : 'text-muted-foreground hover:text-foreground'

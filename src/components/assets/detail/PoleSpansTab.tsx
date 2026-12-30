@@ -34,7 +34,7 @@ export const PoleSpansTab: React.FC<PoleSpansTabProps> = ({ pole }) => {
           </div>
           <p className="text-xs font-semibold text-foreground">No connected cable spans</p>
           <p className="text-[11px] text-muted-foreground">
-            This pole does not terminate or support any fibre cable spans yet.
+            No cable span is connected to this pole yet.
           </p>
         </div>
       ) : (

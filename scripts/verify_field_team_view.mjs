@@ -25,7 +25,7 @@ const wait = (ms = 1200) => page.waitForTimeout(ms);
 
 // Inspection: Admin edits the checklist, requests an inspection and schedules it for Field Team Beta.
 await page.goto(`${base}/threats/animal/deterrent/inventory`); await wait(2000);
-await page.getByRole('button', { name: 'Inspection checklist' }).click(); await wait(400);
+await page.getByRole('button', { name: 'Edit checklist' }).click(); await wait(400);
 await page.getByRole('button', { name: 'Add item' }).click();
 await page.getByRole('textbox', { name: 'Item 5' }).fill('Warning sign installed');
 await page.getByRole('button', { name: 'Save checklist' }).click(); await wait(800);

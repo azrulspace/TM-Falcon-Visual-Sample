@@ -229,8 +229,8 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
     }
     if (path.startsWith('/events/')) return ['Events', 'Event detail'];
     if (path.startsWith('/events')) return ['Events', 'All events'];
-    if (path.startsWith('/risk')) return ['Risk & preventive', 'Risk overview'];
-    if (path === '/assets/maps') return ['Assets and devices', 'Asset Maps'];
+    if (path.startsWith('/risk')) return ['Risk and preventive work', 'Risk overview'];
+    if (path === '/assets/maps') return ['Assets and devices', 'Asset maps'];
     if (path === '/assets/poles') return ['Assets and devices', 'Poles'];
     if (path.startsWith('/assets/poles/')) {
       const poleId = decodeURIComponent(path.split('/')[3] || '');
@@ -375,7 +375,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
                         return (
                           <div
                             key={item.id}
-                            className={`flex flex-col items-center justify-center h-[56px] w-full px-1 py-1 rounded-[8px] cursor-pointer text-xs font-medium transition-all relative ${
+                            className={`flex flex-col items-center justify-center h-[56px] w-full px-1 py-1 rounded-[8px] cursor-pointer text-xs font-medium transition-colors relative ${
                               isLeafActive
                                 ? 'bg-sidebar-active text-sidebar-active font-semibold'
                                 : 'text-sidebar hover:bg-sidebar-hover hover:text-sidebar-active'
@@ -638,7 +638,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
               <div className="px-2.5 py-3 border-t border-sidebar mt-auto shrink-0">
                 {isTabletLandscape ? (
                   <div
-                    className="flex flex-col items-center justify-center h-[56px] w-full rounded-lg cursor-pointer text-xs font-medium transition-all text-sidebar hover:text-sidebar-active hover:bg-sidebar-hover"
+                    className="flex flex-col items-center justify-center h-[56px] w-full rounded-lg cursor-pointer text-xs font-medium transition-colors text-sidebar hover:text-sidebar-active hover:bg-sidebar-hover"
                     onClick={handleLogout}
                     role="button"
                     tabIndex={0}

@@ -16,7 +16,7 @@ export function AccessDenied({ pageTitle, message = 'You do not have access to t
         <p className="text-xs text-muted-foreground">{message}</p>
         <Button size="sm" variant="outline" onClick={() => navigate('/overview')} className="gap-1.5 text-xs">
           <ArrowLeft className="size-3.5" />
-          Back to Overview
+          Back to overview
         </Button>
       </div>
     </div>

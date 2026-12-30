@@ -8,8 +8,8 @@ import {
   MoreVertical,
   ShieldAlert,
   CheckCircle2,
-  ExternalLink,
   Compass,
+  Eye,
 } from 'lucide-react';
 import { cn, formatId } from '@/lib/utils';
 import type { RiskSegment, RiskSortKey } from '@/types/risk';
@@ -87,7 +87,7 @@ export const RiskTableView: React.FC<RiskTableViewProps> = ({
               <EmptyState
                 icon={Search}
                 title="No segments match your filters"
-                description="Try clearing search or relaxing priority / confidence filters"
+                description="Clear the search or choose fewer filters."
               />
             </div>
           ) : (
@@ -169,7 +169,7 @@ export const RiskTableView: React.FC<RiskTableViewProps> = ({
                             <span>Show on map</span>
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => onRowClick(s)} className="cursor-pointer gap-2">
-                            <ExternalLink className="size-4 text-muted-foreground" />
+                            <Eye className="size-4 text-muted-foreground" />
                             <span>View details</span>
                           </DropdownMenuItem>
                           {s.status !== 'dismissed' && (
@@ -253,7 +253,7 @@ export const RiskTableView: React.FC<RiskTableViewProps> = ({
                   }
                   className="flex items-center gap-1 hover:text-foreground cursor-pointer transition-colors"
                 >
-                  <span>Last Incident</span>
+                  <span>Last incident</span>
                   <ArrowUpDown className="size-3" />
                 </button>
               </th>
@@ -269,7 +269,7 @@ export const RiskTableView: React.FC<RiskTableViewProps> = ({
                   <EmptyState
                     icon={Search}
                     title="No segments match your filters"
-                    description="Try clearing search or relaxing priority / confidence filters"
+                    description="Clear the search or choose fewer filters."
                   />
                 </td>
               </tr>
@@ -418,7 +418,7 @@ export const RiskTableView: React.FC<RiskTableViewProps> = ({
                               <span>Show on map</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => onRowClick(s)} className="cursor-pointer gap-2">
-                              <ExternalLink className="size-4 text-muted-foreground" />
+                              <Eye className="size-4 text-muted-foreground" />
                               <span>View details</span>
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />

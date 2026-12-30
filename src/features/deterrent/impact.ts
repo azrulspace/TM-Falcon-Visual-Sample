@@ -15,14 +15,17 @@ export const IMPACT_CFG = {
   minutes: [15, 30, 60, 120],
 } as const;
 
+/** "7, 30 and 90", for sentences about the check days. */
+export const CHECK_DAYS_TEXT = `${IMPACT_CFG.checkDays.slice(0, -1).join(', ')} and ${IMPACT_CFG.checkDays.at(-1)}`;
+
 export type ImpactResult = 'working' | 'partly' | 'not_working' | 'waiting' | 'no_before';
 
 export const RESULT_LABELS: Record<ImpactResult, string> = {
   working: 'Working',
   partly: 'Some improvement',
   not_working: 'Not working',
-  waiting: 'Waiting for a check',
-  no_before: 'No before check',
+  waiting: 'Waiting for check after',
+  no_before: 'No check before',
 };
 
 type Check = Pick<CrossingObservation, 'phase' | 'minutes' | 'animals' | 'damage' | 'status' | 'observedAt'>;

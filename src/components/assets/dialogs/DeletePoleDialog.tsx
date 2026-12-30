@@ -5,7 +5,7 @@ import {
   Cpu,
   Layers,
   AlertCircle,
-  ExternalLink,
+  ChevronRight,
 } from 'lucide-react';
 import {
   Dialog,
@@ -109,7 +109,7 @@ export const DeletePoleDialog: React.FC<DeletePoleDialogProps> = ({
             </DialogTitle>
           </div>
           <DialogDescription className="text-xs text-muted-foreground">
-            Review downstream asset impact and enter a reason before soft-deleting this pole.
+            Check what is connected to this pole, then give a reason.
           </DialogDescription>
         </DialogHeader>
 
@@ -130,8 +130,8 @@ export const DeletePoleDialog: React.FC<DeletePoleDialogProps> = ({
               <span className="font-semibold text-foreground">Impact check</span>
               <span className="text-[11px] text-muted-foreground">
                 {capabilities.serverImpactCheck
-                  ? 'Verified by backend'
-                  : 'Checked from loaded registry'}
+                  ? 'Checked by the server'
+                  : 'Checked in this list'}
               </span>
             </div>
 
@@ -181,7 +181,7 @@ export const DeletePoleDialog: React.FC<DeletePoleDialogProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Detach all mounted hardware and disconnect spans before removing this pole.
+                Remove its devices and cable spans before you delete this pole.
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 {pole.linkedDevicesCount > 0 && onViewLinkedDevices && (
@@ -196,7 +196,7 @@ export const DeletePoleDialog: React.FC<DeletePoleDialogProps> = ({
                     className="h-7 px-2.5 text-[11px] gap-1 cursor-pointer"
                   >
                     <span>Inspect linked devices</span>
-                    <ExternalLink className="size-3" />
+                    <ChevronRight className="size-3" />
                   </Button>
                 )}
                 {pole.cableSpansCount > 0 && onViewCableSpans && (
@@ -211,7 +211,7 @@ export const DeletePoleDialog: React.FC<DeletePoleDialogProps> = ({
                     className="h-7 px-2.5 text-[11px] gap-1 cursor-pointer"
                   >
                     <span>Inspect cable spans</span>
-                    <ExternalLink className="size-3" />
+                    <ChevronRight className="size-3" />
                   </Button>
                 )}
               </div>
@@ -233,13 +233,13 @@ export const DeletePoleDialog: React.FC<DeletePoleDialogProps> = ({
                 setReason(e.target.value);
                 setErrorMsg(undefined);
               }}
-              placeholder="e.g. Duplicate test record or physical pole decommissioned"
+              placeholder="Example: the pole was removed from the street"
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-destructive/40 disabled:opacity-50 resize-none"
             />
             <p className="mt-1 text-[11px] text-muted-foreground">
               {capabilities.restore
-                ? 'Moves pole to the Deleted view (Preview restore enabled).'
-                : 'Moves pole to the Deleted view. Restore is not available yet in the staging API.'}
+                ? 'The pole moves to the Deleted list. You can restore it there.'
+                : 'The pole moves to the Deleted list. It cannot be restored yet.'}
             </p>
           </div>
 

@@ -59,7 +59,7 @@ export const CaseKpiStrip: React.FC<CaseKpiStripProps> = ({
       key: 'unassigned',
       label: 'Unassigned',
       value: kpis.unassigned,
-      sublabel: 'Non-closed without owner',
+      sublabel: 'No owner yet',
       icon: <UserX className="size-3.5 text-slate-400 shrink-0" />,
       activeClass: 'bg-slate-500/10 ring-1 ring-inset ring-slate-500/50',
     },
@@ -84,7 +84,7 @@ export const CaseKpiStrip: React.FC<CaseKpiStripProps> = ({
               type="button"
               onClick={() => onSelectKpi(isActive ? null : cell.key)}
               className={cn(
-                'flex flex-col justify-center p-3 rounded-xl border border-border bg-card shadow-xs text-left transition-all cursor-pointer min-h-[64px]',
+                'flex flex-col justify-center p-3 rounded-xl border border-border bg-card shadow-xs text-left transition-colors cursor-pointer min-h-[64px]',
                 isActive ? cell.activeClass : 'hover:bg-muted/40'
               )}
               title={`Filter by ${cell.label}`}
@@ -98,7 +98,7 @@ export const CaseKpiStrip: React.FC<CaseKpiStripProps> = ({
                   {cell.value}
                 </span>
                 {cell.sublabel && (
-                  <span className="text-[10px] text-muted-foreground font-mono truncate">
+                  <span className="text-xs text-muted-foreground truncate">
                     {cell.sublabel}
                   </span>
                 )}
@@ -120,7 +120,7 @@ export const CaseKpiStrip: React.FC<CaseKpiStripProps> = ({
             type="button"
             onClick={() => onSelectKpi(isActive ? null : cell.key)}
             className={cn(
-              'flex flex-col justify-center px-4 h-full text-left transition-all cursor-pointer group shrink-0 min-w-[160px] lg:min-w-0 lg:shrink focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
+              'flex flex-col justify-center px-4 h-full text-left transition-colors cursor-pointer group shrink-0 min-w-[160px] lg:min-w-0 lg:shrink focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
               isActive ? cell.activeClass : 'hover:bg-muted/40',
               isTablet && 'min-h-[44px]'
             )}
@@ -135,7 +135,7 @@ export const CaseKpiStrip: React.FC<CaseKpiStripProps> = ({
                 {cell.value}
               </span>
               {cell.sublabel && (
-                <span className="text-[10px] text-muted-foreground font-mono truncate hidden xl:inline">
+                <span className="text-xs text-muted-foreground truncate hidden xl:inline">
                   {cell.sublabel}
                 </span>
               )}

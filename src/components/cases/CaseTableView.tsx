@@ -5,7 +5,6 @@ import {
   ArrowUp,
   ArrowDown,
   MoreHorizontal,
-  ExternalLink,
   ChevronLeft,
   ChevronRight,
   UserPlus,
@@ -14,6 +13,7 @@ import {
   AlertTriangle,
   RotateCcw,
   ArrowRight,
+  Eye,
 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
@@ -166,7 +166,7 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
         </div>
         <h3 className="text-base font-semibold text-foreground mb-1">Failed to load cases</h3>
         <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">
-          There was an error communicating with the cases endpoint. Please try again.
+          The cases could not be loaded. Try again.
         </p>
         {onRetry && (
           <Button onClick={onRetry} variant="outline" className="gap-2 text-xs">
@@ -206,7 +206,7 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
           </div>
           <h3 className="text-base font-semibold text-foreground mb-1">No matching cases</h3>
           <p className="text-xs text-muted-foreground max-w-sm mb-4">
-            Cases are created from an event with the Create case action. Open an event in the Event inbox to start one.
+            A case starts from an event. Open an event in the Event inbox and choose Create case.
           </p>
           <Button
             onClick={() => navigate('/events')}
@@ -466,7 +466,7 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
                               onClick={() => navigate(`/cases/${c.id}`)}
                               className={cn("gap-2 cursor-pointer", isTablet ? "h-12 text-sm" : "h-8 text-xs")}
                             >
-                              <ExternalLink className="size-3.5 text-muted-foreground" />
+                              <Eye className="size-3.5 text-muted-foreground" />
                               <span>View case</span>
                             </DropdownMenuItem>
 
@@ -474,7 +474,7 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
                               onClick={() => navigate(`/events/${c.sourceEventId}`)}
                               className={cn("gap-2 cursor-pointer", isTablet ? "h-12 text-sm" : "h-8 text-xs")}
                             >
-                              <ExternalLink className="size-3.5 text-muted-foreground" />
+                              <Eye className="size-3.5 text-muted-foreground" />
                               <span>View source event</span>
                             </DropdownMenuItem>
 
@@ -584,7 +584,7 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
                             onClick={() => navigate(`/cases/${c.id}`)}
                             className={cn("gap-2 cursor-pointer", isTablet ? "h-12 text-sm" : "h-8 text-xs")}
                           >
-                            <ExternalLink className="size-3.5 text-muted-foreground" />
+                            <Eye className="size-3.5 text-muted-foreground" />
                             <span>View case</span>
                           </DropdownMenuItem>
 
@@ -592,7 +592,7 @@ export const CaseTableView: React.FC<CaseTableViewProps> = ({
                             onClick={() => navigate(`/events/${c.sourceEventId}`)}
                             className={cn("gap-2 cursor-pointer", isTablet ? "h-12 text-sm" : "h-8 text-xs")}
                           >
-                            <ExternalLink className="size-3.5 text-muted-foreground" />
+                            <Eye className="size-3.5 text-muted-foreground" />
                             <span>View source event</span>
                           </DropdownMenuItem>
 

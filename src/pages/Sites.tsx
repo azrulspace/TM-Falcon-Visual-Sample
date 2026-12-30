@@ -63,7 +63,7 @@ export default function Sites() {
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">Sites</h1>
             <PrototypeNotice available={sitesPreview} />
           </div>
-          <p className="mt-1 max-w-2xl text-xs text-muted-foreground">Each site is one area on the map. A site can be deleted only when it holds no devices, assets or cables.</p>
+          <p className="mt-1 max-w-2xl text-xs text-muted-foreground">A site is one area on the map, with its own devices, assets and cables. You can delete a site only when it is empty.</p>
         </div>
         <div className="flex items-center gap-2">
         <Button ref={historyRef} variant="outline" size="sm" className={cn('gap-1.5', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')} onClick={() => setHistoryOpen(true)}>

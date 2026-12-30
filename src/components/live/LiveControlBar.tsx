@@ -186,7 +186,7 @@ export const LiveControlBar: React.FC<LiveControlBarProps> = ({
               />
               {isOffline && (
                 <TooltipContent side="top" className="text-xs">
-                  Camera is offline. Start is unavailable until connectivity is restored.
+                  The camera is offline. You can start when it is back online.
                 </TooltipContent>
               )}
             </Tooltip>
@@ -513,7 +513,7 @@ export const LiveControlBar: React.FC<LiveControlBarProps> = ({
             }
           />
           <PopoverContent align="end" className="w-64 p-3 text-xs bg-popover text-popover-foreground border-border shadow-2xl rounded-xl">
-            <h4 className="font-semibold text-foreground mb-2 pb-1 border-b border-border">Stream Telemetry</h4>
+            <h4 className="font-semibold text-foreground mb-2 pb-1 border-b border-border">Stream details</h4>
             <div className="space-y-1.5 font-mono text-xs">
               <div className="flex justify-between"><span className="text-muted-foreground">Status:</span><span className="font-bold text-foreground uppercase">{streamState}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Resolution:</span><span className="text-foreground">{streamStats.resolution}</span></div>
@@ -536,7 +536,7 @@ export const LiveControlBar: React.FC<LiveControlBarProps> = ({
             }
           />
           <PopoverContent align="end" className="w-64 p-3 text-xs bg-popover text-popover-foreground border-border shadow-2xl rounded-xl">
-            <h4 className="font-semibold text-foreground mb-2 pb-1 border-b border-border">Keyboard Shortcuts</h4>
+            <h4 className="font-semibold text-foreground mb-2 pb-1 border-b border-border">Keyboard shortcuts</h4>
             <div className="space-y-2 text-xs">
               <div className="flex justify-between items-center"><span className="text-muted-foreground">Start / Stop stream</span><kbd className="px-1.5 py-0.5 bg-muted rounded font-mono text-xs border border-border">Space</kbd></div>
               <div className="flex justify-between items-center"><span className="text-muted-foreground">Mute / Unmute audio</span><kbd className="px-1.5 py-0.5 bg-muted rounded font-mono text-xs border border-border">M</kbd></div>

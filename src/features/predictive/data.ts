@@ -112,7 +112,7 @@ export const PREDICTIONS: Readonly<Partial<Record<ThreatId, PredictionData>>> = 
       ['Jalan Berjaya (1)', 0.14],
     ]),
     areaHistory:
-      '16 tickets name a cabinet; on one cabinet within a day they count as one incident, which leaves 13. An area with more past incidents than its cable share gets a higher chance, and one with fewer a lower chance. A few incidents are weak evidence, so the change stays small.',
+      '16 tickets name a cabinet. Tickets on the same cabinet within a day count as one, which leaves 13. An area with more past faults than expected gets a higher chance, and one with fewer a lower chance. The change is small, because 13 is not many.',
   },
   construction: {
     noun: 'construction',
@@ -133,17 +133,17 @@ export const PREDICTIONS: Readonly<Partial<Record<ThreatId, PredictionData>>> = 
       ['Jalan Waja', 0.19],
       ['Jalan Aman (1)', 0.17],
     ]),
-    areaHistory: 'No ticket of this cause names a cabinet, so every area keeps its cable share.',
+    areaHistory: 'No ticket of this cause names a cabinet, so only the length of cable counts.',
   },
 };
 
-export const TICKET_SOURCE = 'NTT FIBER 2025.xlsx and NTT FIBER 2026.xlsx (exchange, cause, alarm start, #MASS), NEPS cabinets of the animal tickets';
-export const CABLE_SOURCE = 'NEPS FDCBL cables, cabinet areas (zones:build) and street zones (streets:import), built 14 Dec 2026';
+export const TICKET_SOURCE = 'TM fault tickets of 2025 and 2026 (NTT FIBER files)';
+export const CABLE_SOURCE = 'NEPS cable map, cabinet areas and streets, built 14 Dec 2026';
 
 export const LIMITS: readonly string[] = [
-  'It predicts tickets TM records, not damage or camera events. Tickets with cause Unknown are left out, so every cause is undercounted.',
-  'Tickets carry a cabinet, not a GPS point. A street figure is a share of its cabinet areas, not a ticket seen on that street.',
-  `The ticket file stops on ${LAST_TICKET_DAY}. A new TM export and a rebuild of the files bring it up to date.`,
-  'Tickets with a feeder and no cabinet may be on feeder cable. Then the area rates are too high by up to their share of the tickets.',
-  'Services cut counts mass-market services only, not business circuits. No asset holds a customer count.',
+  'It predicts fault tickets, not damage or camera events. Tickets with an unknown cause are left out, so the real number is higher.',
+  'A ticket names a cabinet, not an exact point. A street figure is an estimate from the cabinet areas around it.',
+  `The ticket data ends on ${LAST_TICKET_DAY}. It needs a new export from TM to be up to date.`,
+  'Some tickets name only a feeder cable. If the fault was on the feeder, the chance of the areas is a little too high.',
+  'Services cut counts home services only, not business lines.',
 ];

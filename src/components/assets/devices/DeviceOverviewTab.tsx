@@ -495,8 +495,8 @@ export const DeviceOverviewTab: React.FC<DeviceOverviewTabProps> = ({
                 </div>
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
                   {device.siteName
-                    ? `Assigned to ${device.siteName}, but no physical pole is linked yet. Coordinates appear after mounting.`
-                    : 'Site is Unassigned and no pole is linked yet. Coordinates appear once installed on a located pole.'}
+                    ? `This device belongs to ${device.siteName} but is not on a pole yet, so it has no location.`
+                    : 'This device has no site and no pole yet, so it has no location.'}
                 </p>
               </div>
               {permissions.canManageInstallation && (

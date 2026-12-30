@@ -63,7 +63,7 @@ export const CreateCaseDialog: React.FC<CreateCaseDialogProps> = ({
               <div className="p-2 rounded-lg bg-primary/10 text-primary">
                 <Briefcase className="size-4" />
               </div>
-              <DialogTitle className="text-base font-semibold">Create Field Case</DialogTitle>
+              <DialogTitle className="text-base font-semibold">Create case</DialogTitle>
             </div>
             <DialogDescription className="text-xs text-muted-foreground">
               Bundle event <span className="font-mono font-medium text-foreground">{event.id}</span> into an operational repair case.
@@ -73,7 +73,7 @@ export const CreateCaseDialog: React.FC<CreateCaseDialogProps> = ({
           <div className="flex flex-col gap-4 py-4 text-xs">
             {/* Case Title */}
             <div className="flex flex-col gap-1.5">
-              <label className="font-medium text-foreground">Case Title</label>
+              <label className="font-medium text-foreground">Case title</label>
               <input
                 type="text"
                 required
@@ -100,7 +100,7 @@ export const CreateCaseDialog: React.FC<CreateCaseDialogProps> = ({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="font-medium text-foreground">Dispatch Assignee</label>
+                <label className="font-medium text-foreground">Assign to</label>
                 <select
                   value={assignee}
                   onChange={(e) => setAssignee(e.target.value)}

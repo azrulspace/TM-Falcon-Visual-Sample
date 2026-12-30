@@ -100,7 +100,7 @@ export const InboxHeader: React.FC<InboxHeaderProps> = ({ filteredEvents }) => {
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        Events raised from accepted observations. Open an event to review its evidence and decide whether it needs a case.
+        Everything the cameras detected or a person reported. Open an event to see the evidence and decide what to do.
       </p>
     </header>
   );

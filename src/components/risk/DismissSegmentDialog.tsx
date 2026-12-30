@@ -59,14 +59,13 @@ export const DismissSegmentDialog: React.FC<DismissSegmentDialogProps> = ({
         <DialogHeader className="space-y-2">
           <div className="flex items-center gap-2 text-amber-500 font-semibold text-sm">
             <AlertCircle className="size-4 shrink-0" />
-            <span>Dismiss segment from inspection queue</span>
+            <span>Dismiss segment</span>
           </div>
           <DialogTitle className="text-base font-bold text-foreground">
             Dismiss {formatId(segment.id)}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            This segment ({formatId(segment.from)} to {formatId(segment.to)}) will be moved out of the active
-            inspection queue. You can view it anytime under the "Dismissed" status filter.
+            This segment ({formatId(segment.from)} to {formatId(segment.to)}) leaves the inspection list. You can still find it with the status filter Dismissed.
           </DialogDescription>
         </DialogHeader>
 
@@ -93,13 +92,13 @@ export const DismissSegmentDialog: React.FC<DismissSegmentDialogProps> = ({
           {/* Optional Note */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-              <span>Additional Notes</span>
+              <span>Notes</span>
               <span className="text-[10px] text-muted-foreground font-normal">Optional</span>
             </label>
             <textarea
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. Work order WO-4402 was verified on-site by field team..."
+              placeholder="Example: the field team checked it under work order WO-4402."
               rows={3}
               className="w-full p-2.5 text-xs rounded-lg border border-input bg-card text-foreground placeholder:text-muted-foreground resize-none focus:outline-hidden focus:ring-1 focus:ring-primary"
             />

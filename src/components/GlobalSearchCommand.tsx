@@ -73,9 +73,9 @@ export const GlobalSearchCommand: React.FC<GlobalSearchCommandProps> = ({
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <CommandInput value={query} onValueChange={setQuery} placeholder="Search navigation, assets, cables, devices, events and cases... (Esc to close)" />
+      <CommandInput value={query} onValueChange={setQuery} placeholder="Search pages, assets, cables, devices, events and cases" />
       <CommandList>
-        <CommandEmpty>No matching infrastructure assets or events found.</CommandEmpty>
+        <CommandEmpty>Nothing found. Check the spelling or try a code.</CommandEmpty>
 
         <CommandGroup heading="System & Display Modes">
           <CommandItem
@@ -90,7 +90,7 @@ export const GlobalSearchCommand: React.FC<GlobalSearchCommandProps> = ({
             <div className="flex flex-col">
               <span className="text-xs font-semibold text-foreground">Switch to tablet mode</span>
               <span className="text-[11px] text-muted-foreground">
-                Touch-optimized 44px targets, bottom sheets, tablet navigation
+                Larger buttons and panels for touch
               </span>
             </div>
           </CommandItem>
@@ -106,7 +106,7 @@ export const GlobalSearchCommand: React.FC<GlobalSearchCommandProps> = ({
             <div className="flex flex-col">
               <span className="text-xs font-semibold text-foreground">Switch to desktop mode</span>
               <span className="text-[11px] text-muted-foreground">
-                High-density layout, full tables, hover menus
+                More on one screen, with full tables
               </span>
             </div>
           </CommandItem>
@@ -122,7 +122,7 @@ export const GlobalSearchCommand: React.FC<GlobalSearchCommandProps> = ({
             <div className="flex flex-col">
               <span className="text-xs font-semibold text-foreground">Switch to auto UI mode</span>
               <span className="text-[11px] text-muted-foreground">
-                Detects touch screens and viewport automatically (currently: {resolvedMode})
+                Follows this device (now: {resolvedMode})
               </span>
             </div>
           </CommandItem>

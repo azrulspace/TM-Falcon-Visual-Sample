@@ -68,8 +68,7 @@
   "src/components/assets/PolesPageHeader.tsx": {
    "tailwindPalette": 4,
    "tokenOpacity": 3,
-   "darkVariant": 1,
-   "fontSize": 1
+   "darkVariant": 1
   },
   "src/components/assets/PolesTableView.tsx": {
    "tokenOpacity": 17,
@@ -173,7 +172,7 @@
    "tailwindPalette": 8,
    "tokenOpacity": 5,
    "darkVariant": 2,
-   "fontSize": 3
+   "fontSize": 2
   },
   "src/components/assets/devices/DevicesTableView.tsx": {
    "tailwindPalette": 7,
@@ -236,10 +235,10 @@
   "src/components/cases/CaseKpiStrip.tsx": {
    "tailwindPalette": 13,
    "tokenOpacity": 4,
-   "fontSize": 3
+   "fontSize": 1
   },
   "src/components/cases/CaseQueueHeader.tsx": {
-   "hexColor": 4,
+   "hexColor": 3,
    "tokenOpacity": 1,
    "fontSize": 1
   },
@@ -267,7 +266,7 @@
   },
   "src/components/cases/detail/CaseSourceEventCard.tsx": {
    "tokenOpacity": 1,
-   "fontSize": 6
+   "fontSize": 1
   },
   "src/components/cases/detail/CaseTabStateChip.tsx": {
    "tailwindPalette": 6,
@@ -292,21 +291,21 @@
    "tailwindPalette": 25,
    "tokenOpacity": 17,
    "darkVariant": 1,
-   "fontSize": 23,
+   "fontSize": 20,
    "glass": 1
   },
   "src/components/cases/detail/tabs/CaseFieldFindingsTab.tsx": {
    "tailwindPalette": 19,
    "tokenOpacity": 12,
    "darkVariant": 1,
-   "fontSize": 12,
+   "fontSize": 6,
    "glass": 1
   },
   "src/components/cases/detail/tabs/CaseVerificationTab.tsx": {
    "tailwindPalette": 14,
    "tokenOpacity": 14,
    "darkVariant": 1,
-   "fontSize": 16
+   "fontSize": 11
   },
   "src/components/common/AssetChip.tsx": {
    "tokenOpacity": 2
@@ -460,7 +459,6 @@
    "tokenOpacity": 7
   },
   "src/components/live/StillWatchingDialog.tsx": {
-   "tailwindPalette": 1,
    "tokenOpacity": 2
   },
   "src/components/map/mapConfig.ts": {
@@ -512,7 +510,7 @@
   "src/components/risk/RiskKpiStrip.tsx": {
    "tailwindPalette": 9,
    "tokenOpacity": 6,
-   "fontSize": 3
+   "fontSize": 1
   },
   "src/components/risk/RiskMapCard.tsx": {
    "hexColor": 18,
@@ -524,11 +522,11 @@
    "tailwindPalette": 4,
    "tokenOpacity": 1,
    "darkVariant": 1,
-   "fontSize": 3
+   "fontSize": 1
   },
   "src/components/risk/RiskSegmentsColumn.tsx": {
    "tokenOpacity": 12,
-   "fontSize": 8
+   "fontSize": 7
   },
   "src/components/risk/RiskTableView.tsx": {
    "tokenOpacity": 21,
@@ -663,7 +661,7 @@
    "fontSize": 1
   },
   "src/pages/CreateDevice.tsx": {
-   "tailwindPalette": 43,
+   "tailwindPalette": 42,
    "tokenOpacity": 43,
    "darkVariant": 7,
    "fontSize": 32

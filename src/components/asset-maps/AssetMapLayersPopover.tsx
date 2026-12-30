@@ -53,7 +53,7 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
     {
       key: 'passiveProtection',
       label: 'Passive protection',
-      tooltip: 'Passive network infrastructure (assets, rollers and cables)',
+      tooltip: 'Assets, rollers and cables',
       count: layerCounts.passiveProtection,
       icon: (
         <span
@@ -67,7 +67,7 @@ export const AssetMapLayersContent: React.FC<AssetMapLayersContentProps> = ({
     {
       key: 'devices',
       label: 'Devices',
-      tooltip: 'Installed field telemetry devices',
+      tooltip: 'Installed cameras, sensors and gateways',
       count: layerCounts.devices,
       icon: <AssetMapTypeIcon kind="DEVICES" />,
     },

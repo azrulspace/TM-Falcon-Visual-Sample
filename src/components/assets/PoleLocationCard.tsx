@@ -4,8 +4,8 @@ import {
   MapPin,
   MapPinOff,
   Copy,
-  ExternalLink,
   Navigation,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PoleMapCanvas } from '@/components/assets/PoleMapCanvas';
@@ -69,7 +69,7 @@ export const PoleLocationCard: React.FC<PoleLocationCardProps> = ({
             className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
           >
             <span>Overview map</span>
-            <ExternalLink className="size-3" />
+            <ChevronRight className="size-3" />
           </button>
         )}
       </div>
@@ -131,7 +131,7 @@ export const PoleLocationCard: React.FC<PoleLocationCardProps> = ({
             <div>
               <p className="text-xs font-semibold text-foreground">No location recorded</p>
               <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
-                This pole has no WGS84 coordinates and will not appear on map views until located.
+                This pole has no location yet, so it is not on the map.
               </p>
             </div>
             {pole.lifecycle !== 'Deleted' && (

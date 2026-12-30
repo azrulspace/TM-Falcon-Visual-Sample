@@ -5,7 +5,6 @@ import {
   ArrowUp,
   ArrowDown,
   MoreHorizontal,
-  ExternalLink,
   Map as MapIcon,
   Navigation,
   Edit2,
@@ -20,6 +19,7 @@ import {
   SearchX,
   Plus,
   SlidersHorizontal,
+  Eye,
 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
@@ -225,7 +225,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
           </div>
           <h3 className="text-base font-semibold text-foreground mb-1">No poles on this site</h3>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">
-            Register the first utility pole for this site to track coordinates, spans, and devices.
+            Register the first pole of this site to see its location, cables and devices.
           </p>
           {permissions.canRegister && (
             <Button onClick={onRegisterPole} size="sm" className="gap-1.5 text-xs">
@@ -247,8 +247,8 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
         </h3>
         <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">
           {hasActiveFilters
-            ? 'Try adjusting your search query, site selection, or filter chips.'
-            : 'No poles are registered under the selected site yet.'}
+            ? 'Clear the search or choose fewer filters.'
+            : 'This site has no poles yet.'}
         </p>
         <div className="flex items-center justify-center gap-2">
           {hasActiveFilters && (
@@ -322,7 +322,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
           onClick={() => navigate(`/assets/poles/${encodeURIComponent(pole.identifier)}`)}
           className={cn('gap-2 cursor-pointer', isTablet && 'min-h-[44px] text-sm')}
         >
-          <ExternalLink className="size-3.5 text-muted-foreground" />
+          <Eye className="size-3.5 text-muted-foreground" />
           <span>Open</span>
         </DropdownMenuItem>
 
@@ -402,7 +402,7 @@ export const PolesTableView: React.FC<PolesTableViewProps> = ({
       {isCompactDesktop && !isPortrait && (
         <div className="px-4 py-2 border-b border-border bg-muted flex items-center justify-between text-xs">
           <span className="text-muted-foreground">
-            Compact layout (1024–1279 px): Site, Protection, and Cable spans are accessible in row details or via Columns.
+            Site, Protection and Cable spans are hidden on this screen size. Open a pole or use Columns to see them.
           </span>
           <Popover>
             <PopoverTrigger

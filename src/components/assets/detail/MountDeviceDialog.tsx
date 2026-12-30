@@ -5,8 +5,8 @@ import {
   Cpu,
   Search,
   CheckCircle2,
-  ExternalLink,
   Plus,
+  ChevronRight,
 } from 'lucide-react';
 import {
   Dialog,
@@ -92,7 +92,7 @@ export const MountDeviceDialog: React.FC<MountDeviceDialogProps> = ({
             <span>Mount device to pole {pole.identifier}</span>
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Select an uninstalled device from the FALCON registry to mount at {pole.siteName}.
+            Choose a device that is not installed yet, to put on this pole at {pole.siteName}.
           </DialogDescription>
         </DialogHeader>
 
@@ -102,7 +102,7 @@ export const MountDeviceDialog: React.FC<MountDeviceDialogProps> = ({
               <Cpu className="size-8 text-muted-foreground/60 mx-auto" />
               <p className="text-xs font-semibold text-foreground">No unmounted devices available</p>
               <p className="text-[11px] text-muted-foreground">
-                All devices in the registry are currently mounted on physical poles.
+                Every device is already installed on a pole.
               </p>
               <div className="pt-2">
                 <Button
@@ -131,7 +131,7 @@ export const MountDeviceDialog: React.FC<MountDeviceDialogProps> = ({
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search unmounted devices by ID, type, or serial..."
+                  placeholder="Device, type or serial number"
                   className="w-full h-8 pl-8 pr-3 text-xs rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
                 />
               </div>
@@ -181,7 +181,7 @@ export const MountDeviceDialog: React.FC<MountDeviceDialogProps> = ({
                     type="text"
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
-                    placeholder="e.g. Mounted at 6m elevation facing north-west"
+                    placeholder="Example: 6 m high, facing north-west"
                     className="w-full h-8 px-3 text-xs rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
                   />
                 </div>
@@ -202,7 +202,7 @@ export const MountDeviceDialog: React.FC<MountDeviceDialogProps> = ({
                   className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 hover:underline cursor-pointer"
                 >
                   <span>Or register a new device</span>
-                  <ExternalLink className="size-3" />
+                  <ChevronRight className="size-3" />
                 </button>
 
                 <div className="flex items-center gap-2">

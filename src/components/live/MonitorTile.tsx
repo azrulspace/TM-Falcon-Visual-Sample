@@ -201,7 +201,7 @@ export const MonitorTile: React.FC<MonitorTileProps> = ({
       }
       addToast(
         'success',
-        `Captured high-resolution snapshot for ${camera.identifier}.`,
+        `Saved a snapshot of ${camera.identifier}.`,
         'Snapshot Captured'
       );
     } catch {
@@ -234,7 +234,7 @@ export const MonitorTile: React.FC<MonitorTileProps> = ({
     <div
       data-testid={`camera-tile-${camera.identifier}`}
       data-tile-mode={isLive ? 'live' : 'preview'}
-      className={`group/tile rounded-xl bg-card border overflow-hidden select-none transition-all flex flex-col ${
+      className={`group/tile rounded-xl bg-card border overflow-hidden select-none transition-colors flex flex-col ${
         isLive
           ? 'ring-2 ring-primary border-primary'
           : 'border-border hover:border-border/80'
@@ -396,7 +396,7 @@ export const MonitorTile: React.FC<MonitorTileProps> = ({
               <img
                 src={previewSnapshotUrl}
                 alt={`Preview snapshot for ${camera.name || camera.identifier}`}
-                className="w-full h-full object-cover brightness-90 group-hover/tile:brightness-100 transition-all"
+                className="w-full h-full object-cover brightness-90 group-hover/tile:brightness-100 transition-colors"
               />
             ) : (
               <div className="w-full h-full bg-muted/40 flex flex-col items-center justify-center text-muted-foreground">

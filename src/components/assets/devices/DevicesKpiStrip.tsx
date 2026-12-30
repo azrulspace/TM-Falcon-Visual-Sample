@@ -73,7 +73,7 @@ export const DevicesKpiStrip: React.FC<DevicesKpiStripProps> = ({
       value: kpis.stale,
       icon: <Clock className="size-3.5 text-amber-500 shrink-0" />,
       activeClass: 'bg-amber-500/10 ring-1 ring-inset ring-amber-500/40',
-      hint: 'Filter to Stale telemetry devices',
+      hint: 'Show devices that have not reported for a while',
     },
     {
       key: 'not_installed',
@@ -89,7 +89,7 @@ export const DevicesKpiStrip: React.FC<DevicesKpiStripProps> = ({
       value: kpis.needsAttention,
       icon: <AlertTriangle className="size-3.5 text-amber-500 shrink-0" />,
       activeClass: 'bg-amber-500/10 ring-1 ring-inset ring-amber-500/40',
-      hint: 'Offline, Stale, config errors, or vendor conflicts',
+      hint: 'Offline, stale, failed settings or a serial number conflict',
     },
   ];
 
@@ -119,7 +119,7 @@ export const DevicesKpiStrip: React.FC<DevicesKpiStripProps> = ({
               aria-pressed={isActive}
               title={cell.hint}
               className={cn(
-                'flex flex-col justify-center p-3 rounded-xl border border-border bg-card shadow-xs text-left transition-all cursor-pointer min-h-[64px] min-w-[144px] shrink-0',
+                'flex flex-col justify-center p-3 rounded-xl border border-border bg-card shadow-xs text-left transition-colors cursor-pointer min-h-[64px] min-w-[144px] shrink-0',
                 isActive ? cell.activeClass : 'hover:bg-muted/40'
               )}
             >
@@ -149,7 +149,7 @@ export const DevicesKpiStrip: React.FC<DevicesKpiStripProps> = ({
             aria-pressed={isActive}
             title={cell.hint}
             className={cn(
-              'flex flex-col justify-center px-4 py-3 text-left transition-all cursor-pointer group border-border focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
+              'flex flex-col justify-center px-4 py-3 text-left transition-colors cursor-pointer group border-border focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
               isTablet ? 'min-h-[80px]' : 'min-h-[74px]',
               idx > 0 && 'lg:border-l',
               idx % 2 === 1 && 'border-l sm:border-l-0',

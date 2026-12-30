@@ -189,7 +189,7 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
           <div className="p-3 bg-emerald-500/5 border-b border-emerald-500/20 text-xs text-emerald-400 flex items-center gap-2 px-4">
             <CheckCircle2 className="size-4 shrink-0 text-emerald-500" />
             <span>
-              Field findings were formally submitted and locked. To record subsequent findings, create an activity log entry or reopen the case.
+              These field findings are submitted and can no longer change. To add something, write it in the activity log or reopen the case.
             </span>
           </div>
         )}
@@ -197,8 +197,7 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
         {/* 2. Main Form */}
         <div className="p-4 sm:p-6 space-y-6 text-xs">
           <p className="text-muted-foreground leading-relaxed">
-            Record physical on-site inspection findings, maintenance equipment utilized, and
-            restoration actions taken by technical field crews.
+            Write down what the field team found, what they used and what they repaired.
           </p>
 
           {/* Unsaved changes prompt */}
@@ -218,7 +217,7 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
           {/* Findings Summary (Required) */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+              <label className="text-xs font-semibold text-foreground block">
                 Findings Summary <span className="text-destructive">*</span>
               </label>
               {!isLocked && (
@@ -232,7 +231,7 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
               value={findingsSummary}
               onChange={(e) => setFindingsSummary(e.target.value)}
               disabled={isLocked}
-              placeholder="Describe physical condition of cable, mounting brackets, poles, or equipment observed on site..."
+              placeholder="The condition of the cable, brackets, poles or equipment"
               className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y leading-relaxed"
             />
           </div>
@@ -240,7 +239,7 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
           {/* Equipment Used & Recorded By */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+              <label className="text-xs font-semibold text-foreground block">
                 Equipment Used
               </label>
               <input
@@ -248,13 +247,13 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
                 value={equipmentUsed}
                 onChange={(e) => setEquipmentUsed(e.target.value)}
                 disabled={isLocked}
-                placeholder="e.g. Optical time-domain reflectometer, safety harness, torque wrench..."
+                placeholder="Example: fibre tester, safety harness, torque wrench"
                 className="w-full h-8 px-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+              <label className="text-xs font-semibold text-foreground block">
                 Recorded By
               </label>
               <div className="w-full h-8 px-2.5 rounded-lg border border-border bg-muted/30 text-foreground text-xs flex items-center justify-between select-none">
@@ -264,14 +263,14 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
                 </span>
               </div>
               <span className="text-[10px] text-muted-foreground block">
-                Session operator (read-only)
+                The person signed in
               </span>
             </div>
           </div>
 
           {/* Action Taken */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+            <label className="text-xs font-semibold text-foreground block">
               Action Taken
             </label>
             <textarea
@@ -279,14 +278,14 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
               value={actionTaken}
               onChange={(e) => setActionTaken(e.target.value)}
               disabled={isLocked}
-              placeholder="Describe maintenance actions performed, repairs made, or component replacements..."
+              placeholder="What was repaired or replaced"
               className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y leading-relaxed"
             />
           </div>
 
           {/* Technician Notes */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+            <label className="text-xs font-semibold text-foreground block">
               Technician Notes & Environmental Conditions
             </label>
             <textarea
@@ -294,14 +293,14 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
               value={technicianNotes}
               onChange={(e) => setTechnicianNotes(e.target.value)}
               disabled={isLocked}
-              placeholder="Weather conditions, line clearance observations, or notes for subsequent inspections..."
+              placeholder="Weather, access to the place, or notes for the next visit"
               className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y leading-relaxed"
             />
           </div>
 
           {/* Attachments Area (C20: Single informative line, no drop zone) */}
           <div className="space-y-2 pt-2">
-            <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+            <label className="text-xs font-semibold text-foreground block">
               Attachments & Photos
             </label>
             <div className="p-3 rounded-lg border border-border bg-muted/10 text-muted-foreground text-xs flex items-center gap-2">
@@ -380,7 +379,7 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
                   />
                   {!canSubmit && (
                     <TooltipContent side="top" className="text-xs">
-                      Findings summary is required before submission
+                      Write the findings summary before you submit
                     </TooltipContent>
                   )}
                 </Tooltip>
@@ -418,14 +417,12 @@ export const CaseFieldFindingsTab: React.FC<CaseFieldFindingsTabProps> = ({ case
 
             <div className="p-5 space-y-4">
               <p className="text-foreground leading-relaxed">
-                Submitting will formally lock these field findings into the permanent case record
-                and notify operations engineering.
+                The field findings become part of the case, and operations engineering is told.
               </p>
               <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-500 flex items-start gap-2.5 text-[11px] leading-relaxed">
                 <AlertCircle className="size-4 shrink-0 mt-0.5" />
                 <span>
-                  Once submitted, the findings summary and actions taken will become read-only and
-                  cannot be edited directly.
+                  You cannot change the summary or the actions after you submit.
                 </span>
               </div>
             </div>

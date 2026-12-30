@@ -11,13 +11,14 @@ import {
   Tags,
   Check,
   Briefcase,
-  ExternalLink,
   Copy,
   UserCheck,
   XCircle,
   Camera,
   Film,
   ListChecks,
+  ChevronRight,
+  Eye,
 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
@@ -110,7 +111,7 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
             onClick={() => onCardClick(evt)}
             onDoubleClick={() => navigate(`/events/${evt.id}`)}
             className={cn(
-              'group relative flex flex-col rounded-xl border border-border bg-card overflow-hidden transition-all cursor-pointer hover:border-primary/50 hover:shadow-md',
+              'group relative flex flex-col rounded-xl border border-border bg-card overflow-hidden transition-colors cursor-pointer hover:border-primary/50 hover:shadow-md',
               isSelected && 'border-primary/80 bg-primary/5'
             )}
           >
@@ -126,7 +127,7 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
               ) : (
                 <div className="flex flex-col items-center justify-center gap-1 text-slate-500">
                   <Camera className="size-6 opacity-40" />
-                  <span className="text-[10px] uppercase font-mono">No Frame</span>
+                  <span className="text-[10px] uppercase font-mono">No picture</span>
                 </div>
               )}
 
@@ -262,7 +263,7 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
                     )}
                     title="Open full event detail"
                   >
-                    <ExternalLink className={isTablet ? "size-4" : "size-3.5"} />
+                    <ChevronRight className={isTablet ? "size-4" : "size-3.5"} />
                   </Button>
 
                   <DropdownMenu>
@@ -282,7 +283,7 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
                         onClick={() => navigate(`/events/${evt.id}`)}
                         className={cn("cursor-pointer gap-2", isTablet && "min-h-[48px]")}
                       >
-                        <ExternalLink className="size-3.5 mr-1" />
+                        <Eye className="size-3.5 mr-1" />
                         <span>Open detail page</span>
                       </DropdownMenuItem>
                       <DropdownMenuItem
@@ -309,7 +310,7 @@ export const EventGalleryView: React.FC<EventGalleryViewProps> = ({
                         onClick={() => {
                           addToast(
                             'info',
-                            `Requested on-demand clip for ${formatId(evt.id)} from device.`,
+                            `Asked the camera for the clip of ${formatId(evt.id)}.`,
                             'Clip requested'
                           );
                         }}

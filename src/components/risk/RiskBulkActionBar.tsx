@@ -75,7 +75,7 @@ export const RiskBulkActionBar: React.FC<RiskBulkActionBarProps> = ({
               }
             />
             <TooltipContent>
-              Bulk investigation endpoint is not supported yet by the v1 API.
+              Not available yet. Start the investigation from each segment.
             </TooltipContent>
           </Tooltip>
 
@@ -99,7 +99,7 @@ export const RiskBulkActionBar: React.FC<RiskBulkActionBarProps> = ({
               }
             />
             <TooltipContent>
-              Bulk dismissal endpoint is not supported yet by the v1 API.
+              Not available yet. Dismiss each segment on its own.
             </TooltipContent>
           </Tooltip>
 

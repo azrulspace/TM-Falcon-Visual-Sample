@@ -148,7 +148,7 @@ export function HotspotsMap({ events, shapes, fitTo, onPickCode, legend, initial
                 ))}
               </ul>
               <p className="text-muted-foreground">
-                Area: cabinet area or street zone · Dot: street box
+                Area: cabinet area or street · Dot: street box
                 <br />
                 Circle: ticket cabinet · Line: ticket feeder
               </p>

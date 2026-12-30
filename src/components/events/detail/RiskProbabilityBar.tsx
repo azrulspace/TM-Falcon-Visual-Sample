@@ -56,7 +56,7 @@ export const RiskProbabilityBar: React.FC<RiskProbabilityBarProps> = ({
             key={seg.level}
             data-testid={`prob-seg-${seg.level.toLowerCase()}`}
             style={{ width: `${seg.visualWidthPct}%`, minWidth: `${minVisiblePx}px` }}
-            className={cn('h-full transition-all', seg.fillClass)}
+            className={cn('h-full transition-colors', seg.fillClass)}
           />
         );
         if (!withSegmentTips) return segment;

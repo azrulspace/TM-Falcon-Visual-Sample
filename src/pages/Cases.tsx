@@ -289,7 +289,7 @@ export function CaseQueue({ threatId }: { threatId?: ThreatId }) {
 
   return (
     <div className="flex flex-col min-h-full bg-background text-foreground animate-in fade-in duration-200">
-      <div className={threatId ? 'w-full space-y-4' : 'p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-4'}>
+      <div className={threatId ? 'w-full space-y-4' : 'max-w-[1600px] w-full mx-auto space-y-4'}>
         {/* 6.1 Page Header */}
         {!threatId && <CaseQueueHeader filteredCases={filteredCases} />}
 

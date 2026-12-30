@@ -24,7 +24,7 @@ export interface DevicesPageHeaderProps {
 
 export const DevicesPageHeader: React.FC<DevicesPageHeaderProps> = ({
   title = 'Devices',
-  subtitle = 'Cameras, speakers, LiDAR sensors, and gateways registered across sites.',
+  subtitle = 'Cameras, speakers, LiDAR sensors and gateways on every site.',
   isRefreshing,
   onRefresh,
   onExport,
@@ -60,7 +60,7 @@ export const DevicesPageHeader: React.FC<DevicesPageHeaderProps> = ({
           <div className="flex items-center gap-3 flex-wrap">
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
             {previewDataMode && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
                 Preview data
               </span>
             )}
@@ -112,7 +112,7 @@ export const DevicesPageHeader: React.FC<DevicesPageHeaderProps> = ({
               'gap-1.5 border-border bg-card hover:bg-muted font-medium cursor-pointer',
               isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs'
             )}
-            title="Inspect vendor discovery matches, conflicts, and unregistered Edge hardware"
+            title="See devices that were found but are not registered yet, and serial number conflicts"
           >
             <Radar className="size-3.5 text-primary shrink-0" />
             <span>Vendor discovery</span>

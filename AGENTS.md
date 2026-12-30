@@ -227,7 +227,7 @@ URL sync) → `components/<module>/*` (presentational, props-driven).
 - Each module has a `get<Module>Permissions(role, capabilities)` function that returns `canX`
   booleans plus a `xDisabledReason` string. **Add new actions there.** Do not inline role checks.
 - `BackendCapabilities` flags say whether an endpoint exists. When an endpoint is missing, the
-  reason reads `'Not available yet — <endpoint> required'`.
+  reason reads `'Not available yet. <what the user cannot do>'` in plain words, without the endpoint name.
 - A disabled action **always explains why**. Wrap the disabled `Button` in a `<span
   className="inline-flex">` inside a `Tooltip`, because disabled buttons don't fire pointer
   events:
@@ -547,7 +547,7 @@ Read records by the threat on the record (`eventsOfThreat`), never by a UI filte
 | `ThreatChip`, `ThreatIcon` | The threat of a record, and the one icon per threat. |
 | `ThreatPageHeader` | Threat page header: full breadcrumb (threat, section, page, each a link back), name, description and the "At a glance" metrics strip (left out on Animal and rodent, which has Needs action). |
 | `TodayPage`, `todayRows` (`today.ts`), `useTodayRows` | Needs action, the first page of Animal and rodent (`/threats/animal`): one line per kind of waiting work, most urgent first, with how long the oldest waits, that links to the page where it is handled. It leads the wide column with Animal reports (`animalReports`) under it; Coming up (`comingUp`, the next 14 days, never what is late) and Where to look first (the forecast by area) stand beside it. Each card links to its full list. Rows have space and a hover fill between them, no lines. Nothing scrolls inside a card. A new kind of waiting work is a row in `todayRows`, counted with the rule of the page it opens. |
-| `StickyTabs`, `NeedsActionLink` (`StickyTabs.tsx`) | The tabs of Animal and rodent, always in view. At the top the page tabs stand 16 px under the line of the section tabs. Once content passes below they fold into one bar with section tabs, page tabs and Needs action on one centre line, or two rows under 1280 px (`tabsFitOneRow`); the box keeps its height, so nothing jumps. The folded height is in `stickyTabsLayout.ts`. Needs action is a list of work from all sections, so its link stands at the right end of the row with its count in the colour of the most urgent work, never between the section tabs. |
+| `StickyTabs`, `NeedsActionLink` (`StickyTabs.tsx`) | The tabs of Animal and rodent, always in view. At the top the page tabs stand 16 px under the line of the section tabs. Both rows stay in place while the content scrolls, each closed by a full width line, so the page tabs never blend into the content. Their height is in `stickyTabsLayout.ts`. Needs action is a list of work from all sections, so its link stands at the right end of the row with its count in the colour of the most urgent work, never between the section tabs. |
 | `ThreatPageBar`, `ThreatPageTitle` | First row of every threat page: page title (from the `ThreatPageTitle` context), description and live meta on the left, page actions on the right. A link that leaves a section passes `CameFrom` router state, and the bar then starts with "Back to X". |
 | `ThreatPageSteps` | Previous and next page cards at the foot of a threat page, across sections. Not on Animal and rodent: its two tab rows are sticky, and anything else that sticks or scrolls into view there starts below `var(--sticky-tabs)`. |
 | `ThreatEmptyState` | Empty or locked page. |
@@ -596,8 +596,8 @@ Completed; the last completed one gives the roller its condition.
 | --- | --- |
 | `badges.tsx`, `dialogs.tsx` | Condition, inspection and result pills; the inspection forms, `CheckDialog` (a count before or after) and `CheckFields`. |
 | `PlaceCard` | Map card of a roller or request with the rollers near it. |
-| `RollerInventoryPage`, `EffectivenessPage`, `DesignReferencesPage` | Deterrent pages. `RollerInventoryPage` is "Rollers and cables": the one list of what is installed, by roller or by cable (`?view=cables`). The old addresses `cables` and `installations` open it. |
-| `impact.ts`, `impactSamples.ts`, `useImpact()` | Before and after of an installation: crossings per hour, change, result and next check (pure). Sample checks are marked and leave once a real one exists. |
+| `RollerInventoryPage`, `EffectivenessPage`, `DesignReferencesPage` | Deterrent pages. `RollerInventoryPage` is "Rollers and cables": the one list of what is installed, by roller or by cable (`?view=cables`). The old addresses `cables` and `installations` open it. Both lists open with one question in plain words and figures that filter the table (`?condition=`, `?result=`). |
+| `impact.ts`, `impactSamples.ts`, `useImpact()` | Before and after of an installation: animals per hour, change, result and next check (pure). Sample checks are marked and leave once a real one exists. |
 | `ImpactBars`, `pages/InstallationImpactPage.tsx` | Before and after as two bars; the comparison page of one roller (`impactPath`). |
 | `design/stl.ts` | Writes a viewer model as an STL file. It is the viewing model, not the final print file, and the page must say so. |
 | `pages/RollerRecordPage.tsx` | One roller: details, inspections, observations and place. |

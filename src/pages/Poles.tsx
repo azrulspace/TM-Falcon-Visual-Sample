@@ -343,7 +343,7 @@ export default function Poles() {
 
   const handleExport = useCallback(() => {
     if (sortedPoles.length === 0) {
-      addToast('info', 'No poles to export for current filter criteria.');
+      addToast('info', 'No poles match the filters, so there is nothing to export.');
       return;
     }
     const dateStr = new Date().toISOString().split('T')[0];

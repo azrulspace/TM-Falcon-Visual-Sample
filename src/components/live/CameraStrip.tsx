@@ -141,7 +141,7 @@ export const CameraStrip: React.FC<CameraStripProps> = ({
                     handleNext();
                   }
                 }}
-                className={`group flex-shrink-0 w-52 rounded-xl border text-left p-2.5 transition-all cursor-pointer select-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary ${
+                className={`group flex-shrink-0 w-52 rounded-xl border text-left p-2.5 transition-colors cursor-pointer select-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary ${
                   isSelected
                     ? 'border-primary bg-primary/5 ring-1 ring-primary shadow-xs'
                     : isStreaming
@@ -155,7 +155,7 @@ export const CameraStrip: React.FC<CameraStripProps> = ({
                     <img
                       src="/monkey-fiber.jpg"
                       alt={`Last event snapshot for ${camera.identifier}`}
-                      className="w-full h-full object-cover filter brightness-95 group-hover:brightness-100 transition-all"
+                      className="w-full h-full object-cover filter brightness-95 group-hover:brightness-100 transition-colors"
                       loading="lazy"
                     />
                   ) : (

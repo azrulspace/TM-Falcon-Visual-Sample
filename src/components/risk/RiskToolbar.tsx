@@ -175,7 +175,7 @@ export const RiskToolbar: React.FC<RiskToolbarProps> = ({
             type="button"
             onClick={() => onTabChange('map')}
             className={cn(
-              'flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-all cursor-pointer',
+              'flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors cursor-pointer',
               currentTab === 'map'
                 ? 'border-ring text-foreground font-semibold'
                 : 'border-transparent text-muted-foreground hover:text-foreground hover:border-muted'
@@ -199,7 +199,7 @@ export const RiskToolbar: React.FC<RiskToolbarProps> = ({
             type="button"
             onClick={() => onTabChange('list')}
             className={cn(
-              'flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-all cursor-pointer',
+              'flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors cursor-pointer',
               currentTab === 'list'
                 ? 'border-ring text-foreground font-semibold'
                 : 'border-transparent text-muted-foreground hover:text-foreground hover:border-muted'
@@ -236,11 +236,11 @@ export const RiskToolbar: React.FC<RiskToolbarProps> = ({
             <input
               ref={searchInputRef}
               type="text"
-              placeholder="Search segment ID, pole, or route..."
+              placeholder="Segment, pole or route"
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
               className={cn(
-                'w-full pl-9 pr-14 text-xs rounded-lg border border-input bg-card text-foreground placeholder:text-muted-foreground transition-all focus:outline-hidden focus:ring-1 focus:ring-primary focus:border-primary',
+                'w-full pl-9 pr-14 text-xs rounded-lg border border-input bg-card text-foreground placeholder:text-muted-foreground transition-colors focus:outline-hidden focus:ring-1 focus:ring-primary focus:border-primary',
                 isTablet ? 'h-11 text-sm' : 'h-9'
               )}
             />
@@ -304,7 +304,7 @@ export const RiskToolbar: React.FC<RiskToolbarProps> = ({
               } />
               <PopoverContent className="w-48 p-2 bg-popover border border-border shadow-lg z-50 text-xs">
                 <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-border font-semibold">
-                  <span>Filter Priority</span>
+                  <span>Priority</span>
                   {filters.priority?.length && (
                     <button
                       type="button"
@@ -357,7 +357,7 @@ export const RiskToolbar: React.FC<RiskToolbarProps> = ({
               } />
               <PopoverContent className="w-48 p-2 bg-popover border border-border shadow-lg z-50 text-xs">
                 <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-border font-semibold">
-                  <span>Filter Route</span>
+                  <span>Route</span>
                   {filters.route?.length && (
                     <button
                       type="button"
@@ -410,7 +410,7 @@ export const RiskToolbar: React.FC<RiskToolbarProps> = ({
               } />
               <PopoverContent className="w-48 p-2 bg-popover border border-border shadow-lg z-50 text-xs">
                 <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-border font-semibold">
-                  <span>Filter Confidence</span>
+                  <span>Confidence</span>
                   {filters.confidence?.length && (
                     <button
                       type="button"
@@ -465,7 +465,7 @@ export const RiskToolbar: React.FC<RiskToolbarProps> = ({
               } />
               <PopoverContent className="w-48 p-2 bg-popover border border-border shadow-lg z-50 text-xs">
                 <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-border font-semibold">
-                  <span>Filter Status</span>
+                  <span>Status</span>
                   {filters.status?.length && (
                     <button
                       type="button"
@@ -667,7 +667,7 @@ export const RiskToolbar: React.FC<RiskToolbarProps> = ({
           <SheetHeader className="pb-3 border-b border-border">
             <SheetTitle className="text-base font-semibold">Filters</SheetTitle>
             <SheetDescription className="text-xs text-muted-foreground">
-              Narrow down segments by priority, route, confidence, or status.
+              Show only the segments you need.
             </SheetDescription>
           </SheetHeader>
 

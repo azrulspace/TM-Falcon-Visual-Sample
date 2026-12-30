@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Battery, Camera, Clock, ExternalLink } from 'lucide-react';
+import { Battery, Camera, Clock, ChevronRight } from 'lucide-react';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { useEvents } from '@/contexts/EventsContext';
@@ -135,7 +135,7 @@ export function DevicePopupFooter({ entity, onClose }: DevicePopupContentProps) 
       }}
     >
       View device
-      <ExternalLink className="size-3.5" />
+      <ChevronRight className="size-3.5" />
     </Button>
   );
 }

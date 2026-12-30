@@ -159,7 +159,7 @@ export const DeviceHistoryTab: React.FC<DeviceHistoryTabProps> = ({ device }) =>
             type="button"
             onClick={() => setSubView('connectivity')}
             className={cn(
-              'flex items-center gap-1.5 px-3 h-7 rounded-md text-xs font-medium cursor-pointer transition-all',
+              'flex items-center gap-1.5 px-3 h-7 rounded-md text-xs font-medium cursor-pointer transition-colors',
               subView === 'connectivity'
                 ? 'bg-segment-active text-foreground shadow-xs font-semibold'
                 : 'text-muted-foreground hover:text-foreground'
@@ -172,7 +172,7 @@ export const DeviceHistoryTab: React.FC<DeviceHistoryTabProps> = ({ device }) =>
             type="button"
             onClick={() => setSubView('timeline')}
             className={cn(
-              'flex items-center gap-1.5 px-3 h-7 rounded-md text-xs font-medium cursor-pointer transition-all',
+              'flex items-center gap-1.5 px-3 h-7 rounded-md text-xs font-medium cursor-pointer transition-colors',
               subView === 'timeline'
                 ? 'bg-segment-active text-foreground shadow-xs font-semibold'
                 : 'text-muted-foreground hover:text-foreground'
@@ -360,7 +360,7 @@ export const DeviceHistoryTab: React.FC<DeviceHistoryTabProps> = ({ device }) =>
                 type="text"
                 value={timelineSearch}
                 onChange={(e) => setTimelineSearch(e.target.value)}
-                placeholder="Search timeline..."
+                placeholder="Search the history"
                 className="w-full h-8 rounded-lg border border-input bg-background pl-8 pr-7 text-xs"
               />
               {timelineSearch && (

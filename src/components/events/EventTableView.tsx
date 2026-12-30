@@ -526,7 +526,7 @@ export const EventTableView: React.FC<EventTableViewProps> = ({
                               onClick={() => {
                                 addToast(
                                   'info',
-                                  `Requested on-demand clip for ${formatId(event.id)} from device.`,
+                                  `Asked the camera for the clip of ${formatId(event.id)}.`,
                                   'Clip requested'
                                 );
                               }}

@@ -10,13 +10,13 @@ import {
   Pencil,
   MoreHorizontal,
   Copy,
-  ExternalLink,
   Sliders,
   Activity,
   Map as MapIcon,
   AlertTriangle,
   Archive,
   Video,
+  Eye,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -323,7 +323,7 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
                   }
                   className="gap-2 cursor-pointer"
                 >
-                  <ExternalLink className="size-3.5" />
+                  <Eye className="size-3.5" />
                   <span>Open pole {device.installedPoleId}</span>
                 </DropdownMenuItem>
               )}
@@ -334,7 +334,7 @@ export const DeviceDetailHeader: React.FC<DeviceDetailHeaderProps> = ({
                 className="gap-2 cursor-pointer"
               >
                 <MapIcon className="size-3.5" />
-                <span>View on Asset Maps</span>
+                <span>View on asset map</span>
               </DropdownMenuItem>
               {device.location && (
                 <DropdownMenuItem

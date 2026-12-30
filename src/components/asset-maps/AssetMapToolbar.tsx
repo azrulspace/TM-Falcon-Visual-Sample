@@ -148,8 +148,7 @@ export const AssetMapToolbar: React.FC<AssetMapToolbarProps> = ({
 
   const aboutContent = (
     <div className="p-3.5 text-xs text-muted-foreground leading-relaxed bg-popover">
-      Browse assets, cables, rollers and installed devices. When the Events layer is on, it shows
-      the latest event of each device, whatever its age.
+      See where assets, cables, rollers and devices are. The Events layer shows the latest event of each device.
     </div>
   );
 

@@ -128,11 +128,11 @@ export default function PoleDetail() {
         <MapPin className="size-10 text-muted-foreground mb-3" />
         <h2 className="text-lg font-semibold text-foreground">Pole not found</h2>
         <p className="text-xs text-muted-foreground mt-1 mb-4">
-          The pole identifier &quot;{decodedId || id}&quot; could not be found in the registry.
+          The pole identifier &quot;{decodedId || id}&quot; was not found.
         </p>
         <Button variant="outline" onClick={handleBack} className="gap-2 text-xs cursor-pointer">
           <ArrowLeft className="size-4" />
-          <span>Back to Poles</span>
+          <span>Back to poles</span>
         </Button>
       </div>
     );

@@ -97,7 +97,7 @@ export const RiskAssessmentCard: React.FC<RiskAssessmentCardProps> = ({ event, c
             {aiLevel && <PriorityBadge priority={aiLevel as 'High' | 'Medium' | 'Low'} size="default" />}
             <span className="text-xs text-muted-foreground">Set at create{event.createdBy ? ` by ${event.createdBy}` : ''}</span>
           </div>
-          <p className="text-xs text-muted-foreground">No AI assessment runs on a manual event. The level chosen at create is its level.</p>
+          <p className="text-xs text-muted-foreground">A person reported this event, so AI did not rate it. The risk level is the one chosen in the report.</p>
         </div>
       )}
 

@@ -5,10 +5,10 @@ import {
   Save,
   RotateCcw,
   Lock,
-  ExternalLink,
   CheckCircle2,
   XCircle,
   Edit3,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -132,9 +132,9 @@ export const CaseVerificationTab: React.FC<CaseVerificationTabProps> = ({ caseDa
       : [caseData.id === 'CAS-0007' ? '/case-evidence-0007.png' : '/monkey-fiber.jpg'];
 
   const rawCaptured = event?.captured || caseData.createdAt;
-  const capturedMYT = rawCaptured.includes('MYT') ? rawCaptured : `${rawCaptured} MYT`;
+  const capturedMYT = rawCaptured.includes('MYT') ? rawCaptured : formatAbsoluteMYT(rawCaptured);
   const rawReceived = event?.receivedAt || event?.captured || caseData.createdAt;
-  const receivedMYT = rawReceived.includes('MYT') ? rawReceived : `${rawReceived} MYT`;
+  const receivedMYT = rawReceived.includes('MYT') ? rawReceived : formatAbsoluteMYT(rawReceived);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -145,7 +145,7 @@ export const CaseVerificationTab: React.FC<CaseVerificationTabProps> = ({ caseDa
         {/* Compact Evidence Viewer */}
         <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
           <div className="px-4 py-3 border-b border-border bg-muted/20 flex items-center justify-between">
-            <h3 className="text-xs font-semibold text-foreground">Incident Evidence</h3>
+            <h3 className="text-xs font-semibold text-foreground">Picture and video</h3>
             <span className="text-[11px] font-mono text-muted-foreground">
               {deviceId || 'CCTV-01'}
             </span>
@@ -169,28 +169,28 @@ export const CaseVerificationTab: React.FC<CaseVerificationTabProps> = ({ caseDa
         {/* Read-Only Detection Facts Card */}
         <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/20">
-            <h3 className="text-xs font-semibold text-foreground">Detection Facts</h3>
+            <h3 className="text-xs font-semibold text-foreground">What was detected</h3>
             {caseData.sourceEventId && (
               <Link
                 to={`/events/${caseData.sourceEventId}`}
                 className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-medium"
               >
                 <span>{formatId(caseData.sourceEventId)}</span>
-                <ExternalLink className="size-3" />
+                <ChevronRight className="size-3" />
               </Link>
             )}
           </div>
 
           <dl className="p-4 space-y-3 text-xs">
             <div className="flex items-start justify-between gap-4">
-              <dt className="text-muted-foreground font-medium shrink-0">Event Type</dt>
+              <dt className="text-muted-foreground font-medium shrink-0">Event type</dt>
               <dd className="text-foreground font-medium text-right">
                 {event?.type || caseData.title || 'Incident follow-up'}
               </dd>
             </div>
 
             <div className="flex items-start justify-between gap-4">
-              <dt className="text-muted-foreground font-medium shrink-0">Detection Rule</dt>
+              <dt className="text-muted-foreground font-medium shrink-0">Detection rule</dt>
               <dd className="font-mono text-[11px] text-foreground text-right break-all">
                 {event?.detection || event?.ruleCode || 'CCTV-01-Motion Detection'}
               </dd>
@@ -230,7 +230,7 @@ export const CaseVerificationTab: React.FC<CaseVerificationTabProps> = ({ caseDa
             <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/20">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="size-4 text-emerald-500" />
-                <h2 className="text-sm font-semibold text-foreground">Verified Record</h2>
+                <h2 className="text-sm font-semibold text-foreground">Verification saved</h2>
               </div>
 
               {!isClosed && (
@@ -263,8 +263,8 @@ export const CaseVerificationTab: React.FC<CaseVerificationTabProps> = ({ caseDa
                 <div>
                   <h4 className="font-semibold text-sm">
                     {initialData.passCriteria
-                      ? 'Verification criteria passed'
-                      : 'Verification criteria rejected / unconfirmed'}
+                      ? 'The alert is correct'
+                      : 'The alert is not confirmed'}
                   </h4>
                   <p className="text-[11px] text-foreground/80 mt-0.5">
                     Confirmed by {initialData.verifiedBy || SIGNED_IN_USER} on{' '}
@@ -275,8 +275,8 @@ export const CaseVerificationTab: React.FC<CaseVerificationTabProps> = ({ caseDa
 
               {/* Checked Items */}
               <div className="space-y-2">
-                <h4 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                  Validated Checklist Items
+                <h4 className="text-xs font-semibold text-foreground">
+                  Checked items
                 </h4>
                 {initialData.checkedItems && initialData.checkedItems.length > 0 ? (
                   <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -292,19 +292,19 @@ export const CaseVerificationTab: React.FC<CaseVerificationTabProps> = ({ caseDa
                   </ul>
                 ) : (
                   <p className="text-muted-foreground italic text-xs">
-                    No specific checklist items flagged.
+                    No items were checked.
                   </p>
                 )}
               </div>
 
               {/* Notes */}
               <div className="space-y-1.5">
-                <h4 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                  Verification Notes
+                <h4 className="text-xs font-semibold text-foreground">
+                  Notes
                 </h4>
                 <div className="p-3 rounded-lg border border-border bg-muted/20 text-foreground leading-relaxed whitespace-pre-wrap">
                   {initialData.notes || (
-                    <span className="text-muted-foreground italic">No notes provided.</span>
+                    <span className="text-muted-foreground italic">No notes.</span>
                   )}
                 </div>
               </div>
@@ -329,7 +329,7 @@ export const CaseVerificationTab: React.FC<CaseVerificationTabProps> = ({ caseDa
               <div className="flex items-center gap-2">
                 <ShieldCheck className="size-4 text-primary" />
                 <h2 className="text-sm font-semibold text-foreground">
-                  {isAlreadySaved ? 'Edit Verification' : 'Incident Verification'}
+                  {isAlreadySaved ? 'Edit verification' : 'Check the alert'}
                 </h2>
               </div>
 
@@ -353,8 +353,7 @@ export const CaseVerificationTab: React.FC<CaseVerificationTabProps> = ({ caseDa
             <form onSubmit={handleSave} className="p-4 sm:p-6 space-y-6 text-xs">
               {/* Helper copy */}
               <p className="text-muted-foreground text-xs leading-relaxed">
-                Verify the incident alert telemetry and confirm whether field intervention is
-                required before dispatching maintenance teams.
+                Check the alert first. Is it real, and does a field team need to go there?
               </p>
 
               {/* Unsaved changes prompt */}
@@ -375,24 +374,24 @@ export const CaseVerificationTab: React.FC<CaseVerificationTabProps> = ({ caseDa
               <div className="flex items-center justify-between p-3.5 rounded-lg border border-border bg-muted/20">
                 <div className="space-y-0.5 pr-4">
                   <span className="font-semibold text-foreground block">
-                    Verification criteria passed
+                    The alert is correct
                   </span>
                   <span className="text-[11px] text-muted-foreground block">
-                    Flag whether initial telemetry confirms the reported incident classification
+                    Turn this on when the picture or sensor data shows what the alert says.
                   </span>
                 </div>
                 <Switch
                   checked={passCriteria}
                   onCheckedChange={setPassCriteria}
                   disabled={isClosed}
-                  aria-label="Verification criteria passed"
+                  aria-label="The alert is correct"
                 />
               </div>
 
               {/* 2. Checked Items Checklist */}
               <div className="space-y-2">
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                  Verification Checklist
+                <label className="text-xs font-semibold text-foreground block">
+                  Checklist
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                   {VERIFICATION_CRITERIA_OPTIONS.map((item) => {
@@ -417,30 +416,27 @@ export const CaseVerificationTab: React.FC<CaseVerificationTabProps> = ({ caseDa
               {/* 3. Verified By (C15: Read-only session user) & Notes */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1.5 sm:col-span-1">
-                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                    Verified By
+                  <label className="text-xs font-semibold text-foreground block">
+                    Checked by
                   </label>
                   <div className="w-full h-8 px-2.5 rounded-lg border border-border bg-muted/30 text-foreground text-xs flex items-center justify-between select-none">
                     <span className="font-medium truncate">{SIGNED_IN_USER}</span>
-                    <span className="text-[10px] text-muted-foreground shrink-0 font-mono">
-                      {SIGNED_IN_USER_ROLE}
-                    </span>
                   </div>
-                  <span className="text-[10px] text-muted-foreground block">
-                    Session operator (read-only)
+                  <span className="text-xs text-muted-foreground block">
+                    {SIGNED_IN_USER_ROLE}
                   </span>
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
-                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                    Verification Notes
+                  <label className="text-xs font-semibold text-foreground block">
+                    Notes
                   </label>
                   <textarea
                     rows={3}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     disabled={isClosed}
-                    placeholder="Enter telemetry validation observations or dispatch recommendations..."
+                    placeholder="Example: the picture shows a monkey on the cable. Send a team to check the joint."
                     className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y"
                   />
                 </div>

@@ -6,7 +6,6 @@ import {
   ArrowUp,
   ArrowDown,
   MoreHorizontal,
-  ExternalLink,
   Sliders,
   Link2,
   Copy,
@@ -21,6 +20,7 @@ import {
   RotateCcw,
   Clock,
   Video,
+  Eye,
 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
@@ -199,8 +199,8 @@ export const DevicesTableView: React.FC<DevicesTableViewProps> = ({
         </h3>
         <p className="text-xs text-muted-foreground max-w-md mx-auto">
           {totalDatasetCount === 0
-            ? 'Register the first camera, speaker, LiDAR sensor, or gateway to monitor its health and configuration.'
-            : 'Adjust or clear your active search or filter criteria to inspect all devices.'}
+            ? 'Register the first camera, speaker, LiDAR sensor or gateway to see its health and settings.'
+            : 'Clear the search or the filters to see all devices.'}
         </p>
         <div className="flex items-center justify-center gap-2 pt-1">
           {hasActiveFilters && (
@@ -334,7 +334,7 @@ export const DevicesTableView: React.FC<DevicesTableViewProps> = ({
                       </Link>
                       {d.identifierKind === 'Vendor serial' && (
                         <span
-                          title="Identifier matches vendor serial directly rather than a custom registry code."
+                          title="This device uses its serial number as identifier."
                           className="text-[10px] px-1.5 py-0.2 rounded border border-border bg-muted/60 text-muted-foreground font-medium"
                         >
                           Vendor serial
@@ -519,7 +519,7 @@ export const DevicesTableView: React.FC<DevicesTableViewProps> = ({
                           }
                           className="gap-2 cursor-pointer"
                         >
-                          <ExternalLink className="size-3.5" />
+                          <Eye className="size-3.5" />
                           <span>Open device detail</span>
                         </DropdownMenuItem>
                         <DropdownMenuItem

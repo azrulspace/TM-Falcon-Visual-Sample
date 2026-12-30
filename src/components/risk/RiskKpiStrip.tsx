@@ -46,7 +46,7 @@ export const RiskKpiStrip: React.FC<RiskKpiStripProps> = ({
       key: 'to_inspect',
       label: 'Segments to inspect',
       value: kpis.totalToInspect,
-      sublabel: 'Pending review',
+      sublabel: 'Not checked yet',
       icon: <ShieldAlert className="size-3.5 text-primary shrink-0" />,
       activeClass: 'bg-primary/10 ring-1 ring-inset ring-primary/50',
       description: 'Filter by all segments needing inspection',
@@ -55,7 +55,7 @@ export const RiskKpiStrip: React.FC<RiskKpiStripProps> = ({
       key: 'high_priority',
       label: 'High priority',
       value: kpis.highPriority,
-      sublabel: 'Urgent attention',
+      sublabel: 'Inspect first',
       icon: <AlertTriangle className="size-3.5 text-red-500 shrink-0" />,
       activeClass: 'bg-red-500/10 ring-1 ring-inset ring-red-500/50',
       description: 'Filter by high priority segments',
@@ -64,7 +64,7 @@ export const RiskKpiStrip: React.FC<RiskKpiStripProps> = ({
       key: 'medium_priority',
       label: 'Medium priority',
       value: kpis.mediumPriority,
-      sublabel: 'Scheduled inspection',
+      sublabel: 'Plan a visit',
       icon: <AlertCircle className="size-3.5 text-amber-500 shrink-0" />,
       activeClass: 'bg-amber-500/10 ring-1 ring-inset ring-amber-500/50',
       description: 'Filter by medium priority segments',
@@ -73,7 +73,7 @@ export const RiskKpiStrip: React.FC<RiskKpiStripProps> = ({
       key: 'low_priority',
       label: 'Low priority',
       value: kpis.lowPriority,
-      sublabel: 'Routine maintenance',
+      sublabel: 'Normal visit is enough',
       icon: <Info className="size-3.5 text-blue-500 shrink-0" />,
       activeClass: 'bg-blue-500/10 ring-1 ring-inset ring-blue-500/50',
       description: 'Filter by low priority segments',
@@ -114,7 +114,7 @@ export const RiskKpiStrip: React.FC<RiskKpiStripProps> = ({
               type="button"
               onClick={() => onSelectKpi(isActive ? null : cell.key)}
               className={cn(
-                'flex flex-col justify-center p-3 rounded-xl border border-border bg-card shadow-xs text-left transition-all cursor-pointer min-h-[64px]',
+                'flex flex-col justify-center p-3 rounded-xl border border-border bg-card shadow-xs text-left transition-colors cursor-pointer min-h-[64px]',
                 isActive ? cell.activeClass : 'hover:bg-muted/40'
               )}
               title={cell.description}
@@ -128,7 +128,7 @@ export const RiskKpiStrip: React.FC<RiskKpiStripProps> = ({
                   {cell.value}
                 </span>
                 {cell.sublabel && (
-                  <span className="text-[10px] text-muted-foreground font-mono truncate">
+                  <span className="text-xs text-muted-foreground truncate">
                     {cell.sublabel}
                   </span>
                 )}
@@ -155,7 +155,7 @@ export const RiskKpiStrip: React.FC<RiskKpiStripProps> = ({
             type="button"
             onClick={() => onSelectKpi(isActive ? null : cell.key)}
             className={cn(
-              'flex flex-col justify-center px-4 h-full text-left transition-all cursor-pointer group shrink-0 min-w-[160px] lg:min-w-0 lg:shrink focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
+              'flex flex-col justify-center px-4 h-full text-left transition-colors cursor-pointer group shrink-0 min-w-[160px] lg:min-w-0 lg:shrink focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary',
               isActive ? cell.activeClass : 'hover:bg-muted/40',
               isTablet && 'min-h-[44px]'
             )}
@@ -170,7 +170,7 @@ export const RiskKpiStrip: React.FC<RiskKpiStripProps> = ({
                 {cell.value}
               </span>
               {cell.sublabel && (
-                <span className="text-[10px] text-muted-foreground font-mono truncate hidden xl:inline">
+                <span className="text-xs text-muted-foreground truncate hidden xl:inline">
                   {cell.sublabel}
                 </span>
               )}

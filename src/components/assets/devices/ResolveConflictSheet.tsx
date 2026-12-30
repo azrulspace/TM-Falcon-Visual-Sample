@@ -97,14 +97,14 @@ export const ResolveConflictSheet: React.FC<ResolveConflictSheetProps> = ({
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2 text-base">
             <AlertTriangle className="size-4 text-red-500" />
-            <span>Resolve vendor conflict · {vendorRecord.serial}</span>
+            <span>Fix serial number conflict · {vendorRecord.serial}</span>
           </SheetTitle>
           <SheetDescription className="text-xs leading-relaxed">
-            This vendor device claims a FALCON record already mapped to different hardware. Unresolved conflicts cause Edge events to appear under the raw serial{' '}
+            Two devices use the same FALCON record. Until you fix this, new events show the serial number{' '}
             <span className="font-mono font-semibold text-foreground">
               {vendorRecord.serial}
             </span>{' '}
-            instead of the FALCON device.
+            instead of the device name.
           </SheetDescription>
         </SheetHeader>
 
@@ -191,10 +191,9 @@ export const ResolveConflictSheet: React.FC<ResolveConflictSheetProps> = ({
           {vendorRecord.rawSerialEventsCount !== undefined &&
             vendorRecord.rawSerialEventsCount > 0 && (
               <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs text-foreground">
-                <strong className="font-semibold">Event attribution impact:</strong>{' '}
+                <strong className="font-semibold">Events affected:</strong>{' '}
                 {vendorRecord.rawSerialEventsCount} recent events from{' '}
-                <span className="font-mono font-semibold">{vendorRecord.serial}</span> need a
-                clear mapping so operators see the FALCON identifier ({claimingTarget?.identifier || 'target'}) rather than a raw vendor serial.
+                <span className="font-mono font-semibold">{vendorRecord.serial}</span> will show {claimingTarget?.identifier || 'the device'} again after you fix this.
               </div>
             )}
 
@@ -208,7 +207,7 @@ export const ResolveConflictSheet: React.FC<ResolveConflictSheetProps> = ({
               type="button"
               onClick={() => setMode('remap_existing_falcon')}
               className={cn(
-                'w-full text-left rounded-xl border p-3.5 transition-all cursor-pointer space-y-1',
+                'w-full text-left rounded-xl border p-3.5 transition-colors cursor-pointer space-y-1',
                 mode === 'remap_existing_falcon'
                   ? 'border-primary bg-primary/8 ring-1 ring-primary/40'
                   : 'border-border hover:bg-muted/40'
@@ -217,12 +216,12 @@ export const ResolveConflictSheet: React.FC<ResolveConflictSheetProps> = ({
               <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
                 <ArrowRightLeft className="size-3.5 text-primary" />
                 <span>
-                  Remap {claimingTarget?.identifier || vendorRecord.matchedFalconId} to serial{' '}
+                  Link {claimingTarget?.identifier || vendorRecord.matchedFalconId} to serial number{' '}
                   <span className="font-mono">{vendorRecord.serial}</span>
                 </span>
               </div>
               <p className="text-[11px] text-muted-foreground pl-5">
-                Use when hardware was physically swapped on the pole. Replaces existing vendor binding (
+                Choose this when the device on the pole was replaced. It replaces the old link (
                 <span className="font-mono">{claimingTarget?.vendorDeviceId || 'previous'}</span>).
               </p>
             </button>
@@ -231,7 +230,7 @@ export const ResolveConflictSheet: React.FC<ResolveConflictSheetProps> = ({
               type="button"
               onClick={() => setMode('register_new_falcon')}
               className={cn(
-                'w-full text-left rounded-xl border p-3.5 transition-all cursor-pointer space-y-1',
+                'w-full text-left rounded-xl border p-3.5 transition-colors cursor-pointer space-y-1',
                 mode === 'register_new_falcon'
                   ? 'border-primary bg-primary/8 ring-1 ring-primary/40'
                   : 'border-border hover:bg-muted/40'
@@ -245,7 +244,7 @@ export const ResolveConflictSheet: React.FC<ResolveConflictSheetProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-muted-foreground pl-5">
-                Use when both vendor devices exist separately and the vendor name ({vendorRecord.vendorName}) was reused by mistake.
+                Choose this when both devices exist, and the name {vendorRecord.vendorName} was used twice by mistake.
               </p>
             </button>
           </div>
@@ -264,7 +263,7 @@ export const ResolveConflictSheet: React.FC<ResolveConflictSheetProps> = ({
                 />
                 {newIdInvalid && (
                   <p className="text-[10px] text-red-500">
-                    Must be unique and use letters, digits, or hyphens.
+                    Use letters, digits or hyphens. No other device may have it.
                   </p>
                 )}
               </div>
@@ -292,7 +291,7 @@ export const ResolveConflictSheet: React.FC<ResolveConflictSheetProps> = ({
               rows={2}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Explain why this mapping is being updated (minimum 5 characters)..."
+              placeholder="At least 5 characters. Example: camera replaced on 12 Dec"
               className="w-full rounded-lg border border-input bg-background p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/50"
             />
           </div>

@@ -433,7 +433,7 @@ export default function AssetMaps() {
         className="w-full h-full flex items-center justify-center p-6 bg-background text-foreground"
         data-testid="asset-maps-no-permission"
       >
-        <h1 className="sr-only">Asset Maps</h1>
+        <h1 className="sr-only">Asset maps</h1>
         <div className="max-w-md w-full rounded-xl border border-border bg-card p-6 text-center space-y-3">
           <div className="size-10 rounded-lg bg-muted border border-border flex items-center justify-center mx-auto text-muted-foreground">
             <ShieldOff className="size-5" />
@@ -450,7 +450,7 @@ export default function AssetMaps() {
               className="gap-1.5 text-xs cursor-pointer"
             >
               <ArrowLeft className="size-3.5" />
-              <span>Return to Overview</span>
+              <span>Back to overview</span>
             </Button>
           </div>
         </div>
@@ -473,7 +473,7 @@ export default function AssetMaps() {
       className="w-full h-full min-h-0 flex flex-col relative overflow-hidden bg-background text-foreground"
       data-testid="asset-maps-page"
     >
-      <h1 className="sr-only">Asset Maps</h1>
+      <h1 className="sr-only">Asset maps</h1>
 
       {/* Polite screen-reader announcement on feature selection */}
       <div
@@ -519,11 +519,10 @@ export default function AssetMaps() {
               <AlertTriangle className="size-5" />
             </div>
             <h2 className="text-sm font-semibold text-foreground">
-              Could not load map features
+              The map could not load
             </h2>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              The inventory data request did not complete. Retry to reload assets, cables, and
-              devices for this view.
+              The assets, cables and devices did not load. Try again.
             </p>
             <div className="pt-1 flex items-center justify-center gap-2">
               <Button
@@ -552,9 +551,9 @@ export default function AssetMaps() {
               <MapPinOff className="size-4" />
             </div>
             <div className="space-y-1">
-              <h2 className="text-sm font-semibold text-foreground">No features in this scope</h2>
+              <h2 className="text-sm font-semibold text-foreground">Nothing to show here</h2>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                No assets, cables, or devices are available for the selected scope.
+                This site has no assets, cables or devices yet.
               </p>
             </div>
             <div className="flex items-center justify-center gap-2 pt-0.5">
@@ -574,7 +573,7 @@ export default function AssetMaps() {
                 onClick={() => navigate('/assets/poles')}
                 className="gap-1.5 text-xs cursor-pointer"
               >
-                <span>Open Assets</span>
+                <span>Open assets</span>
                 <ArrowRight className="size-3.5" />
               </Button>
             </div>

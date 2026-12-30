@@ -2,9 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
-  ExternalLink,
   Search,
   X,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -42,7 +42,7 @@ export const DeviceEventsTab: React.FC<DeviceEventsTabProps> = ({ device }) => {
                 Active vendor serial conflict ({device.vendorConflict.serial}):
               </strong>{' '}
               <span className="text-muted-foreground">
-                Events from claiming hardware may appear under raw serial {device.vendorConflict.serial} until resolved in Vendor discovery.
+                Events of the other device may show the serial number {device.vendorConflict.serial} until resolved in Vendor discovery.
               </span>
             </div>
           </div>
@@ -81,7 +81,7 @@ export const DeviceEventsTab: React.FC<DeviceEventsTabProps> = ({ device }) => {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search event ID, rule..."
+                placeholder="Event or rule"
                 className="w-full h-7 rounded-md border border-input bg-background pl-8 pr-6 text-xs"
               />
               {search && (
@@ -98,7 +98,7 @@ export const DeviceEventsTab: React.FC<DeviceEventsTabProps> = ({ device }) => {
             <Link to={`/events?device=${encodeURIComponent(device.identifier)}`}>
               <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs gap-1 cursor-pointer">
                 <span>Open in Event inbox</span>
-                <ExternalLink className="size-3" />
+                <ChevronRight className="size-3" />
               </Button>
             </Link>
           </div>

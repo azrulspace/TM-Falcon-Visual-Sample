@@ -492,7 +492,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
               <Video className="size-8 text-muted-foreground/40 mx-auto" />
               <div className="font-semibold text-foreground text-sm">No viewable cameras in this group</div>
               <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                Click "Edit group" to select authorised cameras for this view, or choose another group.
+                Choose Edit group to add cameras, or open another group.
               </p>
               <Button
                 size="sm"
@@ -511,7 +511,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({
               <WifiOff className="size-8 text-muted-foreground/40 mx-auto" />
               <div className="font-semibold text-foreground text-sm">No online cameras in this group</div>
               <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                All {groupCameras.length} cameras in this group are currently offline. Switch filter to view offline cameras.
+                All {groupCameras.length} cameras in this group are offline. Change the filter to see them.
               </p>
               <Button
                 variant="outline"

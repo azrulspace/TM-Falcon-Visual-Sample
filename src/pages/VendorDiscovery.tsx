@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   Copy,
   Plus,
-  ExternalLink,
   Search,
   X,
   Radar,
@@ -99,7 +98,7 @@ export default function VendorDiscovery() {
     { key: 'Registered', label: 'Registered', value: counts.registered, accent: 'text-emerald-500' },
     { key: 'Not registered', label: 'Not registered', value: counts.notRegistered, accent: 'text-primary' },
     { key: 'Conflict', label: 'Conflict', value: counts.conflict, accent: 'text-red-500' },
-    { key: 'vendor_offline', label: 'Offline at vendor', value: counts.vendorOffline, accent: 'text-amber-500' },
+    { key: 'vendor_offline', label: 'Offline', value: counts.vendorOffline, accent: 'text-amber-500' },
   ];
 
   const firstConflict = libraryScoped.find((v) => v.matchStatus === 'Conflict') || null;
@@ -133,7 +132,7 @@ export default function VendorDiscovery() {
             Vendor discovery
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Devices that the vendor library holds on Edge, compared with the FALCON registry.
+            Devices found on the network, compared with the devices registered in FALCON. Register the new ones here.
           </p>
         </div>
 
@@ -157,7 +156,7 @@ export default function VendorDiscovery() {
             size="sm"
             disabled={isRefreshing}
             onClick={reloadVendorList}
-            title="Reload cached vendor snapshot returned by Edge"
+            title="Load the latest list of found devices"
             className="h-8 px-3 text-xs gap-1.5 border-border bg-card hover:bg-muted cursor-pointer"
           >
             <RefreshCw
@@ -225,14 +224,14 @@ export default function VendorDiscovery() {
         </div>
         <div className="flex flex-wrap items-center gap-4 text-muted-foreground">
           <span>
-            Last full Edge sync:{' '}
+            Last full search:{' '}
             <strong className="font-mono text-foreground">
               {formatAbsoluteMYT(vendorSyncSummary.lastFullSyncAt, { showSeconds: false })}
             </strong>{' '}
             <span>({formatRelativeTime(vendorSyncSummary.lastFullSyncAt)})</span>
           </span>
           <span>
-            Snapshot reloaded:{' '}
+            List loaded:{' '}
             <strong className="font-mono text-foreground">
               {formatAbsoluteMYT(vendorSyncSummary.lastListReloadAt, { showSeconds: false })}
             </strong>
@@ -247,10 +246,10 @@ export default function VendorDiscovery() {
             <AlertTriangle className="size-4 text-red-500 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
               <div className="font-semibold text-foreground">
-                {counts.conflict} mapping conflict needs resolution
+                {counts.conflict} device uses a serial number that is already taken
               </div>
               <p className="text-muted-foreground leading-relaxed">
-                Vendor serial{' '}
+                Serial number{' '}
                 <span className="font-mono font-semibold text-foreground">
                   {firstConflict.serial}
                 </span>{' '}
@@ -263,8 +262,8 @@ export default function VendorDiscovery() {
                 >
                   {firstConflict.matchedFalconId}
                 </Link>
-                , which is mapped elsewhere. Events from this hardware display raw serial{' '}
-                <span className="font-mono text-foreground">{firstConflict.serial}</span> until resolved.
+                , which already belongs to another device. Its events show the serial number{' '}
+                <span className="font-mono text-foreground">{firstConflict.serial}</span> until you fix this.
               </p>
             </div>
           </div>
@@ -290,7 +289,7 @@ export default function VendorDiscovery() {
               onClick={() => setActiveTab(isActive && cell.key !== 'all' ? 'all' : cell.key)}
               aria-pressed={isActive}
               className={cn(
-                'flex flex-col justify-center px-4 py-3 text-left transition-all cursor-pointer border-border min-h-[72px]',
+                'flex flex-col justify-center px-4 py-3 text-left transition-colors cursor-pointer border-border min-h-[72px]',
                 idx > 0 && 'lg:border-l',
                 idx % 2 === 1 && 'border-l sm:border-l-0',
                 idx >= 2 && 'border-t sm:border-t lg:border-t-0',
@@ -298,7 +297,7 @@ export default function VendorDiscovery() {
               )}
             >
               <span className="text-xs text-muted-foreground">{cell.label}</span>
-              <span className={cn('text-2xl font-bold tabular-nums mt-0.5', cell.accent || 'text-foreground')}>
+              <span className={cn('text-2xl font-bold tabular-nums mt-0.5', cell.value > 0 && cell.accent ? cell.accent : 'text-foreground')}>
                 {cell.value}
               </span>
             </button>
@@ -322,7 +321,7 @@ export default function VendorDiscovery() {
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
                 className={cn(
-                  'flex items-center gap-1.5 rounded-md h-7 px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-all',
+                  'flex items-center gap-1.5 rounded-md h-7 px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors',
                   active
                     ? 'bg-segment-active text-foreground shadow-xs font-semibold border border-border/60'
                     : 'text-muted-foreground hover:text-foreground'
@@ -343,7 +342,7 @@ export default function VendorDiscovery() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search serial, vendor name, model..."
+            placeholder="Serial number, name or model"
             className="w-full h-8 rounded-lg border border-input bg-card pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
           />
           {search && (
@@ -364,9 +363,9 @@ export default function VendorDiscovery() {
           <thead>
             <tr className="border-b border-border bg-muted/50 text-muted-foreground uppercase tracking-wider text-[11px]">
               <th className="py-2.5 px-4 font-semibold">Serial number</th>
-              <th className="py-2.5 px-4 font-semibold">Vendor name & model</th>
+              <th className="py-2.5 px-4 font-semibold">Name and model</th>
               <th className="py-2.5 px-4 font-semibold">Vendor state</th>
-              <th className="py-2.5 px-4 font-semibold">FALCON match & explanation</th>
+              <th className="py-2.5 px-4 font-semibold">In FALCON</th>
               <th className="py-2.5 px-4 font-semibold text-right">Action</th>
             </tr>
           </thead>
@@ -421,7 +420,7 @@ export default function VendorDiscovery() {
                   )}
                   {vr.matchStatus === 'Not registered' && (
                     <p className="text-[11px] text-muted-foreground">
-                      Not linked to any FALCON device yet. Register to attribute telemetry & events.
+                      Not registered yet. Register it so its events show a name and a place.
                     </p>
                   )}
                 </td>
@@ -461,7 +460,7 @@ export default function VendorDiscovery() {
                         className="h-8 px-2.5 text-xs gap-1 text-primary hover:bg-primary/10 cursor-pointer"
                       >
                         <span>Open device</span>
-                        <ExternalLink className="size-3" />
+                        <ChevronRight className="size-3" />
                       </Button>
                     </Link>
                   ) : null}

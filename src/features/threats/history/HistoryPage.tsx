@@ -236,7 +236,7 @@ export function HistoryPage() {
   return (
     <div className="flex flex-col gap-4">
       <ThreatPageBar
-        description={`TM's animal fault tickets, ${RANGE_LABEL}. Pick what to measure, group it by any field and compare it. Click a chart to narrow the others.`}
+        description={`When and where animals caused cable faults, ${RANGE_LABEL}. Choose what to count and how to group it. Select part of a chart to filter the rest.`}
         meta={`${data.total.toLocaleString('en-US')} tickets in this view.`}
         actions={
           <>
@@ -305,9 +305,9 @@ export function HistoryPage() {
               <p>
                 <span className="font-semibold">{measure.label}</span> ({measure.unit}). {measure.definition}
               </p>
-              {query.measure !== 'rate' && <p>Fault rate needs the hours assets were in service, so it is off with a filter that assets are not counted by, such as repair action.</p>}
-              <p>Group by sets the bars or points. Compare splits each one: by another field, by the years you pick, or against the place one level up.</p>
-              <p>Click a bar, a point or a line to narrow the heatmap and the table. Click it again, or press Esc, to clear it.</p>
+              {query.measure !== 'rate' && <p>Fault rate compares faults with the amount of network. It is off when a filter has no such figure, such as repair action.</p>}
+              <p>Group by decides what each bar or point is. Compare adds a second line or bar, such as another year or the wider area.</p>
+              <p>Select a bar or a point to filter the heatmap and the table. Select it again, or press Esc, to clear it.</p>
             </>
           }
         >
@@ -359,10 +359,10 @@ export function HistoryPage() {
           {chart}
           {coverage && (
             <p className="text-xs text-muted-foreground">
-              {`Quarters add up every year in the period, so here they are not the same length: ${coverage.map((c) => `${c.quarter} ${c.months} months`).join(', ')}.${query.measure === 'rate' ? ' Fault rate allows for that.' : ' Fault rate compares them fairly.'}`}
+              {`Some quarters have more months in this period than others: ${coverage.map((c) => `${c.quarter} ${c.months} months`).join(', ')}.${query.measure === 'rate' ? ' Fault rate already corrects for that.' : ' Choose Fault rate for a fair comparison.'}`}
             </p>
           )}
-          {query.compare === 'year' && rows.some((r) => r.series.some((x) => x.value === null)) && <p className="text-xs text-muted-foreground">A gap is a month or quarter that year does not fully have in the data.</p>}
+          {query.compare === 'year' && rows.some((r) => r.series.some((x) => x.value === null)) && <p className="text-xs text-muted-foreground">A gap means the data of that month or quarter is not complete.</p>}
           {trimmed && <p className="text-xs text-muted-foreground">{`Top ${BAR_ROWS} of ${allRows.length} by ${measure.label.toLowerCase()}. The table below lists every one.`}</p>}
           {picksSeries && chartSeries.some((x) => x.key === OTHER) && (
             <p className="text-xs text-muted-foreground">{`The ${chartSeries.length - 1} ${compareLabel(query.compare!).toLowerCase()} values with the most tickets have their own colour; Other adds up the rest, so totals still match. Filter ${compareLabel(query.compare!).toLowerCase()} to compare others.`}</p>
@@ -374,7 +374,7 @@ export function HistoryPage() {
           className="xl:col-span-5"
           title="Day of week and time"
           icon={Grid3x3}
-          description={`${heatMeasure.label}${heatMeasure.value === 'count' ? '' : ` (${heatMeasure.unit})`} by local alarm start time, in 3-hour blocks.${query.measure === 'rate' ? ' Fault count here: the rate needs coverage by the hour.' : ''}`}
+          description={`${heatMeasure.label}${heatMeasure.value === 'count' ? '' : ` (${heatMeasure.unit})`} by local alarm start time, in 3-hour blocks.${query.measure === 'rate' ? ' It shows the fault count, because the rate is not known per hour.' : ''}`}
           info={<p>Each cell is one day of the week and one 3-hour block. Click a cell, a day or a block to narrow the main chart and the table.</p>}
         >
           <NarrowedNote by={chartPicks} onClear={() => pickChange({ ...selection, bar: null, series: null })} />
@@ -401,7 +401,7 @@ export function HistoryPage() {
         notice={<NarrowedNote by={[...chartPicks, ...(cellLabel ? [cellLabel] : [])]} onClear={clearPicks} />}
       />
 
-      <SourceNote>{`TM NTT FIBER ${YEARS.join(' and ')}: exchange, NE ID (cable), cabinet, alarm start time, Duration 2, resolution code, delay reason, severity, segmentation and #MASS. Rain: hourly rainfall at each exchange (GPM IMERG). Fault rate: in-service assets per exchange from the asset register.`}</SourceNote>
+      <SourceNote>{`TM fault tickets of ${YEARS.join(' and ')} (NTT FIBER files): fault tickets, hourly rainfall at each exchange (GPM IMERG), and the assets in use per exchange for the fault rate.`}</SourceNote>
 
       <FindingsSheet open={findingsOpen} onOpenChange={setFindingsOpen} result={findings} facts={facts} onApply={explore} />
     </div>
@@ -439,11 +439,11 @@ function FindingBar({ result, onFindings, onApply, onClearAll }: { result: Findi
     ) : state === 'empty' ? (
       'Widen the place or period, or remove a filter.'
     ) : state === 'few' ? (
-      `${n(count)} ${count === 1 ? 'ticket' : 'tickets'}; a finding needs at least ${FINDING_MIN * 2}. The charts and records still count them.`
+      `${n(count)} ${count === 1 ? 'ticket' : 'tickets'}. That is too few to see a pattern: at least ${FINDING_MIN * 2} are needed. The charts still show them.`
     ) : (
       result.unconfirmed
-        ? `${n(result.unconfirmed)} ${result.unconfirmed === 1 ? 'difference' : 'differences'} did not hold in every year of the period, so none is shown.`
-        : `${n(count)} tickets, and nothing passes the checks for a finding. All findings explains them.`
+        ? `${n(result.unconfirmed)} ${result.unconfirmed === 1 ? 'difference' : 'differences'} did not come back every year, so no pattern is shown.`
+        : `${n(count)} tickets, but no clear pattern. Open All findings to see how patterns are checked.`
     );
   return (
     <section aria-label="Finding" aria-live="polite" className={BENTO_SHELL}>
@@ -463,7 +463,7 @@ function FindingBar({ result, onFindings, onApply, onClearAll }: { result: Findi
           ) : (
             <Button variant="outline" size="sm" className={cn('gap-1.5', control)} onClick={onFindings}>
               <PanelRightOpen className="size-3.5" />
-              {top ? `All findings (${result.others.length + 1})` : 'How findings are counted'}
+              {top ? `All findings (${result.others.length + 1})` : 'How findings work'}
             </Button>
           )}
           {top && <ShowInCharts changes={top.changes} onApply={() => onApply(top.apply)} />}
@@ -503,18 +503,18 @@ function FindingsSheet({ open, onOpenChange, result, facts, onApply }: { open: b
               </section>
             ))}
           {all.length > 0 && MEASURES.some((m) => !all.some((f) => f.measure === m.value)) && (
-            <p className="text-muted-foreground">{`Nothing passes the checks for ${MEASURES.filter((m) => !all.some((f) => f.measure === m.value)).map((m) => m.label.toLowerCase()).join(', ')}.`}</p>
+            <p className="text-muted-foreground">{`No clear pattern for ${MEASURES.filter((m) => !all.some((f) => f.measure === m.value)).map((m) => m.label.toLowerCase()).join(', ')}.`}</p>
           )}
-          <Details title="How findings are counted">
+          <Details title="How findings work">
             <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-xs text-muted-foreground">
-              <li>About a condition you can act on: place, overhead or underground, area, cable type, day, time of day or rain. Never about the repair itself.</li>
-              <li>Compared fairly for size: fault rate, median restore, repeat share, or services cut per fault. A fault count only for days and times of day, which are the same length, or as DPs that keep failing.</li>
-              <li>At least {FINDING_RATIO} times what it is compared with, and only for the worse.</li>
-              <li>At least {FINDING_MIN} tickets in the group and in the rest.</li>
-              <li>Held in each year of the period, or each half of a one-year period.</li>
-              <li>Not a field the view is already narrowed to one value of, grouped by or compared by.</li>
+              <li>It is something you can act on: a place, cable type, day, time of day or rain. Never the repair itself.</li>
+              <li>The comparison is fair, so a large area does not look worse only because it has more cable.</li>
+              <li>At least {FINDING_RATIO} times as bad as the rest.</li>
+              <li>At least {FINDING_MIN} tickets on both sides of the comparison.</li>
+              <li>It was true in every year of the period, or in both halves of one year.</li>
+              <li>It tells you something the chart does not already show.</li>
             </ol>
-            <p className="mt-2 text-xs text-muted-foreground">Rain is matched on the hour of the fault, or on its whole local day; unknown weather is kept apart. Fault rate divides faults by the hours in-service assets were monitored, including hours without faults.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Rain is the weather in the hour or on the day of the fault. Faults with unknown weather are counted apart.</p>
           </Details>
         </div>
       </SheetContent>

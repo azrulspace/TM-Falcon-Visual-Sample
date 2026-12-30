@@ -88,7 +88,7 @@ export const SummaryStrip: React.FC<SummaryStripProps> = ({
             aria-pressed={isActive}
             onClick={() => onSelectQuickFilter(cell.key === 'total' || !isActive ? cell.key : null)}
             className={cn(
-              'flex flex-col justify-center px-4 text-left transition-all cursor-pointer group shrink-0 min-h-[56px]',
+              'flex flex-col justify-center px-4 text-left transition-colors cursor-pointer group shrink-0 min-h-[56px]',
               isTabletPortrait ? 'py-3 w-full' : 'h-full min-w-[190px] lg:min-w-0 lg:shrink',
               isActive ? cell.activeClass : 'hover:bg-muted/40'
             )}

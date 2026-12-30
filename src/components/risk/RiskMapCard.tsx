@@ -579,7 +579,7 @@ export const RiskMapCard: React.FC<RiskMapCardProps> = ({
               className="w-56 p-3 bg-popover border border-border shadow-xl z-50 text-xs"
             >
               <div className="font-semibold text-foreground pb-1.5 mb-2 border-b border-border flex items-center justify-between">
-                <span>Map Legend</span>
+                <span>Legend</span>
                 <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-mono">
                   {basemap}
                 </span>

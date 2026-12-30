@@ -98,10 +98,10 @@ export function RankedTable({
       info={
         <>
           <p>{`${noun}s from the highest ${measureName} down. ${measureInfo.definition}`}</p>
-          <p>The trail is the place you are looking at. Rank picks which level the rows are, any level below it, so the worst DPs of a whole state are one click away. Select a name to look inside it.</p>
-          {(level === 'cabinet' || level === 'dp') && <p>The second line names the cable most of its tickets are on. DPs are sample data until the asset register links them to cabinets.</p>}
-          <p>Last ticket is the alarm date of the newest ticket, so you can see whether a place is still being hit.</p>
-          <p>{counted ? 'Share of tickets is the part of all tickets in the view that each row holds.' : 'All tickets and Share of tickets count every ticket in the view, whatever the ranking, so a row can rank high on a few tickets.'}</p>
+          <p>Rank decides what each row is: a state, an exchange, a cabinet or a distribution point (DP). Select a name to look inside it.</p>
+          {(level === 'cabinet' || level === 'dp') && <p>The second line is the cable with the most tickets. DPs are sample data for now.</p>}
+          <p>Last ticket tells you if a place still has faults.</p>
+          <p>{counted ? 'Share of tickets is the part of all tickets that comes from this row.' : 'All tickets and Share of tickets count every ticket, so a row can stand high with only a few.'}</p>
           {comparable && <p>{`The last column compares each row with ${baseline!.label}. A value more than 30% above it is highlighted.`}</p>}
           <p>Open a row for its ticket records.{mapped ? ' Open in map shows its cable on Hotspots.' : ''}</p>
         </>

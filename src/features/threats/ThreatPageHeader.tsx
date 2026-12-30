@@ -64,7 +64,7 @@ export function ThreatPageHeader({ threat, crumbs, cells }: { threat: ThreatDefi
       {cells.length > 0 && (
         <MetricStrip
           title="At a glance"
-          description="Live counts for this threat. Each one opens its page, already filtered."
+          description="The current numbers. Select one to open its list."
           icon={Activity}
           items={cells.map((cell) => ({
             key: cell.key,

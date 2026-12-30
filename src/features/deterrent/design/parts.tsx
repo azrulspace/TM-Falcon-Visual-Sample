@@ -84,7 +84,7 @@ export function ModelFiles({ files }: { files: ReadonlyArray<{ label: string; de
           </li>
         ))}
       </ul>
-      <Fine>These files hold the model shown here, in millimetres. They are for viewing and measuring in CAD. The final print files are not part of this prototype.</Fine>
+      <Fine>These files are for viewing and measuring, in millimetres. They are not the final print files.</Fine>
     </>
   );
 }

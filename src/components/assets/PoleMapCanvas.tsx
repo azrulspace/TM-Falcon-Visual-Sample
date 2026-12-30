@@ -7,8 +7,8 @@ import {
   MapPin,
   Navigation,
   Cpu,
-  ExternalLink,
   Copy,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -744,7 +744,7 @@ export const PoleMapCanvas: React.FC<PoleMapCanvasProps> = ({
                 className="h-8 px-3 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 cursor-pointer ml-auto"
               >
                 <span>Open pole</span>
-                <ExternalLink className="size-3" />
+                <ChevronRight className="size-3" />
               </Button>
             </div>
           }

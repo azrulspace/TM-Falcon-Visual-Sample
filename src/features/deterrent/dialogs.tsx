@@ -103,7 +103,7 @@ export function RequestInspectionDialog({ open, onOpenChange, rollers, rollerKey
       open={open}
       onOpenChange={onOpenChange}
       title="Request an inspection"
-      description="A reviewer sets its date and field team, returns it to you, or rejects it."
+      description="An Operator or an Admin then sets the date and the field team, asks you for more detail, or rejects it."
       error={error}
       saving={saving}
       submitLabel="Request inspection"
@@ -123,7 +123,7 @@ export function RequestInspectionDialog({ open, onOpenChange, rollers, rollerKey
 
 const DECISIONS: Array<{ value: InspectionDecision; label: string; hint: string }> = [
   { value: 'Confirmed', label: 'Schedule', hint: 'Set the date and the field team.' },
-  { value: 'Returned', label: 'Return', hint: 'Ask for more detail.' },
+  { value: 'Returned', label: 'Return', hint: 'Ask the requester for more detail.' },
   { value: 'Rejected', label: 'Reject', hint: 'No inspection is needed.' },
 ];
 
@@ -217,7 +217,7 @@ export function InspectionDialog({ inspection, onClose, roller, canReview, canIn
           Inspection <span className="font-mono">{item.id}</span>
         </>
       }
-      description={step === 'review' ? 'Set its date and field team, return it, or reject it.' : step === 'resend' ? 'The reviewer returned it. Add what is missing and send it again.' : step === 'result' ? 'Record what the inspection found. It becomes the condition of the roller.' : 'What was asked and what was found.'}
+      description={step === 'review' ? 'Choose what happens with this request.' : step === 'resend' ? 'It came back because more detail is needed. Add it and send the request again.' : step === 'result' ? 'Record what you found. The condition you choose is then shown on the roller.' : 'Why it was requested and what was found.'}
       error={error}
       saving={saving}
       submitLabel={step === 'review' ? DECISIONS.find((entry) => entry.value === decision)!.label : step === 'resend' ? 'Send again' : step === 'result' ? 'Complete inspection' : undefined}
@@ -278,7 +278,7 @@ export function CheckFields({ value, onChange, errors }: { value: CheckCounts; o
     <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-3">
       <SelectInput label="Watched for" value={value.minutes} onChange={(minutes) => onChange({ ...value, minutes })} options={MINUTES} error={errors.minutes} />
       <TextField label="Animals that crossed" inputMode="numeric" placeholder="0" value={value.animals} onChange={(animals) => onChange({ ...value, animals })} error={errors.animals} />
-      <TextField label="New damage found" inputMode="numeric" placeholder="0" value={value.damage} onChange={(damage) => onChange({ ...value, damage })} error={errors.damage} />
+      <TextField label="New bite marks or cuts" inputMode="numeric" placeholder="0" value={value.damage} onChange={(damage) => onChange({ ...value, damage })} error={errors.damage} />
     </div>
   );
 }
@@ -332,7 +332,7 @@ export function CheckDialog({ open, onOpenChange, rollers, rollerKey, startPhase
       open={open}
       onOpenChange={onOpenChange}
       title="Record a check"
-      description="Watch the cable for a while and count the animals that cross it."
+      description="Watch the cable, count the animals that cross it, and enter the numbers here. The result is worked out for you."
       error={error}
       saving={saving}
       submitLabel="Save check"
@@ -346,7 +346,7 @@ export function CheckDialog({ open, onOpenChange, rollers, rollerKey, startPhase
     >
       <RollerField rollers={rollers} value={key} onChange={setKey} error={submitted ? errors.rollerKey : undefined} />
       <div className="flex flex-col gap-1.5">
-        <span id="check-phase" className="font-semibold text-foreground">When was it?</span>
+        <span id="check-phase" className="font-semibold text-foreground">Was this before or after the rollers went on?</span>
         <SegmentedRadio labelledBy="check-phase" options={PHASES} value={phase} onChange={setPhase} className="w-fit" />
       </div>
       <TextField label="Date and time" type="datetime-local" max={localMinute(getServerNow())} value={observedAt} onChange={setObservedAt} error={dateError} />

@@ -5,9 +5,9 @@ import {
   Video,
   Radio,
   Activity,
-  ExternalLink,
   Plus,
   Link2,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -105,7 +105,7 @@ export const PoleDevicesTab: React.FC<PoleDevicesTabProps> = ({
           <div className="space-y-1">
             <p className="text-xs font-semibold text-foreground">No devices currently mounted</p>
             <p className="text-[11px] text-muted-foreground max-w-sm mx-auto">
-              No edge camera, speaker, or sensor is currently attached to pole {pole.identifier}.
+              No camera, speaker or sensor is installed on pole {pole.identifier}.
             </p>
           </div>
           <div className="flex items-center justify-center gap-2.5 pt-1">
@@ -137,7 +137,7 @@ export const PoleDevicesTab: React.FC<PoleDevicesTabProps> = ({
             <thead className="bg-muted text-muted-foreground border-b border-border">
               <tr>
                 <th className="py-2.5 px-3 font-semibold">Device ID</th>
-                <th className="py-2.5 px-3 font-semibold">Name & Type</th>
+                <th className="py-2.5 px-3 font-semibold">Name and type</th>
                 <th className="py-2.5 px-3 font-semibold">Status</th>
                 <th className="py-2.5 px-3 font-semibold">Last contact</th>
                 <th className="py-2.5 px-3 font-semibold text-right">Events</th>
@@ -205,7 +205,7 @@ export const PoleDevicesTab: React.FC<PoleDevicesTabProps> = ({
                           className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground font-medium"
                         >
                           <span>Details</span>
-                          <ExternalLink className="size-3" />
+                          <ChevronRight className="size-3" />
                         </Link>
                       </div>
                     </td>

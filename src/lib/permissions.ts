@@ -111,7 +111,7 @@ export function getAssetMapPermissions(
     return {
       role,
       canViewAssetMaps: false,
-      viewDisabledReason: 'You do not have permission to view Asset Maps. Contact an administrator for Assets read access.',
+      viewDisabledReason: 'Your role cannot open Asset maps. Ask an Admin for access.',
     };
   }
   const canView = role === 'Admin' || role === 'System' || role === 'Operator' || role === 'Field';
@@ -120,7 +120,7 @@ export function getAssetMapPermissions(
     canViewAssetMaps: canView,
     viewDisabledReason: canView
       ? undefined
-      : 'Permission required: Assets read access is required to view Asset Maps.',
+      : 'Your role cannot open Asset maps. Ask an Admin for access.',
   };
 }
 
@@ -139,36 +139,36 @@ export function getPolePermissions(
     canRegister: canMutate,
     registerDisabledReason: canMutate
       ? undefined
-      : 'Read-only role: Admin, System, or Operator required to register poles.',
+      : 'Only an Admin or Operator can register poles.',
     canEdit: canMutate,
     editDisabledReason: canMutate
       ? undefined
-      : 'Read-only role: Admin, System, or Operator required to edit poles.',
+      : 'Only an Admin or Operator can edit poles.',
     canRelocate: canMutate,
     relocateDisabledReason: canMutate
       ? undefined
-      : 'Read-only role: Admin, System, or Operator required to relocate poles.',
+      : 'Only an Admin or Operator can move poles.',
     canDelete: isAdminOrSystem,
     deleteDisabledReason: isAdminOrSystem
       ? undefined
-      : 'Permission required: only Admin or System roles can delete poles.',
+      : 'Only an Admin can delete poles.',
     canBulkDelete: capabilities.bulkDelete && isAdminOrSystem,
     bulkDeleteDisabledReason: !capabilities.bulkDelete
-      ? 'Not available yet — bulk delete endpoint required'
+      ? 'Not available yet. Delete each pole on its own.'
       : !isAdminOrSystem
-      ? 'Only Admin or System roles can bulk delete poles.'
+      ? 'Only an Admin can delete several poles at once.'
       : undefined,
     canRestore: capabilities.restore && isAdminOrSystem,
     restoreDisabledReason: !capabilities.restore
-      ? 'Not available yet — restore endpoint required'
+      ? 'Not available yet. Deleted poles cannot be restored.'
       : !isAdminOrSystem
-      ? 'Only Admin or System roles can restore poles.'
+      ? 'Only an Admin can restore poles.'
       : undefined,
     canLinkDevice: capabilities.linkDevice && canMutate,
     linkDeviceDisabledReason: !capabilities.linkDevice
-      ? 'Not available yet — link device endpoint required'
+      ? 'Not available yet. Open the device and install it on this pole.'
       : !canMutate
-      ? 'Permission required to link devices.'
+      ? 'Your role cannot install devices.'
       : undefined,
   };
 }
@@ -195,56 +195,56 @@ export function getDevicePermissions(
     canRegisterDevice: canOperate,
     registerDisabledReason: canOperate
       ? undefined
-      : 'Read-only role: Admin, System, or Operator required to register devices.',
+      : 'Only an Admin or Operator can register devices.',
     canEditDevice: canOperate,
     editDisabledReason: canOperate
       ? undefined
-      : 'Read-only role: Admin, System, or Operator required to edit devices.',
+      : 'Only an Admin or Operator can edit devices.',
     canManageInstallation: canOperate,
     manageInstallationDisabledReason: canOperate
       ? undefined
-      : 'Read-only role: Admin, System, or Operator required to manage installation.',
+      : 'Only an Admin or Operator can install or remove devices.',
     canConfigureDevice: configEnabled && canOperate,
     configureDisabledReason: !configEnabled
-      ? 'Not available yet — device configuration endpoint required'
+      ? 'Not available yet. Settings cannot be sent to devices.'
       : !canOperate
-      ? 'Permission required to send device configuration.'
+      ? 'Your role cannot change device settings.'
       : undefined,
     canRollbackConfig: configEnabled && isAdminOrSystem,
     rollbackDisabledReason: !configEnabled
-      ? 'Not available yet — rollback configuration endpoint required'
+      ? 'Not available yet. Earlier settings cannot be restored.'
       : !isAdminOrSystem
-      ? 'Only Admin or System roles can roll back configuration versions.'
+      ? 'Only an Admin can restore earlier settings.'
       : undefined,
     canTriggerVendorSync: vendorSyncEnabled && canOperate,
     vendorSyncDisabledReason: !vendorSyncEnabled
-      ? 'Not available yet — Edge vendor sync job endpoint required (Reload list reads latest snapshot)'
+      ? 'Not available yet. Use Reload list to see the latest devices.'
       : !canOperate
-      ? 'Permission required to trigger Edge vendor sync.'
+      ? 'Your role cannot start a search for new devices.'
       : undefined,
     canResolveVendorConflict: remapEnabled && isAdminOrSystem,
     resolveConflictDisabledReason: !remapEnabled
-      ? 'Not available yet — vendor remapping endpoint required'
+      ? 'Not available yet. Serial number conflicts cannot be fixed here.'
       : !isAdminOrSystem
-      ? 'Only Admin or System roles can resolve vendor mapping conflicts.'
+      ? 'Only an Admin can fix serial number conflicts.'
       : undefined,
     canRunConnectionCheck: checkEnabled && canOperate,
     connectionCheckDisabledReason: !checkEnabled
-      ? 'Not available yet — connection check endpoint required'
+      ? 'Not available yet. The connection cannot be checked.'
       : !canOperate
-      ? 'Permission required to run connection check.'
+      ? 'Your role cannot check the connection.'
       : undefined,
     canDeleteDevice: deleteEnabled && isAdminOrSystem,
     deleteDisabledReason: !deleteEnabled
-      ? 'Not available yet — device delete endpoint required (set lifecycle to Retired instead)'
+      ? 'Not available yet. Set the lifecycle to Retired instead.'
       : !isAdminOrSystem
-      ? 'Only Admin or System roles can delete devices.'
+      ? 'Only an Admin can delete devices.'
       : undefined,
     canBulkDeviceActions: bulkEnabled && isAdminOrSystem,
     bulkActionsDisabledReason: !bulkEnabled
-      ? 'Not available yet — bulk device action endpoint required'
+      ? 'Not available yet. Change each device on its own.'
       : !isAdminOrSystem
-      ? 'Only Admin or System roles can perform bulk device actions.'
+      ? 'Only an Admin can change several devices at once.'
       : undefined,
   };
 }
@@ -280,19 +280,19 @@ export function getLivePermissions(
     canWatchLive: canWatch,
     watchDisabledReason: canWatch
       ? undefined
-      : 'Permission denied: live streaming access requires an active operator or field assignment.',
+      : 'Permission denied: your role cannot watch live video.',
     canUseTalk: canInteract,
     talkDisabledReason: canInteract
       ? undefined
-      : 'Permission denied: two-way audio intercom is restricted to Admin, System, and Operator roles.',
+      : 'Permission denied: only an Admin or Operator can talk through the camera.',
     canUsePtz: canInteract,
     ptzDisabledReason: canInteract
       ? undefined
-      : 'Permission denied: PTZ camera motor control is restricted to Admin, System, and Operator roles.',
+      : 'Permission denied: only an Admin or Operator can move the camera.',
     canTakeSnapshot: canWatch,
     snapshotDisabledReason: canWatch
       ? undefined
-      : 'Permission denied: snapshot capture requires live viewing authorization.',
+      : 'Permission denied: your role cannot take snapshots.',
   };
 }
 

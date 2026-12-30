@@ -154,12 +154,12 @@ export default function RequestRecordPage() {
 
       <PlaceCard
         title="Requested place"
-        intro="The passive protection already installed within 50 m, so you can judge whether this place needs more."
+        intro="Rollers already installed within 50 m. They help you decide if this place needs more."
         place={request}
         subject="the requested place"
         markerName={`Requested place (${request.event.id})`}
         fromRequestKey={request.record?.protectionId}
-        note={`The marker is where ${request.event.id} happened. The lines are the FDCBL distribution cables of ${site(request.siteId)}.`}
+        note={`The marker shows where ${request.event.id} happened. The lines are the cables of ${site(request.siteId)}.`}
       />
 
       <DecisionDialog requestId={request.id} action={decision} onClose={() => setDecision(null)} />

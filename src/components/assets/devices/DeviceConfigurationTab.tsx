@@ -155,7 +155,7 @@ export const DeviceConfigurationTab: React.FC<DeviceConfigurationTabProps> = ({
       >
         <div className="flex items-start gap-2.5 text-xs">
           {sending ? (
-            <Clock className="size-4 text-primary shrink-0 mt-0.5 animate-pulse" />
+            <Clock className="size-4 text-primary shrink-0 mt-0.5" />
           ) : isDirty ? (
             <Sliders className="size-4 text-amber-500 shrink-0 mt-0.5" />
           ) : device.configStatus === 'Partly applied' || device.configStatus === 'Failed' ? (
@@ -187,7 +187,7 @@ export const DeviceConfigurationTab: React.FC<DeviceConfigurationTabProps> = ({
                   . Edge sends only settings you change.
                 </>
               ) : (
-                'Showing schema defaults. Change a setting and review before sending to Edge.'
+                'These are the default settings. Change one, check it, then send it to the device.'
               )}
             </p>
           </div>
@@ -432,7 +432,7 @@ export const DeviceConfigurationTab: React.FC<DeviceConfigurationTabProps> = ({
               {changes.length === 1 ? 'setting modified' : 'settings modified'} · Edge applies only modified keys.
             </span>
           ) : (
-            <span>No setting changed. Modify any control above to prepare an Edge update.</span>
+            <span>Nothing changed yet. Change a setting above to send it to the device.</span>
           )}
         </div>
 
@@ -479,7 +479,7 @@ export const DeviceConfigurationTab: React.FC<DeviceConfigurationTabProps> = ({
               <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs flex items-start gap-2 text-red-600 dark:text-red-400">
                 <AlertTriangle className="size-4 shrink-0 mt-0.5" />
                 <div>
-                  <strong>Device is currently Offline.</strong> Edge push will fail or time out until the unit reconnects.
+                  <strong>Device is currently Offline.</strong> New settings cannot reach it until it is back online.
                 </div>
               </div>
             )}
@@ -518,7 +518,7 @@ export const DeviceConfigurationTab: React.FC<DeviceConfigurationTabProps> = ({
                 rows={2}
                 value={changeNote}
                 onChange={(e) => setChangeNote(e.target.value)}
-                placeholder="Reason for adjusting Edge settings..."
+                placeholder="Example: too many false alerts at night"
                 className="w-full rounded-lg border border-input bg-background p-2.5 text-xs"
               />
             </div>

@@ -324,7 +324,7 @@ export const DevicesToolbar: React.FC<DevicesToolbarProps> = ({
                     setFilters((p) => ({ ...p, statusTab: t.key }));
                   }}
                   className={cn(
-                    'flex items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-all cursor-pointer',
+                    'flex items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer',
                     isTablet ? 'h-9 text-sm px-3' : 'h-7',
                     active
                       ? 'bg-segment-active text-foreground shadow-xs font-semibold border border-border/60'
@@ -406,7 +406,7 @@ export const DevicesToolbar: React.FC<DevicesToolbarProps> = ({
               onClick={() => setFilters((p) => ({ ...p, viewMode: 'table' }))}
               aria-pressed={filters.viewMode === 'table'}
               className={cn(
-                'flex items-center gap-1 rounded-md px-2.5 text-xs font-medium cursor-pointer transition-all',
+                'flex items-center gap-1 rounded-md px-2.5 text-xs font-medium cursor-pointer transition-colors',
                 isTablet ? 'h-9 px-3 text-sm' : 'h-7',
                 filters.viewMode === 'table'
                   ? 'bg-segment-active text-foreground shadow-xs font-semibold'
@@ -421,7 +421,7 @@ export const DevicesToolbar: React.FC<DevicesToolbarProps> = ({
               onClick={() => setFilters((p) => ({ ...p, viewMode: 'map' }))}
               aria-pressed={filters.viewMode === 'map'}
               className={cn(
-                'flex items-center gap-1 rounded-md px-2.5 text-xs font-medium cursor-pointer transition-all',
+                'flex items-center gap-1 rounded-md px-2.5 text-xs font-medium cursor-pointer transition-colors',
                 isTablet ? 'h-9 px-3 text-sm' : 'h-7',
                 filters.viewMode === 'map'
                   ? 'bg-segment-active text-foreground shadow-xs font-semibold'
@@ -772,7 +772,7 @@ export const DevicesToolbar: React.FC<DevicesToolbarProps> = ({
           <SheetHeader>
             <SheetTitle>Device saved views</SheetTitle>
             <SheetDescription>
-              Switch, save, or set a default device list preset.
+              Open a saved view, or save this one.
             </SheetDescription>
           </SheetHeader>
           <div className="py-4 space-y-4">

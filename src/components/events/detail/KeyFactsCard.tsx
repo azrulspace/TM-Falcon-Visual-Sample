@@ -217,7 +217,7 @@ export const KeyFactsCard: React.FC<KeyFactsCardProps> = ({
                       <Search className="size-3.5 text-muted-foreground stroke-[1.5]" />
                       <input
                         type="text"
-                        placeholder="Search analyst..."
+                        placeholder="Name of the analyst"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden w-full"

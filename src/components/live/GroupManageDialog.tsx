@@ -167,7 +167,7 @@ export const GroupManageDialog: React.FC<GroupManageDialogProps> = ({
             <span>{isEdit ? 'Edit camera group' : 'Create new camera group'}</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Configure camera membership and custom display sequence for the Monitor wall.
+            Choose the cameras of this group and their order on the Monitor wall.
           </DialogDescription>
         </DialogHeader>
 
@@ -211,7 +211,7 @@ export const GroupManageDialog: React.FC<GroupManageDialogProps> = ({
                 value={description}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
                 maxLength={120}
-                placeholder="Brief description of the cameras included in this group..."
+                placeholder="Which cameras are in this group"
                 className="w-full h-16 p-3 text-xs rounded-lg bg-background border border-input text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary resize-none"
               />
             </div>
@@ -235,7 +235,7 @@ export const GroupManageDialog: React.FC<GroupManageDialogProps> = ({
                     type="text"
                     value={searchQuery}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
-                    placeholder="Search camera..."
+                    placeholder="Camera"
                     className="w-full h-8 pl-8 pr-3 text-xs rounded-lg bg-background border border-input text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
                   />
                 </div>
@@ -309,7 +309,7 @@ export const GroupManageDialog: React.FC<GroupManageDialogProps> = ({
                   <div className="h-full flex flex-col items-center justify-center p-4 text-center text-xs text-muted-foreground">
                     <span>No cameras selected yet.</span>
                     <span className="text-xs text-muted-foreground/80 mt-1">
-                      Check cameras from the left column to add them to this group.
+                      Select cameras on the left to add them.
                     </span>
                   </div>
                 ) : (
@@ -371,7 +371,7 @@ export const GroupManageDialog: React.FC<GroupManageDialogProps> = ({
           <div className="flex items-start gap-2 p-2.5 rounded-lg bg-muted/40 border border-border/60 text-xs text-muted-foreground">
             <Info className="size-4 text-primary shrink-0 mt-0.5" />
             <span>
-              <strong>Note:</strong> Camera groups are saved locally on this browser. Server sync API is pending backend implementation.
+              <strong>Note:</strong> Camera groups are saved in this browser only, so other people do not see them yet.
             </span>
           </div>
         </div>

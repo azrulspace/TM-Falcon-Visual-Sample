@@ -25,7 +25,7 @@ const SHORTCUTS = [
   { key: 'E', description: 'Quick-acknowledge active event' },
   { key: 'C', description: 'Create a case from the active event (not for animal and rodent)' },
   { key: 'X', description: 'Toggle row selection for bulk actions' },
-  { key: '1 / 2 / 3', description: 'Switch between Table, Grouped, and Gallery views' },
+  { key: '1 / 2 / 3', description: 'Switch between the Table, Grouped and Gallery views' },
 ];
 
 export const KeyboardShortcutsDialog: React.FC<KeyboardShortcutsDialogProps> = ({
@@ -40,10 +40,10 @@ export const KeyboardShortcutsDialog: React.FC<KeyboardShortcutsDialogProps> = (
             <div className="p-2 rounded-lg bg-primary/10 text-primary">
               <Keyboard className="size-4" />
             </div>
-            <DialogTitle className="text-base font-semibold">Triage Keyboard Shortcuts</DialogTitle>
+            <DialogTitle className="text-base font-semibold">Keyboard shortcuts</DialogTitle>
           </div>
           <DialogDescription className="text-xs text-muted-foreground">
-            Accelerate event triage using standard enterprise control hotkeys.
+            Work through the events faster with these keys.
           </DialogDescription>
         </DialogHeader>
 

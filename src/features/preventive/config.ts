@@ -12,7 +12,7 @@ export const PREVENTIVE_CFG = {
 
 export const PREVENTIVE_MESSAGES = {
   forbidden: 'You do not have permission for this step.',
-  wrongStage: 'This request is not at that step any more. Reload to see its current step.',
+  wrongStage: 'Someone already changed this request. Reload to see its current step.',
   notAvailable: 'Not available yet: preventive work needs its service.',
   requestEventRequired: 'Choose the event that shows the need.',
   reasonRequired: 'Write why this place needs protection.',

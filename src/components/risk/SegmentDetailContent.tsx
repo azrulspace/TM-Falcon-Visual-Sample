@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   X,
-  ExternalLink,
   ShieldCheck,
   CheckCircle2,
   Clock,
@@ -9,6 +8,8 @@ import {
   MapPin,
   Cpu,
   Map as MapIcon,
+  ChevronRight,
+  Eye,
 } from 'lucide-react';
 import { cn, formatId } from '@/lib/utils';
 import type { RiskSegment } from '@/types/risk';
@@ -162,13 +163,13 @@ export const SegmentDetailContent: React.FC<SegmentDetailContentProps> = ({
               className="text-[11px] text-primary hover:underline flex items-center gap-1"
             >
               <span>View all {basisCount} events</span>
-              <ExternalLink className="size-3" />
+              <ChevronRight className="size-3" />
             </a>
           </div>
 
           {recentEvents.length === 0 ? (
             <div className="p-3 text-center text-muted-foreground border border-dashed border-border rounded-lg text-xs">
-              No recent incident history recorded on this span.
+              No recent incidents on this segment.
             </div>
           ) : (
             <div className="space-y-1.5">
@@ -203,7 +204,7 @@ export const SegmentDetailContent: React.FC<SegmentDetailContentProps> = ({
 
         {/* e. Context: Devices & End Poles (Section 5.8 e) */}
         <div className="space-y-2">
-          <span className="font-semibold text-xs text-foreground">Infrastructure Context</span>
+          <span className="font-semibold text-xs text-foreground">Poles on this segment</span>
           <div className="grid grid-cols-2 gap-2 text-xs">
             {/* End Pole 1 */}
             <div className="p-2 rounded-lg border border-border bg-card flex flex-col gap-1">
@@ -217,7 +218,7 @@ export const SegmentDetailContent: React.FC<SegmentDetailContentProps> = ({
               >
                 {formatId(segment.from)}
               </a>
-              <span className="text-[10px] text-emerald-500 font-medium">Pole Active</span>
+              <span className="text-[10px] text-emerald-500 font-medium">Pole active</span>
             </div>
 
             {/* End Pole 2 */}
@@ -232,7 +233,7 @@ export const SegmentDetailContent: React.FC<SegmentDetailContentProps> = ({
               >
                 {formatId(segment.to)}
               </a>
-              <span className="text-[10px] text-emerald-500 font-medium">Pole Active</span>
+              <span className="text-[10px] text-emerald-500 font-medium">Pole active</span>
             </div>
           </div>
 
@@ -267,19 +268,19 @@ export const SegmentDetailContent: React.FC<SegmentDetailContentProps> = ({
 
         {/* f. Activity: Previous Decisions (Section 5.8 f) */}
         <div className="space-y-1.5">
-          <span className="font-semibold text-xs text-foreground">Activity History</span>
+          <span className="font-semibold text-xs text-foreground">History</span>
           <div className="p-2.5 rounded-lg border border-border bg-muted/20 text-xs space-y-1">
             {segment.status === 'dismissed' ? (
               <div className="text-amber-500 font-medium">
-                Dismissed from active inspection queue • Reason: {segment.dismissReason || 'Planner review'}
+                Dismissed. Reason: {segment.dismissReason || 'Planner review'}
               </div>
             ) : segment.status === 'investigating' ? (
               <div className="text-primary font-medium">
-                Under active field investigation • Work item initiated
+                A field team is looking into this segment.
               </div>
             ) : (
               <div className="text-muted-foreground">
-                No prior planner actions recorded for this ranking cycle.
+                Nothing done on this segment yet.
               </div>
             )}
           </div>
@@ -320,7 +321,7 @@ export const SegmentDetailContent: React.FC<SegmentDetailContentProps> = ({
           className="h-9 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1"
           title="Open in Overview"
         >
-          <ExternalLink className="size-3.5" />
+          <Eye className="size-3.5" />
           <span className="hidden sm:inline">Open asset</span>
         </Button>
       </div>

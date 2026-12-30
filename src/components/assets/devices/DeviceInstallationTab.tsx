@@ -4,8 +4,8 @@ import {
   Link2,
   MapPin,
   Unplug,
-  ExternalLink,
   Layers,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatAbsoluteMYT } from '@/lib/dateTime';
@@ -57,7 +57,7 @@ export const DeviceInstallationTab: React.FC<DeviceInstallationTabProps> = ({
               >
                 <MapPin className="size-3.5" />
                 <span>{device.installedPoleId}</span>
-                <ExternalLink className="size-3" />
+                <ChevronRight className="size-3" />
               </Link>
             </div>
             <div>
@@ -93,7 +93,7 @@ export const DeviceInstallationTab: React.FC<DeviceInstallationTabProps> = ({
             <Unplug className="size-7 text-muted-foreground/70 mx-auto" />
             <div className="text-xs font-semibold text-foreground">Not currently installed</div>
             <p className="text-[11px] text-muted-foreground max-w-md mx-auto">
-              Mount this device onto a site pole so its coordinates appear on the Operations map and cable-span events inherit the pole location.
+              Install this device on a pole. It then shows on the map, and its events get the location of the pole.
             </p>
           </div>
         )}

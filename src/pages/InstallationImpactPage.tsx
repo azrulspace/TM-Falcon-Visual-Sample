@@ -11,7 +11,7 @@ import { useAppContext } from '@/contexts/AppContext';
 import { rollerPath } from '@/features/assets/paths';
 import { ImpactBadge, SampleBadge } from '@/features/deterrent/badges';
 import { CheckDialog } from '@/features/deterrent/dialogs';
-import { crossingsPerHour, IMPACT_CFG, isBefore, type ImpactRow } from '@/features/deterrent/impact';
+import { CHECK_DAYS_TEXT, crossingsPerHour, isBefore, type ImpactRow } from '@/features/deterrent/impact';
 import { deterrentBlocked } from '@/features/deterrent/RollerInventoryPage';
 import { useImpact, useRollers } from '@/features/deterrent/store';
 import type { CrossingObservation } from '@/features/deterrent/types';
@@ -30,7 +30,7 @@ import { cn, EMPTY_VALUE } from '@/lib/utils';
 const minutesText = (minutes: number | undefined) => (!minutes ? 'time not recorded' : minutes < 60 ? `${minutes} minutes` : minutes === 60 ? '1 hour' : `${minutes / 60} hours`);
 
 /** One side of the comparison: the photo, the crossings per hour and who counted them. */
-function Side({ title, check, photo, tone, empty, action }: { title: string; check: CrossingObservation | null; photo: string | null; tone: string; empty: string; action?: React.ReactNode }) {
+function Side({ title, check, photo, showPhoto, tone, empty, action }: { title: string; check: CrossingObservation | null; photo: string | null; /** False when neither side has a photo, so no empty frames show. */ showPhoto: boolean; tone: string; empty: string; action?: React.ReactNode }) {
   const rate = check && crossingsPerHour(check);
   return (
     <section aria-label={title} className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-background">
@@ -39,6 +39,7 @@ function Side({ title, check, photo, tone, empty, action }: { title: string; che
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         {check && <span className="ml-auto text-muted-foreground">{formatEventDate(check.observedAt)}</span>}
       </div>
+      {showPhoto && (
       <div className="flex aspect-[16/7] items-center justify-center overflow-hidden border-b border-border bg-muted text-muted-foreground">
         {photo ? (
           <img src={photo} alt={`${title}: photo of the cable`} className="h-full w-full object-cover" />
@@ -49,11 +50,12 @@ function Side({ title, check, photo, tone, empty, action }: { title: string; che
           </span>
         )}
       </div>
+      )}
       {check ? (
         <div className="flex flex-col gap-3 p-4">
           <p className="flex items-baseline gap-2">
             <span className="type-40 font-semibold tabular-nums tracking-tight text-foreground">{rate ?? check.animals}</span>
-            <span className="text-muted-foreground">{rate === null ? 'animals crossed' : 'crossings per hour'}</span>
+            <span className="text-muted-foreground">{rate === null ? 'animals crossed' : 'animals per hour'}</span>
           </p>
           <dl className="grid grid-cols-2 gap-3">
             <div>
@@ -79,20 +81,20 @@ function Side({ title, check, photo, tone, empty, action }: { title: string; che
 
 const VERDICT: Record<ImpactRow['result'], string> = {
   working: 'The rollers keep most animals off this cable.',
-  partly: 'Fewer animals cross, but not enough. Look at the length of the row or the gaps between the rollers.',
-  not_working: 'Animals still cross or damage the cable. Ask for an inspection or a longer row of rollers.',
-  waiting: 'The count before is saved. Record a check after the installation to see the difference.',
-  no_before: 'Nobody counted before the installation, so there is nothing to compare with.',
+  partly: 'Fewer animals cross, but less than half stopped. Check if the row is long enough and if there are gaps between the rollers.',
+  not_working: 'Animals still cross or damage the cable. Request an inspection, or a longer row of rollers.',
+  waiting: 'The check before is saved. Record a check after the installation to see the result.',
+  no_before: 'Nobody counted animals before the installation, so there is nothing to compare with.',
 };
 
-/** Every check as a column, oldest first, with the installation between them. */
+/** Each check as a column, oldest first, with the installation between them. */
 function ChecksChart({ checks, installedAt }: { checks: CrossingObservation[]; installedAt: string }) {
   const counted = [...checks].filter((item) => crossingsPerHour(item) !== null).reverse();
   if (counted.length < 2) return null;
   const max = Math.max(1, ...counted.map((item) => crossingsPerHour(item)!));
   const firstAfter = counted.findIndex((item) => !isBefore(item));
   return (
-    <BentoCard title="Crossings per hour, check by check" icon={GitCompareArrows} description="Lower is better.">
+    <BentoCard title="Animals per hour in each check" icon={GitCompareArrows} description="A lower bar after the installation means fewer animals cross.">
       <ol className="flex h-44 items-stretch gap-4 overflow-x-auto text-xs">
         {counted.map((item, index) => {
           const value = crossingsPerHour(item)!;
@@ -130,6 +132,8 @@ function Impact({ row }: { row: ImpactRow }) {
   const [phase, setPhase] = useState<'before' | 'after'>('after');
   const blocked = deterrentBlocked(getRoleFromAccountLabel(accountLabel));
   const { roller, checks, before, after, change, result, next, sample } = row;
+  const photoBefore = before?.photo ?? request?.record?.photosBefore?.[0] ?? null;
+  const photoAfter = after?.photo ?? request?.record?.photosAfter?.[0] ?? null;
   const ask = (when: 'before' | 'after') => {
     setPhase(when);
     setChecking(when);
@@ -155,35 +159,36 @@ function Impact({ row }: { row: ImpactRow }) {
         }
       />
 
-      {sample && <InlineNote variant="info" compact>These counts are sample data. They disappear when you record the first real check of this roller.</InlineNote>}
+      {sample && <InlineNote variant="info" compact>These numbers are sample data. They disappear when you record the first real check of this roller.</InlineNote>}
 
-      <BentoCard title="Before and after" icon={GitCompareArrows} description="The last count before the rollers went on, against the latest one after." bodyClassName="text-xs">
+      <BentoCard title="Before and after" icon={GitCompareArrows} description="The last check before the rollers went on, next to the latest check after." bodyClassName="text-xs">
         <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_13rem_minmax(0,1fr)]">
           <Side
             title="Before"
             tone="bg-border-strong"
             check={before}
-            photo={before?.photo ?? request?.record?.photosBefore?.[0] ?? null}
-            empty="No count from before the installation."
-            action={<ActionButton variant="outline" label="Add a count from before" icon={Plus} disabledReason={blocked} onClick={() => ask('before')} />}
+            photo={photoBefore}
+            showPhoto={Boolean(photoBefore || photoAfter)}
+            empty="No check was recorded before the installation."
+            action={<ActionButton variant="outline" label="Add the check before" icon={Plus} disabledReason={blocked} onClick={() => ask('before')} />}
           />
           <div className="flex flex-col items-center justify-center gap-3 rounded-lg bg-muted p-4 text-center">
             <ArrowRight aria-hidden="true" className="size-5 rotate-90 text-muted-foreground lg:rotate-0" strokeWidth={1.5} />
             {change !== null && (
               <p className={cn('flex flex-col', change < 0 ? 'text-status-online' : 'text-destructive')}>
                 <span className="type-32 font-semibold tabular-nums tracking-tight">{`${Math.abs(change)}%`}</span>
-                <span className="font-medium">{change === 0 ? 'No change' : change < 0 ? 'fewer crossings' : 'more crossings'}</span>
+                <span className="font-medium">{change === 0 ? 'No change' : change < 0 ? 'fewer animals' : 'more animals'}</span>
               </p>
             )}
-            <ImpactBadge result={result} />
             <p className="text-muted-foreground">{VERDICT[result]}</p>
           </div>
           <Side
             title="After"
             tone="bg-primary"
             check={after}
-            photo={after?.photo ?? request?.record?.photosAfter?.[0] ?? null}
-            empty="No count after the installation yet."
+            photo={photoAfter}
+            showPhoto={Boolean(photoBefore || photoAfter)}
+            empty="No check after the installation yet."
             action={<ActionButton variant="outline" label="Record a check" icon={Plus} disabledReason={blocked} onClick={() => ask('after')} />}
           />
         </div>
@@ -193,10 +198,10 @@ function Impact({ row }: { row: ImpactRow }) {
         <div className="flex min-w-0 flex-col gap-5">
           <ChecksChart checks={checks} installedAt={roller.installedAt} />
           <TableCard
-            title="Every check"
+            title="All checks"
             icon={ListChecks}
-            description="The latest first."
-            label="Every check"
+            description="Newest first."
+            label="All checks"
             minWidth="min-w-[760px]"
             heads={[{ label: 'Date' }, { label: 'When' }, { label: 'Animals', align: 'right' }, { label: 'Watched for' }, { label: 'Per hour', align: 'right' }, { label: 'New damage', align: 'right' }, { label: 'By' }]}
           >
@@ -221,11 +226,11 @@ function Impact({ row }: { row: ImpactRow }) {
           </TableCard>
         </div>
 
-        <BentoCard title="Check plan" icon={ListChecks} description={`${IMPACT_CFG.checkDays.join(', ')} days after the installation.`} bodyClassName="text-xs">
-          <p className="text-foreground">{next ? `${next.overdue ? 'The day' : 'Next is the day'} ${next.day} check${next.overdue ? ' was due' : ''} on ${calendarDate(next.date)}.` : 'All planned checks are done.'}</p>
+        <BentoCard title="Next check" icon={ListChecks} description={`Checks are planned ${CHECK_DAYS_TEXT} days after the installation.`} bodyClassName="text-xs">
+          <p className="text-foreground">{next ? `${next.overdue ? 'Was due' : 'Due'} on ${calendarDate(next.date)}, ${next.day} days after the installation.` : 'All planned checks are done.'}</p>
           <ul className="list-disc space-y-1.5 pl-4 text-muted-foreground">
-            <li>Watch at the same time of day as the count before.</li>
-            <li>Count each animal that crosses past the rollers.</li>
+            <li>Watch at the same time of day as the check before.</li>
+            <li>Count every animal that gets past the rollers.</li>
             <li>Look for new bite marks and take one photo.</li>
           </ul>
           <div className="flex flex-col items-start gap-2 border-t border-border pt-4">
@@ -253,7 +258,7 @@ export default function InstallationImpactPage() {
     return (
       <TableEmpty
         icon={<SearchX className="size-5" />}
-        title="This roller is not in the register."
+        title="This roller does not exist or was deleted."
         action={
           <Button variant="outline" size="sm" className="h-8 px-3 text-xs" onClick={() => navigate(EFFECTIVENESS_PATH)}>
             Back to Effectiveness

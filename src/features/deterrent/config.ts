@@ -17,19 +17,19 @@ export const DETERRENT_CFG = {
 export const INSTALLED_REASON = 'Installed in good condition';
 
 export const OBSERVATION_LABELS: Record<ObservationStatus, string> = {
-  under_observation: 'Under observation',
-  successful: 'Successful',
-  unsuccessful: 'Unsuccessful',
+  under_observation: 'Some improvement',
+  successful: 'Working',
+  unsuccessful: 'Not working',
 };
 
 export const DETERRENT_MESSAGES = {
-  forbidden: 'You do not have permission for roller inspections and observations.',
-  notAvailable: 'Not available yet: roller records need their service.',
+  forbidden: 'Your role cannot record roller inspections or checks.',
+  notAvailable: 'Not available yet: roller records cannot be saved.',
   rollerRequired: 'Choose the roller.',
   reasonRequired: 'Write why it needs an inspection.',
   textTooLong: `Use up to ${DETERRENT_CFG.textMaxLength} characters.`,
   openInspection: 'This roller already has an open inspection request.',
-  wrongStatus: 'This inspection is not at that step any more.',
+  wrongStatus: 'Someone already moved this inspection to another step. Reload to see it.',
   noteRequired: 'Write the reason for this decision.',
   planDateRequired: 'Choose the inspection date.',
   planDateInPast: 'The inspection date cannot be in the past.',
@@ -46,5 +46,5 @@ export const DETERRENT_MESSAGES = {
   observedRequired: 'Write what you saw.',
   imageInvalid: 'Choose a JPEG or PNG image, up to 10 MB.',
   videoInvalid: 'Choose an MP4 or MOV video, up to 100 MB.',
-  rollerNotFound: 'This roller is not in the asset register.',
+  rollerNotFound: 'This roller does not exist or was deleted.',
 } as const;

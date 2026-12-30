@@ -207,7 +207,7 @@ export default function Risk() {
     setIsRefreshing(true);
     setTimeout(() => {
       setIsRefreshing(false);
-      addToast('info', 'Risk ranking updated with latest incident history.', 'Data Refreshed');
+      addToast('info', 'The ranking now includes the latest incidents.', 'Data Refreshed');
     }, 600);
   };
 
@@ -229,7 +229,7 @@ export default function Risk() {
       );
       addToast(
         'success',
-        `Investigation work item created for ${formatId(seg.id)} (${seg.from} to ${seg.to}).`,
+        `Investigation started for ${formatId(seg.id)} (${seg.from} to ${seg.to}).`,
         'Work Item Created'
       );
     },
@@ -282,7 +282,7 @@ export default function Risk() {
   }, []);
 
   return (
-    <div className="p-4 sm:p-6 flex flex-col h-full overflow-y-auto">
+    <div className="flex flex-col h-full overflow-y-auto">
       {/* 5.2 Page Header */}
       <RiskPageHeader
         filteredSegments={sortedSegments}

@@ -73,7 +73,7 @@ export const RetireDeleteDeviceDialog: React.FC<RetireDeleteDeviceDialogProps> =
             <span>Retire or delete · {device.identifier}</span>
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Retiring marks the lifecycle Retired while keeping historical telemetry and {device.allEventsCount} linked events.
+            A retired device is no longer in use. Its history and its {device.allEventsCount} events stay.
           </DialogDescription>
         </DialogHeader>
 
@@ -83,7 +83,7 @@ export const RetireDeleteDeviceDialog: React.FC<RetireDeleteDeviceDialogProps> =
               type="button"
               onClick={() => setAction('retire')}
               className={cn(
-                'rounded-lg border p-3 text-left cursor-pointer transition-all space-y-1',
+                'rounded-lg border p-3 text-left cursor-pointer transition-colors space-y-1',
                 action === 'retire'
                   ? 'border-primary bg-primary/10 ring-1 ring-primary/40'
                   : 'border-border hover:bg-muted/40'
@@ -101,7 +101,7 @@ export const RetireDeleteDeviceDialog: React.FC<RetireDeleteDeviceDialogProps> =
               disabled={!canDelete}
               onClick={() => canDelete && setAction('delete')}
               className={cn(
-                'rounded-lg border p-3 text-left transition-all space-y-1',
+                'rounded-lg border p-3 text-left transition-colors space-y-1',
                 !canDelete
                   ? 'opacity-50 cursor-not-allowed border-border bg-muted/20'
                   : action === 'delete'
@@ -115,7 +115,7 @@ export const RetireDeleteDeviceDialog: React.FC<RetireDeleteDeviceDialogProps> =
                 <span>Delete record</span>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                {canDelete ? 'Removes device from registry' : 'Requires delete capability'}
+                {canDelete ? 'Removes the device from FALCON' : 'Not available yet'}
               </p>
             </button>
           </div>
@@ -138,7 +138,7 @@ export const RetireDeleteDeviceDialog: React.FC<RetireDeleteDeviceDialogProps> =
               rows={2}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Explain why this device is being retired or removed..."
+              placeholder="Example: replaced by a new camera"
               className="w-full rounded-lg border border-input bg-background p-2.5 text-xs"
             />
           </div>

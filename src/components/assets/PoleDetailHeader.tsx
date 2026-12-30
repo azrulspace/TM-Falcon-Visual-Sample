@@ -120,7 +120,7 @@ export const PoleDetailHeader: React.FC<PoleDetailHeaderProps> = ({
           className="h-7 px-2.5 text-xs gap-1.5 bg-card border-border cursor-pointer"
         >
           <ArrowLeft className="size-3.5" />
-          <span>Back to Poles</span>
+          <span>Back to poles</span>
         </Button>
       </div>
 
@@ -285,7 +285,7 @@ export const PoleDetailHeader: React.FC<PoleDetailHeaderProps> = ({
                 className="gap-2 text-xs cursor-pointer"
               >
                 <MapIcon className="size-3.5" />
-                <span>View on Asset Maps</span>
+                <span>View on asset map</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => navigate(`/overview?asset=${encodeURIComponent(pole.identifier)}`)}

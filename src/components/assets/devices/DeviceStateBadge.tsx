@@ -112,14 +112,14 @@ export const DeviceConfigBadge: React.FC<{
 
   const explanation =
     status === 'None'
-      ? 'No configuration pushed from FALCON yet. Current settings are read directly from device defaults.'
+      ? 'FALCON has not sent settings to this device yet. It uses its own defaults.'
       : status === 'Applied'
-      ? `Version ${version} confirmed applied by Edge.${reportedAt ? ` Reported ${reportedAt}.` : ''}`
+      ? `The device uses version ${version}.${reportedAt ? ` Reported ${reportedAt}.` : ''}`
       : status === 'Partly applied'
-      ? `Version ${version} had one or more settings fail on Edge. Open Configuration tab to retry.`
+      ? `The device refused some settings of version ${version}. Open the Configuration tab to try again.`
       : status === 'Failed'
-      ? `Version ${version} failed to apply on Edge. Open Configuration tab for error details.`
-      : `Version ${version || ''} is queued with Edge.`;
+      ? `The device refused version ${version}. Open the Configuration tab to see why.`
+      : `Version ${version || ''} is on its way to the device.`;
 
   return (
     <Tooltip>

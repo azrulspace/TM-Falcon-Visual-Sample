@@ -76,7 +76,7 @@ export default function ThreatPage() {
   const navigate = useNavigate();
   const { accountLabel } = useAppContext();
   const role = getRoleFromAccountLabel(accountLabel);
-  const { isTablet, viewportWidth } = useUiMode();
+  const { isTablet } = useUiMode();
   const { events } = useEvents();
   const { richDevices } = useDeviceContext();
   const preventive = usePreventive();
@@ -113,7 +113,7 @@ export default function ThreatPage() {
     return <Navigate to={target} replace />;
   }
   const isAnimal = id === 'animal';
-  const tabsStyle = isAnimal ? ({ '--sticky-tabs': stickyTabsHeight(isTablet, viewportWidth) } as CSSProperties) : undefined;
+  const tabsStyle = isAnimal ? ({ '--sticky-tabs': stickyTabsHeight(isTablet, Boolean(section)) } as CSSProperties) : undefined;
   const canCreate = canCreateManualEvent(role) && manualEventsStore.available;
   const createEvent = canCreate && (
     <Button size="sm" onClick={() => navigate(`/events/new?threat=${id}`)} className={cn('gap-1.5 font-semibold', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>

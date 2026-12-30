@@ -270,7 +270,7 @@ export default function EventDetail() {
             This event is no longer available
           </h2>
           <p className="text-xs text-muted-foreground max-w-sm">
-            The event may have been deleted, archived, or is no longer accessible with your current permissions.
+            It may be deleted, or your role cannot open it.
           </p>
         </div>
         <Button
@@ -310,7 +310,7 @@ export default function EventDetail() {
 
   const handleOpenCreateCase = () => {
     if (event.caseId) {
-      setConflictNotice('This event was updated. An operational case is already attached.');
+      setConflictNotice('This event was just updated and already has a case.');
       return;
     }
     setCreateCaseOpen(true);

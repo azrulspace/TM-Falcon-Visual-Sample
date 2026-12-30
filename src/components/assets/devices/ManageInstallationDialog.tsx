@@ -104,7 +104,7 @@ export const ManageInstallationDialog: React.FC<ManageInstallationDialogProps> =
             <span>Manage installation · {device.identifier}</span>
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Assign {device.identifier} to a pole so its coordinates appear on Operations maps, or remove an existing mount.
+            Assign {device.identifier} on a pole so it shows on the map, or remove it from its pole.
           </DialogDescription>
         </DialogHeader>
 
@@ -114,7 +114,7 @@ export const ManageInstallationDialog: React.FC<ManageInstallationDialogProps> =
               type="button"
               onClick={() => setMode('install')}
               className={cn(
-                'px-3 h-7 rounded-md text-xs font-medium cursor-pointer transition-all',
+                'px-3 h-7 rounded-md text-xs font-medium cursor-pointer transition-colors',
                 mode === 'install'
                   ? 'bg-segment-active text-foreground shadow-xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
@@ -126,7 +126,7 @@ export const ManageInstallationDialog: React.FC<ManageInstallationDialogProps> =
               type="button"
               onClick={() => setMode('uninstall')}
               className={cn(
-                'px-3 h-7 rounded-md text-xs font-medium cursor-pointer transition-all',
+                'px-3 h-7 rounded-md text-xs font-medium cursor-pointer transition-colors',
                 mode === 'uninstall'
                   ? 'bg-segment-active text-red-500 shadow-xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
@@ -147,7 +147,7 @@ export const ManageInstallationDialog: React.FC<ManageInstallationDialogProps> =
                   type="text"
                   value={poleSearch}
                   onChange={(e) => setPoleSearch(e.target.value)}
-                  placeholder="Search pole ID, name, or site..."
+                  placeholder="Pole or site"
                   className="w-full h-8 rounded-lg border border-input bg-background pl-8 pr-3 text-xs"
                 />
               </div>
@@ -187,7 +187,7 @@ export const ManageInstallationDialog: React.FC<ManageInstallationDialogProps> =
                   type="text"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="e.g. Mounted on upper cross-arm facing feeder line"
+                  placeholder="Example: on the upper arm, facing the cable"
                   className="w-full h-8 rounded-lg border border-input bg-background px-2.5 text-xs"
                 />
               </div>
@@ -210,7 +210,7 @@ export const ManageInstallationDialog: React.FC<ManageInstallationDialogProps> =
                 <div className="h-[260px] rounded-lg border border-dashed border-border bg-muted/20 flex flex-col items-center justify-center text-center p-4 text-xs text-muted-foreground">
                   <MapPin className="size-6 mb-2 opacity-60" />
                   {selectedPoleObj
-                    ? `Pole ${selectedPoleObj.identifier} has no GPS coordinates recorded yet.`
+                    ? `Pole ${selectedPoleObj.identifier} has no location yet.`
                     : 'Select a pole on the left to preview its site location.'}
                 </div>
               )}
@@ -236,7 +236,7 @@ export const ManageInstallationDialog: React.FC<ManageInstallationDialogProps> =
                   Remove {device.identifier} from pole {device.installedPoleId}
                 </div>
                 <p className="text-muted-foreground mt-0.5">
-                  The device will move to the Not installed list and hide from the Devices map until re-mounted.
+                  The device moves to Not installed and leaves the map until you install it again.
                 </p>
               </div>
             </div>
@@ -250,7 +250,7 @@ export const ManageInstallationDialog: React.FC<ManageInstallationDialogProps> =
                 rows={2}
                 value={uninstallReason}
                 onChange={(e) => setUninstallReason(e.target.value)}
-                placeholder="Explain why the device is being removed (e.g. Returned for depot RMA)..."
+                placeholder="Example: sent back for repair"
                 className="w-full rounded-lg border border-input bg-background p-2.5 text-xs"
               />
             </div>

@@ -40,7 +40,7 @@ export const RelativeTime: React.FC<RelativeTimeProps> = ({
           }
         />
         <TooltipContent className="text-xs bg-popover text-foreground border border-border shadow-lg">
-          <span>Event timestamp is in the future relative to server time ({calc.formattedAbsolute})</span>
+          <span>The time of this event is later than the server time ({calc.formattedAbsolute})</span>
         </TooltipContent>
       </Tooltip>
     );

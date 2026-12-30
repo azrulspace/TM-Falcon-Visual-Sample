@@ -362,7 +362,7 @@ export const EditPoleDialog: React.FC<EditPoleDialogProps> = ({
             <SheetTitle>
               Edit pole · <span className="font-mono">{pole.identifier}</span>
             </SheetTitle>
-            <SheetDescription>Update display name, lifecycle, protection, or note.</SheetDescription>
+            <SheetDescription>Change the name, lifecycle, protection or note.</SheetDescription>
           </SheetHeader>
           {content}
         </SheetContent>
@@ -378,7 +378,7 @@ export const EditPoleDialog: React.FC<EditPoleDialogProps> = ({
             Edit pole · <span className="font-mono">{pole.identifier}</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Modify registry attributes and review changes before saving.
+            Change the details, then check them before you save.
           </DialogDescription>
         </DialogHeader>
         {content}

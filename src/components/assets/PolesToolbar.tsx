@@ -1075,9 +1075,9 @@ export const PolesToolbar: React.FC<PolesToolbarProps> = ({
       <Sheet open={mobileFilterSheetOpen} onOpenChange={setMobileFilterSheetOpen}>
         <SheetContent side="bottom" className="max-h-[82vh] rounded-t-2xl overflow-y-auto p-0">
           <SheetHeader className="p-4 border-b border-border">
-            <SheetTitle className="text-base font-bold">Filter Poles</SheetTitle>
+            <SheetTitle className="text-base font-bold">Filter poles</SheetTitle>
             <SheetDescription className="text-xs">
-              Refine poles by site, lifecycle, location, protection, or linked hardware.
+              Show only the poles you need.
             </SheetDescription>
           </SheetHeader>
           <div className="p-4 space-y-4 text-xs">

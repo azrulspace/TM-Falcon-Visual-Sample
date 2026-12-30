@@ -55,7 +55,7 @@ export default function ImportRegister() {
   };
 
   return (
-    <RegisterShell tab="import" intro="Upload the NEPS zipped shapefiles. You pick a site for each site code and check the changes before anything is written." writes={canAdmin}>
+    <RegisterShell tab="import" intro="Add assets and cables from NEPS, the network records of TM. You check every change before it is saved." writes={canAdmin}>
       <div className="space-y-5">
         {canAdmin ? (
           <>

@@ -109,7 +109,7 @@ export const VersionHistorySheet: React.FC<VersionHistorySheetProps> = ({
               <span>Version history · {device.identifier}</span>
             </SheetTitle>
             <SheetDescription className="text-xs">
-              Each configuration push and its per-setting Edge result, newest first.
+              Every time settings were sent to this device, and the result. Newest first.
             </SheetDescription>
           </SheetHeader>
 
@@ -333,7 +333,7 @@ export const VersionHistorySheet: React.FC<VersionHistorySheetProps> = ({
               Roll back to {rollbackTarget?.versionLabel}?
             </DialogTitle>
             <DialogDescription className="text-xs">
-              This sends {rollbackTarget?.versionLabel}'s settings as a new Edge version so full audit history is preserved.
+              This sends {rollbackTarget?.versionLabel}'s settings again as a new version, so the history stays complete.
             </DialogDescription>
           </DialogHeader>
 
@@ -346,7 +346,7 @@ export const VersionHistorySheet: React.FC<VersionHistorySheetProps> = ({
               rows={2}
               value={rollbackReason}
               onChange={(e) => setRollbackReason(e.target.value)}
-              placeholder="Explain why you are restoring this earlier version..."
+              placeholder="Example: the new settings missed events"
               className="w-full rounded-lg border border-input bg-background p-2.5 text-xs"
             />
           </div>

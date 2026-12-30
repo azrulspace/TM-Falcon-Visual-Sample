@@ -64,7 +64,7 @@ export const DeviceChip: React.FC<DeviceChipProps> = ({
       )}
       title={
         vendorUnregistered
-          ? `${displayId} — Not registered in FALCON (open Vendor discovery)`
+          ? `${displayId} is not registered in FALCON. Open Vendor discovery to add it.`
           : richMatch?.vendorConflict
           ? `Device ${displayId} (${normStatus}) · Serial conflict (${richMatch.vendorConflict.serial})`
           : `Device ${displayId} (${normStatus})`
@@ -98,7 +98,7 @@ export const DeviceChip: React.FC<DeviceChipProps> = ({
             </span>
             <span className="text-muted-foreground">
               {richMatch.vendorConflict.conflictReason ||
-                'Hardware serial conflicts with another device mapping in Vendor discovery.'}
+                'Another device uses the same serial number. Fix it in Vendor discovery.'}
             </span>
           </TooltipContent>
         </Tooltip>

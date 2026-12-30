@@ -181,7 +181,7 @@ export function AiSourcesDialog({ open, onOpenChange }: { open: boolean; onOpenC
             <li className="flex items-start gap-3 px-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-foreground">Forecast, Top 10 streets</p>
-                <p className="text-muted-foreground">Always on. Ranks the streets. High risk starts at a chance of 40%, the others are Medium risk.</p>
+                <p className="text-muted-foreground">Always on. It sets the order of the streets. A chance of 40% or more is High risk, the rest is Medium.</p>
               </div>
               <Switch checked disabled aria-label="Forecast, always on" />
             </li>
@@ -196,7 +196,7 @@ export function AiSourcesDialog({ open, onOpenChange }: { open: boolean; onOpenC
             ))}
           </ul>
           <InlineNote variant="neutral" compact>
-            The weights of these sources are not agreed with the developers yet, so they add to the reason and do not change the order.
+            These sources add to the reason only. They do not change the order of the streets.
           </InlineNote>
           <LastChange what="aiSources" />
         </div>

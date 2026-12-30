@@ -142,7 +142,7 @@ export const EditDeviceDialog: React.FC<EditDeviceDialogProps> = ({
             <span>Edit device · {device.identifier}</span>
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Update hardware details, site placement, or lifecycle. Identifier is locked after registration.
+            Change the details, site or lifecycle. The identifier cannot change.
           </DialogDescription>
         </DialogHeader>
 

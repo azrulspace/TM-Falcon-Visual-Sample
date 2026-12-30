@@ -126,7 +126,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-border bg-muted/20">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="size-4 text-primary" />
-            <h2 className="text-sm font-semibold text-foreground">Case Closure Prerequisites</h2>
+            <h2 className="text-sm font-semibold text-foreground">Before you can close this case</h2>
           </div>
 
           {isClosed ? (
@@ -149,7 +149,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
 
         <div className="p-4 sm:p-5 space-y-3">
           <p className="text-xs text-muted-foreground">
-            A case cannot be formally completed and closed until telemetry verification is saved, field findings are submitted, and closure documentation is filled.
+            To close this case, save the verification, submit the field findings and fill in this form.
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
@@ -199,7 +199,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
         <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/20">
           <div className="flex items-center gap-2">
             <FileText className="size-4 text-primary" />
-            <h3 className="text-xs font-semibold text-foreground">Summary Before Closing</h3>
+            <h3 className="text-xs font-semibold text-foreground">Summary</h3>
           </div>
           <span className="text-[11px] font-mono text-muted-foreground">
             {caseData.id} · {caseData.sourceEventId}
@@ -212,7 +212,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
             <div className="flex items-center justify-between">
               <span className="font-semibold text-foreground flex items-center gap-1.5">
                 <ShieldCheck className="size-3.5 text-primary" />
-                <span>Verification Outcome</span>
+                <span>Verification</span>
               </span>
               {caseData.verification?.lastSavedAt ? (
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
@@ -248,7 +248,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
             <div className="flex items-center justify-between">
               <span className="font-semibold text-foreground flex items-center gap-1.5">
                 <Wrench className="size-3.5 text-primary" />
-                <span>Field Findings Report</span>
+                <span>Field findings</span>
               </span>
               {caseData.fieldFindings?.isSubmitted ? (
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
@@ -344,7 +344,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
           {/* 1. Confirmed Root Cause (Required) */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+              <label className="text-xs font-semibold text-foreground block">
                 Confirmed Root Cause <span className="text-destructive">*</span>
               </label>
               {!isClosed && (
@@ -358,7 +358,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
               value={rootCause}
               onChange={(e) => setRootCause(e.target.value)}
               disabled={isClosed}
-              placeholder="State the verified physical or environmental root cause..."
+              placeholder="Example: monkeys chewed the cable near the joint."
               className="w-full h-8 px-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60"
             />
           </div>
@@ -366,7 +366,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
           {/* 2. Resolution Summary (Required) */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+              <label className="text-xs font-semibold text-foreground block">
                 Resolution Summary & Verification Notes <span className="text-destructive">*</span>
               </label>
               {!isClosed && (
@@ -380,7 +380,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
               value={resolutionNotes}
               onChange={(e) => setResolutionNotes(e.target.value)}
               disabled={isClosed}
-              placeholder="Summary of repair actions taken, cable telemetry restored, and validation performed..."
+              placeholder="What was repaired, and how you know it works again."
               className="w-full p-2.5 rounded-lg border border-input bg-muted/20 text-foreground text-xs focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60 resize-y leading-relaxed"
             />
           </div>
@@ -399,7 +399,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
                   </span>
                 </div>
                 <span className="text-[11px] text-muted-foreground block">
-                  Automated 7-day post-incident check scheduler
+                  Plans a check 7 days after the case is closed
                 </span>
               </div>
               <Switch checked={false} disabled={true} aria-label="Follow-up inspection required" />
@@ -407,7 +407,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
 
             {/* Closing Authority Select Dropdown (C22: Canonical assignees, no free text) */}
             <div className="space-y-1.5">
-              <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+              <label className="text-xs font-semibold text-foreground block">
                 Closing Authority / Sign-off
               </label>
               {isClosed ? (
@@ -428,7 +428,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
                 </select>
               )}
               <span className="text-[10px] text-muted-foreground block">
-                Authorized personnel certifying incident resolution
+                The person who confirms that the problem is solved
               </span>
             </div>
           </div>
@@ -447,7 +447,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
                   {formatAbsoluteMYT(lastSavedDate)}
                 </span>
               ) : (
-                <span>Case not yet formally closed.</span>
+                <span>This case is still open.</span>
               )}
             </div>
 
@@ -492,7 +492,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
                           className="h-8 px-3.5 text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold gap-1.5 shadow-xs cursor-pointer disabled:pointer-events-none"
                         >
                           <Check className="size-3.5" />
-                          <span>Complete & Close Case</span>
+                          <span>Close case</span>
                         </Button>
                       </span>
                     }
@@ -504,7 +504,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
                         : !gates[1].passed
                         ? 'Submit field findings in the Field findings tab first'
                         : !isFormComplete
-                        ? 'Fill in confirmed root cause and resolution summary'
+                        ? 'Fill in the root cause and the resolution summary'
                         : 'Prerequisites not met'}
                     </TooltipContent>
                   )}
@@ -560,7 +560,7 @@ export const CaseClosureTab: React.FC<CaseClosureTabProps> = ({
               <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-500 flex items-start gap-2.5 text-[11px] leading-relaxed">
                 <AlertTriangle className="size-4 shrink-0 mt-0.5" />
                 <span>
-                  This action marks the incident as permanently resolved. Closed cases can only be reopened by authorized operations leads.
+                  The case is marked as solved. Only an operations lead can open it again.
                 </span>
               </div>
             </div>

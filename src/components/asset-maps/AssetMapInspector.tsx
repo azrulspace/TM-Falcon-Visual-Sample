@@ -208,7 +208,7 @@ export const AssetMapInspector: React.FC<AssetMapInspectorProps> = ({
             data-testid="inspector-no-location-notice"
           >
             <MapPinOff className="size-3.5 shrink-0" />
-            <span>No map coordinates recorded. Map actions unavailable.</span>
+            <span>This record has no location, so it is not on the map.</span>
           </div>
         )}
 

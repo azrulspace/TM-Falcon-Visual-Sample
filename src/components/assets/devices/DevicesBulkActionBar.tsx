@@ -112,7 +112,7 @@ export const DevicesBulkActionBar: React.FC<DevicesBulkActionBarProps> = ({
               />
               <TooltipContent className="text-xs max-w-xs">
                 {permissions.bulkActionsDisabledReason ||
-                  'Not available yet — bulk device action endpoint required'}
+                  'Not available yet. Change each device on its own.'}
               </TooltipContent>
             </Tooltip>
           )}

@@ -40,7 +40,7 @@ export const HowRankingWorksSheet: React.FC<HowRankingWorksSheetProps> = ({
                 How ranking works
               </SheetTitle>
               <SheetDescription className="text-xs text-muted-foreground mt-0.5">
-                Rule specification and evaluation criteria for cable segments.
+                Why a segment stands high or low in the list.
               </SheetDescription>
             </div>
           </div>
@@ -51,10 +51,10 @@ export const HowRankingWorksSheet: React.FC<HowRankingWorksSheetProps> = ({
           <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 space-y-1.5">
             <div className="flex items-center gap-2 font-semibold text-xs">
               <AlertTriangle className="size-4 shrink-0 text-amber-500" />
-              <span>Sample Data & Rule Specification</span>
+              <span>Sample data</span>
             </div>
             <p className="text-[11px] leading-relaxed">
-              This ranking was computed using mock telemetry and rule specification {ruleVersion}. Real operational deployments will reflect live rule engine outputs and historical incidents.
+              This ranking uses sample incidents and rule version {ruleVersion}. The live system will use the real incident history.
             </p>
           </div>
 
@@ -69,29 +69,29 @@ export const HowRankingWorksSheet: React.FC<HowRankingWorksSheetProps> = ({
           {/* Rule Meta Facts */}
           <div className="space-y-3">
             <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider">
-              Rule Parameters
+              About this ranking
             </h4>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="p-3 rounded-lg border border-border/80 bg-background flex flex-col gap-1">
-                <span className="text-[10px] text-muted-foreground uppercase font-medium">Rule Version</span>
+                <span className="text-[10px] text-muted-foreground uppercase font-medium">Rule version</span>
                 <span className="font-semibold text-foreground font-mono">Rule {ruleVersion}</span>
               </div>
               <div className="p-3 rounded-lg border border-border/80 bg-background flex flex-col gap-1">
-                <span className="text-[10px] text-muted-foreground uppercase font-medium">Evaluation Window</span>
+                <span className="text-[10px] text-muted-foreground uppercase font-medium">Incidents from the last</span>
                 <span className="font-semibold text-foreground">{windowDays} days</span>
               </div>
               <div className="p-3 rounded-lg border border-border/80 bg-background flex flex-col gap-1 col-span-2">
-                <span className="text-[10px] text-muted-foreground uppercase font-medium">Computed At</span>
+                <span className="text-[10px] text-muted-foreground uppercase font-medium">Calculated at</span>
                 <div className="flex items-center gap-1.5 font-medium text-foreground">
                   <Clock className="size-3.5 text-muted-foreground" />
                   <span>{computedAt}</span>
                 </div>
               </div>
               <div className="p-3 rounded-lg border border-border/80 bg-background flex flex-col gap-1 col-span-2">
-                <span className="text-[10px] text-muted-foreground uppercase font-medium">Telemetry Source</span>
+                <span className="text-[10px] text-muted-foreground uppercase font-medium">Data from</span>
                 <div className="flex items-center gap-1.5 font-medium text-foreground">
                   <Database className="size-3.5 text-muted-foreground" />
-                  <span>Falcon Sensor Network & AI Event Detections</span>
+                  <span>FALCON sensors and AI camera events</span>
                 </div>
               </div>
             </div>
@@ -100,36 +100,36 @@ export const HowRankingWorksSheet: React.FC<HowRankingWorksSheetProps> = ({
           {/* Priority Bands Definition */}
           <div className="space-y-3">
             <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider">
-              Priority Bands
+              Priority
             </h4>
             <div className="space-y-2">
               <div className="p-3 rounded-lg border border-border bg-background space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="size-2 rounded-full bg-red-500" />
-                  <span className="font-semibold text-foreground">High Priority</span>
+                  <span className="font-semibold text-foreground">High</span>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  3 or more high-severity incidents, recurring monkey encroachments, or critical sensor anomalies within the 30-day window.
+                  3 or more serious incidents in 30 days, monkeys that keep coming back, or a critical sensor alert. Inspect first.
                 </p>
               </div>
 
               <div className="p-3 rounded-lg border border-border bg-background space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="size-2 rounded-full bg-amber-500" />
-                  <span className="font-semibold text-foreground">Medium Priority</span>
+                  <span className="font-semibold text-foreground">Medium</span>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  2 incidents or sustained anomalous telemetry requiring scheduled review and preventive monitoring.
+                  2 incidents, or sensor readings that stay unusual. Plan a visit.
                 </p>
               </div>
 
               <div className="p-3 rounded-lg border border-border bg-background space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="size-2 rounded-full bg-blue-500" />
-                  <span className="font-semibold text-foreground">Low Priority</span>
+                  <span className="font-semibold text-foreground">Low</span>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  0 to 1 incidents; routine scheduled maintenance check or baseline verification due.
+                  0 or 1 incident. The normal maintenance visit is enough.
                 </p>
               </div>
             </div>
@@ -138,12 +138,12 @@ export const HowRankingWorksSheet: React.FC<HowRankingWorksSheetProps> = ({
           {/* Confidence Levels Definition */}
           <div className="space-y-3">
             <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider">
-              Confidence Levels
+              Confidence
             </h4>
             <div className="space-y-2">
               <div className="p-3 rounded-lg border border-border bg-background space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-foreground">High Confidence</span>
+                  <span className="font-semibold text-foreground">High</span>
                   <div className="flex gap-0.5">
                     <div className="w-2.5 h-1.5 rounded-full bg-primary" />
                     <div className="w-2.5 h-1.5 rounded-full bg-primary" />
@@ -151,13 +151,13 @@ export const HowRankingWorksSheet: React.FC<HowRankingWorksSheetProps> = ({
                   </div>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Multiple active IoT sensors with 99%+ uptime and corroborating video telemetry confirming the span state.
+                  Several sensors that are online at least 99% of the time, and video that shows the same.
                 </p>
               </div>
 
               <div className="p-3 rounded-lg border border-border bg-background space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-foreground">Medium Confidence</span>
+                  <span className="font-semibold text-foreground">Medium</span>
                   <div className="flex gap-0.5">
                     <div className="w-2.5 h-1.5 rounded-full bg-primary" />
                     <div className="w-2.5 h-1.5 rounded-full bg-primary" />
@@ -165,13 +165,13 @@ export const HowRankingWorksSheet: React.FC<HowRankingWorksSheetProps> = ({
                   </div>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Partial telemetry coverage or single sensor observation without dual validation.
+                  Only part of the segment has sensors, or only one sensor saw it.
                 </p>
               </div>
 
               <div className="p-3 rounded-lg border border-border bg-background space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-foreground">Low Confidence</span>
+                  <span className="font-semibold text-foreground">Low</span>
                   <div className="flex gap-0.5">
                     <div className="w-2.5 h-1.5 rounded-full bg-primary" />
                     <div className="w-2.5 h-1.5 rounded-full bg-muted-foreground/30" />
@@ -179,7 +179,7 @@ export const HowRankingWorksSheet: React.FC<HowRankingWorksSheetProps> = ({
                   </div>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Sparse telemetry or stale sensor heartbeat; on-site visual survey recommended to gather data.
+                  Little or old sensor data. Go and look before you decide.
                 </p>
               </div>
             </div>
@@ -197,12 +197,12 @@ export const HowRankingWorksSheet: React.FC<HowRankingWorksSheetProps> = ({
                       className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground opacity-60 cursor-not-allowed"
                     >
                       <FileText className="size-3.5" />
-                      <span>View full rule documentation (v1 spec)</span>
+                      <span>View all rules</span>
                     </button>
                   }
                 />
                 <TooltipContent className="text-xs">
-                  Not available yet • Enterprise documentation offline
+                  Not available yet
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>

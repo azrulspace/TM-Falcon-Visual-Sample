@@ -5,7 +5,6 @@ import {
   Search,
   Layers,
   MapPin,
-  ExternalLink,
   Cpu,
   Route,
   Activity,
@@ -175,7 +174,7 @@ export default function CableSpans() {
     <div className="w-full max-w-[1600px] mx-auto pb-10 space-y-4">
       <PolesPageHeader
         title="Cable spans"
-        subtitle="Fibre cable spans connecting poles on a site."
+        subtitle="The fibre cables between two poles."
         moduleBreadcrumbLabel="Cable spans"
         isRefreshing={isRefreshing}
         onRefresh={refreshAssets}
@@ -248,7 +247,7 @@ export default function CableSpans() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search identifier, route, or pole..."
+                placeholder="Cable span, route or pole"
                 className="w-full h-8 pl-8 pr-3 text-xs rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
               />
             </div>
@@ -293,7 +292,7 @@ export default function CableSpans() {
                     <Layers className="size-8 text-muted-foreground/50 mx-auto mb-2" />
                     <p className="font-semibold text-foreground text-xs">No cable spans found</p>
                     <p className="text-[11px] mt-0.5">
-                      No cable spans match the search query or site filter.
+                      No cable span matches the search or the site.
                     </p>
                   </td>
                 </tr>
@@ -510,7 +509,7 @@ export default function CableSpans() {
                       className="text-primary hover:underline font-mono font-semibold flex items-center gap-1"
                     >
                       <span>{selectedSpan.fromPole}</span>
-                      <ExternalLink className="size-3" />
+                      <ChevronRight className="size-3" />
                     </Link>
                   </div>
                   <div className="text-[11px] text-muted-foreground">
@@ -555,7 +554,7 @@ export default function CableSpans() {
                       className="text-primary hover:underline font-mono font-semibold flex items-center gap-1"
                     >
                       <span>{selectedSpan.toPole}</span>
-                      <ExternalLink className="size-3" />
+                      <ChevronRight className="size-3" />
                     </Link>
                   </div>
                   <div className="text-[11px] text-muted-foreground">

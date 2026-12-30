@@ -57,7 +57,7 @@ export const DeviceHealthReportsTab: React.FC<DeviceHealthReportsTabProps> = ({
             {device.healthReports.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-10 text-center text-muted-foreground">
-                  No telemetry health snapshots recorded yet for this device.
+                  This device has not sent a health report yet.
                 </td>
               </tr>
             ) : (

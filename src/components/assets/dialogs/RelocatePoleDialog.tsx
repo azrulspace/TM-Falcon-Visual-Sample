@@ -158,7 +158,7 @@ export const RelocatePoleDialog: React.FC<RelocatePoleDialogProps> = ({
       return;
     }
     if (isUnchanged) {
-      setSummaryError('New coordinates match the existing pole location. Move the pin or update values.');
+      setSummaryError('This is the same place as now. Move the pin or change the values.');
       return;
     }
 
@@ -306,7 +306,7 @@ export const RelocatePoleDialog: React.FC<RelocatePoleDialogProps> = ({
               <span>
                 {formatDistance(distanceFromCentreMeters)} from {pole.siteName} centre point
                 {isFarFromSite &&
-                  ' — coordinate is over 5 km away. Confirm this is intended before saving.'}
+                  '. This is more than 5 km away, so check it before you save.'}
               </span>
             </div>
           )}
@@ -326,7 +326,7 @@ export const RelocatePoleDialog: React.FC<RelocatePoleDialogProps> = ({
             />
             {!capabilities.relocateReasonPersisted && (
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Timeline entry recorded in session; dedicated relocate-reason field not yet persisted by staging API.
+                The reason shows in the history of this pole until you reload the page.
               </p>
             )}
           </div>
@@ -395,7 +395,7 @@ export const RelocatePoleDialog: React.FC<RelocatePoleDialogProps> = ({
               <span className="font-mono">{pole.identifier}</span>
             </SheetTitle>
             <SheetDescription>
-              Pick new WGS84 coordinates by clicking the map or entering Latitude and Longitude.
+              Click the new place on the map, or type the latitude and longitude.
             </SheetDescription>
           </SheetHeader>
           {body}
@@ -413,7 +413,7 @@ export const RelocatePoleDialog: React.FC<RelocatePoleDialogProps> = ({
             <span className="font-mono">{pole.identifier}</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Compare existing coordinates against the new map pin before confirming.
+            Check the old and the new place before you confirm.
           </DialogDescription>
         </DialogHeader>
         {body}

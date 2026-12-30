@@ -61,7 +61,7 @@ export const PoleInfoCard: React.FC<PoleInfoCardProps> = ({
           <span>
             Deleted {pole.deletedAt ? formatAbsoluteMYT(pole.deletedAt) : ''}{' '}
             {pole.deletedBy ? `by ${pole.deletedBy}` : ''}
-            {pole.deleteReason ? ` — Reason: "${pole.deleteReason}"` : ''}
+            {pole.deleteReason ? `. Reason: "${pole.deleteReason}"` : ''}
           </span>
         </div>
       )}

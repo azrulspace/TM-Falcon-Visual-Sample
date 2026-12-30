@@ -56,7 +56,7 @@ export const DismissEventDialog: React.FC<DismissEventDialogProps> = ({
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs text-muted-foreground">
-              Provide justification for marking this detection as a false positive or benign observation.
+              Dismiss an event that is not a real threat, and say why.
             </DialogDescription>
           </DialogHeader>
 
@@ -65,7 +65,7 @@ export const DismissEventDialog: React.FC<DismissEventDialogProps> = ({
             <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-start gap-2 text-[11px] text-amber-700 dark:text-amber-300">
               <AlertTriangle className="size-4 shrink-0 text-amber-500 mt-0.5" />
               <span>
-                Dismissed events are archived and excluded from SLA breach escalations, but remain in the audit trail.
+                A dismissed event leaves the open list and no longer counts as overdue. It stays in the history.
               </span>
             </div>
 
@@ -89,11 +89,11 @@ export const DismissEventDialog: React.FC<DismissEventDialogProps> = ({
             {/* Custom Notes */}
             {reason === 'Other' && (
               <div className="flex flex-col gap-1.5">
-                <label className="font-medium text-foreground">Specific Details</label>
+                <label className="font-medium text-foreground">Details</label>
                 <textarea
                   rows={2}
                   required
-                  placeholder="Provide explicit reason..."
+                  placeholder="Write the reason"
                   value={customNote}
                   onChange={(e) => setCustomNote(e.target.value)}
                   className="p-2.5 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-hidden focus:ring-2 focus:ring-primary/40 resize-none"

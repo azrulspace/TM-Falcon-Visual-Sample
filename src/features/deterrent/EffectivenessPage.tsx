@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Cable, Cylinder, GitCompareArrows, Plus, ShieldCheck } from 'lucide-react';
-import { BENTO_PANEL, BENTO_SHELL, Details, MetricStrip } from '@/components/common/Bento';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Cable, Cylinder, GitCompareArrows, ListChecks, Plus, ShieldCheck } from 'lucide-react';
+import { BentoCard, Details, MetricStrip } from '@/components/common/Bento';
 import { CardSelect } from '@/components/common/CardSelect';
 import { SearchField } from '@/components/common/SearchField';
 import { TablePagination } from '@/components/common/TableParts';
@@ -19,19 +19,35 @@ import type { UserRole } from '@/lib/permissions';
 import { cn, EMPTY_VALUE } from '@/lib/utils';
 import { ImpactBadge, SampleBadge } from './badges';
 import { CheckDialog } from './dialogs';
-import { crossingsPerHour, IMPACT_CFG, impactSummary, RESULT_LABELS, type ImpactResult } from './impact';
+import { CHECK_DAYS_TEXT, crossingsPerHour, IMPACT_CFG, impactSummary, RESULT_LABELS, type ImpactResult } from './impact';
 import { changeText, ImpactBars } from './ImpactBars';
 import { deterrentBlocked } from './RollerInventoryPage';
 import { successBySpan } from './rules';
 import { useDeterrent, useImpact, useRollers } from './store';
 
 const STEPS = [
-  ['Count before', 'Watch the cable for up to an hour before the rollers go on. Record it in the installation form.'],
-  ['Install the rollers', 'The installation date splits the counts into before and after.'],
-  ['Count after', `Do the same check ${IMPACT_CFG.checkDays.join(', ')} days later. The result updates by itself.`],
+  ['Check before', 'A person watches the cable and counts the animals that cross it.'],
+  ['Install the rollers', 'The field team puts the rollers on the cable.'],
+  ['Check after', `The same count is done ${CHECK_DAYS_TEXT} days later. At least ${IMPACT_CFG.workingDrop}% fewer animals means the rollers work.`],
 ] as const;
 
-const RESULTS: ReadonlyArray<{ value: ImpactResult | 'all'; label: string }> = [{ value: 'all', label: 'Every result' }, ...(Object.keys(RESULT_LABELS) as ImpactResult[]).map((value) => ({ value, label: RESULT_LABELS[value] }))];
+type ResultFilter = ImpactResult | 'all' | 'compared' | 'attention' | 'overdue';
+const RESULTS: ReadonlyArray<{ value: ResultFilter; label: string }> = [
+  { value: 'all', label: 'Every result' },
+  { value: 'compared', label: 'Checked before and after' },
+  { value: 'attention', label: 'Needs attention' },
+  { value: 'overdue', label: 'Check overdue' },
+  ...(Object.keys(RESULT_LABELS) as ImpactResult[]).map((value) => ({ value, label: RESULT_LABELS[value] })),
+];
+/** The same rules as `impactSummary`, so a figure and the rows it opens agree. */
+const matches = (row: ReturnType<typeof useImpact>[number], filter: ResultFilter) => {
+  const attention = row.result === 'partly' || row.result === 'not_working';
+  if (filter === 'all') return true;
+  if (filter === 'compared') return attention || row.result === 'working';
+  if (filter === 'attention') return attention;
+  if (filter === 'overdue') return Boolean(row.next?.overdue);
+  return row.result === filter;
+};
 
 /** Effectiveness: each installation with the crossings counted before and after it. */
 export function EffectivenessPage({ role, description }: { role: UserRole; description: string }) {
@@ -39,7 +55,9 @@ export function EffectivenessPage({ role, description }: { role: UserRole; descr
   const rollers = useRollers();
   const { observations } = useDeterrent();
   const all = useImpact();
-  const [result, setResult] = useState<ImpactResult | 'all'>('all');
+  const [params, setParams] = useSearchParams();
+  const result = RESULTS.find((item) => item.value === params.get('result'))?.value ?? 'all';
+  const setResult = (next: ResultFilter) => setParams(next === 'all' ? {} : { result: next }, { replace: true });
   /** The roller to check, null for the page button, undefined while the dialog is closed. */
   const [checking, setChecking] = useState<string | null | undefined>(undefined);
   const blocked = deterrentBlocked(role) ?? (rollers.length ? undefined : THREAT_MESSAGES.noRollers);
@@ -47,7 +65,7 @@ export function EffectivenessPage({ role, description }: { role: UserRole; descr
   const samples = all.some((row) => row.sample);
   const max = Math.max(0, ...all.flatMap((row) => [row.before, row.after].map((check) => (check && crossingsPerHour(check)) || 0)));
   const { rows, footer, sort, query, search } = useTableView(
-    all.filter((row) => result === 'all' || row.result === result),
+    all.filter((row) => matches(row, result)),
     {
       fields: (row) => [row.roller.code, row.roller.cableCode, row.roller.span],
       values: { code: (row) => row.roller.code, installed: (row) => row.roller.installedAt, change: (row) => row.change, next: (row) => row.next?.date },
@@ -59,7 +77,7 @@ export function EffectivenessPage({ role, description }: { role: UserRole; descr
     return (
       <div className="flex flex-col gap-4">
         <ThreatPageBar description={description} />
-        <ThreatEmptyState title="Nothing to compare yet" message={THREAT_MESSAGES.noRollers} />
+        <ThreatEmptyState title="No rollers to check yet" message={THREAT_MESSAGES.noRollers} />
       </div>
     );
 
@@ -67,49 +85,49 @@ export function EffectivenessPage({ role, description }: { role: UserRole; descr
     <div className="flex flex-col gap-4">
       <ThreatPageBar description={description} actions={<ActionButton label="Record a check" icon={Plus} disabledReason={blocked} onClick={() => setChecking(null)} />} />
 
-      <section aria-label="How it works" className={BENTO_SHELL}>
-        <ol className={cn(BENTO_PANEL, 'grid grid-cols-1 divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0')}>
+      <MetricStrip
+        title="Do the rollers keep animals away?"
+        description="Compares how many animals crossed each cable before and after the rollers went on. Select a number to see those rollers."
+        icon={ShieldCheck}
+        info={
+          <>
+            <p>{`A roller is Working when at least ${IMPACT_CFG.workingDrop}% fewer animals cross per hour and no new damage is found. Any new damage means Not working.`}</p>
+            <p>A count shows what happened, not why. Weather, food and the time of day also change how many animals cross.</p>
+          </>
+        }
+        items={[
+          { key: 'compared', label: 'Checked before and after', value: `${total.compared} of ${total.total}`, caption: 'Rollers that have a result', to: '?result=compared' },
+          { key: 'working', label: 'Working', value: String(total.working), caption: `At least ${IMPACT_CFG.workingDrop}% fewer animals`, tone: total.working ? 'online' : 'default', to: '?result=working' },
+          { key: 'attention', label: 'Need attention', value: String(total.attention), caption: 'Little or no improvement', tone: total.attention ? 'warning' : 'default', to: '?result=attention' },
+          { key: 'overdue', label: 'Checks overdue', value: String(total.overdue), caption: 'Past the planned date', tone: total.overdue ? 'critical' : 'default', to: '?result=overdue' },
+        ]}
+      />
+
+      <BentoCard title="How a check works" icon={ListChecks} bodyClassName="p-0">
+        <ol className="grid grid-cols-1 gap-x-6 gap-y-4 p-4 md:grid-cols-3">
           {STEPS.map(([title, text], index) => (
-            <li key={title} className="flex items-start gap-3 p-4">
+            <li key={title} className="flex items-start gap-3">
               <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-xs font-semibold text-foreground">
                 {index + 1}
               </span>
-              <span className="flex min-w-0 flex-col gap-0.5 text-xs">
+              <span className="flex min-w-0 flex-col gap-0.5 pt-1 text-xs">
                 <span className="font-semibold text-foreground">{title}</span>
                 <span className="text-muted-foreground">{text}</span>
               </span>
             </li>
           ))}
         </ol>
-      </section>
-
-      <MetricStrip
-        title="Do the rollers keep animals away?"
-        description="From the counts before and after each installation."
-        icon={ShieldCheck}
-        info={
-          <>
-            <p>{`Working means at least ${IMPACT_CFG.workingDrop}% fewer animals cross per hour and no new damage was found. Any new damage means not working.`}</p>
-            <p>A count shows what happened, not why. Weather, food and the time of day also change how many animals cross.</p>
-          </>
-        }
-        items={[
-          { key: 'compared', label: 'Compared', value: `${total.compared} of ${total.total}`, caption: 'Installations with a check before and after' },
-          { key: 'working', label: 'Working', value: String(total.working), caption: `${IMPACT_CFG.workingDrop}% fewer crossings or better`, tone: 'online' },
-          { key: 'attention', label: 'Need attention', value: String(total.attention), caption: 'Little or no improvement', tone: total.attention ? 'warning' : 'default' },
-          { key: 'overdue', label: 'Checks overdue', value: String(total.overdue), caption: 'Past their planned day', tone: total.overdue ? 'critical' : 'default' },
-        ]}
-      />
+      </BentoCard>
 
       <TableCard
-        title="Before and after each installation"
+        title="Result of each roller"
         icon={GitCompareArrows}
-        description={samples ? 'Rows marked Sample show example counts until a real check is recorded.' : 'Animals that crossed per hour of watching.'}
-        label="Before and after each installation"
+        description={samples ? 'Select a roller to compare its checks. Rows marked Sample show example numbers until a real check is recorded.' : 'Select a roller to compare its checks.'}
+        label="Result of each roller"
         minWidth="min-w-[1080px]"
         toolbar={
-          <TableToolbar count={`${footer.total} of ${all.length} installations`}>
-            <SearchField label="Search installations" placeholder="Roller or cable" value={query} onChange={search} />
+          <TableToolbar count={`${footer.total} of ${all.length} rollers`}>
+            <SearchField label="Search rollers" placeholder="Roller or cable" value={query} onChange={search} />
             <CardSelect label="Result" value={result} onChange={setResult} options={RESULTS} />
           </TableToolbar>
         }
@@ -117,18 +135,18 @@ export function EffectivenessPage({ role, description }: { role: UserRole; descr
         heads={[
           { label: 'Roller', sortKey: 'code', className: 'w-[17%]' },
           { label: 'Installed', sortKey: 'installed', first: 'desc', className: 'w-[12%]' },
-          { label: 'Crossings per hour', className: 'w-[26%]', info: 'Animals that crossed, divided by the time a person watched. The latest check after is compared with the last one before.' },
+          { label: 'Animals per hour', className: 'w-[26%]', info: 'How many animals crossed in one hour of watching. The last check before the installation is compared with the latest check after it.' },
           { label: 'Change', sortKey: 'change', first: 'asc', className: 'w-[11%]' },
           { label: 'Result', className: 'w-[15%]' },
           { label: 'Next check', sortKey: 'next' },
           { label: 'Actions', hidden: true, action: true },
         ]}
-        footer={<TablePagination {...footer} range noun={['installation', 'installations']} />}
+        footer={<TablePagination {...footer} range noun={['roller', 'rollers']} />}
       >
         {!rows.length && (
           <NoMatchRow
             columns={7}
-            message="No installation matches these filters."
+            message="No roller matches these filters."
             onClear={() => {
               search('');
               setResult('all');
@@ -152,7 +170,7 @@ export function EffectivenessPage({ role, description }: { role: UserRole; descr
             <td className={TD}>
               <ImpactBars before={before} after={after} max={max} />
             </td>
-            <td className={cn(TD, 'font-semibold', change === null ? 'text-muted-foreground' : change < 0 ? 'text-status-online' : 'text-destructive')}>{changeText(change)}</td>
+            <td className={cn(TD, change === null ? 'text-muted-foreground' : 'font-semibold text-foreground')}>{changeText(change)}</td>
             <td className={TD}>
               <ImpactBadge result={outcome} />
             </td>
@@ -160,7 +178,7 @@ export function EffectivenessPage({ role, description }: { role: UserRole; descr
               {next ? (
                 <span className="flex flex-col">
                   <span className="text-foreground">{calendarDate(next.date)}</span>
-                  <span className={next.overdue ? 'text-destructive' : 'text-muted-foreground'}>{next.overdue ? 'Overdue' : `Day ${next.day}`}</span>
+                  <span className={next.overdue ? 'text-destructive' : 'text-muted-foreground'}>{next.overdue ? 'Overdue' : `${next.day} days after`}</span>
                 </span>
               ) : (
                 <span className="text-muted-foreground">All checks done</span>
@@ -181,11 +199,11 @@ export function EffectivenessPage({ role, description }: { role: UserRole; descr
       </TableCard>
 
       {spans.length > 0 && (
-        <Details title="Success rate per cable span, from recorded checks">
+        <Details title="Results per cable">
           <TableCard
-            label="Success rate per cable span"
+            label="Results per cable"
             minWidth="min-w-[640px]"
-            heads={[{ label: 'Cable span' }, { label: 'Rollers', align: 'right' }, { label: 'Checks', align: 'right' }, { label: 'Successful', align: 'right' }, { label: 'Unsuccessful', align: 'right' }, { label: 'Success rate', align: 'right' }]}
+            heads={[{ label: 'Cable span' }, { label: 'Rollers', align: 'right' }, { label: 'Checks', align: 'right' }, { label: 'Working', align: 'right' }, { label: 'Not working', align: 'right' }, { label: 'Share working', align: 'right' }]}
           >
             {spans.map((row) => (
               <tr key={row.key} className={ROW_STATIC}>

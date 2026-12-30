@@ -27,7 +27,7 @@ Module table of the analysis document, also done in this round:
 
 * Field Profile screen with the way back to Admin, the offline queue and the theme.
 * Field Home "Latest updates": the last things this person sent, each one opens. It replaced the site summary, which could not be opened.
-* Admin inspection checklist template (Roller inventory, "Inspection checklist"), used by every field inspection.
+* Admin inspection checklist template (Roller inventory, "Edit checklist"), used by every field inspection.
 * Admin view of field inspection results: column "Field checklist" on the roller record.
 * Admin sources of the AI risk areas (Overview, Field activity, "Sources"): forecast always on, event density and open requests optional.
 

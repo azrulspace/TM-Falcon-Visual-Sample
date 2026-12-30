@@ -69,7 +69,7 @@ function Summary({ threat, data, description }: { threat: ThreatDefinition; data
         </BentoCard>
         <div className="flex min-w-0 flex-col gap-4 xl:col-span-7">
           <MonthCard data={data} from={null} className="flex-1" />
-          <BentoCard title="Tested on past months" icon={CheckCircle2} tone="online" description="Area figures are an estimate from cable exposure: no test proves them yet.">
+          <BentoCard title="Tested on past months" icon={CheckCircle2} tone="online" description="How often the prediction for the whole site was right. Area figures are an estimate and not tested yet.">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground">
                 The real count fell inside the predicted range in <span className="type-24 font-semibold tabular-nums text-foreground">{inside} of {tests.length}</span> months.

@@ -297,7 +297,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
                 key={i}
                 type="button"
                 onClick={() => setFrameIndex(i)}
-                className={`relative aspect-video w-24 rounded-md overflow-hidden border-2 transition-all ${
+                className={`relative aspect-video w-24 rounded-md overflow-hidden border-2 transition-colors ${
                   frameIndex === i
                     ? 'border-primary ring-2 ring-primary/40'
                     : 'border-slate-800 opacity-60 hover:opacity-100'

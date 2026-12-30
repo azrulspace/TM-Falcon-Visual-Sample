@@ -134,7 +134,7 @@ export default function DeviceDetail() {
         <Cpu className="size-9 text-muted-foreground/60 mx-auto" />
         <h2 className="text-base font-semibold text-foreground">Device not found</h2>
         <p className="text-xs text-muted-foreground">
-          No device matching <span className="font-mono text-foreground">{decodedId}</span> exists in the registry.
+          There is no device <span className="font-mono text-foreground">{decodedId}</span> .
         </p>
         <Button
           variant="outline"

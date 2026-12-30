@@ -514,8 +514,8 @@ export const AssetMapFeaturesPanel: React.FC<AssetMapFeaturesPanelProps> = ({
               {isSearching
                 ? 'Try another code, name, category, or site.'
                 : withoutLocationOnly
-                ? 'All visible features in this scope have coordinates.'
-                : 'Enable layers or switch site scope to inspect features.'}
+                ? 'Everything shown here has a location.'
+                : 'Turn on a layer or choose another site.'}
             </p>
             {(isSearching || withoutLocationOnly) && (
               <Button

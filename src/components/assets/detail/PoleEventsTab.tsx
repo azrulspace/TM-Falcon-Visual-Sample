@@ -2,7 +2,7 @@ import { EventTagSummary } from '@/features/tags/event/EventTagSummary';
 import { tagsPreview } from '@/features/tags/store';
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ExternalLink } from 'lucide-react';
+import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { StatusBadge, PriorityBadge } from '@/components/common/StatusBadge';
 import { RelativeTime } from '@/components/common/RelativeTime';
 import { useEvents } from '@/contexts/EventsContext';
@@ -69,7 +69,7 @@ export const PoleEventsTab: React.FC<PoleEventsTabProps> = ({ pole }) => {
             className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
           >
             <span>View all in Event inbox ({allEvents.length})</span>
-            <ExternalLink className="size-3" />
+            <ChevronRight className="size-3" />
           </Link>
         )}
       </div>
@@ -86,7 +86,7 @@ export const PoleEventsTab: React.FC<PoleEventsTabProps> = ({ pole }) => {
           </p>
           <p className="text-[11px] text-muted-foreground">
             {allEvents.length === 0
-              ? 'Neither this pole nor its connected cable spans have any captured events.'
+              ? 'This pole and its cable spans have no events.'
               : 'Switch to All to see the remaining events for this pole.'}
           </p>
         </div>

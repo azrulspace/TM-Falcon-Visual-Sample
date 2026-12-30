@@ -5,7 +5,7 @@ import {
   ArrowRight,
   Cpu,
   AlertTriangle,
-  ExternalLink,
+  ChevronRight,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -128,7 +128,7 @@ export const CableSpanPopupContent: React.FC<CableSpanPopupContentProps> = ({
             className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
           >
             <span>{eventCount} captured</span>
-            <ExternalLink className="size-3" />
+            <ChevronRight className="size-3" />
           </Link>
         ) : (
           <span className="text-muted-foreground text-[11px] italic">No events captured</span>
@@ -146,7 +146,7 @@ export const CableSpanPopupContent: React.FC<CableSpanPopupContentProps> = ({
           className="h-8 px-3 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs cursor-pointer flex items-center gap-1.5"
         >
           <span>View cable span</span>
-          <ExternalLink className="size-3" />
+          <ChevronRight className="size-3" />
         </Button>
       </div>
     </div>

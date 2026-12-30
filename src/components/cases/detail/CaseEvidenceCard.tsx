@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatAbsoluteMYT } from '@/lib/dateTime';
 import type { CaseWithSourceEvent } from '@/types/cases';
 import { EvidenceViewer } from '@/components/evidence/EvidenceViewer';
 import { devices } from '@/data/devices';
@@ -23,7 +24,7 @@ export const CaseEvidenceCard: React.FC<CaseEvidenceCardProps> = ({ caseData }) 
     : [caseData.id === 'CAS-0007' ? '/case-evidence-0007.png' : '/monkey-fiber.jpg'];
 
   const rawCaptured = event?.captured || caseData.createdAt;
-  const capturedMYT = rawCaptured.includes('MYT') ? rawCaptured : `${rawCaptured} MYT`;
+  const capturedMYT = rawCaptured.includes('MYT') ? rawCaptured : formatAbsoluteMYT(rawCaptured);
 
   return (
     <div className="rounded-xl overflow-hidden">

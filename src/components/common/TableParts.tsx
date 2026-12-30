@@ -124,7 +124,7 @@ export function TablePagination({
         </label>
         {summary ? (
           <div className="flex items-center gap-2">
-            <span className="px-1 font-medium tabular-nums text-foreground">
+            <span className="whitespace-nowrap px-1 font-medium tabular-nums text-foreground">
               Page {page.toLocaleString('en-US')} of {pages.toLocaleString('en-US')}
             </span>
             <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)} className={cn('gap-1', isTablet ? 'h-11 px-4 text-sm' : 'h-8 px-3 text-xs')}>

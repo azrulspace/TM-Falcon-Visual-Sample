@@ -23,7 +23,7 @@ export default function AssetRegister() {
   return (
     <RegisterList
       tab="asset"
-      intro="RT, FDC and FDP on each site, with their location."
+      intro="The cabinets and distribution points of the fibre network (RT, FDC and FDP), with their location."
       noun={['asset', 'assets']}
       icon={Boxes}
       categoryCodes={ASSET_CATEGORY_CODES}

@@ -28,7 +28,7 @@ export const FAULT_SUMMARY = [
   { label: 'Typical gap between fault days', value: '20 days' },
   { label: 'Median restore (longest 46.5 h)', value: '3.1 h' },
   { label: 'Took more than a day', value: '2 of 28' },
-  { label: 'Services cut (TM #MASS, summed)', value: '1,883' },
+  { label: 'Customer services cut', value: '1,883' },
 ] as const;
 
 const row = (id: string, days: number, tickets: number, perYear: number, repeats: number, median: number, longest: number, overDay: number, services: number, last: string | null): FaultRow => ({ id, days, tickets, perYear, repeats, median, longest, overDay, services, last });

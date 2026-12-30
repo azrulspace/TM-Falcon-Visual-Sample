@@ -77,8 +77,8 @@ function LevelTable<Row extends { id: string; last: string | null }>({
   return (
     <BentoCard flush title={title} icon={MapPin} description={assigned} headingLevel="h3" info={info} action={action}>
       {rows.length >= SEARCH_FROM && (
-        <TableToolbar count={`${view.footer.total} of ${rows.length} zones`}>
-          <SearchField label={`Search ${title.toLowerCase()}`} placeholder="Zone code" value={view.query} onChange={view.search} />
+        <TableToolbar count={`${view.footer.total} of ${rows.length} places`}>
+          <SearchField label={`Search ${title.toLowerCase()}`} placeholder="Name or code" value={view.query} onChange={view.search} />
         </TableToolbar>
       )}
       <TableScroll>
@@ -87,7 +87,7 @@ function LevelTable<Row extends { id: string; last: string | null }>({
             sort={view.sort}
             heads={[
               { label: 'Rank', className: 'w-14' },
-              { label: 'Zone', sortKey: 'zone' },
+              { label: 'Place', sortKey: 'zone' },
               ...columns.map((column) => ({ label: column.label, align: 'right' as const, info: column.info, sortKey: column.label })),
               { label: lastLabel, sortKey: 'last', first: 'desc' },
               { label: 'Actions', hidden: true, action: true },
@@ -123,7 +123,7 @@ function LevelTable<Row extends { id: string; last: string | null }>({
             })}
             <tr className={cn('h-12 bg-muted', isTablet && 'h-14')}>
               <td className={TD} />
-              <td className={cn(TD, 'font-medium text-muted-foreground')}>Unassigned</td>
+              <td className={cn(TD, 'font-medium text-muted-foreground')}>No known place</td>
               {cells(unassigned)}
               <td colSpan={2} className={cn(TD, 'text-muted-foreground')}>{reason}</td>
             </tr>
@@ -150,7 +150,7 @@ export function EventZoneTable({ table, cabinetLink, ...rest }: ZoneTableProps &
       {...rest}
       rows={table.rows}
       unassigned={table.unassigned}
-      assigned={`${table.assigned} of ${table.total} events assigned`}
+      assigned={`${table.assigned} of ${table.total} events have a known place`}
       lastLabel="Last event"
       link={cabinetLink ? (row) => ({ label: cabinetLink, to: cabinetPath(row.cabinet!) }) : undefined}
       columns={[
@@ -176,7 +176,7 @@ export function FaultTicketTable({ table, cabinetLink, ...rest }: Omit<ZoneTable
       rows={table.rows}
       unassigned={table.unassigned}
       reason={table.reason}
-      assigned={`${assigned} of ${FAULT_TICKETS} tickets assigned`}
+      assigned={`${assigned} of ${FAULT_TICKETS} tickets have a known place`}
       lastLabel="Last ticket"
       link={cabinetLink ? (row) => ({ label: cabinetLink, to: cabinetPath(row.id) }) : undefined}
       columns={[

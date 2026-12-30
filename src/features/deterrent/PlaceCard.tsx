@@ -77,7 +77,7 @@ export function PlaceCard({
         {nearby.length ? (
           <>
             <p className="text-foreground">
-              <strong>{nearby.length}</strong> passive {nearby.length === 1 ? 'protection is' : 'protections are'} already installed within {DETERRENT_CFG.nearbyMetres} m of {subject}.
+              <strong>{nearby.length}</strong> other {nearby.length === 1 ? 'roller is' : 'rollers are'} already installed within {DETERRENT_CFG.nearbyMetres} m of {subject}.
             </p>
             <ul className="divide-y divide-border overflow-hidden rounded-lg bg-muted">
               {nearby.map((row) => (
@@ -100,7 +100,7 @@ export function PlaceCard({
           </>
         ) : (
           <p className="rounded-lg bg-muted px-3 py-3 text-muted-foreground">
-            No passive protection is installed within {DETERRENT_CFG.nearbyMetres} m of {subject}.
+            No other roller is installed within {DETERRENT_CFG.nearbyMetres} m of {subject}.
           </p>
         )}
         <LineMap label={`Map of ${subject}`} lines={lines} fitKey={`${lat},${lng}`} focus={focus} marker={marker} range={range} chips={chips} />
@@ -111,11 +111,11 @@ export function PlaceCard({
           </li>
           <li className="flex items-center gap-2">
             <span aria-hidden="true" className="size-2.5 rounded-full" style={{ backgroundColor: installed }} />
-            Passive protection already installed
+            Rollers already installed
           </li>
           <li className="flex items-center gap-2">
             <span aria-hidden="true" className="size-3 rounded-full border border-dashed" style={{ borderColor: here }} />
-            {DETERRENT_CFG.nearbyMetres} m round it
+            Within {DETERRENT_CFG.nearbyMetres} m
           </li>
         </ul>
     </BentoCard>

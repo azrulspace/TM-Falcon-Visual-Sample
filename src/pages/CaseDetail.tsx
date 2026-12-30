@@ -110,7 +110,7 @@ export default function CaseDetail() {
         </p>
         <Button variant="outline" onClick={() => navigate('/cases')} className="gap-2 text-xs">
           <ArrowLeft className="size-4" />
-          <span>Back to Cases</span>
+          <span>Back to cases</span>
         </Button>
       </div>
     );
@@ -118,7 +118,7 @@ export default function CaseDetail() {
 
   return (
     <div className="flex flex-col min-h-full bg-background text-foreground animate-in fade-in duration-200">
-      <div className="p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-5 pb-20 sm:pb-8">
+      <div className="max-w-[1600px] w-full mx-auto space-y-5 pb-20 sm:pb-8">
         {/* 7.1 Header */}
         <CaseWorkspaceHeader
           caseData={caseData}
