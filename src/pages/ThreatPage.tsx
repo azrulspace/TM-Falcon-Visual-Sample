@@ -32,7 +32,7 @@ import { DeterrentMethodsPage } from '@/features/threats/pages/DeterrentMethodsP
 import { LiveCameraPage } from '@/features/threats/pages/LiveCameraPage';
 import { TodayPage } from '@/features/threats/pages/TodayPage';
 import { waitingCount } from '@/features/threats/today';
-import { useTodayRows } from '@/features/threats/useTodayRows';
+import { useTodayWork } from '@/features/threats/useTodayRows';
 import { canOpenPage, canThreat, canViewThreat, firstPage, isThreatId, threatById, threatOfDevice, threatPage, threatPath, threatSection, threatSections } from '@/features/threats/rules';
 import { NeedsActionLink, StickyTabs } from '@/features/threats/StickyTabs';
 import { stickyTabsHeight } from '@/features/threats/stickyTabsLayout';
@@ -101,7 +101,7 @@ export default function ThreatPage() {
 
   const cameras = useMemo(() => devices.filter((device) => device.type === 'Camera'), [devices]);
   const siteLabel = useSiteLabel();
-  const waiting = useTodayRows(role, threatEvents, cameras, requests);
+  const work = useTodayWork(role, threatEvents, cameras, requests);
 
   if (!valid || !threat) return <AccessDenied pageTitle="Threat" message="This threat does not exist." />;
   if (!canViewThreat(role, threat.id)) return <AccessDenied pageTitle={threat.name} message={THREAT_MESSAGES.noAccess} />;
@@ -138,7 +138,7 @@ export default function ThreatPage() {
     />
   );
   // The waiting work comes from every section, so its link stands apart from the section tabs.
-  const needsAction = <NeedsActionLink to={ANIMAL_HOME} count={waitingCount(waiting)} tone={waiting[0]?.tone} active={!section} />;
+  const needsAction = <NeedsActionLink to={ANIMAL_HOME} count={waitingCount(work.rows)} tone={work.rows[0]?.tone} active={!section} />;
   if (isAnimal && !section)
     return (
       <div ref={root} style={tabsStyle} className="mx-auto flex w-full min-w-0 max-w-[1920px] flex-col gap-6 pb-8 animate-in fade-in duration-200">
@@ -146,7 +146,7 @@ export default function ThreatPage() {
         <div className="flex flex-col">
           <StickyTabs sections={sectionTabs('')} action={needsAction} />
           <ThreatPageTitle.Provider value="Needs action">
-            <TodayPage role={role} rows={waiting} events={threatEvents} requests={requests} site={siteLabel(siteId)} actions={createEvent} />
+            <TodayPage role={role} work={work} events={threatEvents} cameras={cameras} site={siteLabel(siteId)} actions={createEvent} />
           </ThreatPageTitle.Provider>
         </div>
       </div>

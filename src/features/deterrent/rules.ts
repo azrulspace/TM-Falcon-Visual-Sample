@@ -56,7 +56,7 @@ export function observationStatus(doc: Pick<DeterrentDocument, 'observations' | 
 
 /** Counts of recorded observations. The rate leaves out the ones still under observation. */
 export function crossingSummary(all: Pick<CrossingObservation, 'status' | 'phase'>[]) {
-  // A check from before the installation says nothing about the roller.
+  // A count from before the installation says nothing about the roller.
   const observations = all.filter((item) => item.phase !== 'before');
   const count = (status: ObservationStatus) => observations.filter((item) => item.status === status).length;
   const [successful, unsuccessful] = [count('successful'), count('unsuccessful')];
@@ -129,8 +129,8 @@ export function validateResult(input: InspectionResultInput, today: string): Err
   });
 }
 
-export function validateObservation(input: NewObservationInput, now: string): Errors<'rollerKey' | 'sourceEventId' | 'observedAt' | 'animals' | 'status' | 'note' | 'minutes' | 'damage'> {
-  // A check is made at the cable by a person, so no event has to lead to it and the note is optional.
+export function validateObservation(input: NewObservationInput, now: string): Errors<'rollerKey' | 'sourceEventId' | 'observedAt' | 'animals' | 'status' | 'note' | 'minutes' | 'turnedBack' | 'damage'> {
+  // An observation is made at the cable by a person, so no event has to lead to it and the note is optional.
   const check = input.phase !== undefined;
   return withMessages({
     rollerKey: input.rollerKey ? undefined : DETERRENT_MESSAGES.rollerRequired,
@@ -140,6 +140,7 @@ export function validateObservation(input: NewObservationInput, now: string): Er
     status: input.status ? undefined : DETERRENT_MESSAGES.statusRequired,
     note: check && !input.note.trim() ? undefined : checkText(input.note, DETERRENT_MESSAGES.observedRequired),
     minutes: check && !input.minutes ? DETERRENT_MESSAGES.minutesRequired : undefined,
+    turnedBack: input.turnedBack !== undefined && (!Number.isInteger(input.turnedBack) || input.turnedBack < 0) ? DETERRENT_MESSAGES.turnedBackRequired : undefined,
     damage: input.damage !== undefined && (!Number.isInteger(input.damage) || input.damage < 0) ? DETERRENT_MESSAGES.damageInvalid : undefined,
   });
 }

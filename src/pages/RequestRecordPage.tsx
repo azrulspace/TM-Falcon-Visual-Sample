@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CalendarCheck, Check, Cylinder, FileText, GitCompareArrows, SearchX, Wrench, X } from 'lucide-react';
+import { CalendarCheck, Check, Cylinder, FileText, ShieldCheck, SearchX, Wrench, X } from 'lucide-react';
 import { AccessDenied } from '@/components/common/AccessDenied';
 import { RecordHeader } from '@/components/common/RecordHeader';
 import { TableEmpty } from '@/components/common/TableParts';
@@ -108,11 +108,11 @@ export default function RequestRecordPage() {
           }
         : request.stage === 'Completed' && roller
           ? {
-              next: 'count the animals again after 7 days to see if the rollers work.',
+              next: 'watch the rollers after 7 days and record what the animals do.',
               action: (
                 <>
                   <ActionButton variant="outline" label="See roller" icon={Cylinder} onClick={() => navigate(rollerPath(request.record!.protectionId))} />
-                  <ActionButton label="See before and after" icon={GitCompareArrows} onClick={() => navigate(impactPath(roller))} />
+                  <ActionButton label="See effectiveness" icon={ShieldCheck} onClick={() => navigate(impactPath(roller))} />
                 </>
               ),
             }

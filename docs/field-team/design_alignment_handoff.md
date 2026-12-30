@@ -19,7 +19,7 @@ The structure of the field app (role access, routes, flow and decisions) is in `
 | R5 | Admin stays on the web with the Command Centre overview first | Admin lands on `/overview`, Field activity panel on the map |
 | R6 | Request passive protection, approved and scheduled by Operator or Admin | Requests page with Source and Requested by, Approve with date and field team, Reject with reason |
 | R7 | Schedule with Record installation | Schedule list (with field team) and calendar view on web, Tasks on the field app, Record installation on both |
-| R8 | Effectiveness: record whether animals still cross | Observation on web and field, success rate in total and per cable span |
+| R8 | Effectiveness: record whether animals still cross | Observation on web and field: how many animals turned back and how many got across. The share in total, per roller and per cable |
 | R9 | Forecast and Top 10 streets as the base of priority sites | AI risk areas read the Animal and rodent forecast streets |
 | Extra | Switch user to Field Team (only Admin mode existed) | Account menu "View the system as", banner and "Back to Admin", Field Profile screen |
 
@@ -42,7 +42,7 @@ Module table of the analysis document, also done in this round:
 | Inspection checklist template (read and write, Admin only) | Checklist dialog, Field inspection | Not available, items are a proposal |
 | Field inspection record: items with Pass or Issue and photo, created event ids | Field inspection, roller record | Not available |
 | Date and field team on an inspection request | Web inspection dialog, field Tasks | Not available |
-| Observation from the field with optional event | Record an observation, Effectiveness | Observation needs an event |
+| Observation from the field with optional event | Record an observation, Effectiveness | Observation needs an event, and has no field for the animals that turned back or the watching time |
 | Risk area endpoint: street, level, reason facts and place. The chance only for roles with "View risk assessments" | Home, risk area page, work map, Field activity | Forecast Top 10 streets only |
 | Event count per cabinet area and open requests per street | Sources of the AI risk areas | Computed in the browser from loaded events |
 | Roller stock per team and per warehouse | Field Profile "Team roller stock", Roller inventory | Not available, the screen says so |

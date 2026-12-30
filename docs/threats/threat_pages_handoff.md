@@ -63,10 +63,19 @@ New records the backend needs:
 ```ts
 RollerInspection { id, rollerKey, condition: 'Good'|'Needs maintenance',
   inspectedAt, note /* remark, required */, by, at }
-CrossingObservation { id, rollerKey, result: 'successful'|'unsuccessful', observedAt, animals,
-  sourceEventId?, note, by, at }
+CrossingObservation { id, rollerKey, observedAt, minutes /* how long somebody watched */,
+  turnedBack, animals /* got across */, damage /* new bite marks or cuts */, sourceEventId?,
+  note, photo?, by, at }
 WorkflowItem adds { kind?: 'inspection'|'maintenance'|'replacement'|'other', rollerKey? }
 ```
+
+The result of a roller is not stored. It is the average of its observations since the installation:
+from 70% turned back is Working, from 30% Partly working, below that or with new damage at the latest
+visit Not working (`IMPACT_CFG`, TM has to confirm the limits). No count from before the installation
+is needed.
+
+A fault ticket needs its full time (`2026-10-05T09:03:00+08:00`). The staging file only gives the hour,
+so History shows "09:00 to 09:59" until the import has the minute.
 
 Writing both new records needs the function `deterrent.observe` (Admin, Operator, Field).
 Behaviour and cable interaction are read from the activity text in the prototype. A real service

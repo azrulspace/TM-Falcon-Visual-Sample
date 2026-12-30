@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Cable, ClipboardCheck, ClipboardList, Cylinder, GitCompareArrows, ListChecks } from 'lucide-react';
+import { ArrowRight, Cable, ClipboardCheck, ClipboardList, Cylinder, ShieldCheck, ListChecks } from 'lucide-react';
 import { MetricStrip } from '@/components/common/Bento';
 import { ResponsiveDialogContent } from '@/components/common/ResponsiveDialogContent';
 import { SearchField } from '@/components/common/SearchField';
@@ -45,7 +45,7 @@ const VIEWS = [
 ];
 const PAGE_NAME = 'Rollers and cables';
 
-/** Why a role cannot ask for an inspection or record a check, if it cannot. */
+/** Why a role cannot ask for an inspection or record an observation, if it cannot. */
 export const deterrentBlocked = (role: UserRole) => (!deterrentApi.available ? DETERRENT_MESSAGES.notAvailable : !canThreat(role, 'animal', 'deterrent.observe') ? DETERRENT_MESSAGES.forbidden : undefined);
 
 /** Says that the requests live in another section, before it opens, and keeps the way back. */
@@ -212,7 +212,7 @@ function RollersTable({ rollers, role, toggle, onAsk, onOpenInspection }: { roll
                 row.current
                   ? { label: 'Open current inspection', icon: ClipboardCheck, onClick: () => onOpenInspection(row.key) }
                   : { label: 'Request inspection', icon: ClipboardCheck, onClick: () => onAsk(row.key), disabledReason: deterrentBlocked(role) },
-                { label: 'See before and after', icon: GitCompareArrows, to: impactPath(row.code) },
+                { label: 'See effectiveness', icon: ShieldCheck, to: impactPath(row.code) },
               ]}
             />
           </ActionCell>

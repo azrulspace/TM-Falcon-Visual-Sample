@@ -1,29 +1,28 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { IMPACT_CFG, impactResult, RESULT_LABELS, statusOfCounts } from '@/features/deterrent/impact';
 import { localMinute, validateObservation } from '@/features/deterrent/rules';
-import type { NewObservationInput, ObservationStatus } from '@/features/deterrent/types';
+import type { CrossingObservation, NewObservationInput } from '@/features/deterrent/types';
+import { watchedText } from '@/features/deterrent/watchedText';
 import { getServerNow } from '@/lib/dateTime';
 import { useFieldActions } from '../actions';
 import { FIELD_CFG } from '../config';
 import { useSiteRollers } from '../hooks';
-import { ActionBar, ChoiceRow, FIELD_TEXTAREA, FieldAlert, FieldCard, FieldGroup, PrimaryLink, SecondaryLink, SentScreen, stillNeeded, Stepper, SubmitButton } from '../parts';
+import { ActionBar, ChipGroup, FIELD_TEXTAREA, FieldAlert, FieldCard, FieldGroup, PrimaryLink, SecondaryLink, SentScreen, stillNeeded, Stepper, SubmitButton } from '../parts';
 import { FIELD_PATHS } from '../paths';
 import { RollerPicker } from '../RollerPicker';
 
-const RESULTS: ReadonlyArray<{ value: ObservationStatus; label: string; hint: string }> = [
-  { value: 'successful', label: 'Successful', hint: 'Animals turned back or stayed away' },
-  { value: 'unsuccessful', label: 'Unsuccessful', hint: 'An animal still crossed the cable' },
-  { value: 'under_observation', label: 'Under observation', hint: 'Too early to say' },
-];
-const NEEDS: Partial<Record<keyof ReturnType<typeof validateObservation>, string>> = { rollerKey: 'the roller', status: 'the result', note: 'what you saw', animals: 'how many animals' };
+const MINUTES = IMPACT_CFG.minutes.map((minutes) => ({ value: String(minutes), label: watchedText(minutes) }));
+const NEEDS: Partial<Record<keyof ReturnType<typeof validateObservation>, string>> = { rollerKey: 'the roller', note: 'what you saw', turnedBack: 'how many turned back', animals: 'how many got across' };
 
-/** Whether a roller keeps animals off, as seen on site. Each observation counts in Effectiveness. */
+/** How many animals a roller turned back, as seen on site. Each observation counts in Effectiveness. */
 export default function FieldNewObservation() {
   const [params] = useSearchParams();
   const rollers = useSiteRollers();
   const { sendObservation } = useFieldActions();
   const [rollerKey, setRollerKey] = useState<string | null>(params.get('roller') ?? (rollers.length === 1 ? rollers[0].key : null));
-  const [status, setStatus] = useState<ObservationStatus | null>(null);
+  const [minutes, setMinutes] = useState('30');
+  const [turnedBack, setTurnedBack] = useState<number | null>(0);
   const [animals, setAnimals] = useState<number | null>(0);
   const [note, setNote] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -31,7 +30,9 @@ export default function FieldNewObservation() {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<{ id: string | null } | null>(null);
   const roller = rollers.find((row) => row.key === rollerKey);
-  const input: NewObservationInput = { rollerKey: roller?.key ?? '', status, observedAt: localMinute(getServerNow()), animals, sourceEventId: '', note: note.trim(), imageName: null, videoName: null, fromField: true };
+  const counts = { turnedBack: turnedBack ?? -1, animals: animals ?? 0 };
+  // The counts give the result, so nobody has to judge it.
+  const input: NewObservationInput = { rollerKey: roller?.key ?? '', status: statusOfCounts(counts), observedAt: localMinute(getServerNow()), minutes: Number(minutes), turnedBack: counts.turnedBack, animals, sourceEventId: '', note: note.trim(), imageName: null, videoName: null, fromField: true };
   const errors = validateObservation(input, input.observedAt);
   const missing = (Object.keys(errors) as Array<keyof typeof errors>).map((key) => NEEDS[key] ?? key);
 
@@ -84,16 +85,18 @@ export default function FieldNewObservation() {
       </FieldCard>
       <FieldCard>
         <div className="space-y-5">
-          <FieldGroup label="Does the roller work?" error={submitted ? errors.status : undefined}>
-            <div role="radiogroup" aria-label="Does the roller work?" className="divide-y divide-border overflow-hidden rounded-lg border border-border">
-              {RESULTS.map((option) => (
-                <ChoiceRow key={option.value} active={option.value === status} onChoose={() => setStatus(option.value)} title={option.label} detail={option.hint} />
-              ))}
-            </div>
+          <FieldGroup label="How long did you watch?">
+            <ChipGroup label="How long did you watch?" options={MINUTES} value={minutes} onChange={setMinutes} />
           </FieldGroup>
-          <FieldGroup label="Animals that crossed" htmlFor="animals" error={submitted ? errors.animals : undefined}>
-            <Stepper id="animals" value={animals} onChange={setAnimals} min={0} max={999} noun="animal" />
+          <FieldGroup label="Animals that turned back" htmlFor="turned-back" error={submitted ? errors.turnedBack : undefined}>
+            <Stepper id="turned-back" value={turnedBack} onChange={setTurnedBack} min={0} max={999} noun="animal turned back" />
           </FieldGroup>
+          <FieldGroup label="Animals that got across" htmlFor="animals" error={submitted ? errors.animals : undefined}>
+            <Stepper id="animals" value={animals} onChange={setAnimals} min={0} max={999} noun="animal got across" />
+          </FieldGroup>
+          <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground">
+            {turnedBack || animals ? `Result of this visit: ${RESULT_LABELS[impactResult([input as CrossingObservation])]}` : 'No animals seen. This visit does not change the result.'}
+          </p>
           <FieldGroup label="What did you see?" htmlFor="observation-note" error={submitted ? errors.note : undefined}>
             <textarea id="observation-note" rows={3} maxLength={FIELD_CFG.noteMaxLength} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Example: a monkey stopped at the roller and climbed down." className={FIELD_TEXTAREA} />
           </FieldGroup>

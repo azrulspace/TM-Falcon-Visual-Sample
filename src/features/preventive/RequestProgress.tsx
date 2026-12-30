@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import type { InstallationRequest } from './types';
 
 /**
- * Where a request is, from the request to the effectiveness check, and the one thing to do next.
+ * Where a request is, from the request to the first observation, and the one thing to do next.
  * `action` is the button of that next step, or the reason nobody here can take it.
  */
 export function RequestProgress({ request, next, action }: { request: InstallationRequest; next: string; action?: ReactNode }) {
@@ -16,7 +16,7 @@ export function RequestProgress({ request, next, action }: { request: Installati
     { label: 'Requested', detail: `by ${request.requestedBy}` },
     { label: rejected ? 'Rejected' : 'Approved', detail: request.plannedFor ? `Installation on ${calendarDate(request.plannedFor)}` : rejected ? `by ${request.rejectedBy}` : 'Sets the date and the team' },
     { label: 'Installed', detail: request.record ? request.record.rollerCode : 'Recorded after the work' },
-    { label: 'Checked', detail: 'Crossings before and after' },
+    { label: 'Observed', detail: 'Do the animals turn back?' },
   ];
   return (
     <section aria-label="Progress of the request" className={BENTO_SHELL}>

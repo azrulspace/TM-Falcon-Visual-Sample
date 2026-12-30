@@ -13,7 +13,7 @@ import { getRoleFromAccountLabel } from '@/lib/permissions';
 import { DETERRENT_CFG } from './config';
 import { createLocalDeterrentApi, readOnlyDeterrentApi } from './localAdapter';
 import { impactRows } from './impact';
-import { SAMPLE_CHECKS } from './impactSamples';
+import { SAMPLE_OBSERVATIONS } from './impactSamples';
 import { localMinute, rollerRows } from './rules';
 import { buildDeterrentSeed } from './seed';
 
@@ -41,10 +41,10 @@ export function useRollers() {
   return useMemo(() => rollerRows(protections, cables, requests.filter((item) => item.threatId === 'animal')), [protections, cables, requests]);
 }
 
-/** The before and after comparison of every installed roller. Sample checks fill the gaps in preview only. */
+/** The result of every installed roller, from its observations. Sample observations fill the gaps in preview only. */
 export function useImpact() {
   const rollers = useRollers();
   const { observations } = useDeterrent();
   const today = localMinute(getServerNow()).slice(0, 10);
-  return useMemo(() => impactRows(rollers, observations, deterrentApi.available ? SAMPLE_CHECKS : [], today), [rollers, observations, today]);
+  return useMemo(() => impactRows(rollers, observations, deterrentApi.available ? SAMPLE_OBSERVATIONS : [], today), [rollers, observations, today]);
 }

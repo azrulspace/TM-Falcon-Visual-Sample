@@ -33,9 +33,9 @@ await page.evaluate(() => {
   localStorage.setItem('ds_account', 'Admin (sample)');
 });
 const settle = (ms = 1200) => page.waitForTimeout(ms);
-// The success rates sit in a closed section, which is there once a check was recorded.
+// The results per cable sit in a closed section, which is there once an observation was recorded.
 const readRates = async () => {
-  const section = page.getByText('Success rate per cable span, from recorded checks');
+  const section = page.getByText('Results per cable');
   if (!(await section.isVisible())) return 'none yet';
   await section.click();
   await settle(400);
@@ -129,7 +129,7 @@ record('F13 a task that cannot be done waits for the Operator', await page.getBy
 await page.goto(`${base}/field/create/observation`);
 await settle(1500);
 await page.getByRole('radiogroup', { name: 'Roller' }).getByRole('radio').first().click();
-await page.getByRole('radiogroup', { name: 'Does the roller work?' }).getByRole('radio').first().click();
+await page.getByLabel('Animals that turned back').fill('2');
 await page.getByLabel('What did you see?').fill('The monkey stopped at the roller and climbed down.');
 await page.getByRole('button', { name: 'Save observation' }).click();
 await settle(1500);

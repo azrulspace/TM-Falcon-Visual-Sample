@@ -15,7 +15,7 @@ import { DetailCard, NotSet } from '@/features/assets/RecordPage';
 import { formatLength } from '@/features/assets/rules';
 import type { PassiveProtection } from '@/features/assets/types';
 import { ConditionBadge, ImpactBadge, InspectionStatusBadge } from '@/features/deterrent/badges';
-import { CheckDialog, InspectionDialog, RequestInspectionDialog } from '@/features/deterrent/dialogs';
+import { InspectionDialog, ObservationDialog, RequestInspectionDialog } from '@/features/deterrent/dialogs';
 import { ObservationTable } from '@/features/deterrent/ObservationTable';
 import { PlaceCard } from '@/features/deterrent/PlaceCard';
 import { deterrentBlocked } from '@/features/deterrent/RollerInventoryPage';
@@ -101,7 +101,7 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
   const observed = impact && (
     <Link to={impactPath(record.code)} className="inline-flex items-center gap-2 rounded text-xs text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
       <ImpactBadge result={impact.result} />
-      {impact.sample ? 'See before and after (sample)' : 'See before and after'}
+      {impact.sample ? 'See effectiveness (sample)' : 'See effectiveness'}
     </Link>
   );
   const waiting = openInspection(doc.inspections, record.id);
@@ -139,7 +139,7 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
             ) : (
               <ActionButton variant="outline" label="Request inspection" icon={ClipboardCheck} disabledReason={blocked} onClick={() => setDialog('inspection')} />
             )}
-            <ActionButton variant="outline" label="Record a check" icon={Eye} disabledReason={blocked} onClick={() => setDialog('observation')} />
+            <ActionButton variant="outline" label="Record an observation" icon={Eye} disabledReason={blocked} onClick={() => setDialog('observation')} />
           </>
         }
       />
@@ -173,7 +173,7 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
             Inspections ({inspections.length})
           </TabsTrigger>
           <TabsTrigger value="observations" className={cn(segmentClass, isTablet && 'px-4 text-sm')}>
-            Effectiveness checks ({observations.length})
+            Observations ({observations.length})
           </TabsTrigger>
         </TabsList>
         <TabsContent value="inspections">
@@ -215,14 +215,14 @@ function RollerRecord({ record }: { record: PassiveProtection }) {
           </TableCard>
         </TabsContent>
         <TabsContent value="observations">
-          <ObservationTable observations={observations} rollers={rollers} framed />
+          <ObservationTable observations={observations} rollers={rollers} showRoller={false} />
         </TabsContent>
       </Tabs>
 
       {roller && (
         <>
           <RequestInspectionDialog open={dialog === 'inspection'} onOpenChange={(open) => !open && setDialog(null)} rollers={rollers} rollerKey={record.id} />
-          <CheckDialog open={dialog === 'observation'} onOpenChange={(open) => !open && setDialog(null)} rollers={rollers} rollerKey={record.id} />
+          <ObservationDialog open={dialog === 'observation'} onOpenChange={(open) => !open && setDialog(null)} rollers={rollers} rollerKey={record.id} />
           <InspectionDialog
             inspection={inspections.find((item) => item.id === openId) ?? null}
             onClose={() => setOpenId(null)}

@@ -2,13 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { FalconEvent } from '../data/events.ts';
 import { impactRows } from '../features/deterrent/impact.ts';
-import { SAMPLE_CHECKS } from '../features/deterrent/impactSamples.ts';
+import { SAMPLE_OBSERVATIONS } from '../features/deterrent/impactSamples.ts';
 import { rollerRows } from '../features/deterrent/rules.ts';
 import { buildDeterrentSeed } from '../features/deterrent/seed.ts';
 import { createMemoryAssetsAdapter } from '../features/assets/localAdapter.ts';
 import { buildPreventiveSeed } from '../features/preventive/seed.ts';
-import { allPending, animalReports, comingUp, REPORTS_PATH, todayRows, waitingCount, type TodayInput } from '../features/threats/today.ts';
-import { threatPage } from '../features/threats/rules.ts';
+import { allPending, animalReports, countWork, plannedWork, REPORTS_PATH, todayRows, waitingCount, workItems, workPlaces, type TodayInput } from '../features/threats/today.ts';
 
 const TODAY = '2026-12-28';
 const event = (id: string, state: string, priority: string) => ({ id, state, priority, captured: '2026-12-27T10:00:00Z' }) as FalconEvent;
@@ -19,11 +18,11 @@ function input(over: Partial<TodayInput> = {}): TodayInput {
   const { requests } = buildPreventiveSeed(new Date(`${TODAY}T10:00:00+08:00`), { theft: [] });
   const rollers = rollerRows(assets.protections, assets.cables, requests);
   const { inspections, observations } = buildDeterrentSeed();
-  return { role: 'Operator', today: TODAY, events: EVENTS, cameras: [{ identifier: 'DEV-001', connectivityState: 'online' }], requests, rollers, inspections, impact: impactRows(rollers, observations, SAMPLE_CHECKS, TODAY), ...over };
+  return { role: 'Operator', now: new Date(`${TODAY}T12:00:00Z`), today: TODAY, events: EVENTS, cameras: [{ identifier: 'DEV-001', connectivityState: 'online' }], requests, rollers, inspections, impact: impactRows(rollers, observations, SAMPLE_OBSERVATIONS, TODAY), ...over };
 }
 
 test('today lists the waiting work in order and leaves out what is empty', () => {
-  assert.deepEqual(todayRows(input()).map((row) => row.title), ['1 high risk event', '2 installations late', '3 effectiveness checks overdue', '2 rollers under repair']);
+  assert.deepEqual(todayRows(input()).map((row) => row.title), ['1 high risk event', '2 installations late', '3 roller observations overdue', '2 rollers under repair']);
   assert.deepEqual(todayRows(input({ events: [], requests: [], rollers: [], inspections: [], impact: [] })), []);
 });
 
@@ -79,24 +78,32 @@ test('today: every subtitle follows one rule, and is left out without a date', (
   assert.equal(camera(null), undefined);
 });
 
-test('today: every row opens a page that exists, and a role sees only the rows it may open', () => {
-  for (const row of todayRows(input())) {
-    const [, , , section, page] = row.to.split('?')[0].split('/');
-    assert.ok(threatPage('animal', section, page), row.to);
-  }
-  assert.deepEqual(todayRows(input({ role: 'Nobody' as never })), []);
+test('today: the list holds the records the counts add up, and a role sees only what it may open', () => {
+  const items = workItems(input());
+  assert.deepEqual(countWork(items, TODAY).map((row) => [row.key, row.total]), todayRows(input()).map((row) => [row.key, row.total]));
+  assert.equal(items.length, waitingCount(todayRows(input())));
+  assert.deepEqual(items.slice(0, 3).map((item) => [item.key, item.wait]), [['EVT-1', '1 day'], ['PPR-0002', '19 days late'], ['PPR-0006', '11 days late']]);
+  for (const item of items) assert.match(item.to, /^\/(events|threats|assets)\//, item.key);
+  assert.equal(new Set(items.map((item) => item.key)).size, items.length, 'keys are unique');
+  assert.deepEqual(workItems(input({ role: 'Nobody' as never })), []);
 });
 
-test('coming up: planned work of the next 14 days, the soonest first, and never what is late', () => {
+test('today: records at one spot share a circle on the map, and one without a place has none', () => {
+  const at = (key: string, lat: number | null) => ({ key, lat, lng: lat === null ? null : 101.4682 });
+  const places = workPlaces([at('a', 2.92361), at('b', 2.923612), at('c', 2.95), at('d', null)]);
+  assert.deepEqual(places.map((place) => place.items.map((item) => item.key)), [['a', 'b'], ['c']]);
+});
+
+test('planned visits: the next 14 days, the soonest first, each with its kind, and never what is late', () => {
   const base = input();
-  const items = comingUp(base);
-  assert.deepEqual(items.map((item) => [item.title, item.days]), [['Effectiveness check, ROL-0004', 2], ['Effectiveness check, ROL-0005', 10]]);
+  const items = plannedWork(base);
+  assert.deepEqual(items.map((item) => [item.kind, item.title, item.days]), [['Observation', 'Watch roller ROL-0004', 2], ['Observation', 'Watch roller ROL-0005', 10]]);
   const plan = (id: string, plannedFor: string) => ({ ...base.requests[0], id, stage: 'Approved' as const, plannedFor });
   const requests = [plan('PPR-1', '2026-12-28'), plan('PPR-2', '2026-12-27'), plan('PPR-3', '2027-01-11'), plan('PPR-4', '2027-01-12')];
-  assert.deepEqual(comingUp({ ...base, requests, impact: [] }).map((item) => item.key), ['PPR-1', 'PPR-3'], 'today and day 14 count, late and day 15 do not');
+  assert.deepEqual(plannedWork({ ...base, requests, impact: [] }).map((item) => item.key), ['PPR-1', 'PPR-3'], 'today and day 14 count, late and day 15 do not');
   const inspections = [{ ...base.inspections[0], status: 'Confirmed' as const, plannedFor: '2026-12-29' }];
-  assert.match(comingUp({ ...base, requests: [], impact: [], inspections })[0].title, /^Inspect roller ROL-/);
-  assert.deepEqual(comingUp({ ...base, role: 'Nobody' as never }), []);
+  assert.deepEqual(plannedWork({ ...base, requests: [], impact: [], inspections }).map((item) => item.kind), ['Inspection']);
+  assert.deepEqual(plannedWork({ ...base, role: 'Nobody' as never }), []);
 });
 
 test('animal reports: what people reported, newest first, the same events as the list it opens', () => {

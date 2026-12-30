@@ -5,7 +5,7 @@ import {
   ChevronRight,
   ClipboardList,
   Cylinder,
-  GitCompareArrows,
+  ShieldCheck,
   Plus,
   Workflow,
   Wrench,
@@ -116,7 +116,7 @@ export function RequestsPage({
       ...(item.record
         ? [
             { label: "See roller", icon: Cylinder, to: rollerPath(item.record.protectionId) },
-            { label: "See before and after", icon: GitCompareArrows, to: impactPath(item.record.rollerCode) },
+            { label: "See effectiveness", icon: ShieldCheck, to: impactPath(item.record.rollerCode) },
           ]
         : []),
     ];

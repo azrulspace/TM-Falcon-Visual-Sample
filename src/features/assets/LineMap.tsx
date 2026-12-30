@@ -25,6 +25,8 @@ export interface MapPoint {
   radius: number;
   /** Short text on the circle, such as a count. */
   label: string;
+  /** Colour of the short text, a resolved value. White when left out. */
+  ink?: string;
   /** Read out by screen readers, for example "Hotspot 1, 25 events". */
   name?: string;
 }
@@ -256,6 +258,7 @@ export function LineMap({
       element.className = `flex items-center justify-center rounded-full border-white font-mono text-xs font-bold text-white ${selected ? 'border-4' : 'border-2'} ${selectRef.current ? 'cursor-pointer' : ''}`;
       element.style.width = element.style.height = `${point.radius * 2}px`;
       element.style.backgroundColor = point.colour;
+      if (point.ink) element.style.color = point.ink;
       element.textContent = point.label;
       if (selectRef.current) {
         element.setAttribute('role', 'button');

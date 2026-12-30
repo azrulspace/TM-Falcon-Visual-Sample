@@ -8,5 +8,5 @@ export const SCHEDULE_PATH = '/threats/animal/preventive/schedule';
 /** Rollers and cables, the one list of everything that is installed. */
 export const INVENTORY_PATH = '/threats/animal/deterrent/inventory';
 export const EFFECTIVENESS_PATH = '/threats/animal/deterrent/effectiveness';
-/** The before and after comparison of one roller. */
+/** The effectiveness of one roller, from its observations. */
 export const impactPath = (rollerCode: string) => `${EFFECTIVENESS_PATH}/${encodeURIComponent(rollerCode)}`;

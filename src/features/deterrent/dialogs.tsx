@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { SelectInput, TextAreaField, TextField } from '@/components/common/FormFields';
 import { ResponsiveDialogContent } from '@/components/common/ResponsiveDialogContent';
-import { SegmentedRadio } from '@/components/common/SegmentedRadio';
 import { SearchSelect } from '@/components/common/SearchSelect';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -12,13 +12,14 @@ import type { EvidenceFile } from '@/features/manualEvents/types';
 import { calendarDate } from '@/features/threats/calendarDate';
 import { formatEventDate, getServerNow } from '@/lib/dateTime';
 import { cn } from '@/lib/utils';
-import { ConditionBadge, InspectionStatusBadge } from './badges';
+import { ConditionBadge, ImpactBadge, InspectionStatusBadge } from './badges';
 import { DETERRENT_CFG, DETERRENT_MESSAGES } from './config';
-import { comparedChecks, IMPACT_CFG, statusOfCheck } from './impact';
+import { IMPACT_CFG, impactResult, statusOfCounts } from './impact';
 import { DeterrentError } from './localAdapter';
 import { localMinute, rollerName, validateDecision, validateInspection, validateObservation, validatePlan, validateResult } from './rules';
 import { deterrentApi, useDeterrent } from './store';
-import type { InspectionDecision, RollerCondition, RollerInspection, RollerRow } from './types';
+import type { CrossingObservation, InspectionDecision, RollerCondition, RollerInspection, RollerRow } from './types';
+import { watchedText } from './watchedText';
 
 const counter = (text: string) => `${text.length} / ${DETERRENT_CFG.textMaxLength}`;
 
@@ -51,6 +52,19 @@ function RecordDialog({ open, onOpenChange, title, description, error, saving, s
         </DialogFooter>
       </ResponsiveDialogContent>
     </Dialog>
+  );
+}
+
+function Facts({ facts }: { facts: ReadonlyArray<readonly [string, ReactNode]> }) {
+  return (
+    <dl className="grid grid-cols-[7.5rem_1fr] gap-x-3 gap-y-2">
+      {facts.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="min-w-0 break-words text-foreground">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -223,14 +237,7 @@ export function InspectionDialog({ inspection, onClose, roller, canReview, canIn
       submitLabel={step === 'review' ? DECISIONS.find((entry) => entry.value === decision)!.label : step === 'resend' ? 'Send again' : step === 'result' ? 'Complete inspection' : undefined}
       onSubmit={() => void save()}
     >
-      <dl className="grid grid-cols-[7.5rem_1fr] gap-x-3 gap-y-2">
-        {facts.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="min-w-0 break-words text-foreground">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <Facts facts={facts} />
       {step === 'review' && (
         <>
           <Choices legend="Decision" value={decision} onChange={setDecision} options={DECISIONS} />
@@ -257,41 +264,17 @@ export function InspectionDialog({ inspection, onClose, roller, canReview, canIn
   );
 }
 
-const PHASES = [
-  { value: 'after' as const, label: 'After installation' },
-  { value: 'before' as const, label: 'Before installation' },
-];
-const MINUTES = IMPACT_CFG.minutes.map((minutes) => ({ value: String(minutes), label: minutes < 60 ? `${minutes} minutes` : minutes === 60 ? '1 hour' : `${minutes / 60} hours` }));
-
-/** What a person counts in one check. Shared by the check dialog and the record installation form. */
-export interface CheckCounts {
-  minutes: string;
-  animals: string;
-  damage: string;
-}
-export const EMPTY_COUNTS: CheckCounts = { minutes: '60', animals: '', damage: '' };
-export const countsOf = (counts: CheckCounts) => ({ minutes: Number(counts.minutes), animals: counts.animals.trim() ? Number(counts.animals) : null, damage: counts.damage.trim() ? Number(counts.damage) : 0 });
-
-/** Watching time, animals that crossed and new damage. */
-export function CheckFields({ value, onChange, errors }: { value: CheckCounts; onChange: (value: CheckCounts) => void; errors: Partial<Record<'minutes' | 'animals' | 'damage', string>> }) {
-  return (
-    <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-3">
-      <SelectInput label="Watched for" value={value.minutes} onChange={(minutes) => onChange({ ...value, minutes })} options={MINUTES} error={errors.minutes} />
-      <TextField label="Animals that crossed" inputMode="numeric" placeholder="0" value={value.animals} onChange={(animals) => onChange({ ...value, animals })} error={errors.animals} />
-      <TextField label="New bite marks or cuts" inputMode="numeric" placeholder="0" value={value.damage} onChange={(damage) => onChange({ ...value, damage })} error={errors.damage} />
-    </div>
-  );
-}
+const MINUTES = IMPACT_CFG.minutes.map((minutes) => ({ value: String(minutes), label: watchedText(minutes) }));
+const EMPTY_COUNTS = { minutes: '60', turnedBack: '', animals: '', damage: '' };
+const whole = (text: string) => (text.trim() ? Number(text) : null);
 
 /**
- * Record an effectiveness check: how many animals crossed while a person watched, before or after the
- * installation. The result is worked out from the numbers, so nobody has to judge it.
+ * Record an observation of a roller: how many animals turned back and how many got across while a person
+ * watched. The result is worked out from the numbers, so nobody has to judge it.
  */
-export function CheckDialog({ open, onOpenChange, rollers, rollerKey, startPhase = 'after' }: { open: boolean; onOpenChange: (open: boolean) => void; rollers: RollerRow[]; rollerKey: string | null; startPhase?: 'before' | 'after' }) {
+export function ObservationDialog({ open, onOpenChange, rollers, rollerKey }: { open: boolean; onOpenChange: (open: boolean) => void; rollers: RollerRow[]; rollerKey: string | null }) {
   const { addToast } = useToast();
-  const { observations } = useDeterrent();
   const [key, setKey] = useState('');
-  const [phase, setPhase] = useState<'before' | 'after'>('after');
   const [observedAt, setObservedAt] = useState('');
   const [counts, setCounts] = useState(EMPTY_COUNTS);
   const [note, setNote] = useState('');
@@ -301,19 +284,21 @@ export function CheckDialog({ open, onOpenChange, rollers, rollerKey, startPhase
   useEffect(() => {
     if (!open) return;
     setKey(rollerKey ?? '');
-    setPhase(startPhase);
-    setObservedAt(startPhase === 'before' ? '' : localMinute(getServerNow()));
+    setObservedAt(localMinute(getServerNow()));
     setCounts(EMPTY_COUNTS);
     setNote('');
     setPhoto(null);
-  }, [open, rollerKey, startPhase]);
-  const { before } = comparedChecks(observations.filter((item) => item.rollerKey === key));
-  const numbers = countsOf(counts);
+  }, [open, rollerKey]);
+  const [turnedBack, animals, damage] = [whole(counts.turnedBack), whole(counts.animals), whole(counts.damage) ?? 0];
+  const numbers = { turnedBack: turnedBack ?? 0, animals: animals ?? 0, damage };
   const input = {
     rollerKey: key,
-    phase,
-    ...numbers,
-    status: statusOfCheck({ phase, ...numbers, animals: numbers.animals ?? 0 }, before),
+    phase: 'after' as const,
+    minutes: Number(counts.minutes),
+    turnedBack: turnedBack ?? -1,
+    animals,
+    damage,
+    status: statusOfCounts(numbers),
     observedAt,
     sourceEventId: '',
     note,
@@ -322,37 +307,87 @@ export function CheckDialog({ open, onOpenChange, rollers, rollerKey, startPhase
     photo: photo?.url ?? null,
   };
   const errors = validateObservation(input, localMinute(getServerNow()));
-  // The day must be on the right side of the installation, or the comparison would be wrong.
-  const day = observedAt.slice(0, 10);
-  const wrongSide = roller && day ? (phase === 'before' ? day > roller.installedAt : day < roller.installedAt) : false;
-  const dateError = wrongSide ? `This roller was installed on ${calendarDate(roller!.installedAt)}. Choose a day ${phase === 'before' ? 'up to' : 'from'} that date.` : submitted ? errors.observedAt : undefined;
+  const early = Boolean(roller && observedAt && observedAt.slice(0, 10) < roller.installedAt);
+  const dateError = early ? `This roller was installed on ${calendarDate(roller!.installedAt)}. Choose a day from that date.` : submitted ? errors.observedAt : undefined;
   const photoError = photo && !photo.url ? DETERRENT_MESSAGES.imageInvalid : undefined;
+  const set = (field: keyof typeof EMPTY_COUNTS) => (value: string) => setCounts((current) => ({ ...current, [field]: value }));
+  const counted = turnedBack !== null && animals !== null && !errors.turnedBack && !errors.animals && !errors.damage;
   return (
     <RecordDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Record a check"
-      description="Watch the cable, count the animals that cross it, and enter the numbers here. The result is worked out for you."
+      title="Record an observation"
+      description="Watch the roller, count the animals that reach it, and enter the numbers here. The result is worked out for you."
       error={error}
       saving={saving}
-      submitLabel="Save check"
+      submitLabel="Save observation"
       onSubmit={() =>
-        void run(!Object.keys(errors).length && !wrongSide && !photoError, async () => {
+        void run(!Object.keys(errors).length && !early && !photoError, async () => {
           await deterrentApi.recordObservation(input);
-          addToast('success', `Saved the ${phase} check of ${roller?.code ?? 'the roller'}.`);
+          addToast('success', `Saved the observation of ${roller?.code ?? 'the roller'}.`);
           onOpenChange(false);
         })
       }
     >
       <RollerField rollers={rollers} value={key} onChange={setKey} error={submitted ? errors.rollerKey : undefined} />
-      <div className="flex flex-col gap-1.5">
-        <span id="check-phase" className="font-semibold text-foreground">Was this before or after the rollers went on?</span>
-        <SegmentedRadio labelledBy="check-phase" options={PHASES} value={phase} onChange={setPhase} className="w-fit" />
+      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+        <TextField label="Date and time" type="datetime-local" max={localMinute(getServerNow())} value={observedAt} onChange={setObservedAt} error={dateError} />
+        <SelectInput label="Watched for" value={counts.minutes} onChange={set('minutes')} options={MINUTES} error={submitted ? errors.minutes : undefined} />
       </div>
-      <TextField label="Date and time" type="datetime-local" max={localMinute(getServerNow())} value={observedAt} onChange={setObservedAt} error={dateError} />
-      <CheckFields value={counts} onChange={setCounts} errors={submitted ? errors : { damage: errors.damage }} />
+      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-3">
+        <TextField label="Animals that turned back" inputMode="numeric" placeholder="0" value={counts.turnedBack} onChange={set('turnedBack')} error={submitted ? errors.turnedBack : undefined} />
+        <TextField label="Animals that got across" inputMode="numeric" placeholder="0" value={counts.animals} onChange={set('animals')} error={submitted ? errors.animals : undefined} />
+        <TextField label="New bite marks or cuts" inputMode="numeric" placeholder="0" value={counts.damage} onChange={set('damage')} error={errors.damage} />
+      </div>
+      {counted && (
+        <p role="status" className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-foreground">
+          This observation reads as <ImpactBadge result={impactResult([{ ...numbers, status: input.status, observedAt: '' }])} />
+        </p>
+      )}
       <TextAreaField label="Note (optional)" value={note} onChange={setNote} rows={2} counter={counter(note)} error={errors.note} />
       <EvidencePicker kind="photo" maxEdge={1024} value={photo} onChange={setPhoto} error={photoError} />
+    </RecordDialog>
+  );
+}
+
+/** Everything one observation holds: the counts, the photo, the event it came from and who made it. */
+export function ObservationDetailDialog({ observation, roller, onClose }: { observation: CrossingObservation | null; roller: RollerRow | undefined; onClose: () => void }) {
+  if (!observation) return null;
+  const facts: Array<[string, ReactNode]> = [
+    ['Result', <ImpactBadge key="result" result={impactResult([observation])} />],
+    ['Observed', formatEventDate(observation.observedAt)],
+    ['Roller', roller ? <span className="font-mono">{roller.code}</span> : 'Deleted roller'],
+    ['Watched for', observation.minutes ? watchedText(observation.minutes) : 'Not recorded'],
+    ['Turned back', observation.turnedBack === undefined ? 'Not counted' : String(observation.turnedBack)],
+    ['Got across', String(observation.animals)],
+    ['New damage', observation.damage === undefined ? 'Not recorded' : observation.damage ? `${observation.damage} found` : 'None found'],
+    ['Note', observation.note || 'No note'],
+    ['Recorded by', `${observation.by}${observation.role ? ` as ${observation.role}` : ''}, ${formatEventDate(observation.at)}`],
+  ];
+  if (observation.sourceEventId)
+    facts.push([
+      'Event',
+      <Link key="event" to={`/events/${observation.sourceEventId}`} className="rounded font-mono text-link hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary">
+        {observation.sourceEventId}
+      </Link>,
+    ]);
+  const files = [observation.imageName, observation.videoName].filter(Boolean).join(', ');
+  if (files) facts.push(['Files', files]);
+  return (
+    <RecordDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={
+        <>
+          Observation <span className="font-mono">{observation.id}</span>
+        </>
+      }
+      description="One visit to the roller. The result of the roller is the average of all visits."
+      error={null}
+      saving={false}
+    >
+      {observation.photo && <img src={observation.photo} alt="The roller during this observation" className="max-h-72 w-full rounded-lg border border-border bg-muted object-contain" />}
+      <Facts facts={facts} />
     </RecordDialog>
   );
 }

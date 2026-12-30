@@ -17,13 +17,13 @@ export const DETERRENT_CFG = {
 export const INSTALLED_REASON = 'Installed in good condition';
 
 export const OBSERVATION_LABELS: Record<ObservationStatus, string> = {
-  under_observation: 'Some improvement',
+  under_observation: 'No result yet',
   successful: 'Working',
   unsuccessful: 'Not working',
 };
 
 export const DETERRENT_MESSAGES = {
-  forbidden: 'Your role cannot record roller inspections or checks.',
+  forbidden: 'Your role cannot record roller inspections or observations.',
   notAvailable: 'Not available yet: roller records cannot be saved.',
   rollerRequired: 'Choose the roller.',
   reasonRequired: 'Write why it needs an inspection.',
@@ -38,7 +38,8 @@ export const DETERRENT_MESSAGES = {
   findingsRequired: 'Write what the inspection found.',
   dateRequired: 'Choose the date.',
   dateInFuture: 'The date cannot be in the future.',
-  animalsRequired: 'Enter how many animals you saw, 0 or more.',
+  animalsRequired: 'Enter how many animals got across, 0 or more.',
+  turnedBackRequired: 'Enter how many animals turned back, 0 or more.',
   eventRequired: 'Choose the event you saw.',
   statusRequired: 'Choose whether the protection works.',
   minutesRequired: 'Choose how long you watched.',

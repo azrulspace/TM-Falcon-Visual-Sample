@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { ClipboardCheck, Eye } from 'lucide-react';
 import { useAssetsSnapshot } from '@/features/assets/hooks';
-import { OBSERVATION_LABELS } from '@/features/deterrent/config';
+import { impactResult, RESULT_LABELS } from '@/features/deterrent/impact';
 import { crossingSummary, latestInspection, openInspection } from '@/features/deterrent/rules';
 import { useDeterrent, useRollers } from '@/features/deterrent/store';
 import { formatAbsoluteMYT } from '@/lib/dateTime';
@@ -78,7 +78,7 @@ export default function FieldSpan() {
             {seen.map((item) => (
               <li key={item.id} className="border-l-2 border-border pl-3 text-xs">
                 <p className="font-semibold text-foreground">
-                  {OBSERVATION_LABELS[item.status]} · {item.animals} {item.animals === 1 ? 'animal' : 'animals'}
+                  {RESULT_LABELS[impactResult([item])]} · {item.turnedBack === undefined ? '' : `${item.turnedBack} turned back, `}{item.animals} got across
                 </p>
                 <p className="text-muted-foreground">
                   {item.by}
